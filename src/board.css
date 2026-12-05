@@ -435,9 +435,10 @@
    508 起归档册、51 起回收站也挂同一枚菜单(那几枚离场动作都不再常驻)⇒ **三种卡片
    一律留出这条留白**,`:not()` 整个退役。 */
 .v-board .tcard .ttitle { padding-right: 22px; }
-/* 正文里有待办项拖动把手(item-images.css .ckgrip)时,往左借卡片内边距 12px 给把手住:
-   版面不动(负外边距与内边距相抵),但「长卡折叠」的 overflow:hidden 不再裁掉顶层项的把手。 */
-.v-board .tcard .ttitle:has(.ckgrip) { margin-left: -12px; padding-left: 12px; }
+/* 正文里有待办项拖动把手(item-images.css .ckgrip)时,往左借卡片内边距 14px 给把手住:
+   版面不动(负外边距与内边距相抵),但「长卡折叠」的 overflow:hidden 不再裁掉顶层项的把手。
+   14px = 把手让位宽(与 .ckgrip 的 left:-14px 吻合);卡片左内边距 13px,借 14 会贴到卡片内缘。 */
+.v-board .tcard .ttitle:has(.ckgrip) { margin-left: -14px; padding-left: 14px; }
 .v-board .tcard.is-active { border-color: var(--seal-line); }
 /* the .acts row is only the inline-confirm host now (删除 / 撤回); empty = no row */
 .v-board .acts:empty { display: none; }

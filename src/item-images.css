@@ -206,35 +206,53 @@
   color: var(--ink-faint);
 }
 
-/* 拖动换位置的把手(看板卡,renderContent 传了 onMove 才有;2026-12-05)。悬停这一行才现、
-   绝对定位在方框左边 12px 那条缝里 —— **不占版面**:不悬停时卡片长得与以前一模一样。
-   那条缝在顶层项上落进正文框左外侧,宿主须把自己往左撑出 12px(board.css `.ttitle:has(.ckgrip)`),
+/* 拖动换位置的把手(看板卡,renderContent 传了 onMove 才有;2026-12-05;919 起加大命中区)。
+   悬停这一行才现 —— **不占版面**:不悬停时卡片长得与以前一模一样。
+   ⭐ **命中区刻意比那几个点大得多**(用户 2026-12-05 嫌「手比把手还大、难点到」):
+   纵向**满整行高**(折行的长项也跟满),横向从让位区左缘一直吃到方框左缘 ——
+   ⇒ **缩进越深的子项把手越宽越好点**(正是最挤的那种),顶层项靠 14px 让位 + 悬停背景块。
+   那条让位在顶层项上落进正文框左外侧,宿主须往左撑出 14px(board.css `.ttitle:has(.ckgrip)`),
    否则「长卡折叠」的 overflow:hidden 会把它裁掉。
-   六个点用两道渐变点阵画(只跟 currentColor 走,不引入新颜色);cursor 是 grab 不是 pointer
-   —— 它不是点一下的东西。 */
+   六个点用渐变点阵画在最左一小条(`::before`,只跟 currentColor、不引入新颜色),其余是透明命中区;
+   悬停时那一条显出一个淡背景块,把「抓这里」显形 —— 没有它用户瞄不准。cursor 是 grab 不是 pointer。 */
 .ckgrip {
   position: absolute;
-  left: calc(var(--ck-indent, 0) * 1em - 12px);
+  left: -14px;
   top: 0;
+  bottom: 0;
   box-sizing: border-box;
-  width: 12px;
-  height: 1.5em;
-  padding: calc((1.5em - 12px) / 2) 2px;
+  width: calc(var(--ck-indent, 0) * 1em + 14px);
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-xs);
+  background: transparent;
   color: var(--ink-faint);
-  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) content-box;
-  background-size: 4px 4px;
-  background-origin: content-box;
   opacity: 0;
   cursor: grab;
   touch-action: none;
+}
+/* 点阵块:视觉上只是最左、**居中**一小方块(命中区满行高是透明的 button 本体 —— 点阵铺满
+   行高会在折行的长项上拖出一长条 ⋮⋮、看着又密又乱)。14px 让位里居中,高度咬住两行点阵。 */
+.ckgrip::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  width: 12px;
+  height: 14px;
+  transform: translateY(-50%);
+  border-radius: var(--radius-xs);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px);
+  background-size: 4px 4px;
 }
 .ckline:hover > .ckgrip,
 .ckline.ck-dragging > .ckgrip {
   opacity: 1;
 }
 .ckgrip:hover {
+  color: var(--ink-soft);
+}
+.ckgrip:hover::before {
+  background-color: var(--line);
   color: var(--ink-soft);
 }
 .ckline.ck-dragging > .ckgrip {
