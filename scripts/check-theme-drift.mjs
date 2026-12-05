@@ -104,6 +104,13 @@ const TOKENS = [
 
   // ---- 各端专用 / 尚未铺到的:逐条写明归谁、为什么 ----
   {
+    name: "--focus-ring",
+    in: ["桌面"],
+    dark: false,
+    why: "键盘焦点圈(918):只有桌面有键盘焦点那套;值是 color-mix(var(--ink-soft)) 挂 :root、随暗色档的 --ink-soft 自己翻,不另写暗色份",
+  },
+
+  {
     name: "--card-shadow",
     in: ["桌面", "官网"],
     dark: true,

@@ -9,6 +9,8 @@
   /* 墨 */
   --ink: #221f19; /* 正文 */
   --ink-soft: #6c6354; /* 次级 */
+  /* 键盘焦点圈(918):次级墨压半透明。挂在 :root 上 ⇒ 暗色档改 --ink-soft 时这里跟着翻,不用再写一份。 */
+  --focus-ring: color-mix(in srgb, var(--ink-soft) 50%, transparent);
   --ink-faint: #a89e8c; /* 提示 / 禁用 */
 
   /* 发丝线 */
@@ -274,10 +276,11 @@ textarea {
    引擎默认的 1px 细黑圈(✕ 上那一圈把 ✕ 盖成一个小「0」);搜索结果 / 移动面板目标是 2px 朱砂实线(和选中 /
    落点红框同色系)。⇒ 一律 2px 墨色实线、离控件 2px。⛔ 别用朱砂:朱砂是「选中 / 落点」的颜色,焦点得和它分得开。
    只画在 :focus-visible 上(键盘来的焦点;鼠标点不画)。
-   ⚠ 颜色 917 起由 --ink 改 --ink-soft(用户拍「圈改淡」):回车 / Esc 收编辑、Esc 关菜单后焦点被还回 ⋯ / 入口钮,
-   引擎按「上一下是键盘」判 focus-visible ⇒ 实墨那圈在没主动挪焦点时冒出来,太扎眼;次级墨对纸色仍远过 3:1。 */
+   ⚠ 917 / 918 两次改淡(用户拍「圈改淡」,918 又说「还是比较黑、⋯ 也是、太突兀」):回车 / Esc 收编辑、Esc 关菜单后
+   焦点被还回 ⋯ / 入口钮,引擎按「上一下是键盘」判 focus-visible ⇒ 那圈在没主动挪焦点时也冒出来。现形 = 1.5px
+   `--focus-ring`(次级墨压半透明);⛔ 别再加深回去 —— 这是用户两次拍的,轻于 WCAG 焦点 3:1 是有意取舍。 */
 :focus-visible {
-  outline: 2px solid var(--ink-soft);
+  outline: 1.5px solid var(--focus-ring);
   outline-offset: 2px;
 }
 /* 文本框:各自的样式表里多半写了 outline:none(拿焦点就是在打字,边框换色那一下是给鼠标那条路的),
@@ -287,13 +290,19 @@ textarea {
    焦点 ⇒ 实墨那圈常驻在首屏最显眼处,比页上任何东西都黑(W5c 主控看基线定);次级墨与淡红边框仍分得开。 */
 :is(textarea:not(#capture), select, input:not([type="checkbox"]):not([type="radio"])):focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--ink-soft);
+  box-shadow: 0 0 0 1.5px var(--focus-ring);
 }
 /* 键盘焦点停在一张卡的 ⋯ 上 = 「键盘在这张卡上」:整张卡也描这一圈 —— 选中(浅红边)本身和鼠标悬停长得一样,
    靠这一圈分出「单键作用于哪张」(W5 A18 末句;选中 / 焦点的规矩见 hotkey-menu.ts 头)。 */
+/* ⚠ 918:圈画在卡自己的边框上(offset -1px)不往外扩 —— 列体是可滚容器,外扩 2px 的那圈在最上面那张卡上被裁掉顶边。
+   ⋯ 自己不再另描一圈(卡上已经有一圈,两圈叠着正是「太突兀」那形),只染底色、照常显形。 */
 .hk-host:has(.hk-btn:focus-visible) {
-  outline: 2px solid var(--ink-soft);
-  outline-offset: 2px;
+  outline: 1.5px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.hk-host .hk-btn:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
