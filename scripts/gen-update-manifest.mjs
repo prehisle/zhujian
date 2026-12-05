@@ -74,7 +74,7 @@ console.log("上传到 VPS(空间闸前置 + 临时名换名,scripts/release-upl
 console.log("  mkdir -p upload-manual && rm -f upload-manual/*");
 console.log(`  cp "${fwd(join(nsisDir, installer))}" "${fwd(outPath)}" upload-manual/`);
 console.log(
-  "  ZJ_UPLOAD_HOST=69.63.208.74 ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates \\\n" +
+  "  ZJ_UPLOAD_HOST=179.253.241.23 ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates \\\n" +
     "    bash scripts/release-upload.sh upload-manual latest.json '*-setup.exe'",
 );
 console.log(`  curl -s --noproxy "*" ${BASE_URL}/latest.json   # 核验`);

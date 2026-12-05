@@ -4,6 +4,14 @@
 // right after the textarea is CONNECTED to the DOM — a detached node measures 0
 // and would collapse the box (see board.ts requestEdit's queueMicrotask note).
 export function autoGrow(ta: HTMLTextAreaElement): void {
+  // 先记下外层每个已滚开的容器的位置,量完原样还回去:height=auto 那一下框缩成一行,
+  // 外层可滚容器(看板列体 / 灵感列表)的内容随之变矮,引擎把超出新上限的 scrollTop 当场夹小;
+  // 框再长回原高时 scrollTop 不会自己回来 ⇒ 列表底部那张卡编辑时每敲一个字整列往下跳一截
+  // (只是框缩着的那一瞬,引擎再把光标拉回视口底边,看起来就是卡片位置在滚)。
+  const scrolled: [Element, number][] = [];
+  for (let n = ta.parentElement; n; n = n.parentElement) {
+    if (n.scrollTop > 0) scrolled.push([n, n.scrollTop]);
+  }
   ta.style.height = "auto";
   // With box-sizing:border-box, scrollHeight is content+padding (no border), so a
   // bare height=scrollHeight is short by the border and `overflow-y:auto` shows a
@@ -26,4 +34,5 @@ export function autoGrow(ta: HTMLTextAreaElement): void {
     ta.style.height = `${Math.min(full2, cap)}px`;
     ta.style.overflowY = full2 > cap ? "auto" : "hidden";
   }
+  for (const [n, top] of scrolled) n.scrollTop = top;
 }

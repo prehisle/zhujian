@@ -190,7 +190,7 @@ console.log("  mkdir -p upload-manual && rm -f upload-manual/*");
 console.log(`  cp "${fwd(apkPath)}" upload-manual/${apkName}`);
 console.log(`  cp "${fwd(outPath)}" upload-manual/android.json`);
 console.log(
-  "  ZJ_UPLOAD_HOST=69.63.208.74 ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates \\\n" +
+  "  ZJ_UPLOAD_HOST=179.253.241.23 ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates \\\n" +
     "    bash scripts/release-upload.sh upload-manual android.json 'zhujian_*_aarch64.apk'",
 );
 console.log(`  curl -s --noproxy "*" ${BASE_URL}/android.json   # 核验`);
