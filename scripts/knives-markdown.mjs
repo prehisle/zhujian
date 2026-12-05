@@ -15,6 +15,7 @@ import fs from "node:fs";
 
 const MD = "shared/markdown.ts";
 const DOM = "shared/markdown-dom.ts";
+const CK = "shared/checklist.ts";
 
 const KNIVES = [
   {
@@ -202,9 +203,37 @@ const KNIVES = [
     to: '${m[6] ?? ""}',
     red: ["长文回车续列表(154 G8):同缩进同记号、有序号 +1、方框续成没勾的;空项退出;记号里 / 围栏里 / 分隔线 / 选区放行"],
   },
+  {
+    name: "拖动:块不带子项",
+    file: CK,
+    from: "    if (!(ind.length > indent.length && ind.startsWith(indent))) break;\n",
+    to: "    break;\n",
+    red: ["拖动换位置:整块(带子项)在同级兄弟间挪,其余行逐字节不动"],
+  },
+  {
+    name: "拖动:不分层级",
+    file: CK,
+    from: "return p !== null && p.indent === indent;",
+    to: "return p !== null;",
+    red: ["拖动换位置:整块(带子项)在同级兄弟间挪,其余行逐字节不动"],
+  },
+  {
+    name: "拖动:段首不跨兄弟块的肚子",
+    file: CK,
+    from: "ind.startsWith(indent)) continue; // 上一个兄弟块的肚子",
+    to: "ind.startsWith(indent)) break;",
+    red: ["拖动换位置:整块(带子项)在同级兄弟间挪,其余行逐字节不动"],
+  },
+  {
+    name: "拖动:原地不动也写回",
+    file: CK,
+    from: "return next === content ? null : next;",
+    to: "return next;",
+    red: ["拖动换位置:整块(带子项)在同级兄弟间挪,其余行逐字节不动"],
+  },
 ];
 
-const orig = { [MD]: fs.readFileSync(MD, "utf8"), [DOM]: fs.readFileSync(DOM, "utf8") };
+const orig = { [MD]: fs.readFileSync(MD, "utf8"), [DOM]: fs.readFileSync(DOM, "utf8"), [CK]: fs.readFileSync(CK, "utf8") };
 let bad = 0;
 try {
   for (const k of KNIVES) {
@@ -237,7 +266,7 @@ try {
     }
   }
 } finally {
-  for (const f of [MD, DOM]) fs.writeFileSync(f, orig[f]);
+  for (const f of [MD, DOM, CK]) fs.writeFileSync(f, orig[f]);
 }
 console.log(bad === 0 ? `${KNIVES.length} 把刀全逮到` : `${bad} / ${KNIVES.length} 把刀没逮到`);
 process.exit(bad === 0 ? 0 : 1);

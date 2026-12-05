@@ -24,7 +24,7 @@ const r = await build({
   format: "esm",
 });
 const M = await import("data:text/javascript," + encodeURIComponent(r.outputFiles[0].text));
-const { parseMarkdown, validateHttpUrl, renderMarkdown, toggleChecklistLine, scanImgRefs, refInsertion, withMissingRefs, continueListOnNewline, MD_MAX_NODES, MD_MAX_DEPTH, MD_MAX_BYTES } = M;
+const { parseMarkdown, validateHttpUrl, renderMarkdown, toggleChecklistLine, moveChecklistBlock, checklistSiblings, scanImgRefs, refInsertion, withMissingRefs, continueListOnNewline, MD_MAX_NODES, MD_MAX_DEPTH, MD_MAX_BYTES } = M;
 
 // ---------------------------------------------------------------------------
 // 语法树 → 紧凑字符串(只为断言好读)
@@ -116,6 +116,45 @@ test("勾选项:只认 checklist 那一种行,行号能直接拿去翻", () => {
   walk(r.blocks);
   assert.deepEqual(lines, [2, 3, 4]);
   for (const l of lines) assert.notEqual(toggleChecklistLine(src, l), null);
+});
+test("拖动换位置:整块(带子项)在同级兄弟间挪,其余行逐字节不动", () => {
+  const src = "标题\n- [ ] 甲\n  - [x] 甲1\n  - [ ] 甲2\n- [ ] 乙\n  - [ ] 乙1\n- [x] 丙\n\n- [ ] 另一段";
+  assert.deepEqual(checklistSiblings(src, 4), [{ line: 1, end: 4 }, { line: 4, end: 6 }, { line: 6, end: 7 }]);
+  assert.deepEqual(checklistSiblings(src, 2), [{ line: 2, end: 3 }, { line: 3, end: 4 }]);
+  assert.equal(checklistSiblings(src, 0), null); // 普通行
+  assert.deepEqual(checklistSiblings(src, 8), [{ line: 8, end: 9 }]); // 空行断段
+  // 甲(带两个子项)挪到丙后面
+  assert.equal(
+    moveChecklistBlock(src, 1, 6, "after"),
+    "标题\n- [ ] 乙\n  - [ ] 乙1\n- [x] 丙\n- [ ] 甲\n  - [x] 甲1\n  - [ ] 甲2\n\n- [ ] 另一段",
+  );
+  // 丙挪到最前
+  assert.equal(
+    moveChecklistBlock(src, 6, 1, "before"),
+    "标题\n- [x] 丙\n- [ ] 甲\n  - [x] 甲1\n  - [ ] 甲2\n- [ ] 乙\n  - [ ] 乙1\n\n- [ ] 另一段",
+  );
+  // 乙(从中间)挪到甲前
+  assert.equal(
+    moveChecklistBlock(src, 4, 1, "before"),
+    "标题\n- [ ] 乙\n  - [ ] 乙1\n- [ ] 甲\n  - [x] 甲1\n  - [ ] 甲2\n- [x] 丙\n\n- [ ] 另一段",
+  );
+  // 子项之间换
+  assert.equal(
+    moveChecklistBlock(src, 3, 2, "before"),
+    "标题\n- [ ] 甲\n  - [ ] 甲2\n  - [x] 甲1\n- [ ] 乙\n  - [ ] 乙1\n- [x] 丙\n\n- [ ] 另一段",
+  );
+  // 拒:跨层级 / 跨段 / 自己 / 原地不动 / 普通行 / 越界
+  assert.equal(moveChecklistBlock(src, 2, 4, "before"), null);
+  assert.equal(moveChecklistBlock(src, 4, 2, "after"), null);
+  assert.equal(moveChecklistBlock(src, 8, 1, "before"), null);
+  assert.equal(moveChecklistBlock(src, 4, 4, "before"), null);
+  assert.equal(moveChecklistBlock(src, 1, 4, "before"), null);
+  assert.equal(moveChecklistBlock(src, 0, 1, "before"), null);
+  assert.equal(moveChecklistBlock(src, 1, 99, "after"), null);
+  // 子项下的普通续行跟着块走;Tab 缩进同样认
+  assert.equal(moveChecklistBlock("- [ ] a\n\t说明\n- [ ] b", 0, 2, "after"), "- [ ] b\n- [ ] a\n\t说明");
+  // 同缩进的普通行断段:它后面的项不是兄弟
+  assert.equal(moveChecklistBlock("- [ ] a\n- 普通\n- [ ] b", 0, 2, "after"), null);
 });
 test("引用:每行要带 >,可嵌套", () => {
   assert.equal(md("> a\n> > b\n> c\n不带"), "<q><p>a</p><q><p>b</p></q><p>c</p></q><p>不带</p>");

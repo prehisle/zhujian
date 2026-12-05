@@ -7,7 +7,7 @@
 
 import { invoke, invokeInSpace, currentSpaceId } from "./space";
 import { t } from "./i18n";
-import { parseChecklistLine } from "../shared/checklist";
+import { checklistSiblings, parseChecklistLine } from "../shared/checklist";
 import { saveImageDraft, loadImageDraft, newDraftImageId, type DraftImage } from "./compose-draft";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { copyFailText, copyText } from "./clipboard";
@@ -648,12 +648,17 @@ const URL_TAIL = /[)\].,;:!?，。、;:!?…）】》」』]+$/;
  *  `inline` 换掉行内那一遍(W3 159 / A16):搜索结果要的是「命中词标红」,不是链接 / 图N —— 整张
  *  结果卡本身就是去处,里面再长可点的链接会抢走那一下。方框那一层照旧,⛔ 别为它另写一份认行。
  *
+ *  `onMove`(看板卡,2026-12-05):传了就给每个待办项挂一枚悬停才现的拖动把手,按住上下拖到
+ *  同级兄弟项之间松手 = 回调「把 from 那块挪到 to 那块的前 / 后」(文本怎么挪见
+ *  `shared/checklist.ts::moveChecklistBlock`,写回由调用方管)。
+ *
  *  Returns a fragment the caller drops into the content node. */
 export function renderContent(
   text: string,
   images: ImageMeta[],
   onToggle?: (lineIndex: number) => void,
   inline?: (text: string) => (Node | string)[],
+  onMove?: (from: number, to: number, place: "before" | "after") => void,
 ): DocumentFragment {
   const frag = document.createDocumentFragment();
   const appendLine = (into: DocumentFragment, s: string): void => {
@@ -683,6 +688,10 @@ export function renderContent(
     appendLine(inner, box.rest);
     rest.append(inner);
     row.append(checkbox(box.checked, i, onToggle), rest);
+    if (onMove !== undefined) {
+      row.dataset.line = String(i);
+      row.prepend(dragGrip(text, i, row, onMove));
+    }
     frag.append(row);
     prevWasBox = true;
   });
@@ -714,6 +723,113 @@ function checkbox(checked: boolean, lineIndex: number, onToggle?: (lineIndex: nu
     onToggle(lineIndex);
   });
   return box;
+}
+
+/** 待办项左边那枚拖动把手(看板卡;`.ckline:hover` 才现,见 item-images.css)。
+ *
+ *  ⛔ **不用 HTML5 原生拖放** —— 整张卡自己就是 draggable(换列 / 打标签 / 归档共用那一个
+ *  dragstart),原生拖放在这儿会和卡片拖互相抢。走 pointer 事件 + 指针捕获,自己画插入线。
+ *  「按下把手不起卡片拖」靠两层:mousedown `preventDefault`(不起原生拖、不划选字),且它照常
+ *  冒到卡片那只 mousedown —— 把手是 `button`,在 board.ts 的 CARD_CONTROLS 里,卡片据此临时关掉
+ *  自己的 draggable。
+ *  只在**同级兄弟项**之间找落点(`checklistSiblings`);拖出正文框外、按 Esc、或松在原地 = 什么都不做。
+ *  ⚠ 拖到一半正文被重画(远端改过 / 刚勾完的那一发回来了):这一行已不在 DOM 上 ⇒ 松手放弃,
+ *  ⛔ 别拿旧行号去挪新正文 —— 行号可能恰好对上别的项,那是静默挪错。 */
+function dragGrip(
+  text: string,
+  line: number,
+  row: HTMLElement,
+  onMove: (from: number, to: number, place: "before" | "after") => void,
+): HTMLElement {
+  const label = t("checklist.drag");
+  const grip = el("button", { className: "ckgrip", type: "button", title: label, draggable: false });
+  grip.setAttribute("aria-label", label);
+  // 键盘不进这枚:每一项一个 Tab 停靠点太吵;键盘换顺序走编辑框(剪切粘贴 / Tab 缩进)。
+  grip.tabIndex = -1;
+  grip.addEventListener("mousedown", (e) => e.preventDefault());
+  grip.addEventListener("click", (e) => e.stopPropagation()); // 卡片上别的点击主不接这一下
+  grip.addEventListener("pointerdown", (down) => {
+    if (down.button !== 0) return;
+    const host = row.parentElement;
+    const sibs = checklistSiblings(text, line);
+    if (host === null || sibs === null || sibs.length < 2) return;
+    const me = sibs.findIndex((b) => b.line === line);
+    const rowAt = (n: number): HTMLElement | null => host.querySelector<HTMLElement>(`.ckline[data-line="${n}"]`);
+    grip.setPointerCapture(down.pointerId);
+    let started = false;
+    let done = false;
+    let target: { line: number; place: "before" | "after" } | null = null;
+    let marked: HTMLElement | null = null;
+    const unmark = (): void => {
+      marked?.classList.remove("ck-drop-before", "ck-drop-after");
+      marked = null;
+      target = null;
+    };
+    const onPointerMove = (e: PointerEvent): void => {
+      if (!started) {
+        if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 4) return;
+        started = true;
+        row.classList.add("ck-dragging");
+      }
+      unmark();
+      const box = host.getBoundingClientRect();
+      const M = 24; // 拖出正文框这么远 = 不放了(松手即取消)
+      if (e.clientX < box.left - M || e.clientX > box.right + M || e.clientY < box.top - M || e.clientY > box.bottom + M) return;
+      // 离指针最近的那一块(首行顶 → 块里最后一个待办行的底)。
+      let best: { i: number; first: HTMLElement; last: HTMLElement; mid: number; dist: number } | null = null;
+      sibs.forEach((b, i) => {
+        const first = rowAt(b.line);
+        if (first === null) return;
+        let last = first;
+        for (let k = b.end - 1; k > b.line; k--) {
+          const r = rowAt(k);
+          if (r !== null) {
+            last = r;
+            break;
+          }
+        }
+        const top = first.getBoundingClientRect().top;
+        const bottom = last.getBoundingClientRect().bottom;
+        const dist = e.clientY < top ? top - e.clientY : e.clientY > bottom ? e.clientY - bottom : 0;
+        if (best === null || dist < best.dist) best = { i, first, last, mid: (top + bottom) / 2, dist };
+      });
+      const hit = best as { i: number; first: HTMLElement; last: HTMLElement; mid: number } | null;
+      if (hit === null || hit.i === me) return;
+      const place = e.clientY < hit.mid ? "before" : "after";
+      // 「上一项之后 / 下一项之前」就是原地:不画线,松手也不写。
+      if ((place === "after" && hit.i === me - 1) || (place === "before" && hit.i === me + 1)) return;
+      target = { line: sibs[hit.i].line, place };
+      marked = place === "before" ? hit.first : hit.last;
+      marked.classList.add(place === "before" ? "ck-drop-before" : "ck-drop-after");
+    };
+    const finish = (commit: boolean): void => {
+      if (done) return;
+      done = true;
+      const go = commit && target !== null && row.isConnected ? target : null;
+      unmark();
+      row.classList.remove("ck-dragging");
+      grip.removeEventListener("pointermove", onPointerMove);
+      grip.removeEventListener("pointerup", onUp);
+      grip.removeEventListener("pointercancel", onCancel);
+      grip.removeEventListener("lostpointercapture", onCancel);
+      document.removeEventListener("keydown", onKey, true);
+      if (go !== null) onMove(line, go.line, go.place);
+    };
+    const onUp = (): void => finish(true);
+    const onCancel = (): void => finish(false);
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation(); // 这一下 Esc 只取消拖动,别再被全局快捷键当成「关掉 / 退出」
+      finish(false);
+    };
+    grip.addEventListener("pointermove", onPointerMove);
+    grip.addEventListener("pointerup", onUp);
+    grip.addEventListener("pointercancel", onCancel);
+    grip.addEventListener("lostpointercapture", onCancel);
+    document.addEventListener("keydown", onKey, true);
+  });
+  return grip;
 }
 
 /** 一行之内的两种内联引用,单趟从左到右扫出来(两者永不重叠、不重复吃同一段文字):

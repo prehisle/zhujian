@@ -154,6 +154,7 @@
   align-items: flex-start;
   gap: 0.4em;
   padding-left: calc(var(--ck-indent, 0) * 1em);
+  position: relative; /* 拖动把手 .ckgrip 绝对定位锚在这一行上 */
 }
 .cktext {
   min-width: 0; /* flex item 默认 min-width:auto,长词会把整行撑破(249 那族) */
@@ -203,6 +204,51 @@
    正文是用户的话,划掉它太重(且删除线在中文小字号上糊成一团)。 */
 .ckline.on .cktext {
   color: var(--ink-faint);
+}
+
+/* 拖动换位置的把手(看板卡,renderContent 传了 onMove 才有;2026-12-05)。悬停这一行才现、
+   绝对定位在方框左边 12px 那条缝里 —— **不占版面**:不悬停时卡片长得与以前一模一样。
+   那条缝在顶层项上落进正文框左外侧,宿主须把自己往左撑出 12px(board.css `.ttitle:has(.ckgrip)`),
+   否则「长卡折叠」的 overflow:hidden 会把它裁掉。
+   六个点用两道渐变点阵画(只跟 currentColor 走,不引入新颜色);cursor 是 grab 不是 pointer
+   —— 它不是点一下的东西。 */
+.ckgrip {
+  position: absolute;
+  left: calc(var(--ck-indent, 0) * 1em - 12px);
+  top: 0;
+  box-sizing: border-box;
+  width: 12px;
+  height: 1.5em;
+  padding: calc((1.5em - 12px) / 2) 2px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  color: var(--ink-faint);
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) content-box;
+  background-size: 4px 4px;
+  background-origin: content-box;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.ckline:hover > .ckgrip,
+.ckline.ck-dragging > .ckgrip {
+  opacity: 1;
+}
+.ckgrip:hover {
+  color: var(--ink-soft);
+}
+.ckline.ck-dragging > .ckgrip {
+  cursor: grabbing;
+}
+/* 拖着走的那一项压淡;落点用一道印章色的线标在目标块的上沿 / 下沿(box-shadow 不挪版面)。 */
+.ckline.ck-dragging > :not(.ckgrip) {
+  opacity: 0.45;
+}
+.ckline.ck-drop-before {
+  box-shadow: 0 -2px 0 var(--seal);
+}
+.ckline.ck-drop-after {
+  box-shadow: 0 2px 0 var(--seal);
 }
 
 /* 编辑态的配图工具条:只有缩略图。配图统一靠在标题/正文框里粘贴(Ctrl+V),

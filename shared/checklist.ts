@@ -53,6 +53,98 @@ export function toggleChecklistLine(content: string, lineIndex: number): string 
 }
 
 // ---------------------------------------------------------------------------
+// 拖动换位置(看板卡里按住把手拖一项上下挪;桌面先做,用户 2026-12-05 拍板)。
+//
+// 一「块」= 一行待办项 + 紧跟其后、缩进**严格更深**的连续行(子项、子项下面的普通字一起走)。
+// 只许在**同一段、同一缩进**的兄弟待办项之间挪:跨层级(把子项拖成别人的子项 / 拖到顶层)
+// 不做 —— 那是改结构,不是换顺序,交给编辑框里的 Tab / Shift+Tab。
+//
+// ⭐ 这是**真编辑**:写回后正常留一版历史。⛔ 别为它去放宽 core/src/checklist.rs 的
+// 「纯勾选」判据(那份只许往窄里写,见 design-rules)。
+// ⛔ 除了被挪的那几行换了位置,每一行逐字节原样 —— 不重排缩进、不动标记。
+// ---------------------------------------------------------------------------
+
+/** 一个兄弟项:它那行的行号,和它那一块的结束行号(不含)。 */
+export type ChecklistBlock = { line: number; end: number };
+
+/** `lines[line]` 那一块的结束行号(不含):往下吃掉缩进以 `indent` 打头且更长的非空行。 */
+function blockEnd(lines: string[], line: number, indent: string): number {
+  let j = line + 1;
+  while (j < lines.length) {
+    const l = lines[j];
+    if (l.trim() === "") break;
+    const ind = leadingIndent(l);
+    if (!(ind.length > indent.length && ind.startsWith(indent))) break;
+    j++;
+  }
+  return j;
+}
+
+/** `content` 第 `line` 行所在那一段的全部兄弟待办项(含它自己),按出现顺序。
+ *
+ *  段 = 往上、往下各自连着的「同缩进的待办项 + 它们的块」;碰到空行、更浅的行、或同缩进
+ *  的非待办行就断。那一行不是待办项 → `null`。 */
+export function checklistSiblings(content: string, line: number): ChecklistBlock[] | null {
+  const lines = content.split("\n");
+  if (line < 0 || line >= lines.length) return null;
+  const me = parseChecklistLine(lines[line]);
+  if (me === null) return null;
+  const indent = me.indent;
+  const isSibling = (i: number): boolean => {
+    const p = parseChecklistLine(lines[i]);
+    return p !== null && p.indent === indent;
+  };
+  // 往上找段首:跨过兄弟块的肚子(缩进更深的非空行)回到兄弟的首行,碰到别的就停。
+  // (走到一个兄弟时,它与当前段首之间只隔着它自己的肚子 ⇒ 它的块必然恰好接到段首。)
+  let start = line;
+  for (let i = line - 1; i >= 0; i--) {
+    if (isSibling(i)) {
+      start = i;
+      continue;
+    }
+    const l = lines[i];
+    const ind = leadingIndent(l);
+    if (l.trim() !== "" && ind.length > indent.length && ind.startsWith(indent)) continue; // 上一个兄弟块的肚子
+    break;
+  }
+  const out: ChecklistBlock[] = [];
+  let i = start;
+  while (i < lines.length && isSibling(i)) {
+    const end = blockEnd(lines, i, indent);
+    out.push({ line: i, end });
+    i = end;
+  }
+  return out;
+}
+
+/** 把第 `from` 行那一块挪到第 `to` 行那一块的前面(`before`)或后面(`after`),返回新正文。
+ *
+ *  `from` / `to` 不是同一段里的兄弟待办项、两者相同、或挪完一个字都没变 → `null`,
+ *  调用方据此**放弃这一下**(同 `toggleChecklistLine`:远端刚改过、行号对不上时别猜)。 */
+export function moveChecklistBlock(
+  content: string,
+  from: number,
+  to: number,
+  place: "before" | "after",
+): string | null {
+  if (from === to) return null;
+  const sibs = checklistSiblings(content, from);
+  if (sibs === null) return null;
+  const src = sibs.find((b) => b.line === from);
+  const dst = sibs.find((b) => b.line === to);
+  if (src === undefined || dst === undefined) return null;
+  const lines = content.split("\n");
+  const moved = lines.slice(src.line, src.end);
+  const rest = [...lines.slice(0, src.line), ...lines.slice(src.end)];
+  const anchor = place === "before" ? dst.line : dst.end;
+  // 目标在被挪那块之后的,摘掉那块后位置往前移了 moved.length 行。
+  const at = anchor > src.line ? anchor - moved.length : anchor;
+  rest.splice(at, 0, ...moved);
+  const next = rest.join("\n");
+  return next === content ? null : next;
+}
+
+// ---------------------------------------------------------------------------
 // 快速输入(562;600 添缩进那记):打清单时别一个字一个字敲 `- [ ] `、也别为了起一级
 // 手挪光标去行首敲空格。三件事,都是**编辑器辅助** —— 用户看得见改了什么、一个退格/一次
 // 撤销就能回去。

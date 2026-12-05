@@ -66,7 +66,7 @@ import { trashPurgeControl } from "./trash-purge";
 import { type Act, SATELLITE_LAYERS, armDismiss, createHotkeyController, noHistoryAct, registerViewKeys } from "./hotkey-menu";
 import { CARD_COLORS, applyCardColor, openCardColorPicker } from "./card-color";
 import { type ImageMeta, REPASTE_HINT, imageStrip, openLightbox, renderContent, wirePasteToAttach } from "./item-images";
-import { toggleChecklistLine } from "../shared/checklist";
+import { moveChecklistBlock, toggleChecklistLine } from "../shared/checklist";
 import {
   closeComments,
   commentBadge,
@@ -1654,7 +1654,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     // 由 load() 照后端重画,不猜该回滚到哪一版。
     let shownTitle = item.title;
     function paintTitle(): void {
-      titleP.replaceChildren(renderContent(shownTitle, imgs, mode === "board" ? toggleBox : undefined));
+      titleP.replaceChildren(renderContent(shownTitle, imgs, mode === "board" ? toggleBox : undefined, undefined, mode === "board" ? moveBox : undefined));
       if (mode === "board") markFilterHits(titleP, filter.text); // Q8(WD-20):过滤词标红,同搜索页
     }
     // 单飞 + 尾随:连着勾几个框时,在飞的那一发回来前只把最新文本记在 ckPending,
@@ -1662,10 +1662,14 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     // 的那份盖掉后发的(丢掉一勾)。
     let ckFlushing = false;
     let ckPending: string | null = null;
+    // 这一发里有没有「挪位置」(拖动把手,与勾选共用这一条单飞):只决定失败时报哪句。
+    let ckMoved = false;
     function flushChecklist(): void {
       if (ckFlushing || ckPending === null) return;
       const send = ckPending;
+      const moved = ckMoved;
       ckPending = null;
+      ckMoved = false;
       ckFlushing = true;
       void invoke("rename_task", { id: item.id, title: send }).then(
         () => {
@@ -1676,7 +1680,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         (e) => {
           ckFlushing = false;
           ckPending = null;
-          showOpError(t("checklist.toggleFailed", { err: errDetail(e) }));
+          ckMoved = false;
+          const err = errDetail(e);
+          showOpError(moved ? t("checklist.moveFailed", { err }) : t("checklist.toggleFailed", { err }));
           load();
         },
       );
@@ -1687,6 +1693,17 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       shownTitle = next;
       paintTitle();
       ckPending = next;
+      flushChecklist();
+    }
+    // 拖动把手松手:把 from 那块挪到 to 那块前 / 后(shared/checklist.ts)。走同一条单飞写回 ——
+    // 勾与挪混着来也是串行、后发的整条正文盖先发的。这是**真编辑**,后端照常留一版历史。
+    function moveBox(from: number, to: number, place: "before" | "after"): void {
+      const next = moveChecklistBlock(shownTitle, from, to, place);
+      if (next === null) return; // 行号对不上 / 原地:放弃,⛔ 别猜
+      shownTitle = next;
+      paintTitle();
+      ckPending = next;
+      ckMoved = true;
       flushChecklist();
     }
     // 方框不依赖配图,首帧就画得出 —— 别等 onMetas 那一发回来(否则每张带清单的卡都
