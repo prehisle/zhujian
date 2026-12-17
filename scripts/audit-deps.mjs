@@ -66,6 +66,18 @@ const ALLOWED = [
       "⚠ 这是缓办不是不办:修法 = rusqlite 0.32 → 0.41(libsqlite3-sys 0.39 / SQLite 3.54)," +
       "跨 9 个小版本、动数据层,记在 backlog 测试与工装,触发门 = 本次带 v42 迁移的大版本发完后的下一版。",
   },
+  {
+    id: "RUSTSEC-2026-0620",
+    crate: "curve25519-dalek",
+    version: "4.1.3",
+    anyLock: true,
+    why:
+      "AVX-512 后端标量乘法算错(https://rustsec.org/advisories/RUSTSEC-2026-0620.html)。" +
+      "4.0.0–4.1.3 要「nightly 编译 + 运行时 CPU 带 avx512ifma/avx512vl」两样同时成立才走到那个后端;" +
+      "serial / fiat / simd(AVX2)后端都不受影响。⭐ 实际暴露:全部 workflow 用 `dtolnay/rust-toolchain@stable`、" +
+      "仓里没有 rust-toolchain 文件 ⇒ 坏的后端编不进来。修复只在 5.1.0,跨大版本,要等 spake2 / ed25519-dalek 那层一起动" +
+      "(check-lock-drift 钉着三家一致)。⛔ 哪天任何一条构建换成 nightly,这条放行就得撤。",
+  },
 ];
 for (const a of ALLOWED) {
   if (a.anyLock ? !a.version || a.locks : !a.locks?.length) {
