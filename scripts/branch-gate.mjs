@@ -17,7 +17,7 @@
 //      环境名存在 `.git/config`(身份不是状态,529)—— 有了前缀 `sweep` 才够不着对端正在验的那笔。
 // ⛔ 「不等」不是「无视」:land 那一刻 gh 已答 red 就拒;不等的只是还没出的结论。
 // ⚠ 诚实边界:这是脚本闸不是平台闸(直接 `git push origin master` 绕得过);541 起红树进 master 的窗口 ≤ 一趟 CI,
-//    兑现靠失败邮件 + 开工前 `gh run list` 那一眼(505)+ 当晚夜跑 —— 三样一样都别当成可省。
+//    兑现靠失败邮件 + 开会话钩子那一行(scripts/session-start.mjs)+ 当晚夜跑 —— 三样一样都别当成可省。
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync } from "node:fs";
@@ -366,50 +366,8 @@ function assertClaudeMdBudget() {
   die(
     `CLAUDE.md 已 ${(size / 1024).toFixed(1)} KB,超过预算 ${CLAUDE_MD_BUDGET / 1024} KB —— ⛔ 不落地。\n` +
       `  它每个会话整份进上下文。规矩(CLAUDE.md 末节):本文件只改指针与一行状态短语;\n` +
-      `  当前态 → docs/handoff.md,每轮事实 → progress-log,操作与坑 → dev-and-testing,代码地图 → architecture。`,
+      `  待办 → 私有仓 Issues,每轮事实 → 提交说明,操作与坑 → dev-and-testing,代码地图 → architecture。`,
   );
-}
-
-// ── backlog 队列闸(586/1a 立)────────────────────────────────────────────────
-// backlog 是「挑活只看这一份」,曾 19 天从 7.8 KB 长到 534 KB,大头是销号叙事与 `<details>` 里的立账原文;1a 把它们搬进
-// backlog-archive(销号只留一行),这里把「别再长回去」接到 land 上。⛔ 不是新开门禁:两个数 + 一个字面量。
-// 预算 240 KB = 拆完实测 193.4 KB + 24% 余量;⭐ 到顶的处置不是抬闸,是再归档一批(⚠ 别拿改造前的增速反推「够几轮」)。
-// `<details>` 那格治的是另一件事:折叠块里的立账原文与真条目逐字同形,是「判活账别用 grep」那条纪律的根(458/464/560);
-// 全搬走后 `grep "^~~"` 数销号、其余顶层条目头数活账才作准。⚠ 它只认队列里的**标签**,行文里反引号引用那个词不算(472)。
-const BACKLOG_BUDGET = 240 * 1024;
-function assertBacklogBudget() {
-  const file = join(repoRoot, "docs/backlog.md");
-  const size = statSync(file).size;
-  if (size > BACKLOG_BUDGET) {
-    die(
-      `docs/backlog.md 已 ${(size / 1024).toFixed(1)} KB,超过预算 ${BACKLOG_BUDGET / 1024} KB —— ⛔ 不落地。\n` +
-        `  它是「挑活只看这一份」。⇒ 把销号条目搬进 docs/backlog-archive.md(队列里留一行:\n` +
-        `  标题 + 销于哪轮 + 归档锚),⛔ 别抬这个数。`,
-    );
-  }
-  const text = readFileSync(file, "utf8").replace(/`[^`]*`/g, "");
-  if (text.includes("<details")) {
-    die(
-      `docs/backlog.md 里又出现了 <details> —— ⛔ 不落地。\n` +
-        `  折叠块里的立账原文与真条目逐字同形,grep "^~~" 会把它们一起捞出来(458/464/560 三次)。\n` +
-        `  ⇒ 原文放 docs/backlog-archive.md,队列里留一行指过去。`,
-    );
-  }
-  // 「门」槽(679 立,backlog 纪律 ⑧):「记账不做」之前每条零缩进活账的头行必须以六种槽之一
-  // 开头,挑活才能只读头行(679 量过:读正文才知道门在谁手里那一趟 70 KB,头行合计 14 KB)。
-  // 同一道闸里多一个正则,⛔ 不是新门禁;阴性刀在假 origin 沙箱 gate-sandbox-doc-gates.mjs 第 ④ 把。
-  const SLOT = /^[0-9A-Za-z][^ .]*\. 〔(可开工|等用户|要|门|顺路|备查)([::  ][^〕]{1,40})?〕 /;
-  const raw = readFileSync(file, "utf8").split("\n");
-  const stop = raw.findIndex((l) => l.startsWith("## ⛔ 记账不做"));
-  const heads = raw.slice(0, stop < 0 ? raw.length : stop).filter((l) => /^[0-9A-Za-z][^ .]*\. /.test(l));
-  const noSlot = heads.filter((l) => !SLOT.test(l));
-  if (noSlot.length) {
-    die(
-      `docs/backlog.md 里有 ${noSlot.length} 条活账头行没开「门」槽(或槽不是六种之一)—— ⛔ 不落地:\n` +
-        noSlot.slice(0, 5).map((l) => `    ${l.slice(0, 60)}…`).join("\n") +
-        `\n  ⇒ 头行写成 NN. 〔可开工 | 等用户:… | 要 … | 门:… | 顺路:… | 备查〕 **标题**(backlog 纪律 ⑧)。`,
-    );
-  }
 }
 
 // ── 参考文档字节闸(测试与工装 85 ③ 立;一张表,加下一份就是加一行)──────────────
@@ -419,9 +377,6 @@ function assertBacklogBudget() {
 // ⚠ 只证明文件变小;自动装载的 `.claude/rules/*.md` 另有账(backlog 测试与工装 86)。
 const DOC_SIZE_BUDGETS = {
   "docs/dev-and-testing.md": 230 * 1024,
-  // handoff 是接手的人每次通读的那份,自定「目标 ≤ 8 KB」却长到 23 KB 无人拦(测试与工装 95,679 堵上):
-  // 债节一轮一行、约束节只留一句 + 指针,叙事各回 progress-log / deploy / skill —— 到顶的处置是再搬,不是抬闸。
-  "docs/handoff.md": 8 * 1024,
 };
 // ── 自动装载面字节闸(测试与工装 86 立)──────────────────────────────────────
 // `.claude/rules/*.md` 带 `paths:`,碰到匹配文件就整份进上下文(586 两向实测),与 handoff 同属「每次都要读」的那类;
@@ -455,8 +410,8 @@ function assertDocSizeBudgets() {
   if (!bad.length) return;
   die(
     `参考文档 / 自动装载面超预算 —— ⛔ 不落地:\n${bad.join("\n")}\n` +
-      `  ⇒ 挑一节按「判例 → 规则 + progress-log 条目号」压掉(590 压 skill、85② 压 dev-and-testing 的手法),\n` +
-      `  叙事留在 progress-log 同号条目里;rules 只留指针 + 最贵的几条坑。⛔ 别抬这个数。`,
+      `  ⇒ 挑一节按「判例 → 规则 + 出处(条目号 / 提交 sha / #单号)」压掉(590 压 skill、85② 压 dev-and-testing 的手法),\n` +
+      `  叙事留在提交说明 / git 历史里;rules 只留指针 + 最贵的几条坑。⛔ 别抬这个数。`,
   );
 }
 
@@ -521,7 +476,7 @@ function assertSkillBudgets() {
   if (!bad.length) return;
   die(
     `skill 超预算 —— ⛔ 不落地:\n${bad.join("\n")}\n` +
-      `  skill 是「用之前要整份读」的文件。⇒ 判例叙事压成一行规则 + progress-log 条目号;\n` +
+      `  skill 是「用之前要整份读」的文件。⇒ 判例叙事压成一行规则 + 出处(条目号 / 提交 sha / #单号);\n` +
       `  会腐烂的花名册换成一句 \`ls\`;历史快照删掉。⛔ 别抬这个数(到顶 = 再蒸馏一批)。`,
   );
 }
@@ -550,7 +505,7 @@ function assertNoLongDocLines() {
   die(
     `本轮往文档里新写了 ${bad.length} 行超过 ${LONG_LINE_MAX} 字符的 —— ⛔ 不落地:\n` +
       bad.slice(0, 5).map((b) => `    ${b}`).join("\n") +
-      `\n  ⇒ 折行(中文文档一行 80-100 字),或者把那段该进 progress-log / 归档的搬走。`,
+      `\n  ⇒ 折行(中文文档一行 80-100 字),或者把那段该进提交说明 / 归档的搬走。`,
   );
 }
 
@@ -800,39 +755,11 @@ function assertMobileClipboardViaSeam() {
   );
 }
 
-// ── handoff「手上的债」的形(测试与工装 113 立,698 接上)──────────────────────
-// 8 KB 闸 697 收口时只剩 6 字节余量,而债**一轮一行、只增不减**(销掉才删,那几半的触发门握在
-// 别的机器手里)⇒ 下一个人加一行必撞,还会被迫去压**别人写的**行 = 静默丢判据。
-// ⇒ 把「一句话 + 指针」这条纪律接到 land 上:行长 = 指针化后实测最长 119 + 约 10%;条数 6 = 今天 5 条 + 一格。
-// ⛔ **到顶的处置是把最老的一条指针化 / 归档到 backlog,不是抬这两个数**(同 DOC_SIZE_BUDGETS 那条)。
-// ⛔ 不是新开一根轴(停止扩张线):同一份 handoff 上的一道行级检查,与字节闸同车。
-const DEBT_LINE_MAX = 130;
-const DEBT_ITEM_MAX = 6;
-function assertHandoffDebtShape() {
-  const lines = readFileSync(join(repoRoot, "docs/handoff.md"), "utf8").split("\n");
-  const from = lines.findIndex((l) => l.startsWith("## 手上的债"));
-  if (from < 0) die(`docs/handoff.md 里找不到「## 手上的债」那一节 —— ⛔ 不落地(闸认不出债节就等于没闸)。`);
-  const rest = lines.slice(from + 1);
-  const to = rest.findIndex((l) => l.startsWith("## "));
-  const items = (to < 0 ? rest : rest.slice(0, to)).filter((l) => /^ {2}- /.test(l));
-  const bad = items.filter((l) => l.length > DEBT_LINE_MAX);
-  if (!bad.length && items.length <= DEBT_ITEM_MAX) return;
-  die(
-    `docs/handoff.md「手上的债」超形 —— ⛔ 不落地:\n` +
-      (items.length > DEBT_ITEM_MAX ? `    ${items.length} 条债,上限 ${DEBT_ITEM_MAX}\n` : "") +
-      bad.slice(0, 5).map((l) => `    ${l.length} 字符(上限 ${DEBT_LINE_MAX})—— ${l.slice(4, 44)}…`).join("\n") +
-      `\n  ⇒ 债只写「哪一轮 / 哪个面 / 谁的门」一句 + 指针,几眼住 progress-log 同号条目;\n` +
-      `  条数到顶就把最老的一条归档进 backlog。⛔ 别抬这两个数,也⛔别去压别人写的行。`,
-  );
-}
-
 // verify 推闸分支之前与 land 各叫一次;`gate` 是同一个进程,第二次空转(树在两次之间不会变:die 即退出)。
 let ranLocalGates = false;
 function runLocalGates() {
   if (ranLocalGates) return;
-  assertHandoffDebtShape();
   assertClaudeMdBudget();
-  assertBacklogBudget();
   assertDocSizeBudgets();
   assertNoLongDocLines();
   assertSkillBudgets();

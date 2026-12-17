@@ -117,15 +117,13 @@ const DENY = [
   // 换机器搬迁工装:它逐条点名作者本机上私钥/凭据的落点(~/.tauri 那几把、memory 目录)。
   // 对开源用户零用处,对旁人则是一张「钥匙都放在哪」的清单 ⇒ 不公开。
   "scripts/migrate-machine.mjs",
-  // 条目落号工装:它的**整个作用对象**(`docs/progress-log.md`)不在 ALLOW 里 ⇒ 推上去
-  // 只会是一个在公开仓那棵树上必然报错的脚本。⚠ 与上一条的理由**不同**:那条是"不该公开",
-  // 这条是"公开了也没法用"。⛔ 别把它读成"内部工装一律不公开" ——
+  // 开会话状态钩子 / 一次性迁移脚本:⚠ 与上一条的理由**不同** —— 那条是"不该公开",这两条是"公开了也没法用":
+  // 前者比的是 `origin/master`(公开仓只有 `main`)、挂它的 `.claude/settings.json` 本来就不在 ALLOW 里;
+  // 后者读的 `docs/backlog.md` 不在 ALLOW 里、写的是私有仓 Issues。⛔ 别把它读成"内部工装一律不公开" ——
   // `e2e-session.mjs` / `run-on-desktop.ps1` / `lib/win-desktop.cs` 同样是内部工装,
   // 但它们跑的是这个项目自己的 e2e,对着公开仓那棵树是成立的,故照旧公开。
-  "scripts/claim-entry.mjs",
-  // 开会话状态钩子:与上一条同一类理由("公开了也没法用")—— 它比的是 `origin/master`(公开仓只有 `main`),
-  // 挂它的 `.claude/settings.json` 本来就不在 ALLOW 里。
   "scripts/session-start.mjs",
+  "scripts/migrate-backlog-to-issues.mjs",
   // 576:`zhujian.cool` 境内备案站那两支。理由是**第一类**(不该公开,不是"没法用"):
   // 生成器里写着备案主体的**实名与联系邮箱**(`FILL`),发布脚本里写着**境内服务器的
   // root 地址与站根路径**。⚠ 那些值最终会印在公开网页上,但「印在自己网站的页脚」与

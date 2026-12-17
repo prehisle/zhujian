@@ -94,14 +94,21 @@ function bumpCommit(conf, version) {
   return { hash, date, subject };
 }
 
-// 提交信息里的轮次号:`docs(702):` / `feat(668):` / `tooling+docs(701 补):` / `docs(701 补2):`
+// 提交信息里的「这是哪件事」:919 及以前是轮次号 `docs(702):` / `tooling+docs(701 补):`;
+// 2026-12-17 换轨后是私有仓单号 `fix(#12):`(progress-log 停写,记录进提交说明)。两种都认。
 function roundOf(subject) {
-  const m = subject.match(/\(\s*(\d{2,4})\s*(?:补\d*)?\s*\)/);
+  const paren = subject.match(/^[^(]*\(([^)]*)\)/);
+  if (!paren) return null;
+  const issue = paren[1].match(/#\d+/);
+  if (issue) return issue[0];
+  const m = paren[1].match(/^\s*(\d{2,4})\s*(?:补\d*)?\s*$/);
   return m ? m[1] : null;
 }
 
 let progressLog = null;
-function roundTitle(round) {
+function roundTitle(round, commits) {
+  // 单号:标题就取那件事最早一笔提交的说明(Issues 不在本地,⛔ 别为一行标题去联网)
+  if (round.startsWith("#")) return [...commits].reverse().find((c) => roundOf(c.subject) === round)?.subject ?? null;
   progressLog ??= readFileSync(join(REPO, "docs/progress-log.md"), "utf8").split("\n");
   // 形:`## 701(2026-09-17,win-desk/工装+节奏):标题`  —— 只取正条目,`## 701 补` 那种跳过
   const head = progressLog.find((l) => l.startsWith(`## ${round}(`));
@@ -121,7 +128,8 @@ function unreleased(key, end, wantCommits) {
     const r = roundOf(c.subject);
     if (r && !rounds.includes(r)) rounds.push(r);
   }
-  rounds.sort((a, b) => Number(a) - Number(b));
+  const rank = (r) => (r.startsWith("#") ? 1e6 + Number(r.slice(1)) : Number(r)); // 旧轮次在前,单号在后
+  rounds.sort((a, b) => rank(a) - rank(b));
 
   console.log(`\n## ${end.label} ${version}`);
   console.log(`   基准 ${base.hash.slice(0, 7)} · ${base.date} · ${base.subject}`);
@@ -135,12 +143,12 @@ function unreleased(key, end, wantCommits) {
 
   console.log(`   ⇒ ⭐ **${commits.length} 笔提交,涉及 ${rounds.length} 轮**:`);
   for (const r of rounds) {
-    const t = roundTitle(r);
+    const t = roundTitle(r, commits);
     console.log(`      ${r}  ${t ?? "⚠ progress-log 里没有这一轮的正条目(可能是「补」轮或号写错了)"}`);
   }
   const orphan = commits.filter((c) => !roundOf(c.subject));
   if (orphan.length) {
-    console.log(`      ⚠ 另有 ${orphan.length} 笔提交信息里没有轮次号,⛔ 别漏判:`);
+    console.log(`      ⚠ 另有 ${orphan.length} 笔提交信息里没有轮次号也没有单号,⛔ 别漏判:`);
     for (const c of orphan) console.log(`         ${c.hash} ${c.subject}`);
   }
   if (wantCommits) {
