@@ -21,7 +21,10 @@ serde_json = "1.0"
 # `blob` = 增量 BLOB I/O(`Connection::blob_open`)。图字节分段供流(lan-direct-plan
 # §10 的 C′)按块取数,走 `substr(data,…)` 的话 SQLite 每块都要把整张图读进内存
 # (32 MiB 的图 × 128 块 = 4 GiB 无谓读),增量句柄才是真的「不整图物化」。
-rusqlite = { version = "0.32", features = ["bundled", "hooks", "blob"] }
+# `default-features = false` + 显式 `cache`(`prepare_cached` 要它):默认特性里另一项
+# `ffi-sqlite-wasm-rs` 只对 wasm32 生效,却会把 sqlite-wasm-rs 一串写进每份 Cargo.lock
+# (连带抬 thiserror、引入 syn 3)。凡声明 rusqlite 的 Cargo.toml 都要同样关,否则特性合并又带回来。
+rusqlite = { version = "0.44", default-features = false, features = ["cache", "bundled", "hooks", "blob"] }
 ulid = "1"
 # image_add op 带字节 sha256(图字节旁路的完整性锚,sync-protocol §5.4);P2-d 加密层同用。
 sha2 = "0.10"

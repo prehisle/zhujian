@@ -49,7 +49,7 @@ zhujian-core = { path = "../../core" }
 # 而报错处与依赖表看不出关系。
 zhujian-mobile = { path = "../../mobile" }
 # 壳层直接用到的底座(版本声明与 core 一致,同一 lock 内解析成同一实例)。
-rusqlite = { version = "0.32", features = ["bundled", "hooks"] }
+rusqlite = { version = "0.44", default-features = false, features = ["cache", "bundled", "hooks"] }
 # 传输任务的控制通道(mpsc)与写通知(Notify);运行时仍是 tauri 的 async_runtime。
 # ⚠ `time`/`macros` 是 C4 那条「加入空间」用的(引导封顶 + select!);feature 是全图
 # 并集,不带也可能因 tauri 打开而"碰巧能编" —— 显式写出来,免得哪天它悄悄没了。

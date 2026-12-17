@@ -645,8 +645,8 @@ pub async fn c4_join_space(shell: State<'_, Shell>) -> Result<JoinOut, String> {
     let wrote = Arc::new(tokio::sync::Notify::new());
     {
         let db = slot.db();
-        let conn = db.lock().expect("db mutex poisoned");
-        transport::hook_oplog_writes(&conn, wrote.clone());
+        let mut conn = db.lock().expect("db mutex poisoned");
+        transport::hook_oplog_writes(&mut conn, wrote.clone());
     }
     let task = transport::Transport {
         db: slot.db(),

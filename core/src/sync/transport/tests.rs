@@ -1864,8 +1864,8 @@ fn rig_over_beat_lan(
     let status = Arc::new(Mutex::new(SyncStatus::default()));
     let wrote = Arc::new(Notify::new());
     {
-        let conn = db.lock().unwrap();
-        hook_oplog_writes(&conn, wrote.clone());
+        let mut conn = db.lock().unwrap();
+        hook_oplog_writes(&mut conn, wrote.clone());
     }
     let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let t = Transport {
@@ -2949,10 +2949,10 @@ async fn the_yield_is_still_reclaimed_on_a_tick_that_fails_to_read_the_db() {
             }
             _ => rusqlite::hooks::Authorization::Allow,
         }
-    }));
+    })).unwrap();
     let err = offline_face(&mut r).ops_tick().await.expect_err("读不了 oplog 就该响亮");
     // 关掉授权器,免得后面的清理路径也跟着被拒。
-    r.db.lock().unwrap().authorizer(None::<fn(rusqlite::hooks::AuthContext<'_>) -> rusqlite::hooks::Authorization>);
+    r.db.lock().unwrap().authorizer(None::<fn(rusqlite::hooks::AuthContext<'_>) -> rusqlite::hooks::Authorization>).unwrap();
 
     assert!(err.contains("prohibited"), "错因得是「读 oplog 被拒」而不是别的:{err}");
     assert!(
@@ -3348,7 +3348,7 @@ async fn a_real_read_failure_tears_the_link_down_instead_of_waiting_for_a_bell()
     let (mut r, _cfg, _peer) = ops_rig("lan-ops-readfail").await;
     let origin = seed_big_local_ops(&r, 1);
     {
-        let conn = r.db.lock().unwrap();
+        let mut conn = r.db.lock().unwrap();
         conn.authorizer(Some(|ctx: rusqlite::hooks::AuthContext<'_>| {
             match ctx.action {
                 rusqlite::hooks::AuthAction::Read { table_name: "oplog", .. } => {
@@ -3356,7 +3356,7 @@ async fn a_real_read_failure_tears_the_link_down_instead_of_waiting_for_a_bell()
                 }
                 _ => rusqlite::hooks::Authorization::Allow,
             }
-        }));
+        })).unwrap();
     }
     inject_ops_want(&mut r, PEER_ONE, &origin, 1);
 
@@ -6650,8 +6650,8 @@ fn spawn_transport_caps(
     let status = Arc::new(Mutex::new(SyncStatus::default()));
     let wrote = Arc::new(Notify::new());
     {
-        let conn = db.lock().unwrap();
-        hook_oplog_writes(&conn, wrote.clone());
+        let mut conn = db.lock().unwrap();
+        hook_oplog_writes(&mut conn, wrote.clone());
     }
     // sender 即刻 drop:wait_shutdown 对「无编排者」按永不停机处理(常驻语义)。
     let (_shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
@@ -8226,8 +8226,8 @@ async fn listen_rig(tag: &str, seed: u8) -> ListenRig {
     let status = Arc::new(Mutex::new(SyncStatus::default()));
     let wrote = Arc::new(Notify::new());
     {
-        let conn = db.lock().unwrap();
-        hook_oplog_writes(&conn, wrote.clone());
+        let mut conn = db.lock().unwrap();
+        hook_oplog_writes(&mut conn, wrote.clone());
     }
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
     let adm = LanAdmission::ephemeral();
@@ -10649,4 +10649,23 @@ async fn the_session_ritual_broadcast_hello_carries_the_capability() {
     );
     rig.task.abort();
     relay.task.abort();
+}
+
+/// #52:rusqlite 0.44 把 `update_hook` 换成 `&mut` + 返回 `Result`(闭包存进 clientdata)。
+/// 本机写 `oplog` 必须叫醒传输任务、写别的表不叫 —— 直接钉住这只挂钩,不靠心跳兜底时的「迟早会推」。
+#[tokio::test]
+async fn oplog_write_wakes_transport() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch("CREATE TABLE oplog(x); CREATE TABLE other(x);").unwrap();
+    let wrote = Arc::new(Notify::new());
+    hook_oplog_writes(&mut conn, wrote.clone());
+    conn.execute("INSERT INTO other VALUES (1)", []).unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), wrote.notified()).await.is_err(),
+        "写别的表不该叫醒传输任务"
+    );
+    conn.execute("INSERT INTO oplog VALUES (1)", []).unwrap();
+    tokio::time::timeout(Duration::from_secs(1), wrote.notified())
+        .await
+        .expect("写 oplog 必须叫醒传输任务");
 }

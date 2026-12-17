@@ -59,7 +59,7 @@ tauri-plugin-deep-link = "2"
 zhujian-core = { path = "../core" }
 # 壳层仍直接用到的底座(版本声明与 core 一致;同一 Cargo.lock 内 cargo 统一解析成
 # 同一实例,类型跨 crate 边界互认)。hooks:hook_oplog_writes 的 update_hook。
-rusqlite = { version = "0.32", features = ["bundled", "hooks"] }
+rusqlite = { version = "0.44", default-features = false, features = ["cache", "bundled", "hooks"] }
 # 命令面与传输任务的握手:控制通道 mpsc/oneshot、写通知 Notify、配对等待 timeout;
 # rt:core 的 SpaceSupervisor 收 tokio::runtime::Handle(tauri 内置 tokio 的句柄)
 # 在其上 spawn transport 任务(multispace-plan 工序 4/5)。

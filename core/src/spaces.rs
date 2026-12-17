@@ -606,7 +606,7 @@ fn migrate_discovered_spaces(main_db: &Path, dir: &Path) -> Result<(), StartupEr
     }
     // 阶段 2:逐库前滚。
     for (id, path, key_precheck) in pending {
-        let conn = Connection::open_with_flags(
+        let mut conn = Connection::open_with_flags(
             &path,
             OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )
@@ -658,7 +658,7 @@ fn migrate_discovered_spaces(main_db: &Path, dir: &Path) -> Result<(), StartupEr
         // run_migrations 的失败事务已回滚、数据完好(runner 自有事务):分域绝不落
         // Reset 默认——Corrupt/NotADatabase 才 Reset(SQLite 亲口),环境性归重试,
         // 其余=迁移 bug 归修复(codex 实现审 H1)。
-        db::run_migrations(&conn, i64::MAX).map_err(|e| {
+        db::run_migrations(&mut conn, i64::MAX).map_err(|e| {
             StartupError::from_sqlite(
                 &e,
                 format!("空间 {id} 升级数据格式失败(v{uv}→v{}):{e}", db::SCHEMA_VERSION),
@@ -893,7 +893,7 @@ fn stage_and_publish(
         let mut conn = Connection::open(&staging).map_err(|e| format!("建空间库失败:{e}"))?;
         conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
         conn.pragma_update(None, "foreign_keys", true).map_err(|e| e.to_string())?;
-        db::run_migrations(&conn, i64::MAX).map_err(|e| format!("建空间库迁移失败:{e}"))?;
+        db::run_migrations(&mut conn, i64::MAX).map_err(|e| format!("建空间库迁移失败:{e}"))?;
         // 首启生成独立 device_id(独立库 = 独立设备身份);时钟交给 init(建库期
         // 的写编排要发射 op,如 create_space 的命名——codex 一轮 M4:别丢弃它),
         // 内存态用后即弃——正式打开时由调用方 Clock::load 恒等加载。
@@ -1207,10 +1207,10 @@ impl JoiningSlot {
         let build = || -> Result<(Connection, Clock), String> {
             // 刻意不走 db::open:槽全程 DELETE journal 不切 WAL(close 后目录里只有
             // 一个文件可挪,免掉 -wal/-shm 的归位处理)。
-            let conn = Connection::open(&staging).map_err(|e| format!("建加入暂存库失败:{e}"))?;
+            let mut conn = Connection::open(&staging).map_err(|e| format!("建加入暂存库失败:{e}"))?;
             conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
             conn.pragma_update(None, "foreign_keys", true).map_err(|e| e.to_string())?;
-            db::run_migrations(&conn, i64::MAX).map_err(|e| format!("加入暂存库迁移失败:{e}"))?;
+            db::run_migrations(&mut conn, i64::MAX).map_err(|e| format!("加入暂存库迁移失败:{e}"))?;
             let clock = Clock::load(&conn)?;
             let mode: String = conn
                 .pragma_query_value(None, "journal_mode", |r| r.get(0))
@@ -1600,9 +1600,9 @@ mod tests {
     /// 建的库,覆盖装新版后首启」。create_main_db/create_space 只会建当前版,造旧版
     /// 只能走 runner 直控。
     fn build_old_db(path: &Path, through: i64) -> (i64, i64) {
-        let conn = Connection::open(path).unwrap();
+        let mut conn = Connection::open(path).unwrap();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
-        db::run_migrations(&conn, through).unwrap();
+        db::run_migrations(&mut conn, through).unwrap();
         let mut clock = Clock::load(&conn).unwrap();
         db::seed_legacy_item(&conn, &mut clock, "升级前的数据");
         let ops: i64 = conn.query_row("SELECT COUNT(*) FROM oplog", [], |r| r.get(0)).unwrap();
@@ -2419,18 +2419,18 @@ mod tests {
         // 旧版本库(迁到 25 为止)→ exact-match 拒,人话带两个版本号。
         let old = dir.join("old.sqlite3");
         {
-            let conn = Connection::open(&old).unwrap();
+            let mut conn = Connection::open(&old).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, db::SCHEMA_VERSION - 1).unwrap();
+            db::run_migrations(&mut conn, db::SCHEMA_VERSION - 1).unwrap();
         }
         let err = read_descriptor("01OLD", &old).unwrap_err();
         assert!(err.contains("数据版本") && err.contains("重新配对"), "{err}");
         // 当前版本但从未生成 device_id → 库不完整拒。
         let bare = dir.join("bare.sqlite3");
         {
-            let conn = Connection::open(&bare).unwrap();
+            let mut conn = Connection::open(&bare).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
         }
         let err = read_descriptor("01BARE", &bare).unwrap_err();
         assert!(err.contains("device_id"), "{err}");
@@ -2450,9 +2450,9 @@ mod tests {
         // device_id 不是规范 ULID(被改动过的库)→ 拒。
         let odd = dir.join("odd.sqlite3");
         {
-            let conn = Connection::open(&odd).unwrap();
+            let mut conn = Connection::open(&odd).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
             conn.execute("INSERT INTO sync_meta(key,value) VALUES('device_id','not-a-ulid')", [])
                 .unwrap();
         }
@@ -2461,9 +2461,9 @@ mod tests {
         // 半套同步配置(有 account_id 缺其余键)→ catalog 就拒,不拖到 transport 才炸。
         let half = dir.join("half.sqlite3");
         {
-            let conn = Connection::open(&half).unwrap();
+            let mut conn = Connection::open(&half).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
             crate::clock::Clock::load(&conn).unwrap();
             conn.execute(
                 "INSERT INTO sync_meta(key,value) VALUES('account_id','01AAAAAAAAAAAAAAAAAAAAACCT')",
@@ -2476,9 +2476,9 @@ mod tests {
         // 孤儿密钥(无 account_id 却残留 k_acc)同样是「部分键」→ 拒。
         let orphan = dir.join("orphan.sqlite3");
         {
-            let conn = Connection::open(&orphan).unwrap();
+            let mut conn = Connection::open(&orphan).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
             crate::clock::Clock::load(&conn).unwrap();
             conn.execute(
                 &format!("INSERT INTO sync_meta(key,value) VALUES('k_acc','{}')", "00".repeat(32)),
@@ -2491,9 +2491,9 @@ mod tests {
         // 四键齐但密钥不是合法 hex32 → catalog 就拒,不拖到 transport 解码才炸。
         let badhex = dir.join("badhex.sqlite3");
         {
-            let conn = Connection::open(&badhex).unwrap();
+            let mut conn = Connection::open(&badhex).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
             crate::clock::Clock::load(&conn).unwrap();
             conn.execute_batch(
                 "INSERT INTO sync_meta(key,value) VALUES
@@ -2507,9 +2507,9 @@ mod tests {
         // 只缺 0022 的回放豁免标志表(触发器依赖):版本/其余表全对也拒。
         let noflag = dir.join("noflag.sqlite3");
         {
-            let conn = Connection::open(&noflag).unwrap();
+            let mut conn = Connection::open(&noflag).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
             crate::clock::Clock::load(&conn).unwrap();
             conn.execute_batch("DROP TABLE sync_replay_active;").unwrap();
         }
@@ -2540,9 +2540,9 @@ mod tests {
         // 哪怕主库与家庭空间都完好(M5 约定的锚)。
         let old = dir.join("01JT0000000000000000000000.sqlite3");
         {
-            let conn = Connection::open(&old).unwrap();
+            let mut conn = Connection::open(&old).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, db::SCHEMA_VERSION - 1).unwrap();
+            db::run_migrations(&mut conn, db::SCHEMA_VERSION - 1).unwrap();
         }
         let err = SpaceCatalog::load(&main, Some(&dir), None).unwrap_err();
         assert!(err.contains("数据版本"), "{err}");
@@ -2560,9 +2560,9 @@ mod tests {
         // Linux 站不住(Unix inode 语义;Windows 靠 file_index 无此问题)。
         let replacement = dir.join("replacement.sqlite3");
         {
-            let conn = Connection::open(&replacement).unwrap();
+            let mut conn = Connection::open(&replacement).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, i64::MAX).unwrap();
+            db::run_migrations(&mut conn, i64::MAX).unwrap();
             Clock::load(&conn).unwrap();
         }
         // 正道:验过才切 WAL。
@@ -2575,9 +2575,9 @@ mod tests {
         // 字节都不许动(H1 锚——db::open 会把它迁到当前版本「救活」,这正是要防的)。
         std::fs::remove_file(&path).unwrap();
         {
-            let conn = Connection::open(&path).unwrap();
+            let mut conn = Connection::open(&path).unwrap();
             conn.pragma_update(None, "foreign_keys", true).unwrap();
-            db::run_migrations(&conn, db::SCHEMA_VERSION - 1).unwrap();
+            db::run_migrations(&mut conn, db::SCHEMA_VERSION - 1).unwrap();
         }
         let err = open_space(&desc).unwrap_err();
         assert!(err.contains("数据版本"), "{err}");

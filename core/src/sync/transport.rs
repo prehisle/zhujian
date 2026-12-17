@@ -463,14 +463,20 @@ pub struct LanHost {
 /// 在连接上挂 oplog 写通知:写命令同事务发射 op,INSERT 一落传输任务即醒来推送
 /// (rusqlite 每连接仅一只 update_hook,这里是唯一注册点)。回滚的事务会产生一次
 /// 空跑唤醒,无害——outbound 查不到新 op 就静默。
-pub fn hook_oplog_writes(conn: &Connection, wrote: Arc<Notify>) {
+///
+/// `&mut` 是 rusqlite 0.44 的接口形(挂钩要独占借用)。它同时返回 `Result`:闭包存进
+/// `sqlite3_set_clientdata`,而那一步**唯一**的失败是 SQLite 给登记项 malloc 失败
+/// (SQLITE_NOMEM)。0.32 时同一处只有 Rust 侧那次 `Box::new`,OOM 即进程 abort ——
+/// 这里照旧当不可恢复处理(panic),不给调用方凭空多出一条要清场的错误路。
+pub fn hook_oplog_writes(conn: &mut Connection, wrote: Arc<Notify>) {
     conn.update_hook(Some(
         move |_action, _db: &str, table: &str, _rowid| {
             if table == "oplog" {
                 wrote.notify_one();
             }
         },
-    ));
+    ))
+    .expect("挂 oplog 写通知失败(sqlite3_set_clientdata 只在 OOM 时失败)");
 }
 
 // ---- sync_meta 配置面 ----

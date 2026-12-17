@@ -548,7 +548,7 @@ fn gap_wants_skip_frozen_and_quarantined_origins() {
 #[test]
 fn a_mid_loop_read_failure_leaves_the_rotation_cursor_untouched() {
     use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
-    let (conn, _clock, mut eng) = fresh();
+    let (mut conn, _clock, mut eng) = fresh();
     let theirs = BTreeMap::from([(format!("{:026}", 1), 5), (format!("{:026}", 2), 5)]);
     let vetted = ops_serve::vet_watermarks(theirs).expect("两枚都是规范 id");
     let selects = std::cell::Cell::new(0usize);
@@ -558,11 +558,11 @@ fn a_mid_loop_read_failure_leaves_the_rotation_cursor_untouched() {
             if selects.get() >= 2 { Authorization::Deny } else { Authorization::Allow }
         }
         _ => Authorization::Allow,
-    }));
+    })).unwrap();
     let err = eng
         .hello_gap_wants(&conn, PEER_ULID, &vetted)
         .expect_err("第二枚 origin 的水位读被拒,整批必须响亮失败");
-    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
+    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>).unwrap();
     assert!(
         eng.hello_want_cursor.is_empty(),
         "这一批一枚都没交出去(`?` 把 out 丢了),游标就一格都不许动;实见 err={err}"
@@ -612,7 +612,7 @@ fn two_senders_do_not_drag_each_others_rotation_cursor() {
 #[test]
 fn one_hello_costs_a_bounded_number_of_watermark_reads() {
     use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
-    let (conn, _clock, mut eng) = fresh();
+    let (mut conn, _clock, mut eng) = fresh();
     // 200 项,全部「我齐你齐」(两边都是 0)→ 一枚 Want 都不该产。
     let theirs: BTreeMap<String, i64> = (1..=200).map(|i| (format!("{i:026}"), 0)).collect();
     let vetted = ops_serve::vet_watermarks(theirs).expect("全是规范 id");
@@ -623,9 +623,9 @@ fn one_hello_costs_a_bounded_number_of_watermark_reads() {
             counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         }
         Authorization::Allow
-    }));
+    })).unwrap();
     let outs = eng.hello_gap_wants(&conn, PEER_ULID, &vetted).unwrap();
-    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
+    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>).unwrap();
 
     let n = selects.load(std::sync::atomic::Ordering::SeqCst);
     assert!(outs.is_empty(), "水位全齐,一枚都不该问:{outs:?}");

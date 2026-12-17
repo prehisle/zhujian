@@ -572,7 +572,7 @@ pub(crate) fn read_blob_chunk(
     let offset = idx as usize * BLOB_CHUNK_BYTES;
     let len = BLOB_CHUNK_BYTES.min(total as usize - offset);
     let mut blob = conn
-        .blob_open(rusqlite::DatabaseName::Main, "item_image", "data", serve.rowid, true)
+        .blob_open(rusqlite::MAIN_DB, "item_image", "data", serve.rowid, true)
         .map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; len];
     blob.seek(SeekFrom::Start(offset as u64)).map_err(|e| e.to_string())?;

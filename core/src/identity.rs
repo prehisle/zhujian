@@ -125,9 +125,9 @@ mod tests {
         let path = crate::test_temp::dir()
             .join(format!("ys-nb-id34-{tag}-{}-{}.sqlite3", std::process::id(), n));
         let _ = std::fs::remove_file(&path);
-        let conn = Connection::open(&path).expect("开库");
+        let mut conn = Connection::open(&path).expect("开库");
         conn.pragma_update(None, "foreign_keys", true).unwrap();
-        db::run_migrations(&conn, 32).expect("跑到 v32");
+        db::run_migrations(&mut conn, 32).expect("跑到 v32");
         let mut clock = Clock::load(&conn).expect("load clock");
         let id = ulid::Ulid::new().to_string();
         let now = "2026-01-01T00:00:00Z";
@@ -199,7 +199,7 @@ mod tests {
         };
 
         // ① 带规范值:v32 丢了,0034 必须取回来。
-        let (conn, id) = v32_db_with_create_payload("hit", Some(serde_json::json!(me)));
+        let (mut conn, id) = v32_db_with_create_payload("hit", Some(serde_json::json!(me)));
         let cols: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM pragma_table_info('items') WHERE name = 'born_device'",
@@ -208,7 +208,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(cols, 0, "夹具必须真的是 v32 形状(连这列都还没有),否则测的不是那条路");
-        db::run_migrations(&conn, db::SCHEMA_VERSION).expect("前滚到当前版");
+        db::run_migrations(&mut conn, db::SCHEMA_VERSION).expect("前滚到当前版");
         assert_eq!(
             born_device_of(&conn, &id).as_deref(),
             Some(me.as_str()),
@@ -217,15 +217,15 @@ mod tests {
         crate::sync::boot::strict_battery(&conn).expect("恢复之后状态⟺日志必须自洽");
 
         // ② 真 pre-0033(payload 压根没这键):不猜、不填,保持未知。
-        let (conn2, id2) = v32_db_with_create_payload("miss", None);
-        db::run_migrations(&conn2, db::SCHEMA_VERSION).expect("前滚到当前版");
+        let (mut conn2, id2) = v32_db_with_create_payload("miss", None);
+        db::run_migrations(&mut conn2, db::SCHEMA_VERSION).expect("前滚到当前版");
         assert_eq!(born_device_of(&conn2, &id2), None, "缺键 = 未知,绝不回填");
         crate::sync::boot::strict_battery(&conn2).expect("两边都是 NULL,IS 相等,不误报");
 
         // ③ 非文本值:不恢复。写进 TEXT 列会被列亲和性转成 '12345',而审计比的是
         // `IS json_extract(...)`——TEXT 与 INTEGER 永远不相等,恢复了照样红。
-        let (conn3, id3) = v32_db_with_create_payload("type", Some(serde_json::json!(12345)));
-        db::run_migrations(&conn3, db::SCHEMA_VERSION).expect("前滚到当前版");
+        let (mut conn3, id3) = v32_db_with_create_payload("type", Some(serde_json::json!(12345)));
+        db::run_migrations(&mut conn3, db::SCHEMA_VERSION).expect("前滚到当前版");
         assert_eq!(born_device_of(&conn3, &id3), None, "非文本值不许恢复");
 
         // ④⑤ **非规范文本**也不恢复(302 二轮 M1,我一轮判错了):长度不对 / 含 Crockford
@@ -237,8 +237,8 @@ mod tests {
         //   * `01DEV` —— 字符集全合法、只是长度不对 ⇒ 唯一守卫是 `length(v) = 26`;
         //   * 含 `I` 的 26 位 —— 长度正好、只是撞了 Crockford 排除的 I/L/O/U ⇒ 唯一守卫是 GLOB。
         for (tag, bad) in [("len", "01DEV"), ("crockford", "01DEVIAAAAAAAAAAAAAAAAAAAA")] {
-            let (c, i) = v32_db_with_create_payload(tag, Some(serde_json::json!(bad)));
-            db::run_migrations(&c, db::SCHEMA_VERSION).expect("前滚到当前版");
+            let (mut c, i) = v32_db_with_create_payload(tag, Some(serde_json::json!(bad)));
+            db::run_migrations(&mut c, db::SCHEMA_VERSION).expect("前滚到当前版");
             assert_eq!(born_device_of(&c, &i), None, "非规范 device_id 不许落进不可变列:{bad}");
         }
     }
@@ -290,7 +290,7 @@ mod tests {
     fn migration_0034_picks_the_same_create_op_the_audit_would() {
         let early = "01DEVAAAAAAAAAAAAAAAAAAAAA";
         let late = "01DEVBBBBBBBBBBBBBBBBBBBBB";
-        let (conn, id) = v32_db_with_create_payload("two", Some(serde_json::json!(early)));
+        let (mut conn, id) = v32_db_with_create_payload("two", Some(serde_json::json!(early)));
         // 补一条 HLC 更晚的 create(同 entity_id):clock 单调,后取的号必然更大。
         let mut clock = Clock::load(&conn).unwrap();
         let hlc = clock.tick(&conn).unwrap();
@@ -321,7 +321,7 @@ mod tests {
             origin_seq,
         )
         .unwrap();
-        db::run_migrations(&conn, db::SCHEMA_VERSION).expect("前滚到当前版");
+        db::run_migrations(&mut conn, db::SCHEMA_VERSION).expect("前滚到当前版");
         assert_eq!(
             born_device_of(&conn, &id).as_deref(),
             Some(late),

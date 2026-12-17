@@ -31,7 +31,7 @@
 //! 同账户并发引导两台新端:各自独立拉快照、互不写对方,收敛靠之后的水位互补(§6.2,
 //! 不加锁);两边同名标签并存为两个 topic,用户用既有「合并标签」收敛,不代合并。
 
-use rusqlite::{Connection, DatabaseName, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -492,7 +492,7 @@ fn import_attached(conn: &mut Connection, clock: &mut Clock) -> Result<ImportRep
         .pragma_query_value(None, "user_version", |r| r.get(0))
         .map_err(|e| e.to_string())?;
     let theirs: i64 = conn
-        .pragma_query_value(Some(DatabaseName::Attached("boot")), "user_version", |r| r.get(0))
+        .pragma_query_value(Some("boot"), "user_version", |r| r.get(0))
         .map_err(|e| e.to_string())?;
     if mine != theirs {
         return Err(format!(
@@ -756,7 +756,7 @@ fn import_attached(conn: &mut Connection, clock: &mut Clock) -> Result<ImportRep
     // 绝不发布/激活/relay_session_up 一个完整性已失败的库。显式点名 main(unqualified
     // integrity_check 会连 attached 的 boot 一起查,语义要钉死在「本库」上)。
     let verdict: String = tx
-        .pragma_query_value(Some(DatabaseName::Main), "integrity_check", |r| r.get(0))
+        .pragma_query_value(Some("main"), "integrity_check", |r| r.get(0))
         .map_err(|e| e.to_string())?;
     if verdict != "ok" {
         return Err(format!("导入后 integrity_check 不过(事务内,整体回滚):{verdict}"));

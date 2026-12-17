@@ -1021,8 +1021,8 @@ impl Coord {
             // §3.2 装配清单:oplog hook 照挂(staging 上正常无本地写,挂了才与
             // 正式装配同构;回滚事务的空跑唤醒无害)。
             let db = slot.db();
-            let conn = db.lock().expect("db mutex poisoned");
-            transport::hook_oplog_writes(&conn, wrote.clone());
+            let mut conn = db.lock().expect("db mutex poisoned");
+            transport::hook_oplog_writes(&mut conn, wrote.clone());
         }
         let transport_task = transport::Transport {
             db: slot.db(),
@@ -2241,8 +2241,8 @@ mod tests {
         let (_src_sd_tx, src_sd_rx) = tokio::sync::watch::channel(false);
         let src_wrote = Arc::new(tokio::sync::Notify::new());
         {
-            let conn = src_db.lock().unwrap();
-            transport::hook_oplog_writes(&conn, src_wrote.clone());
+            let mut conn = src_db.lock().unwrap();
+            transport::hook_oplog_writes(&mut conn, src_wrote.clone());
         }
         let src_task = tokio::spawn(transport::run(transport::Transport {
             db: src_db.clone(),

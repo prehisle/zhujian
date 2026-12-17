@@ -54,19 +54,6 @@ const ALLOWED = [
       "⇒ 编都没编进去,更不存在「app 去反序列化外来 rkyv 归档」这条路。",
   },
   {
-    id: "RUSTSEC-2026-0459",
-    crate: "libsqlite3-sys",
-    version: "0.30.1",
-    anyLock: true,
-    why:
-      "bundled SQLite < 3.54:开一个库时若旁边配着页大小不同的 `-wal`,查询会读出未初始化的页缓存。" +
-      "前提是「库 + -wal 那一对文件是不太受信的人写的」。⭐ 实际暴露:app 开的库全是自己建的 —— " +
-      "空间库在自己的数据目录;备份恢复是先解密成 `.backup-staging/<新ULID>.sqlite3` 单个文件再开," +
-      "旁边不可能有外来的 `-wal`(restore.rs 幕②③);能往数据目录里塞文件的人本来就能直接改库。" +
-      "⚠ 这是缓办不是不办:修法 = rusqlite 0.32 → 0.41(libsqlite3-sys 0.39 / SQLite 3.54)," +
-      "跨 9 个小版本、动数据层,记在 backlog 测试与工装,触发门 = 本次带 v42 迁移的大版本发完后的下一版。",
-  },
-  {
     id: "RUSTSEC-2026-0620",
     crate: "curve25519-dalek",
     version: "4.1.3",

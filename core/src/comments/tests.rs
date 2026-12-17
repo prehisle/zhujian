@@ -608,7 +608,7 @@ fn two_deferred_readers_cannot_both_pass_the_soft_cap() {
     match &err {
         rusqlite::Error::SqliteFailure(e, _) => {
             assert_eq!(e.code, rusqlite::ErrorCode::DatabaseBusy, "{err}");
-            assert_eq!(e.extended_code, 517, "期待 SQLITE_BUSY_SNAPSHOT:{err}");
+            assert_eq!(e.extended_code.get(), 517, "期待 SQLITE_BUSY_SNAPSHOT:{err}");
         }
         other => panic!("期待 SqliteFailure(BUSY_SNAPSHOT),得到:{other}"),
     }

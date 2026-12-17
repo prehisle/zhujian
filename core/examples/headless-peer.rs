@@ -197,10 +197,10 @@ async fn main() {
     let dir = dir.unwrap_or_else(|| die("必须给 --dir <数据目录>"));
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| die(&format!("建目录失败:{e}")));
 
-    let conn = db::open(&dir.join("peer.sqlite3")).unwrap_or_else(|e| die(&format!("开库失败:{e}")));
+    let mut conn = db::open(&dir.join("peer.sqlite3")).unwrap_or_else(|e| die(&format!("开库失败:{e}")));
     let clock = Clock::load(&conn).unwrap_or_else(|e| die(&e));
     let wrote = Arc::new(Notify::new());
-    transport::hook_oplog_writes(&conn, wrote.clone());
+    transport::hook_oplog_writes(&mut conn, wrote.clone());
     let dbh = Arc::new(Mutex::new(conn));
 
     let existing = transport::account_id(&dbh.lock().unwrap()).unwrap_or_else(|e| die(&e));

@@ -387,7 +387,7 @@ impl SpaceSupervisor {
         &self,
         token: u64,
         spec: ActivateSpec,
-        conn: Connection,
+        mut conn: Connection,
         clock: Clock,
     ) -> Result<Arc<ActiveRuntime>, String> {
         // catalog 复核(multispace-plan §2):descriptor 记录的物理文件身份与现算
@@ -425,7 +425,7 @@ impl SpaceSupervisor {
             _ => return Err(format!("空间 {} 的预留已不在(编排 bug:错传 spec.id?)", spec.id)),
         }
         let wrote = Arc::new(Notify::new());
-        transport::hook_oplog_writes(&conn, wrote.clone());
+        transport::hook_oplog_writes(&mut conn, wrote.clone());
         let db = Arc::new(Mutex::new(conn));
         let clock = Arc::new(Mutex::new(clock));
         let status = Arc::new(Mutex::new(SyncStatus::default()));

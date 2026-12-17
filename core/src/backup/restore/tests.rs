@@ -47,7 +47,7 @@ impl Rig {
         let path = self.root.join(name);
         let mut conn = Connection::open(&path).unwrap();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
-        crate::db::run_migrations(&conn, i64::MAX).unwrap();
+        crate::db::run_migrations(&mut conn, i64::MAX).unwrap();
         let mut clock = Clock::load(&conn).unwrap();
         seed(&mut conn, &mut clock);
         conn.close().unwrap();
@@ -571,9 +571,9 @@ fn every_failed_act_leaves_no_plaintext_behind() {
     // 幕⑤:库里没有 device_id ⇒ 压实拒(⚠ 这一格前面四道闸全过,只有幕⑤拒得掉)。
     let db5 = r.root.join("act5.sqlite3");
     {
-        let conn = Connection::open(&db5).unwrap();
+        let mut conn = Connection::open(&db5).unwrap();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
-        crate::db::run_migrations(&conn, i64::MAX).unwrap();
+        crate::db::run_migrations(&mut conn, i64::MAX).unwrap();
         conn.close().unwrap();
     }
     let f5 = r.seal(&db5, "act5.zjbak", &key, crate::db::SCHEMA_VERSION);

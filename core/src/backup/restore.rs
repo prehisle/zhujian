@@ -295,7 +295,7 @@ mod library {
                     ),
                 ));
             }
-            crate::db::run_migrations(&self.conn, i64::MAX).map_err(|e| {
+            crate::db::run_migrations(&mut self.conn, i64::MAX).map_err(|e| {
                 RestoreFailure::at(
                     RestoreStage::Migrate,
                     format!("把这份备份从 v{uv} 前滚到 v{} 失败:{e}", crate::db::SCHEMA_VERSION),

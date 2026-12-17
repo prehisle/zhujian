@@ -2081,8 +2081,8 @@ async fn join_space_inner(
     {
         // §3.2 装配清单:oplog hook 照挂(staging 上正常无本地写,与正式装配同构)。
         let db = slot.db();
-        let conn = db.lock().expect("db mutex poisoned");
-        sync::transport::hook_oplog_writes(&conn, wrote.clone());
+        let mut conn = db.lock().expect("db mutex poisoned");
+        sync::transport::hook_oplog_writes(&mut conn, wrote.clone());
     }
     let t = sync::transport::Transport {
         db: slot.db(),

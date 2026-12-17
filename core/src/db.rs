@@ -163,7 +163,7 @@ const MIGRATIONS: &[(i64, ForeignKeys, &str)] = &[
 /// open (fail-fast — some filesystems refuse WAL and SQLite silently stays on
 /// the rollback journal, which `pragma_update` alone would not surface).
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
-    let conn = Connection::open(path)?;
+    let mut conn = Connection::open(path)?;
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
     // 降级闸先于任何写(codex 设计审 M3 尾注):打开「比本程序新」的库要在切 WAL
     // 之前就 fail-fast——否则会先改掉 journal mode 才 panic,白改一笔。
@@ -172,7 +172,7 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let mode: String = conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0))?;
     assert_eq!(mode, "wal", "SQLite refused WAL mode (journal_mode={mode})");
     conn.pragma_update(None, "foreign_keys", true)?;
-    run_migrations(&conn, i64::MAX)?;
+    run_migrations(&mut conn, i64::MAX)?;
     Ok(reclaim_free_pages(conn))
 }
 
@@ -348,9 +348,9 @@ fn assert_downgrade_gate(current: i64) {
 /// the 0014 data-fold migration explicitly. Never used in production.
 #[cfg(test)]
 pub fn open_through(path: &Path, max_version: i64) -> rusqlite::Result<Connection> {
-    let conn = Connection::open(path)?;
+    let mut conn = Connection::open(path)?;
     conn.pragma_update(None, "foreign_keys", true)?;
-    run_migrations(&conn, max_version)?;
+    run_migrations(&mut conn, max_version)?;
     Ok(conn)
 }
 
@@ -537,7 +537,7 @@ mod tests {
         let path = crate::test_temp::dir()
             .join(format!("ys-nb-db-owned-{}.sqlite3", std::process::id()));
         let _ = std::fs::remove_file(&path);
-        let conn = open_through(&path, 28).unwrap();
+        let mut conn = open_through(&path, 28).unwrap();
         let uv = |conn: &Connection| -> i64 {
             conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap()
         };
@@ -554,7 +554,7 @@ mod tests {
         let fk_on = |conn: &Connection| -> bool { foreign_keys_on(conn).unwrap() };
         // ① 半路失败 = 整笔回滚:前半 CREATE 也不留、uv 不动。
         let err = apply_runner_owned(
-            &conn,
+            &mut conn,
             99,
             ForeignKeys::Enforced,
             "CREATE TABLE half(x); INSERT INTO nope VALUES(1);",
@@ -566,15 +566,15 @@ mod tests {
         // ② 事务体里写事务控制 = SQLITE_AUTH 响亮拒(结构闸,文本骗不过)。
         //    SAVEPOINT 是独立 authorizer variant、ATTACH 逃证明范围,一并负例
         //    (codex 实现审 M2)。
-        let owned = |sql: &str| apply_runner_owned(&conn, 99, ForeignKeys::Enforced, sql);
-        assert!(owned("COMMIT; CREATE TABLE t(x);").is_err());
-        assert!(owned("CREATE TABLE t(x); BEGIN;").is_err());
+        let owned = |conn: &mut Connection, sql: &str| apply_runner_owned(conn, 99, ForeignKeys::Enforced, sql);
+        assert!(owned(&mut conn, "COMMIT; CREATE TABLE t(x);").is_err());
+        assert!(owned(&mut conn, "CREATE TABLE t(x); BEGIN;").is_err());
         assert!(
-            owned("SAVEPOINT x; CREATE TABLE t(x); RELEASE x;").is_err(),
+            owned(&mut conn, "SAVEPOINT x; CREATE TABLE t(x); RELEASE x;").is_err(),
             "SAVEPOINT 必须被拒(局部回滚可骗过『body 全有效』)"
         );
         assert!(
-            owned("ATTACH DATABASE ':memory:' AS side;").is_err(),
+            owned(&mut conn, "ATTACH DATABASE ':memory:' AS side;").is_err(),
             "ATTACH 必须被拒(写扩散逃出 main+uv 同事务证明)"
         );
         assert!(!has_table(&conn, "t"));
@@ -582,7 +582,7 @@ mod tests {
         // 后滚」语义)。
         conn.execute_batch("BEGIN; ROLLBACK;").expect("authorizer 不许泄漏到迁移之外");
         // ③ 事务体里自设 user_version = 拒。
-        assert!(owned("PRAGMA user_version = 99;").is_err());
+        assert!(owned(&mut conn, "PRAGMA user_version = 99;").is_err());
         assert_eq!(uv(&conn), 28);
         // ④ FK 自验收:留下外键违例的迁移整笔回滚。⭐ **B-b0 起这一格由声明位驱动**
         //    ——`DisabledDuringBody` 让 runner 自己在 BEGIN 前关掉外键(表重建型迁移
@@ -592,7 +592,7 @@ mod tests {
         //    SQLite 的 FOREIGN KEY constraint failed,而不是我们这句「外键违例」。
         assert!(fk_on(&conn), "进入 ④ 前外键必须是开的,否则这一格测的不是同一件事");
         let err = apply_runner_owned(
-            &conn,
+            &mut conn,
             99,
             ForeignKeys::DisabledDuringBody,
             "CREATE TABLE p(id INTEGER PRIMARY KEY); \
@@ -606,7 +606,7 @@ mod tests {
         assert!(fk_on(&conn), "失败路径也必须把外键归位");
         // ⑤ 幸福路:触发器体的 BEGIN…END 正常过 authorizer;uv 随事务原子前进。
         apply_runner_owned(
-            &conn,
+            &mut conn,
             30,
             ForeignKeys::Enforced,
             "CREATE TABLE ok_t(x); \
@@ -673,10 +673,10 @@ mod tests {
         //   `bundled` 编译的,libsqlite3-sys 给它带了 `SQLITE_DEFAULT_FOREIGN_KEYS=1`
         //   ⇒ 新连接进来外键是**开**的,与上游 SQLite 的默认相反(首版一稿照上游
         //   写成「默认关」,这只测当场红)。
-        let conn = mem();
+        let mut conn = mem();
         conn.pragma_update(None, "foreign_keys", false).unwrap();
         assert!(!foreign_keys_on(&conn).unwrap());
-        let err = apply_migration(&conn, 99, ForeignKeys::Enforced, "CREATE TABLE a(x);")
+        let err = apply_migration(&mut conn, 99, ForeignKeys::Enforced, "CREATE TABLE a(x);")
             .unwrap_err();
         assert!(err.to_string().contains("声明 Enforced"), "{err}");
         assert_eq!(uv(&conn), 0, "被拒的迁移不许推 user_version");
@@ -698,7 +698,7 @@ mod tests {
         //     ⚠ 一稿曾拿「RENAME 会不会改写别人的 REFERENCES 子句」当判据,实测
         //     **两个模式下都改写**(与 lang_altertable 那句读起来的意思相反),
         //     换成了这条 DROP 的差别,两边都真跑过。
-        let conn = mem();
+        let mut conn = mem();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
         conn.execute_batch(
             "CREATE TABLE p(id INTEGER PRIMARY KEY, v TEXT); \
@@ -707,7 +707,7 @@ mod tests {
         )
         .unwrap();
         apply_migration(
-            &conn,
+            &mut conn,
             99,
             ForeignKeys::DisabledDuringBody,
             "CREATE TABLE p_new(id INTEGER PRIMARY KEY, v TEXT NOT NULL, extra TEXT); \
@@ -741,17 +741,17 @@ mod tests {
 
         // (c) 归位归的是「**进来时那样**」,不是恒开:进来关着 → 出去还是关着。
         //     runner 不替调用方决定这条连接的外键策略。
-        let conn = mem();
+        let mut conn = mem();
         conn.pragma_update(None, "foreign_keys", false).unwrap();
-        apply_migration(&conn, 99, ForeignKeys::DisabledDuringBody, "CREATE TABLE t(x);").unwrap();
+        apply_migration(&mut conn, 99, ForeignKeys::DisabledDuringBody, "CREATE TABLE t(x);").unwrap();
         assert!(!foreign_keys_on(&conn).unwrap(), "进来时是关的,就该还它一个关的");
 
         // (d) 进来时已在事务里 = 拒。⚠ 这一格守的是**静默失效**:事务内那句
         //     `PRAGMA foreign_keys = 0` 不报错也不生效。
-        let conn = mem();
+        let mut conn = mem();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
         conn.execute_batch("BEGIN").unwrap();
-        let err = apply_migration(&conn, 99, ForeignKeys::DisabledDuringBody, "CREATE TABLE t(x);")
+        let err = apply_migration(&mut conn, 99, ForeignKeys::DisabledDuringBody, "CREATE TABLE t(x);")
             .unwrap_err();
         assert!(err.to_string().contains("已在事务中"), "{err}");
         assert!(!conn.is_autocommit(), "拒开跑就别动调用方的事务");
@@ -764,10 +764,10 @@ mod tests {
         //      同一份 SQL 走新路径会被 SQLITE_AUTH 拒(见 runner_owned_migration_shape ②)。
         //     ②老路径对 `Enforced` 连断言都不做:外键关着照跑,跑完还是关着
         //      (对照 (a) —— 同样的声明、同样的连接状态,只差版本号那一格)。
-        let conn = mem();
+        let mut conn = mem();
         conn.pragma_update(None, "foreign_keys", false).unwrap();
         apply_migration(
-            &conn,
+            &mut conn,
             5,
             ForeignKeys::Enforced,
             "BEGIN; CREATE TABLE legacy_ok(x); COMMIT;",
@@ -776,15 +776,15 @@ mod tests {
         assert_eq!(uv(&conn), 5, "老形的 uv 由 runner 外层那句 pragma 推");
         assert!(!foreign_keys_on(&conn).unwrap(), "老路径不碰外键状态");
         // 而 `DisabledDuringBody` 落在老路径上只会被静默忽略 ⇒ 当场拒(不留死字段)。
-        let err = apply_migration(&conn, 5, ForeignKeys::DisabledDuringBody, "SELECT 1;")
+        let err = apply_migration(&mut conn, 5, ForeignKeys::DisabledDuringBody, "SELECT 1;")
             .unwrap_err();
         assert!(err.to_string().contains("不消费外键声明位"), "{err}");
 
         // (g) 归位那一刻事务还挂着(runner bug / ROLLBACK 自己失败):**修好并报出来**。
-        let conn = mem();
+        let mut conn = mem();
         conn.pragma_update(None, "foreign_keys", true).unwrap();
-        let guard = FkGuard::arm(&conn, 99, ForeignKeys::DisabledDuringBody).unwrap();
-        conn.execute_batch("BEGIN IMMEDIATE; CREATE TABLE dangling(x);").unwrap();
+        let guard = FkGuard::arm(&mut conn, 99, ForeignKeys::DisabledDuringBody).unwrap();
+        guard.conn.execute_batch("BEGIN IMMEDIATE; CREATE TABLE dangling(x);").unwrap();
         let err = guard.restore().unwrap_err();
         assert!(err.to_string().contains("事务仍悬挂"), "{err}");
         assert!(conn.is_autocommit(), "报出来之前先得把状态修回来");
@@ -799,12 +799,12 @@ mod tests {
     /// 只有 `catch_unwind` 答得出。⚠ 这只测**预期**在 stderr 打一行 panic 日志。
     #[test]
     fn fk_guard_restores_on_panic() {
-        let conn = Connection::open_in_memory().expect("内存库");
+        let mut conn = Connection::open_in_memory().expect("内存库");
         conn.pragma_update(None, "foreign_keys", true).unwrap();
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let _guard = FkGuard::arm(&conn, 99, ForeignKeys::DisabledDuringBody).unwrap();
-            assert!(!foreign_keys_on(&conn).unwrap(), "守卫武装之后外键就该是关的");
-            conn.execute_batch("BEGIN IMMEDIATE; CREATE TABLE half(x);").unwrap();
+            let guard = FkGuard::arm(&mut conn, 99, ForeignKeys::DisabledDuringBody).unwrap();
+            assert!(!foreign_keys_on(guard.conn).unwrap(), "守卫武装之后外键就该是关的");
+            guard.conn.execute_batch("BEGIN IMMEDIATE; CREATE TABLE half(x);").unwrap();
             panic!("模拟迁移半途 panic(这一行 stderr 是预期的)");
         }));
         assert!(caught.is_err(), "这只测靠的就是那次 panic");
@@ -1318,9 +1318,9 @@ mod tests {
                 Authorization::Deny
             }
             _ => Authorization::Allow,
-        }));
+        })).unwrap();
         let r = reclaim_inner(&conn);
-        conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
+        conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>).unwrap();
 
         match &r {
             Reclaim::Failed(e) => assert!(e.contains("page_size"), "失败该指名道姓:{e}"),
@@ -1435,7 +1435,7 @@ mod tests {
 
 /// crate 内共用的迁移执行器:`open` 的读写路径与 `spaces::create_space` 的 staging
 /// 建库(刻意不切 WAL)都走它。
-pub(crate) fn run_migrations(conn: &Connection, max_version: i64) -> rusqlite::Result<()> {
+pub(crate) fn run_migrations(conn: &mut Connection, max_version: i64) -> rusqlite::Result<()> {
     let current: i64 = conn.pragma_query_value(None, "user_version", |row| row.get(0))?;
     // 降级闸(codex 实现审 L):比本程序新的库拒开——旧代码不认识新表/新词汇,
     // 照跑会走已退役的路径(如 0028 前的 sync_meta.space_name)静默分叉。fail-fast
@@ -1454,7 +1454,7 @@ pub(crate) fn run_migrations(conn: &Connection, max_version: i64) -> rusqlite::R
 /// 独立成函数是为了让测试能拿**合成的**条目驱动它(真表里今天一条 `DisabledDuringBody`
 /// 都没有,而「老路径不消费声明位」这一格只有合成条目验得了)。
 fn apply_migration(
-    conn: &Connection,
+    conn: &mut Connection,
     version: i64,
     foreign_keys: ForeignKeys,
     sql: &str,
@@ -1505,14 +1505,15 @@ fn foreign_keys_on(conn: &Connection) -> rusqlite::Result<bool> {
 /// 两条归位路径(显式 [`Self::restore`] 与 [`Drop`])都先确认 `is_autocommit`、
 /// 必要时先回滚,再改 pragma。顺序反了就是「归位了个寂寞」。
 struct FkGuard<'c> {
-    conn: &'c Connection,
+    /// `&mut`:事务体要经它挂 authorizer(rusqlite 0.44 起那个接口要独占借用)。
+    conn: &'c mut Connection,
     /// `None` = 无需归位([`ForeignKeys::Enforced`],runner 没碰过它)。
     restore_to: Option<bool>,
 }
 
 impl<'c> FkGuard<'c> {
     /// 在 `BEGIN` **之前**按声明位处理外键;返回的守卫负责归位。
-    fn arm(conn: &'c Connection, version: i64, foreign_keys: ForeignKeys) -> rusqlite::Result<Self> {
+    fn arm(conn: &'c mut Connection, version: i64, foreign_keys: ForeignKeys) -> rusqlite::Result<Self> {
         match foreign_keys {
             // 不改状态,只把「声明」降级成**被核对的断言**:调用方本来就该先开外键
             // (`db::open` / `spaces` 两处建库 / `backup::restore` 全是这么干的)。
@@ -1618,13 +1619,13 @@ impl Drop for FkGuard<'_> {
 /// `foreign_keys_declaration_is_consumed` (g) 直接测 `FkGuard::restore` 覆盖:悬挂事务
 /// 下先修好状态再响亮报出来。
 fn apply_runner_owned(
-    conn: &Connection,
+    conn: &mut Connection,
     version: i64,
     foreign_keys: ForeignKeys,
     sql: &str,
 ) -> rusqlite::Result<()> {
     let guard = FkGuard::arm(conn, version, foreign_keys)?;
-    let body = apply_runner_owned_txn(conn, version, sql);
+    let body = apply_runner_owned_txn(guard.conn, version, sql);
     match (body, guard.restore()) {
         (body, Ok(())) => body,
         (body, Err(e)) => Err(runner_misuse(format!(
@@ -1637,9 +1638,11 @@ fn apply_runner_owned(
     }
 }
 
-fn apply_runner_owned_txn(conn: &Connection, version: i64, sql: &str) -> rusqlite::Result<()> {
+fn apply_runner_owned_txn(conn: &mut Connection, version: i64, sql: &str) -> rusqlite::Result<()> {
     conn.execute_batch("BEGIN IMMEDIATE")?;
-    conn.authorizer(Some(|ctx: AuthContext| match ctx.action {
+    // rusqlite 0.44:authorizer 要 `&mut` 且返回 `Result`(闭包存进 clientdata,OOM 会失败)。
+    // 挂不上 = 闸没立起来,⛔ 不许带着「没闸」跑事务体 ⇒ 回滚后响亮失败。
+    let armed = conn.authorizer(Some(|ctx: AuthContext| match ctx.action {
         // 事务控制三族全拒(codex 实现审 M2):BEGIN/COMMIT/ROLLBACK 之外,SAVEPOINT
         // 是独立 variant——放行的话事务体能局部回滚骗过「body 全有效」;ATTACH/DETACH
         // 会把写扩散到旁库,逃出「main schema+uv 同事务」的证明范围。
@@ -1654,13 +1657,18 @@ fn apply_runner_owned_txn(conn: &Connection, version: i64, sql: &str) -> rusqlit
         }
         _ => Authorization::Allow,
     }));
+    if let Err(e) = armed {
+        let _ = conn.execute_batch("ROLLBACK");
+        return Err(e);
+    }
     let body = conn.execute_batch(sql);
-    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
+    let disarmed = conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
     let rollback = |e: rusqlite::Error| -> rusqlite::Error {
         let _ = conn.execute_batch("ROLLBACK");
         e
     };
     body.map_err(rollback)?;
+    disarmed.map_err(rollback)?;
     // 提交前自验收(codex 设计审 M5 采纳项):外键一致性。每个中间版本必须是独立
     // 有效的检查点——系统可能停在任意两条迁移之间。
     let fk_violation: Option<String> = {
