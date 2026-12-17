@@ -1018,12 +1018,18 @@ function land() {
   }
 
   // ⑤闸分支在不在?不在有两种可能,**必须分开处理**,别一律报「先跑 verify」。
+  //   ⛔ `bound` 时不再问第二遍:③ 刚从远端读到这条闸分支、且它就指向本地 main。2026-12-17(50e2dd60 那趟)实撞:
+  //   这一问撞上一次 ssh 断连,`ls-remote` 非零被读成「不在」,而 bound 时本地 main 已含导出 ⇒ 下面 exportDelta 恒答「一致」
+  //   (534 那个洞)⇒ 只推了私有 master,公开 main 那笔悬着、闸分支那趟 CI 还在跑。`even` 时照旧问:那时 exportDelta 比的是真差异。
   console.log(`→ 问公开仓远端(代理 ${proxy})…`);
-  let gateExists = true;
-  try {
-    gitProxy(target, ["ls-remote", "--exit-code", "origin", `refs/heads/${gateBranch}`]);
-  } catch {
-    gateExists = false;
+  let gateExists = pub.state === "bound";
+  if (!gateExists) {
+    try {
+      gitProxy(target, ["ls-remote", "--exit-code", "origin", `refs/heads/${gateBranch}`]);
+      gateExists = true;
+    } catch {
+      gateExists = false;
+    }
   }
 
   if (!gateExists) {
