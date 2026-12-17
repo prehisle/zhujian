@@ -375,8 +375,10 @@ function assertClaudeMdBudget() {
 // ⛔ 不是新开门禁(停止扩张线):一张名字 → 字节数的表,阴性对照只一把、住在假 origin 沙箱里。
 // 预算 = 压完实测 + 约 10% 余量(同 SKILL_BUDGETS 的形,⛔ 不是拍的数);⭐ 到顶的处置是再蒸馏一节,不是抬这个数。
 // ⚠ 只证明文件变小;自动装载的 `.claude/rules/*.md` 另有账(backlog 测试与工装 86)。
+// 2026-12-17(#65)两份都压到只留「现在是什么」:dev-and-testing 220 → 73 KB、architecture 349 → 127 KB,按同一口径收紧 / 新加一行。
 const DOC_SIZE_BUDGETS = {
-  "docs/dev-and-testing.md": 230 * 1024,
+  "docs/dev-and-testing.md": 82 * 1024,
+  "docs/architecture.md": 140 * 1024,
 };
 // ── 自动装载面字节闸(测试与工装 86 立)──────────────────────────────────────
 // `.claude/rules/*.md` 带 `paths:`,碰到匹配文件就整份进上下文(586 两向实测),与 handoff 同属「每次都要读」的那类;
