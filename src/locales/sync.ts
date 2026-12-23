@@ -17,8 +17,15 @@ export const sync = defineMessages({
   "sync.goneKeep": { zh: "这台上的内容都还在,之后在这台记的只留在这台。", en: "Everything on this device is still here; what you note from now on stays only on this device." },
   // Q12 ★①:重新加入的指路用桌面自己的话(手机 sync.goneRejoin 只作参考:它的「⋯ →『重置』」在桌面是空间菜单那一行)。
   "sync.goneRejoinDesk": { zh: "想重新加入:先把只在这台上的那几条复制出来,再在空间菜单里点「重置当前空间…」,然后输码加入。", en: "To rejoin: first copy out the entries that exist only on this device, then choose “Reset current space…” in the space menu, and join again with a pairing code." },
-  "sync.serverHintOfficial": { zh: "官方服务器,一般不用改;自建的填你自己的(那是另一套账户)。", en: "The official server; usually leave it as is. If you run your own, enter yours (that is a separate set of accounts)." },
-  "sync.serverHintOther": { zh: "不是官方服务器:这台服务器上的账户是另一套,和官方的不互通(官方的是 {url})。", en: "Not the official server: accounts on it are a separate set, not shared with the official one (that is {url})." },
+  // 115:选服务器那一组(几选一 + 下面一行说明;选「其他」才露地址框)。{host} 从代码里来 ⇒ 国内渠道的包里没有境外那台的地址。
+  "sync.serverSite": { zh: "官网版", en: "Website" },
+  "sync.serverStore": { zh: "应用商店版", en: "App store" },
+  "sync.serverOther": { zh: "其他", en: "Other" },
+  "sync.serverSiteHint": { zh: "从官网下载的朱简默认连这台:{host}", en: "Zhujian downloaded from the website uses this one by default: {host}" },
+  "sync.serverStoreHint": { zh: "从应用商店装的朱简(如鸿蒙版)默认连这台:{host}", en: "Zhujian installed from an app store (such as the HarmonyOS version) uses this one by default: {host}" },
+  "sync.serverOtherHint": { zh: "自己搭的服务器,或老设备上显示的是别的地址,填在这里。每台服务器上的账户各是一套,互不相通。", en: "For a server you run yourself, or when your existing device shows another address. Each server has its own separate accounts." },
+  // 出码页上写服务器:带上对面表单里的叫法,那边照着点。
+  "sync.serverNamed": { zh: "{name}({url})", en: "{name} ({url})" },
   "sync.joinedUnnamed": { zh: "已加入空间。对方那本没起过名,这里先叫「{name}」{warn}", en: "Joined the space. The other side never named it, so here it is called “{name}” for now{warn}" },
   "sync.joinedTwin": { zh: "已加入空间「{name}」,和这台原有的一本同名{warn}", en: "Joined space “{name}”, which has the same name as a notebook already on this device{warn}" },
   "sync.accountCreated": { zh: "账户已创建,同步已开启", en: "Account created, sync is on" },
@@ -34,7 +41,7 @@ export const sync = defineMessages({
   "sync.createAccount": { zh: "创建账户(第一台设备)", en: "Create account (first device)" },
   // 902 F6:第一屏「创建账户」是唯一的主钮,加入降成它下面一行淡字链接(整句可点)。别处文案里引的「用配对码加入」指的就是它。
   "sync.joinLink": { zh: "已有账户?用配对码加入", en: "Already have an account? Join with a pairing code" },
-  // 创建屏:服务器地址默认收成这一行 +「更改…」(预填不是官方地址时不出这一行、直接摊开地址框)。
+  // 创建屏:服务器默认收成这一行 +「更改…」(预选的不是官方那两台时不出这一行、直接摊开那一组)。
   "sync.serverOfficialLine": { zh: "服务器:官方({host})", en: "Server: official ({host})" },
   "sync.serverChange": { zh: "更改…", en: "Change…" },
   "sync.nonMainHint": { zh: "要把别处的账户带到这台电脑,用左上空间菜单里的「加入空间」。", en: "To bring an account from elsewhere onto this computer, use “Join space” in the space menu at the top left." },
@@ -48,7 +55,7 @@ export const sync = defineMessages({
   // 「空间」= 手机那一页的标题 shell.spacesTitle、「加入空间(扫电脑二维码)」= 手机 shell.joinScan。
   // 手机已有自己账户那条路此前一个字没提 —— 用户拿着它去「同步」页,那里只有创号一条路。
   // 161 / W4 Q15(WP-05):手输那条路两端一个叫法 —— 把那台接进同一本 =「用配对码加入」、另加一本 =「加入空间(输入配对码)」(手机 shell.syncAltPair / shell.joinAlt);Q16(WP-25):写几点失效,不加复制钮。
-  "sync.pairInstructions": { zh: "用手机朱简「同步」里的「扫码连接电脑」直接扫;手机已经在用自己的账户时,改走它的「空间」→「加入空间(扫电脑二维码)」。不扫码也行:在新设备的「同步」里选「用配对码加入」(已经在用自己账户的,走「空间」→「加入空间(输入配对码)」),填服务器地址和这串码。配对码到 {until} 失效,只能用一次。", en: "On your phone, open Sync in Zhujian and use “Scan to connect a computer” to scan this code; if the phone already uses an account of its own, go to its Spaces page → “Join a space (scan the computer's QR code)” instead. Without scanning: on the new device, choose “Join with a pairing code” under Sync (if it already uses an account of its own, go to Spaces → “Join a space (enter a pairing code)”), and enter the server address and this code. The code expires at {until} and can be used once." },
+  "sync.pairInstructions": { zh: "用手机朱简「同步」里的「扫码连接电脑」直接扫;手机已经在用自己的账户时,改走它的「空间」→「加入空间(扫电脑二维码)」。不扫码也行:在新设备的「同步」里选「用配对码加入」(已经在用自己账户的,走「空间」→「加入空间(输入配对码)」),服务器和码都照上面这两行填。配对码到 {until} 失效,只能用一次。", en: "On your phone, open Sync in Zhujian and use “Scan to connect a computer” to scan this code; if the phone already uses an account of its own, go to its Spaces page → “Join a space (scan the computer's QR code)” instead. Without scanning: on the new device, choose “Join with a pairing code” under Sync (if it already uses an account of its own, go to Spaces → “Join a space (enter a pairing code)”), and fill in the server and code shown above. The code expires at {until} and can be used once." },
   "sync.pairKeepOn": { zh: "对方加入后要从这台电脑拉取初始快照:期间请让这台电脑开着、别切换空间。", en: "After joining, the other device pulls its initial snapshot from this computer: keep this computer on and stay in this space meanwhile." },
   // 161 / W4 A43(WP-04 / X-03):别叫人等对面那个一闪就过 / 根本不出现的「初始同步中…」—— 指到手机上真会出现的两句(core 的引导完成提示 / 加入空间的回执);写出加入的是哪台;对面一连上就收(sync.ts)。
   "sync.pairDoneNote": { zh: "「{name}」已加入账户,正在从这台取回全部内容。那台上出现「初始同步完成」或「已加入空间…」就是取完了;在那之前请让这台电脑开着、别切换空间。它一连上,这一页就收起。", en: "“{name}” has joined the account and is fetching everything from this computer. It is done once that device shows “Initial sync complete” or “Joined space…”; until then keep this computer on and stay in this space. This page closes once it connects." },
@@ -71,13 +78,13 @@ export const sync = defineMessages({
   // Q2 ★①:创建账户表单上把「丢了回不来」说出来(指南「账户密钥只在你自己的设备上」那条)。
   "sync.createLoseNote": { zh: "账户的钥匙只在你的设备上,服务器没有:这台丢了又没有别的设备和备份,账户就回不来。", en: "The account key exists only on your devices, never on the server: if this computer is lost and you have no other device and no backup, the account cannot be recovered." },
   "sync.serverPlaceholder": { zh: "服务器地址(wss://… 或 ws://…)", en: "Server address (wss://… or ws://…)" },
-  // Q2 / A27 / A50 同族:地址框与配对码框上方标签(此前只有灰字占位,框里一有字就看不出是什么)。值同手机 shell.serverLabel / shell.codeLabel。
-  "sync.serverLabel": { zh: "服务器地址", en: "Server address" },
+  // Q2 / A27 / A50 同族:服务器那一组与配对码框上方标签(此前只有灰字占位,框里一有字就看不出是什么)。值同手机 shell.serverLabel / shell.codeLabel。
+  "sync.serverLabel": { zh: "服务器", en: "Server" },
   "sync.codeLabel": { zh: "配对码", en: "Pairing code" },
   "sync.createGo": { zh: "创建", en: "Create" },
   // A8(WD-10):「创建」/「加入」那两秒里说在干什么(此前上一条红字先没了、钮无声变灰)。
   "sync.connecting": { zh: "正在连接…", en: "Connecting…" },
-  "sync.joinIntro": { zh: "在老设备上点「添加设备」得到服务器地址和配对码,两项都填。本机已有的数据会保留并合并。", en: "On your existing device, click “Add device” to get the server address and pairing code, then fill in both. Data already on this device is kept and merged." },
+  "sync.joinIntro": { zh: "在老设备上点「添加设备」,照它显示的选服务器、填配对码。本机已有的数据会保留并合并。", en: "On your existing device, click “Add device”, then choose the server and enter the pairing code it shows. Data already on this device is kept and merged." },
   // A27(WD-30):输之前就看得出长什么样(值同手机 shell.codePh)。
   "sync.pairCodePh": { zh: "形如 123456789-XXXX-XXXX", en: "like 123456789-XXXX-XXXX" },
   "sync.joinGo": { zh: "加入", en: "Join" },

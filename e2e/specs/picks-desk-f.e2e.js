@@ -367,7 +367,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     await browser.waitUntil(async () => (await $$(".sync-panel .sync-input")).length === 0, { timeout: 5000 });
   });
 
-  it("F6:创建屏 —— 两句常显、「同步是可选的…」在「说明」折叠里、地址收成一行 +「更改…」,点了才摊开;「创建」是主钮", async () => {
+  it("F6:创建屏 —— 两句常显、「同步是可选的…」在「说明」折叠里、服务器收成一行 +「更改…」,点了才摊开几选一;「创建」是主钮", async () => {
     // 接着上一例:浮层开着、在首页;预填 = 官方地址(上一例清过 last-server)
     await browser.execute(() => [...document.querySelectorAll(".sync-panel .hbtn.primary")].find((b) => b.textContent.startsWith("创建账户")).click());
     await $(".sync-panel .sync-server-line").waitForExist({ timeout: 5000 });
@@ -398,24 +398,33 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     expect(g.inputs).toBe(0);
     // 909 E10:「返回」搬到页面左上(.sync-back),页底只剩主钮
     expect(g.acts).toEqual([{ t: "创建", primary: true }]);
-    // 点「更改…」:原来那一组回来(标签 + 框 + 框下那句),焦点进框,那一行收走
+    // 点「更改…」:那一组摊开(标签 + 几选一 + 下面一行),焦点落在选中的那枚上,那一行收走;地址框只在选「其他」时才露(115)
     await browser.execute(() => document.querySelector(".sync-panel .sync-server-change").click());
-    await $(".sync-panel .sync-input").waitForExist({ timeout: 5000 });
-    const f = await browser.execute(() => ({
-      label: document.querySelector(".sync-panel .sync-label").textContent,
-      value: document.querySelector(".sync-panel .sync-input").value,
-      hint: document.querySelector(".sync-panel .sync-hint").textContent,
-      focused: document.activeElement === document.querySelector(".sync-panel .sync-input"),
-      line: !!document.querySelector(".sync-panel .sync-server-line"),
-    }));
+    await $(".sync-panel .sync-field .seg").waitForExist({ timeout: 5000 });
+    const f = await browser.execute(() => {
+      const on = document.querySelector(".sync-panel .sync-field .seg-btn.on");
+      return {
+        label: document.querySelector(".sync-panel .sync-label").textContent,
+        choices: [...document.querySelectorAll(".sync-panel .sync-field .seg-btn")].map((b) => b.textContent),
+        on: on.textContent,
+        value: document.querySelector(".sync-panel .sync-input").value,
+        boxShown: document.querySelector(".sync-panel .sync-input").offsetParent !== null,
+        hint: document.querySelector(".sync-panel .sync-hint").textContent,
+        focused: document.activeElement === on,
+        line: !!document.querySelector(".sync-panel .sync-server-line"),
+      };
+    });
     expect(f).toEqual({
-      label: "服务器地址",
+      label: "服务器",
+      choices: ["官网版", "应用商店版", "其他"],
+      on: "官网版",
       value: "wss://sync.zhujian.app",
-      hint: "官方服务器,一般不用改;自建的填你自己的(那是另一套账户)。",
+      boxShown: false,
+      hint: "从官网下载的朱简默认连这台:sync.zhujian.app",
       focused: true,
       line: false,
     });
-    // ⛔ 不点「创建」(框里是官方地址)。两下 Esc:回首页、关浮层。
+    // ⛔ 不点「创建」(选中的是官方那台)。两下 Esc:回首页、关浮层。
     await esc();
     await esc();
     await $(".sync-panel").waitForExist({ timeout: 5000, reverse: true });

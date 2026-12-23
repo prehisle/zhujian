@@ -240,6 +240,8 @@
   font-size: var(--fs-12);
   color: var(--ink-soft);
 }
+/* 115:选服务器那几枚(settings.css 的 .seg)撑满一行,与下面的框同宽;按字的长短分,窄的空间菜单里也放得下。 */
+.sync-field .seg-btn { flex: 1 1 auto; padding-inline: 8px; }
 .sync-hint {
   font-size: var(--fs-12);
   line-height: 1.6;

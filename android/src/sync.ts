@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 // 两枚按钮整个不渲染 —— 那条摘 UI 的路还留着给将来没有扫码器的端)。判据见 `platform.ts`。
 import { cancelScan, ensureCameraPermission, HAS_SCANNER, scanQrContent, writeClipboard } from "./platform";
 // 渠道接缝(651):加入 / 建账户的地址框从没连上过时预填哪台(161 / W4 Q3)。
-import { SYNC_DEFAULT_URL } from "./channel";
+import { SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
 import {
   getCurrentSpace,
   sinvoke,
@@ -195,26 +195,54 @@ function settleGone(space: string, s: SyncStatus): GoneWhy | null {
   return cur ? cur.why : null;
 }
 
-// ---- 服务器地址框(161 / W4 Q2 / Q3)------------------------------------------------------------
-// 加入 / 建账户的地址框预填「这台最近一次连上的服务器」(连上过才记,本机一份);从没连上过才填渠道默认的官方那台。
-// 自建的人几乎所有账户都在自己那台上 —— 此前「加入空间」一律预填官方地址,填错时报的却是「配对码无效或已过期」。
-// 预填是看得见、能改的,不是静默默认值;框下那一行跟着框里的值说这是不是官方服务器。
+// ---- 选服务器(161 / W4 Q2 / Q3;115 起几选一,同桌面 src/sync.ts 那一节)------------------------------------
+// 官方服务器有两台(官网版 .app / 应用商店版 .cool),账户各是一套:加入一个账户就得连它所在的那台 ⇒ 照「老设备上显示的是哪台」点选,
+// 不用打地址;自己搭的、别的地址走「其他」,点了才露地址框。这条渠道能点哪几台由渠道接缝 `SYNC_SERVERS` 说。
+// 预选「这台最近一次连上的服务器」(连上过才记,本机一份);从没连上过才是渠道默认那台。
 const LAST_SERVER_KEY = "zhujian.last-server";
-
-/** 把地址框填成「这台最近一次连上的」/ 官方那台,并重画框下那一行。 */
-export function prefillServer(input: HTMLInputElement): void {
-  input.value = localStorage.getItem(LAST_SERVER_KEY) ?? SYNC_DEFAULT_URL;
-  paintServerHint(input);
+type SyncServer = (typeof SYNC_SERVERS)[number];
+const findServer = (url: string): SyncServer | undefined => SYNC_SERVERS.find((s) => s.url === url.trim());
+const serverName = (s: SyncServer): string => (s.kind === "site" ? t("sync.serverSite") : t("sync.serverStore"));
+/** 选中那台下面的一行:是哪台、谁默认连它。 */
+function serverHint(s: SyncServer): string {
+  const host = new URL(s.url).host;
+  return s.kind === "site" ? t("sync.serverSiteHint", { host }) : t("sync.serverStoreHint", { host });
 }
 
-/** 框下那一行(`<id>-hint`):官方服务器 = 一般不用改;别的 = 那是另一套账户。 */
-function paintServerHint(input: HTMLInputElement): void {
-  const hint = document.getElementById(`${input.id}-hint`);
-  if (!hint) throw new Error(`地址框 #${input.id} 下面没有那一行说明(#${input.id}-hint)`);
-  hint.textContent =
-    input.value.trim() === SYNC_DEFAULT_URL
-      ? t("sync.serverHintOfficial")
-      : t("sync.serverHintOther", { url: SYNC_DEFAULT_URL });
+/** 出码页上写服务器:官方的带上对面表单里的叫法(「应用商店版(wss://…)」),那边照着点就行。 */
+function serverText(url: string): string {
+  const s = findServer(url);
+  return s ? t("sync.serverNamed", { name: serverName(s), url }) : url;
+}
+
+/** 把这一组填成「这台最近一次连上的」/ 渠道默认那台。 */
+export function prefillServer(input: HTMLInputElement): void {
+  input.value = localStorage.getItem(LAST_SERVER_KEY) ?? SYNC_DEFAULT_URL;
+  const cur = findServer(input.value);
+  input.dataset.typed = cur ? "" : input.value; // 「其他」那一格里的字:切去别的再切回来还在
+  paintServerPick(input, cur);
+}
+
+/** 画这一组:`#<id>-pick` 里几枚(渠道能点的 + 「其他」)、下面一行说明 `#<id>-hint`;选「其他」才露地址框那一行。
+ *  `input.value` 恒是此刻选中那台的地址(框藏着时也是)⇒ 提交处只读它,不必知道选的是哪一枚。 */
+function paintServerPick(input: HTMLInputElement, cur: SyncServer | undefined): void {
+  $(`${input.id}-pick`).innerHTML = [...SYNC_SERVERS, undefined]
+    .map(
+      (s) =>
+        `<button type="button" class="${s === cur ? "on" : ""}" aria-pressed="${s === cur}" data-server="${esc(s?.url ?? "")}">${esc(s ? serverName(s) : t("sync.serverOther"))}</button>`,
+    )
+    .join("");
+  (input.parentElement as HTMLElement).hidden = cur !== undefined;
+  $(`${input.id}-hint`).textContent = cur ? serverHint(cur) : t("sync.serverOtherHint");
+}
+
+/** 点一枚:官方的 = 地址就定了;「其他」= 露出地址框等填。 */
+function onPickServer(input: HTMLInputElement, e: Event): void {
+  const url = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-server]")?.dataset.server;
+  if (url === undefined) return;
+  input.value = url || (input.dataset.typed ?? "");
+  paintServerPick(input, findServer(url));
+  if (!url) input.focus();
 }
 
 // ---- 断开 / 重连(161 / W4 Q14 ★①;A45)------------------------------------------------------
@@ -683,7 +711,7 @@ async function doInviteDevice() {
     const until = fmtTimeOfDay(new Date(Date.now() + PAIR_TTL_MS).toISOString());
     $("sync-pair-kv").innerHTML = (
       [
-        [t("sync.pairServer"), server],
+        [t("sync.pairServer"), serverText(server)],
         [t("sync.pairCode"), code],
       ] as const
     )
@@ -789,12 +817,14 @@ export function initSync(d: Deps): void {
     );
   });
   $("sync-create-btn").addEventListener("click", () => void doCreateAccount());
-  // 改了服务器地址 = 上一次那句失败说的已经不是这个地址了(Q4);框下那一行跟着说这是不是官方服务器(Q2)。
-  $("sync-server").addEventListener("input", () => {
-    clearFormErr();
-    paintServerHint($("sync-server") as HTMLInputElement);
-  });
-  $("join-server").addEventListener("input", () => paintServerHint($("join-server") as HTMLInputElement));
+  for (const id of ["sync-server", "join-server"]) {
+    const input = $(id) as HTMLInputElement;
+    $(`${id}-pick`).addEventListener("click", (e) => onPickServer(input, e));
+    input.addEventListener("input", () => (input.dataset.typed = input.value));
+  }
+  // 换了服务器 = 上一次那句失败说的已经不是这台了(Q4)。
+  $("sync-server").addEventListener("input", clearFormErr);
+  $("sync-server-pick").addEventListener("click", clearFormErr);
   $("sync-invite-btn").addEventListener("click", () => void doInviteDevice());
   $("sync-pair-copy").addEventListener("click", () => {
     const text = $("sync-pair-copy").dataset.copy ?? "";

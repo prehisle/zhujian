@@ -3,7 +3,8 @@ import { clearInbox, goNotebook, invoke } from "./support.js";
 
 // W4 走查修复(backlog 用户面 161)桌面 D3 组「同步 / 设备 / 配对 / 被移除 / 断网」—— e2e 证得了的那几格(处理器面):
 //   A8   连不上:按原话分(服务器没开 = 拒绝那一句)、带「!」、原文降一档、不带「出错:」;创建钮报错不挪位(A19)
-//   Q2 / Q3  创建账户表单:地址框有标签、框下一行跟着框里的值说是不是官方服务器;预填这台最近一次连上的那台
+//   Q2 / Q3  创建账户表单:服务器那一组有标签、几选一(官网版 / 应用商店版 / 其他)、下面一行说这台是谁默认连的;预选这台最近一次连上的那台
+//   115  用配对码加入:点「应用商店版」发出去的就是那台的地址,不用手打;服务器选错时报错先叫人核对服务器;出码页带上那台的叫法
 //   A27  配对码框有标签、灰字写长什么样;样子不对时不提「槽号」、不挂原文
 //   Q14  断开:侧栏「同步 · 离线」、点是空心圈;浮层给「现在重连」(连接中那几拍置灰、不收);连回来说「已重新连上」
 //   Q12  已不在账户里(被拒 / 自己退出):浮层明说是哪一种、不写重连中、收起「添加设备 / 设备名单」;随记页顶挂同一句;
@@ -93,6 +94,38 @@ async function fakePairStart(code) {
   const got = await browser.execute(() => window.__TAURI__.core.invoke("sync_pair_start", { spaceId: "main" }));
   if (got !== code) throw new Error(`fetch 包装没生效:sync_pair_start 回的是 ${JSON.stringify(got)}`);
 }
+/** 同步浮层里「选服务器」那一组此刻的样子(115)。 */
+const serverPick = () =>
+  browser.execute(() => {
+    const f = document.querySelector(".sync-panel .sync-field");
+    const i = f.querySelector(".sync-input");
+    return {
+      label: f.querySelector(".sync-label").textContent,
+      on: [...f.querySelectorAll(".seg-btn.on")].map((b) => b.textContent).join("|"),
+      value: i.value,
+      boxShown: i.offsetParent !== null,
+      hint: f.querySelector(".sync-hint").textContent,
+    };
+  });
+/** 拦全局 fetch 接住 `sync_pair_join`(⛔ 不真拨官方服务器):记下带过去的参数,回一句「没有这个槽」的原话。其余命令照走真 IPC。 */
+async function catchPairJoin() {
+  await browser.execute(() => {
+    const realFetch = window.__d3RealFetch ?? window.fetch;
+    window.__d3RealFetch = realFetch;
+    window.__d3Joins = [];
+    window.fetch = function (input, init) {
+      const url = typeof input === "string" ? input : input.url;
+      const base = ["http://ipc.localhost/", "https://ipc.localhost/", "ipc://localhost/"].find((p) => url.startsWith(p));
+      if (base !== undefined && decodeURIComponent(url.slice(base.length).split("?")[0]) === "sync_pair_join") {
+        window.__d3Joins.push(JSON.parse(init.body));
+        return Promise.resolve(
+          new Response(JSON.stringify("配对码无效或已过期"), { headers: { "Tauri-Response": "error", "Content-Type": "application/json" } }),
+        );
+      }
+      return realFetch.call(window, input, init);
+    };
+  });
+}
 const pair = (phase, detail) =>
   browser.execute((p, d) => window.__TAURI__.event.emit("sync-pair", { space: "main", phase: p, detail: d }), phase, detail);
 
@@ -110,32 +143,24 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     expect(await panelText()).toContain("同步是可选的");
     await clickIn(".sync-panel button", "创建账户(第一台设备)");
     await $(".sync-panel .sync-field").waitForExist({ timeout: 5000 });
-    const f = await browser.execute(() => ({
-      label: document.querySelector(".sync-panel .sync-label").textContent,
-      value: document.querySelector(".sync-panel .sync-input").value,
-      hint: document.querySelector(".sync-panel .sync-hint").textContent,
-      text: document.querySelector(".sync-panel").textContent,
-    }));
-    expect(f.label).toBe("服务器地址");
-    expect(f.value).toBe("ws://127.0.0.1:1"); // 预填的是最近连上的那台,不是官方 ⇒ 地址框一来就摊着(F 组 F6),不出「服务器:官方」那一行
-    expect(await $(".sync-panel .sync-server-line").isExisting()).toBe(false);
-    expect(f.hint).toContain("不是官方服务器");
-    expect(f.text).toContain("账户就回不来");
-    // 框里换成官方地址 ⇒ 那一行跟着换。
-    await browser.execute(() => {
-      const i = document.querySelector(".sync-panel .sync-input");
-      i.value = "wss://sync.zhujian.app";
-      i.dispatchEvent(new Event("input", { bubbles: true }));
+    // 预选的是最近连上的那台,不是官方 ⇒ 那一组一来就摊着、落在「其他」(F 组 F6),不出「服务器:官方」那一行
+    expect(await serverPick()).toEqual({
+      label: "服务器",
+      on: "其他",
+      value: "ws://127.0.0.1:1",
+      boxShown: true,
+      hint: "自己搭的服务器,或老设备上显示的是别的地址,填在这里。每台服务器上的账户各是一套,互不相通。",
     });
-    expect(await browser.execute(() => document.querySelector(".sync-panel .sync-hint").textContent)).toContain("官方服务器,一般不用改");
-    // 换回本机 1 号口(没人听 ⇒ 当场被拒),点「创建」两次:钮的位置不随报错挪动。
+    expect(await $(".sync-panel .sync-server-line").isExisting()).toBe(false);
+    expect(await panelText()).toContain("账户就回不来");
+    // 换成官网版 / 应用商店版 ⇒ 地址就定了、框收起,下面那行跟着说是哪台。
+    await clickIn(".sync-panel .sync-field .seg-btn", "官网版");
+    expect(await serverPick()).toEqual({ label: "服务器", on: "官网版", value: "wss://sync.zhujian.app", boxShown: false, hint: "从官网下载的朱简默认连这台:sync.zhujian.app" });
+    // 切回「其他」:刚才那格里的地址还在(本机 1 号口没人听 ⇒ 当场被拒)。点「创建」两次:钮的位置不随报错挪动。
+    await clickIn(".sync-panel .sync-field .seg-btn", "其他");
+    expect((await serverPick()).value).toBe("ws://127.0.0.1:1");
     const goTop = () =>
       browser.execute(() => [...document.querySelectorAll(".sync-panel .sync-actions button")].find((b) => b.textContent === "创建").getBoundingClientRect().top);
-    await browser.execute(() => {
-      const i = document.querySelector(".sync-panel .sync-input");
-      i.value = "ws://127.0.0.1:1";
-      i.dispatchEvent(new Event("input", { bubbles: true }));
-    });
     const before = await goTop();
     await clickIn(".sync-panel .sync-actions button", "创建");
     await $(".sync-panel .sync-form-err .err-msg").waitForExist({ timeout: 15000, timeoutMsg: "创号连不上该在表单里报一句" });
@@ -166,7 +191,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await clickIn(".sync-panel button", "已有账户?用配对码加入");
     await $(".sync-panel .sync-field").waitForExist({ timeout: 5000 });
     const labels = await browser.execute(() => [...document.querySelectorAll(".sync-panel .sync-label")].map((n) => n.textContent));
-    expect(labels).toEqual(["服务器地址", "配对码"]);
+    expect(labels).toEqual(["服务器", "配对码"]);
     const inputs = await $$(".sync-panel .sync-input");
     expect(await inputs[1].getAttribute("placeholder")).toBe("形如 123456789-XXXX-XXXX");
     // ⛔ 别连官方:地址先换成本机没人听的口(码的样子在拨号之前就验,这里也不会真拨)。
@@ -182,6 +207,30 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     expect(t).not.toContain("槽号");
     expect(t).not.toContain("原文");
     expect(t).not.toContain("出错:");
+  });
+
+  it("115:用配对码加入 —— 点「应用商店版」,带过去的就是那台的地址;没这个码时先叫人核对服务器", async () => {
+    await goNotebook("inbox");
+    await catchPairJoin();
+    await openSync();
+    await clickIn(".sync-panel button", "已有账户?用配对码加入");
+    await $(".sync-panel .sync-field").waitForExist({ timeout: 5000 });
+    expect((await serverPick()).on).toBe("官网版"); // 从没连上过 = 官网版那台(restore 清了 last-server)
+    expect(await panelText()).toContain("照它显示的选服务器、填配对码");
+    await clickIn(".sync-panel .sync-field .seg-btn", "应用商店版");
+    expect(await serverPick()).toEqual({
+      label: "服务器",
+      on: "应用商店版",
+      value: "wss://sync.zhujian.cool",
+      boxShown: false,
+      hint: "从应用商店装的朱简(如鸿蒙版)默认连这台:sync.zhujian.cool",
+    });
+    await browser.execute(() => (document.querySelectorAll(".sync-panel .sync-input")[1].value = "123456789-ABCD-EFGH"));
+    await clickIn(".sync-panel .sync-actions button", "加入");
+    await $(".sync-panel .sync-form-err .err-msg").waitForExist({ timeout: 5000 });
+    expect(await browser.execute(() => window.__d3Joins)).toEqual([{ spaceId: "main", serverUrl: "wss://sync.zhujian.cool", code: "123456789-ABCD-EFGH" }]);
+    expect(await browser.execute(() => document.querySelector(".sync-panel .sync-form-err").textContent)).toMatch(/^没找到这个配对码。先看服务器选的是不是出码那台上显示的;/);
+    expect(await browser.execute(() => document.body.textContent.includes("不是官方服务器"))).toBe(false);
   });
 
   it("Q14:断开 —— 侧栏写「离线」、点是空心圈;「现在重连」整段断开都在(连接中置灰);连回来说「已重新连上」", async () => {
@@ -375,11 +424,12 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await goNotebook("inbox");
     await fakePairStart("123456789-ABCD-EFGH");
     await openSync();
-    await feed({ peers_online: 0 });
+    await feed({ peers_online: 0, server_url: "wss://sync.zhujian.cool" }); // 只喂状态,不拨号
     await browser.waitUntil(async () => (await panelButtons()).includes("添加设备"), { timeout: 5000 });
     await clickIn(".sync-panel button", "添加设备");
     await $(".sync-panel .sync-code").waitForExist({ timeout: 5000 });
     const note = await panelText();
+    expect(note).toContain("服务器 应用商店版(wss://sync.zhujian.cool)"); // 115:带上对面那张表单里的叫法,那边照着点
     expect(note).toMatch(/配对码到 \d{2}:\d{2} 失效,只能用一次/);
     expect(note).not.toContain("10 分钟内有效");
     expect(note).toContain("「用配对码加入」"); // Q15:手机上真有这枚钮

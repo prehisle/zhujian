@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// 给公开仓已有的 tag 补 GitHub Release 页(713 立)。
+// 给公开仓的 tag 建 GitHub Release 页(713 立)。
+//   node scripts/backfill-releases.mjs [--dry]        补齐所有还没有页的 tag
+//   node scripts/backfill-releases.mjs --only <tag>   只管这一条(#117 起两条发版 workflow 的末尾自己跑,接着把安装包挂上去)
 //
-// **为什么要它**:发版链只推 tag(`android-release.yml` / `release.yml` 听的是 `push: tags`),
-// 而 GitHub 的 Releases 页要另外建 —— 713 之前那一页是**空的**,12 个桌面版 + 28 个安卓版
-// 一个都没露面。而每条 tag 的注解里**本来就写着那一版的一行人话**(发版时喂给两端
-// `meaningfulNotes` 的同一句,更新提示条上显的就是它)⇒ 这支脚本只做「搬」,⛔ 不写文案。
+// 每条 tag 的注解里**本来就写着那一版的一行人话**(发版时喂给两端 `meaningfulNotes` 的同一句,
+// 更新提示条上显的就是它)⇒ 这支脚本只做「搬」,⛔ 不写文案。
+// ⛔ workflow 里必须带 `--only`:两条 tag 是同一刻推的,各补各的才不会抢着建同一页(后到的那条 `gh` 会报已存在)。
 //
 // ⛔ **notes 一字不改地用 tag 注解原文**:另写一句就是同一件事的第二个家(712 判例)。
 // ⛔ **不往 notes 里加安装包链接**:旧版的包在发版收尾时就清掉了,加了就是一页 404
 //    (248 判例的同一形)。GitHub 自带的源码包足够。
-// ⚠ 幂等:已有 Release 的 tag 跳过并印出来 ⇒ 每次发版后再跑一趟就补上新那一条。
+// ⚠ 幂等:已有 Release 的 tag 跳过并印出来。
 //    ⛔ 已存在的 Release **不改**(改了会覆盖人后来手工补的正文)。
 // ⚠ 没有 workflow 听 `release` 事件(713 查过:只有 `push: tags`)⇒ 建 Release 不起构建。
 
@@ -17,6 +18,8 @@ import { execFileSync } from "node:child_process";
 
 const REPO = "prehisle/zhujian";
 const DRY = process.argv.includes("--dry");
+const ONLY = process.argv.includes("--only") ? process.argv[process.argv.indexOf("--only") + 1] : null;
+if (process.argv.includes("--only") && !ONLY) throw new Error("--only 后面要跟 tag 名");
 
 const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 32 << 20 });
 const api = (path) => JSON.parse(gh(["api", path, "--paginate"]));
@@ -44,7 +47,9 @@ let made = 0;
 let skipped = 0;
 const problems = [];
 
-for (const r of refs) {
+const wanted = ONLY === null ? refs : refs.filter((r) => r.ref === `refs/tags/${ONLY}`);
+if (ONLY !== null && wanted.length !== 1) throw new Error(`公开仓里没有 ${ONLY} 这个 tag`);
+for (const r of wanted) {
   const tag = r.ref.replace("refs/tags/", "");
   const l = line(tag);
   if (!l) {
@@ -83,7 +88,7 @@ for (const r of refs) {
   made += 1;
 }
 
-console.log(`\n${DRY ? "(dry)" : ""} 建 ${made} 条 · 跳过已有 ${skipped} 条 · tag 共 ${refs.length} 个`);
+console.log(`\n${DRY ? "(dry)" : ""} 建 ${made} 条 · 跳过已有 ${skipped} 条 · tag 共 ${wanted.length} 个`);
 if (problems.length) {
   /* ⛔ 不当失败退出:这几条是「说清楚了的空白」,不是坏。但**必须印出来** ——
      安静跳过就等于那几个版本从此不在 Releases 页上,而没有任何一处会红。 */

@@ -1412,6 +1412,13 @@
               <p data-i18n="faq.moveA2">The same works if you never turned on sync: first create an account under Sync on the old device (no email or phone number needed), then add the new device as above.</p>
               <p data-i18n="faq.moveA3">Once everything is on the new device, remove the old one from the device list. Uninstalling Zhujian on a phone deletes its data too, so don't rush to uninstall it from the old phone.</p>
             </details>
+            <!-- 115:「应用商店版」= 选服务器那一组里的那枚钮(src/locales/sync.ts 的 sync.serverStore),⛔ 改钮名要连这里一起改。 -->
+            <details>
+              <summary data-i18n="faq.pairQ">How do I pair a HarmonyOS phone with my computer?</summary>
+              <p data-i18n="faq.pairA1">If sync was set up on the computer first: on the computer, open Sync and click “Add device”, then open Sync in Zhujian on the phone and scan the QR code on the computer's screen.</p>
+              <p data-i18n="faq.pairA2">If sync was set up on the phone first: on the phone, open Sync and tap “Add device”; it shows a server and a pairing code. On the computer, open Sync, choose “Already have an account? Join with a pairing code”, set the server to “App store”, and enter the code.</p>
+              <p data-i18n="faq.pairA3">Zhujian from the website and Zhujian from an app store use two different servers by default, and accounts are not shared between them. Choose the right server when you join, and both devices show the same notes.</p>
+            </details>
             <details>
               <summary data-i18n="faq.costQ">Does it cost anything?</summary>
               <p data-i18n="faq.costA">It is free to use today, multi-device sync included. Your data sits in a SQLite file on your own device, and the code is open source (MIT). If you ever stop using it, everything is still in your hands.</p>

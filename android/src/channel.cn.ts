@@ -15,6 +15,9 @@
  *  境内那台 = 118.195.194.64(与备案官网同机),与 ohos 那份逐字同值。 */
 export const SYNC_DEFAULT_URL = "wss://sync.zhujian.cool";
 
+/** 能直接点选的官方服务器:只有境内这台(说明见 `channel.ts`)。境外那台上的账户照旧能加:扫码自带地址,或选「其他」照抄。 */
+export const SYNC_SERVERS: readonly { kind: "site" | "store"; url: string }[] = [{ kind: "store", url: SYNC_DEFAULT_URL }];
+
 /** 首次启动那道隐私政策告知里的链接 —— 备案站上那份(境内版正文)。 */
 export const PRIVACY_URL = "https://zhujian.cool/privacy.html";
 

@@ -377,7 +377,11 @@ describe("W3 159 · 回收站 / 搜索 / 看板(桌面第一波)", () => {
 
   it("A16 + A20:搜索结果 —— 清单画成方框、长条折八行(点「展开」不跳走)、长文不露「#」;空态说明提到长文", async () => {
     await goNotebook("search");
-    expect(await $(".v-search .center").getText()).toContain("长文");
+    // 整页淡入的头几帧是全透明的,getText 对它回空串 ⇒ 等到读得出字(#115:三片同跑时撞上过一次)
+    await browser.waitUntil(async () => (await $(".v-search .center").getText()).includes("长文"), {
+      timeout: 5000,
+      timeoutMsg: "搜索页空着时的说明没提到长文",
+    });
     const C = "W159搜清单";
     await invoke("capture_note", { content: [`${C} 第一行`, "- [ ] 甲项", "- [x] 乙项", ...Array.from({ length: 20 }, (_, i) => `凑行 ${i}`)].join("\n") });
     const D = "W159搜长文";

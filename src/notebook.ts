@@ -843,8 +843,8 @@ function spaceJoinRow(canMerge: boolean): HTMLElement {
   row.addEventListener("click", () => {
     const form = document.createElement("div");
     form.className = "space-form";
-    // 161 / W4 Q2 / Q3 ★①(WD-13 顺带 / N-6):地址框上方标「服务器地址」、框下一行说是不是官方服务器;预填这台最近一次连上的
-    // 那台(从没连过才是官方)—— 此前一律预填官方地址,自建的人填错时报的却是「配对码无效或已过期」。
+    // 161 / W4 Q3 ★①(WD-13 顺带 / N-6)+ 115:服务器几选一,预选这台最近一次连上的那台(从没连过才是官网版那台);
+    // 选「其他」才露地址框(全文见 sync.ts「选服务器」那一节)。
     // A27(WD-30):配对码框有标签,灰字写长什么样(此前要输错一次才知道)。
     const serverF = serverField(prefillServerUrl(), "");
     const codeF = codeField("");
@@ -892,7 +892,7 @@ function spaceJoinRow(canMerge: boolean): HTMLElement {
     form.appendChild(note);
     spaceFormRow.set(form, row);
     row.replaceWith(form);
-    server.focus();
+    serverF.focus();
   });
   return row;
 }

@@ -1,0 +1,53 @@
+name: uptime
+
+# #119(用户 2026-12-23 批准):最小的掉线提醒 —— 每小时问一遍两台同步服务器和两个官网,不通就红,失败邮件由 GitHub 自己发。
+# ⛔ 到此为止:不加告警平台、不存历史、不量快慢。⛔ 别改名叫 `ci`(`branch-gate` 按那个名字判「已知红」)。
+# 验报警真能到:手动跑一次,`url` 填一个打不开的地址 ⇒ 这一趟该红、该收到邮件。
+
+permissions: {}
+
+on:
+  schedule:
+    - cron: "17 * * * *" # 避开整点:整点的定时任务常被 GitHub 推迟
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 另外再问一个地址(填打不开的 = 验报警)
+        required: false
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  ask:
+    # 同 `audit.yml`:私有工作仓里那份是同一份文件,别在那边白烧 runner 分钟。
+    if: github.repository == 'prehisle/zhujian'
+    name: 两台同步服务器 + 两个官网
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 一格 = 「地址|回来的内容里该有的字」。证书过期、回 5xx、回了别的页都算不通。
+      # 不通的隔一分钟再问,四轮都不对才红 —— 部署重启那几秒、跨境偶发的一次断不该发邮件。
+      - name: 问一遍
+        env:
+          EXTRA: ${{ inputs.url }}
+        run: |
+          want=(
+            "https://sync.zhujian.app/healthz|ok"
+            "https://sync.zhujian.cool/healthz|ok"
+            "https://zhujian.app/|朱简"
+            "https://zhujian.cool/|朱简"
+          )
+          if [ -n "$EXTRA" ]; then want+=("$EXTRA|"); fi
+          for round in 1 2 3 4; do
+            if [ "$round" -gt 1 ]; then sleep 60; fi
+            left=()
+            for w in "${want[@]}"; do
+              if body=$(curl -sS --fail --max-time 20 "${w%%|*}") && [[ "$body" == *"${w#*|}"* ]]; then echo "✓ ${w%%|*}"; else left+=("$w"); fi
+            done
+            if [ "${#left[@]}" -eq 0 ]; then exit 0; fi
+            want=("${left[@]}")
+          done
+          for w in "${want[@]}"; do echo "::error::${w%%|*} 问了四轮(隔一分钟一轮)都不对"; done
+          exit 1

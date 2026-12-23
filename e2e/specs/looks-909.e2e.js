@@ -360,7 +360,7 @@ describe("909 电脑版观感补看", () => {
     const j = await read();
     expect(j.back).toEqual({ text: "‹ 返回", first: true, dx: 0 });
     expect(j.acts).toEqual([{ t: "加入", primary: true, dr: 0 }]);
-    expect(j.inputs).toEqual([31, 31]);
+    expect(j.inputs).toEqual([31]); // 只露配对码那一格:服务器几选一,选「其他」才露地址框(115)
     await browser.execute(() => document.querySelector(".sync-panel .sync-back").click()); // 点「‹ 返回」也回首页
     await browser.waitUntil(onHome, { timeout: 5000, timeoutMsg: "点「‹ 返回」没回首页" });
     // 已配置态(喂一枚状态事件,同 sync-ui.e2e.js):高级 → 修改服务器;Esc 一层一层退
@@ -412,6 +412,7 @@ describe("909 电脑版观感补看", () => {
     await invoke("add_item_image", { itemId: id, mime: "image/png", dataB64: await png(300, 900) }); // 框 36
     await invoke("add_item_image", { itemId: id, mime: "image/png", dataB64: await png(1080, 1920) }); // 框 41(手机截图)
     await invoke("add_item_image", { itemId: id, mime: "image/png", dataB64: await png(600, 800) }); // 框 54(竖拍照片)
+    const langWas = await browser.execute(() => localStorage.getItem("zhujian.lang")); // 英文 Windows 上是 wdio.conf 开场写的「zh」,别处是空的
     await browser.execute(() => {
       localStorage.setItem("zhujian.lang", "en");
       return window.__TAURI__.event.emit("lang-changed", "en");
@@ -442,11 +443,12 @@ describe("909 电脑版观感补看", () => {
       // 竖拍照片那一档:Windows 字宽放得下全称;Linux CI 字体不同、放不下就换短称 —— 两种都对,要紧的是上面那格(一行、不出框)
       expect(["Image 3", "#3"]).toContain(r[2].text);
     } finally {
-      await browser.execute(() => {
-        localStorage.removeItem("zhujian.lang");
-        return window.__TAURI__.event.emit("lang-changed", "auto");
-      });
-      await browser.waitUntil(async () => (await browser.execute(() => document.documentElement.lang)) === "zh", { timeout: 10000, timeoutMsg: "退回自动之后没回到中文" });
+      await browser.execute((was) => {
+        if (was === null) localStorage.removeItem("zhujian.lang");
+        else localStorage.setItem("zhujian.lang", was);
+        return window.__TAURI__.event.emit("lang-changed", was ?? "auto");
+      }, langWas);
+      await browser.waitUntil(async () => (await browser.execute(() => document.documentElement.lang)) === "zh", { timeout: 10000, timeoutMsg: "还原语言之后没回到中文" });
     }
   });
 });

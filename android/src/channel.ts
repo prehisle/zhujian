@@ -36,8 +36,15 @@ export type MobileUpdate = { version: string; versionCode: number; notes: string
  *  在不在,都只看它是不是 null —— 商店包本来就不查,那枚钮在那儿只会永远说「已是最新」,是假钮。 */
 export const checkUpdate: (() => Promise<MobileUpdate | null>) | null = () => invoke<MobileUpdate | null>("check_update");
 
-/** 「创建账户」「加入空间」「网络诊断」三处输入框的默认服务器地址。 */
+/** 「创建账户」「加入空间」「网络诊断」三处的默认服务器。 */
 export const SYNC_DEFAULT_URL = "wss://sync.zhujian.app";
+
+/** 建账户 / 加入时能直接点选的官方服务器(115;别的地址走「其他」手填)。官网下载版默认连 .app、应用商店版默认连 .cool,
+ *  账户各是一套 ⇒ 老设备是哪一版就选哪台。⛔ 国内那两份只列境内那台,包里不许出现境外的地址。 */
+export const SYNC_SERVERS: readonly { kind: "site" | "store"; url: string }[] = [
+  { kind: "site", url: SYNC_DEFAULT_URL },
+  { kind: "store", url: "wss://sync.zhujian.cool" },
+];
 
 /** 首次启动那道隐私政策告知里的链接。⚠ 必须是**活的**页面 —— 审核员和用户都会点它。 */
 export const PRIVACY_URL = "https://zhujian.app/privacy.html";

@@ -31,7 +31,7 @@ export const shell = defineMessages({
   "shell.joinNote": { zh: "加入空间 = 另成一本,这台设备上现在这本不会并进去;想和另一台设备看同一本,去「同步」。", en: "Joining a space adds a separate notebook; the one on this device now is not merged into it. To see the same notebook as another device, go to Sync." },
   "shell.serverPh": { zh: "服务器地址(wss://…)", en: "Server address (wss://…)" },
   // 161 / W4 Q2 / A50(WM-16 / WP-22):地址框与配对码框都有标签(此前只有灰字占位,框里一有字就看不出是什么)。
-  "shell.serverLabel": { zh: "服务器地址", en: "Server address" },
+  "shell.serverLabel": { zh: "服务器", en: "Server" },
   "shell.codeLabel": { zh: "配对码", en: "Pairing code" },
   // A27(WM-21):输之前就让人知道长什么样(此前要输错一次才知道,报错里还是「槽号」)。
   "shell.codePh": { zh: "形如 123456789-XXXX-XXXX", en: "like 123456789-XXXX-XXXX" },
@@ -43,7 +43,7 @@ export const shell = defineMessages({
   "shell.spacesNote": { zh: "每个空间是一本独立的本子,记录落在当前空间。要让某一本在几台设备上同步,到那一本的「同步」里创建账户。", en: "Each space is a separate notebook; new entries land in the current space. To sync a notebook across devices, create an account under that notebook's Sync." },
   "shell.syncScan": { zh: "扫码连接电脑", en: "Scan to connect a computer" },
   "shell.syncAltPair": { zh: "用配对码加入", en: "Join with a pairing code" },
-  "shell.syncManualNote": { zh: "在另一台设备朱简的「同步」里点「添加设备」,把服务器地址和配对码填到上面。", en: "On the other device, open Sync in Zhujian and tap Add device, then fill in the server address and pairing code above." },
+  "shell.syncManualNote": { zh: "在另一台设备朱简的「同步」里点「添加设备」,照它显示的在上面选服务器、填配对码。", en: "On the other device, open Sync in Zhujian and tap Add device, then choose the server and enter the pairing code it shows above." },
   "shell.syncCreateNote": { zh: "把本机创建为账户的第一台设备。创建后请尽快让另一台设备加入;加入前唯一副本只在本机。", en: "Make this device the first one in a new account. Have another device join soon after; until it does, the only copy lives here." },
   "shell.copyPair": { zh: "复制服务器地址和配对码", en: "Copy server address and pairing code" },
   "shell.connInfo": { zh: "连接信息", en: "Connection info" },

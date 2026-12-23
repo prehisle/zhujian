@@ -5,7 +5,7 @@ name: release
 # updater endpoint 不变、老用户无感。安卓走 android.json 另发(build-android.mjs)。
 # 首发前必读 docs/deploy.md §7。
 
-# 公开仓最小权限:自动 GITHUB_TOKEN 只读(本仓不建 Release、只 scp 到 VPS)
+# 公开仓最小权限:自动 GITHUB_TOKEN 只读;只有末尾建发布页那一格单独开写(#117)
 permissions:
   contents: read
 
@@ -116,6 +116,7 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
+          pattern: release-* # 只要三平台那三份;重跑本格时上一趟留下的 `github-page` 也在,别一起捞进来
           path: artifacts
 
       # notes 取注解 tag 的 subject(第一行),空则回落「朱简 vX.Y.Z」。296 起
@@ -177,3 +178,40 @@ jobs:
           # 校验文件:线上那份必须与本地这趟生成的逐字节相同(清单对了而它没换 = 官网贴出去的是上一版的值)。
           curl -s --fail --retry 3 --retry-all-errors -o got-sums.txt "https://zhujian.app/updates/SHA256SUMS-desktop.txt"
           cmp got-sums.txt upload/SHA256SUMS-desktop.txt
+
+      # 官网给人下的那几个 + 校验值;更新器专用的 .app.tar.gz 与 latest.json 不挂。
+      - name: 交给下一格挂到 GitHub 发布页
+        uses: actions/upload-artifact@v7
+        with:
+          name: github-page
+          overwrite: true
+          if-no-files-found: error
+          path: |
+            upload/*-setup.exe
+            upload/*.dmg
+            upload/*.AppImage
+            upload/*.deb
+            upload/SHA256SUMS-desktop.txt
+
+  # #117:同一批安装包也挂到 GitHub 发布页(那一页此前一个文件都没有)。单独一格:拿着 VPS 钥匙的那格不给写权限、
+  # 要写权限的这格不碰钥匙;它红了只重跑这一格,线上早已发完。标题与正文由脚本照 tag 注解搬。
+  github-release:
+    name: 安装包挂到 GitHub 发布页
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: github-page
+          path: github-page
+
+      - name: 建页 + 挂文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/backfill-releases.mjs --only "$GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" github-page/* --repo "$GITHUB_REPOSITORY" --clobber

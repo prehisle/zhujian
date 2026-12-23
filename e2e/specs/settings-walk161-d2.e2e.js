@@ -334,6 +334,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await openSettings();
     expect(await browser.execute(() => document.querySelector(".settings-cat.on").dataset.cat)).toBe("about");
     await showCat("general");
+    const langWas = await browser.execute(() => localStorage.getItem("zhujian.lang")); // 英文 Windows 上是 wdio.conf 开场写的「zh」,别处是空的
     try {
       // 改成 English:整窗重载,回来设置还开着、停在「语言」那一行、焦点在选中的那档。
       await browser.execute(() =>
@@ -351,15 +352,16 @@ describe("W4 161 · D2 备份与设置其余", () => {
       }));
       expect(back).toEqual({ cat: "general", inLangRow: true, focus: "English" });
     } finally {
-      // 退回「自动」:同用户那样点 Auto(e2e 的进程 locale 是中文 ⇒ 又重载一次)。⚠ 走产品那条路(存 + 广播
-      // `lang-changed`),捕获窗也跟着回中文;⛔ 别只删本窗的 localStorage 再 reload —— 捕获窗会留在英文。
-      await browser.execute(() => {
-        localStorage.removeItem("zhujian.lang");
-        return window.__TAURI__.event.emit("lang-changed", "auto");
-      });
+      // 还原成原来那一档(又重载一次)。⚠ 走产品那条路(存 + 广播 `lang-changed`),捕获窗也跟着回中文;
+      // ⛔ 别只改本窗的 localStorage 再 reload —— 捕获窗会留在英文。
+      await browser.execute((was) => {
+        if (was === null) localStorage.removeItem("zhujian.lang");
+        else localStorage.setItem("zhujian.lang", was);
+        return window.__TAURI__.event.emit("lang-changed", was ?? "auto");
+      }, langWas);
       await browser.waitUntil(async () => (await browser.execute(() => document.documentElement.lang)) === "zh", {
         timeout: 10000,
-        timeoutMsg: "退回自动之后没回到中文",
+        timeoutMsg: "还原语言之后没回到中文",
       });
       // 那一下重载不是从设置里改的 ⇒ 不该自己弹出设置(sessionStorage 那一笔只在设置里改档时记)。
       await browser.pause(500);

@@ -24,8 +24,15 @@ export const sync = defineMessages({
   // 同上,没有备份这条路的端(鸿蒙,HAS_SAF_BRIDGE = false)那一句:⛔ 别指去「设置 → 备份」(那一节在这一端只说「这一端还没有备份」)。
   "sync.introOffNoBackup": { zh: "同步是可选的:不开,记的东西只存在这台设备上,卸载就没了(这一端还没有备份)。开了之后,内容先在这台上加密再发出去,服务器读不到。", en: "Sync is optional. Without it, your notes live only on this device and are gone if you uninstall (this build has no backup yet). With it, content is encrypted on this device before it leaves, and the server can't read it." },
   // Q2 / Q3:地址框下那一行,跟着框里的值说(预填的是这台最近一次连上的那台,从没连过才是官方那台)。
-  "sync.serverHintOfficial": { zh: "官方服务器,一般不用改;自建的填你自己的(那是另一套账户)。", en: "The official server; usually leave it as is. If you run your own, enter yours (that is a separate set of accounts)." },
-  "sync.serverHintOther": { zh: "不是官方服务器:这台服务器上的账户是另一套,和官方的不互通(官方的是 {url})。", en: "Not the official server: accounts on it are a separate set, not shared with the official one (that is {url})." },
+  // 115:选服务器那一组(几选一 + 下面一行说明;选「其他」才露地址框)。{host} 从代码里来 ⇒ 国内渠道的包里没有境外那台的地址。
+  "sync.serverSite": { zh: "官网版", en: "Website" },
+  "sync.serverStore": { zh: "应用商店版", en: "App store" },
+  "sync.serverOther": { zh: "其他", en: "Other" },
+  "sync.serverSiteHint": { zh: "从官网下载的朱简默认连这台:{host}", en: "Zhujian downloaded from the website uses this one by default: {host}" },
+  "sync.serverStoreHint": { zh: "从应用商店装的朱简(如鸿蒙版)默认连这台:{host}", en: "Zhujian installed from an app store (such as the HarmonyOS version) uses this one by default: {host}" },
+  "sync.serverOtherHint": { zh: "自己搭的服务器,或老设备上显示的是别的地址,填在这里。每台服务器上的账户各是一套,互不相通。", en: "For a server you run yourself, or when your existing device shows another address. Each server has its own separate accounts." },
+  // 出码页上写服务器:带上对面表单里的叫法,那边照着点。
+  "sync.serverNamed": { zh: "{name}({url})", en: "{name} ({url})" },
   "sync.listSep": { zh: "、", en: ", " },
   "sync.warnSep": { zh: ";", en: "; " },
   "sync.frozen": { zh: "已冻结设备:{list}(需人工处理)", en: "Frozen devices: {list} (needs manual attention)" },
@@ -71,7 +78,7 @@ export const sync = defineMessages({
   // ⚠ 这句给的是**另一台**的路,措辞与桌面可见文案逐字对齐(「同步」= 侧栏 / 顶栏那枚钮、
   // 「用配对码加入」= 桌面 sync.joinLink 那一行的后半句与本端 shell.syncAltPair、「加入空间(输入配对码)」= 桌面 notebook.joinSpace 与本端
   // shell.joinAlt)。161 / W4(WM-15 / N-3):此前只写电脑那条路,对方是另一部手机时对不上;Q16:写几点失效。
-  "sync.pairNote": { zh: "在另一台设备上打开朱简的「同步」:那台没开过同步,就选「用配对码加入」;已经在用自己账户的,改走它的「空间」→「加入空间(输入配对码)」。服务器地址和配对码两项都要填。出码和对方初始同步期间,不要切换空间、不要运行「全部同步」,并保持本机亮屏在前台。配对码到 {until} 失效、只能用一次。", en: "On the other device, open Sync in Zhujian: if it has never set up sync, choose “Join with a pairing code”; if it already has its own account, go to its Spaces → “Join a space (enter a pairing code)” instead. Both the server address and the pairing code are required. While the code is out and the other side is doing its initial sync, do not switch spaces or run Sync all, and keep this device awake in the foreground. The code expires at {until} and can be used once." },
+  "sync.pairNote": { zh: "在另一台设备上打开朱简的「同步」:那台没开过同步,就选「用配对码加入」;已经在用自己账户的,改走它的「空间」→「加入空间(输入配对码)」。服务器和配对码都照上面两行填。出码和对方初始同步期间,不要切换空间、不要运行「全部同步」,并保持本机亮屏在前台。配对码到 {until} 失效、只能用一次。", en: "On the other device, open Sync in Zhujian: if it has never set up sync, choose “Join with a pairing code”; if it already has its own account, go to its Spaces → “Join a space (enter a pairing code)” instead. Fill in both the server and the pairing code as shown above. While the code is out and the other side is doing its initial sync, do not switch spaces or run Sync all, and keep this device awake in the foreground. The code expires at {until} and can be used once." },
   "sync.pairAgain": { zh: "重新出码", en: "Issue a new code" },
   "sync.addDevice": { zh: "添加设备", en: "Add device" },
   "sync.bootProgress": { zh: "正在拉取账户数据 {received} / {total}", en: "Fetching account data {received} / {total}" },

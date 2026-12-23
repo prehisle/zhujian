@@ -24,22 +24,37 @@ import { toSvg } from "lean-qr/extras/svg";
 import { TOAST_ERROR_MS } from "./timing";
 import { t } from "./i18n";
 import "./sync.css";
-import { elText as el, btn, focusables, holdKeyboard, type KeyboardHold } from "./dom";
+import { elText as el, btn, focusables, holdKeyboard, segOn, type KeyboardHold } from "./dom";
 import { errLine, errNode, setErrSpaceLabel } from "./err";
 import { copyButton } from "./clipboard";
 import { noteFold } from "./backup";
 
-// 同步服务器默认地址(官方那台)——创建账户/加入设备(本文件)+ 加入空间(notebook.ts)三处入口:从没连上过任何服务器时预填它,
-// 地址框下那一行拿它判「这是不是官方服务器」(W4 Q2 / Q3)。
+// 同步服务器默认地址(官网下载版那台)——创建账户/加入设备(本文件)+ 加入空间(notebook.ts)三处入口:从没连上过任何服务器时预填它。
 export const DEFAULT_SYNC_URL = "wss://sync.zhujian.app";
 
-// ---- 服务器地址框(161 / W4 Q2 ★① / Q3 ★①,同手机 android/src/sync.ts 那一节)--------------------------------
-// 加入 / 建账户的地址框预填「这台最近一次连上的服务器」(连上过才记,本机一份,localStorage 键同手机);从没连上过才填官方那台。
-// 自建的人几乎所有账户都在自己那台上 —— 此前「加入空间」一律预填官方地址,填错时报的却是「配对码无效或已过期」。
-// 预填是看得见、能改的,不是静默默认值;框上方标「服务器地址」,框下那一行跟着框里的值说这是不是官方服务器。
+// ---- 选服务器(161 / W4 Q2 ★① / Q3 ★①;115 起几选一,同手机 android/src/sync.ts 那一节)--------------------------
+// 官方服务器有两台:官网下载的朱简默认连 .app,应用商店装的(鸿蒙等)默认连 .cool,账户各是一套、互不相通。加入一个账户就得连它所在的
+// 那台 —— 此前这里只有一格地址框,鸿蒙手机先开的户,电脑要手打 .cool 的地址,打完还说「不是官方服务器」。
+// ⇒ 照「老设备上显示的是哪台」点选,不用打地址;自己搭的、别的地址走「其他」,点了才露地址框。
+// 预选「这台最近一次连上的服务器」(连上过才记,本机一份,localStorage 键同手机);从没连上过才是官网版那台。
 const LAST_SERVER_KEY = "zhujian.last-server";
 
-/** 这台最近一次真连上的那台服务器(只在某个空间 online 时记);从没连上过 = 官方那台。 */
+const STORE_SYNC_URL = "wss://sync.zhujian.cool";
+const hostOf = (url: string): string => new URL(url).host;
+type OfficialServer = { url: string; name: string; hint: string };
+const OFFICIAL_SERVERS: OfficialServer[] = [
+  { url: DEFAULT_SYNC_URL, name: t("sync.serverSite"), hint: t("sync.serverSiteHint", { host: hostOf(DEFAULT_SYNC_URL) }) },
+  { url: STORE_SYNC_URL, name: t("sync.serverStore"), hint: t("sync.serverStoreHint", { host: hostOf(STORE_SYNC_URL) }) },
+];
+const findOfficial = (url: string): OfficialServer | undefined => OFFICIAL_SERVERS.find((s) => s.url === url.trim());
+
+/** 出码页上写服务器:官方那两台带上对面表单里的叫法(「应用商店版(wss://…)」),那边照着点就行。 */
+function serverText(url: string): string {
+  const s = findOfficial(url);
+  return s ? t("sync.serverNamed", { name: s.name, url }) : url;
+}
+
+/** 这台最近一次真连上的那台服务器(只在某个空间 online 时记);从没连上过 = 官网版那台。 */
 export function prefillServerUrl(): string {
   return localStorage.getItem(LAST_SERVER_KEY) ?? DEFAULT_SYNC_URL;
 }
@@ -48,29 +63,43 @@ function noteLastServer(s: SyncStatus): void {
   if (s.state === "online" && s.server_url) localStorage.setItem(LAST_SERVER_KEY, s.server_url);
 }
 
-/** 地址框一组:上方标签 + 框 + 框下一行(官方 = 一般不用改;别的 = 那是另一套账户)。notebook.ts「加入空间」那张小表单也用它。
+/** 选服务器一组:上方标签 + 几选一(官网版 / 应用商店版 / 其他)+ 下面一行说明;选「其他」才露地址框。notebook.ts「加入空间」那张小表单也用它。
+ *  `input.value` 恒是此刻选中那台的地址(框藏着时也是)⇒ 提交处只读它,不必知道选的是哪一枚。`focus()` 落在选中的那枚上。
  *  `cls` = 框自己的类(同步浮层 `.sync-input`,空间菜单那张表单不带)。 */
-export function serverField(value: string, cls = "sync-input"): { wrap: HTMLElement; input: HTMLInputElement } {
-  const wrap = el("label", "sync-field");
+export function serverField(value: string, cls = "sync-input"): { wrap: HTMLElement; input: HTMLInputElement; focus: () => void } {
+  const wrap = el("div", "sync-field");
   wrap.appendChild(el("span", "sync-label", t("sync.serverLabel")));
+  const seg = el("div", "seg");
+  seg.setAttribute("role", "group");
+  seg.setAttribute("aria-label", t("sync.serverLabel"));
   const i = document.createElement("input");
   if (cls) i.className = cls;
   i.placeholder = t("sync.serverPlaceholder");
-  i.value = value;
+  i.setAttribute("aria-label", t("sync.serverPlaceholder"));
   i.spellcheck = false;
   i.inputMode = "url";
-  wrap.appendChild(i);
   const hint = el("span", "sync-hint");
-  const paint = () => {
-    hint.textContent =
-      i.value.trim() === DEFAULT_SYNC_URL
-        ? t("sync.serverHintOfficial")
-        : t("sync.serverHintOther", { url: DEFAULT_SYNC_URL });
+  let typed = findOfficial(value) ? "" : value; // 「其他」那一格里的字:切去别的再切回来还在
+  i.addEventListener("input", () => {
+    typed = i.value;
+  });
+  const choices = [...OFFICIAL_SERVERS, undefined]; // undefined = 「其他」
+  const btns = choices.map((s) =>
+    btn(s ? s.name : t("sync.serverOther"), "seg-btn", () => {
+      pick(s);
+      if (!s) i.focus();
+    }),
+  );
+  const pick = (s: OfficialServer | undefined): void => {
+    i.value = s ? s.url : typed;
+    i.hidden = s !== undefined;
+    hint.textContent = s ? s.hint : t("sync.serverOtherHint");
+    btns.forEach((b, n) => segOn(b, choices[n] === s));
   };
-  i.addEventListener("input", paint);
-  paint();
-  wrap.appendChild(hint);
-  return { wrap, input: i };
+  pick(findOfficial(value));
+  seg.append(...btns);
+  wrap.append(seg, i, hint);
+  return { wrap, input: i, focus: () => btns.find((b) => b.classList.contains("on"))?.focus() };
 }
 
 /** 配对码框一组:上方标签 + 框(灰字写长什么样,A27 / WD-30:此前要输错一次才知道)。 */
@@ -854,22 +883,21 @@ function renderCreate(body: HTMLElement): void {
   // 902 F6 ②(用户拍板;此前 W4 Q2 ★① 是三段说明全摊开 + 地址框常显,一屏字压着一枚钮):
   //  · 「这是在做什么」与「钥匙丢了回不来」两句**常显**;
   //  · 「同步是可选的…」那段在上一屏刚读过(同一个键),这里收进「说明」折叠 —— ⛔ 收纳不是删;
-  //  · 服务器地址收成一行「服务器:官方(sync.zhujian.app)」+「更改…」,点了才摊开原来那组(标签 + 框 + 框下提示);
-  //    预填的不是官方地址(这台上次连的是自建那台)⇒ 一来就摊开,别把「这不是官方服务器」藏在一枚链接后面。
+  //  · 服务器收成一行「服务器:官方(sync.zhujian.app)」+「更改…」,点了才摊开那一组(标签 + 几选一 + 说明);
+  //    预选的不是官方那两台(这台上次连的是自建那台)⇒ 一来就摊开,别把「连的是别处」藏在一枚链接后面。
   body.appendChild(backTop(() => goto("home")));
   body.appendChild(el("p", "sync-note", t("sync.createIntro")));
   body.appendChild(el("p", "sync-note", t("sync.createLoseNote")));
   body.appendChild(noteFold(t("sync.homeIntro")));
-  // Q2 / Q3:地址框有标签、框下一行说是不是官方服务器;预填这台最近一次连上的那台。
   const server = serverField(prefillServerUrl());
-  if (server.input.value.trim() === DEFAULT_SYNC_URL) {
+  const official = findOfficial(server.input.value);
+  if (official) {
     const line = el("div", "sync-server-line");
-    line.appendChild(el("span", "", t("sync.serverOfficialLine", { host: new URL(DEFAULT_SYNC_URL).host })));
+    line.appendChild(el("span", "", t("sync.serverOfficialLine", { host: hostOf(official.url) })));
     line.appendChild(
       btn(t("sync.serverChange"), "sync-link sync-server-change", () => {
         line.replaceWith(server.wrap);
-        server.input.focus();
-        server.input.select();
+        server.focus();
       }),
     );
     body.appendChild(line);
@@ -917,9 +945,9 @@ function renderPair(body: HTMLElement): void {
   // 码与二维码只在它还有效时显(用户面 121):done = 码已用掉、failed = 码已作废,
   // 再挂在页上就是引人去扫一枚死码。
   if (pairCode && !pairDone && !pairFailed) {
-    // 手输路要抄两项(服务器地址+码),都在本页给全——首屏已不再常显服务器。
+    // 手输路要两项(服务器 + 码),都在本页给全——首屏已不再常显服务器。
     const srv = cur()?.server_url;
-    if (srv) body.appendChild(el("div", "sync-kv", t("sync.serverKv", { url: srv })));
+    if (srv) body.appendChild(el("div", "sync-kv", t("sync.serverKv", { url: serverText(srv) })));
     body.appendChild(el("div", "sync-code", pairCode));
     // 107 扫码配对:同一串码的二维码形态,载荷再带上服务器地址(手机扫到即自动加入,
     // 一个字不用输)。安全面不变:码本来就是 10 分钟一次性,能看到这块屏幕就能抄码。

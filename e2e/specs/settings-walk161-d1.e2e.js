@@ -80,11 +80,17 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
       timeout: 3000,
       timeoutMsg: "进「创建账户」页后焦点该在这一页第一个控件(「更改…」)上",
     });
-    // 点开:焦点进地址框
+    // 点开:焦点落在选中的那台服务器上(115 起几选一);走到「其他」回车 ⇒ 露出地址框、焦点进框
+    await browser.keys("Enter");
+    await browser.waitUntil(() => browser.execute(() => document.activeElement?.matches(".sync-field .seg-btn.on") === true), {
+      timeout: 3000,
+      timeoutMsg: "「更改…」上回车后焦点该在选中的那台服务器上",
+    });
+    await browser.execute(() => [...document.querySelectorAll(".sync-panel .sync-field .seg-btn")].find((b) => b.textContent === "其他").focus());
     await browser.keys("Enter");
     await browser.waitUntil(() => browser.execute(() => document.activeElement?.classList.contains("sync-input")), {
       timeout: 3000,
-      timeoutMsg: "「更改…」上回车后焦点该在服务器地址框里",
+      timeoutMsg: "「其他」上回车后焦点该在服务器地址框里",
     });
     await $(".sync-panel .sync-close").click();
     await $(".sync-overlay").waitForExist({ timeout: 5000, reverse: true });

@@ -33,6 +33,14 @@ export function btn(label: string, cls: string, onClick: () => void): HTMLButton
   return b;
 }
 
+/** 分段钮(开 | 关、自动 亮 暗、服务器那三枚…)的「选中」一处画(165 / W5 A41,WD-30):此前只靠选中那段字变红、底色略深来分 ——
+ *  字一样粗、没有勾,选中「关」时是红的反像在警告,读屏也读不出哪段是选中的(状态不单靠颜色,§五)。⇒ `aria-pressed`
+ *  + 选中那段前面一枚勾(settings.css `.seg-btn.on`)。⛔ 别在点击处各自 toggle:都走这里。 */
+export function segOn(b: HTMLButtonElement, on: boolean): void {
+  b.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+}
+
 /** 把一个元素接成原生拖放的落点:`dragenter` 与 `dragover` 挂**同一个**处理器(里面该 preventDefault
  *  的照旧由它自己判)。⛔ 只接 dragover 不够 —— 引擎每次指针**跨进一个新元素**(卡片标题、chip、
  *  日期…)那一拍只发 dragenter、不发 dragover,而那一拍有没有 preventDefault 就是引擎回给系统的

@@ -279,9 +279,8 @@
          同一排两种语汇;这一端的导航全是词(底栏四枚也是),孤例归队。⚠ 换成词多占 8px
          (130% 字号档 15px),360 宽 + 四字空间名下徽章仍有 5px 余量不省略;更长的名字
          本来就靠徽章那条省略号规则收。 */
-      /* 三档分段(明暗:自动 / 亮 / 暗 + 字号四档):连体按钮,选中那枚上朱砂;整高 44px
-         够拇指。⚠ 只被设置面用(#settings-pane),定义住在顶栏样式区是历史位置——
-         判影响面认选择器、别认所在小节的节名。 */
+      /* 分段(明暗:自动 / 亮 / 暗、字号四档、同步与加入空间里选服务器那一组):连体按钮,选中那枚上朱砂;整高 44px
+         够拇指。⚠ 定义住在顶栏样式区是历史位置 —— 判影响面认选择器、别认所在小节的节名。 */
       .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
       .seg button {
         flex: 1; height: 44px; border: 0; border-left: 1px solid var(--line);
@@ -1363,6 +1362,9 @@
       /* Q2 / A50:表单里的框有标签;框下那一行说明。 */
       .field-label { display: block; margin: 8px 0 4px; font-size: var(--fs-12); color: var(--ink-soft); }
       .sync .fine.field-hint { margin: 0 0 8px; }
+      /* 115:选服务器那一组 —— 分段与下面那行(地址框 / 说明)之间留一格;地址框独占一行、没有同排 44 高的钮撑着它 ⇒ 自己撑到 44(§2.3)。 */
+      .field-label + .seg { margin-bottom: 8px; }
+      .server-own input { min-height: 44px; }
       .sync .fine.sync-intro { margin: 0 0 10px; }
       .sync .fine.join-note { margin: 0 0 10px; }
       #sync-gone .row { margin-top: 10px; }
@@ -2802,11 +2804,12 @@
         <button id="join-alt-btn" class="ghost grow" data-i18n="shell.joinAlt">加入空间(输入配对码)</button>
       </div>
       <p class="fine join-note" data-i18n="shell.joinNote">加入空间 = 另成一本,这台设备上现在这本不会并进去;想和另一台设备看同一本,去「同步」。</p>
-      <!-- A50(WP-22)/ Q2:两个框都有标签;地址框下那一行跟着框里的值说是不是官方服务器(sync.ts::paintServerHint);
-           每次展开都是一张新表(码清掉、地址照 Q3 预填「这台最近一次连上的」)。 -->
+      <!-- A50(WP-22)/ Q2 / 115:服务器几选一(sync.ts::paintServerPick 画,选「其他」才露地址框),下面一行说这台是谁默认连的;
+           每次展开都是一张新表(码清掉、服务器照 Q3 预选「这台最近一次连上的」)。 -->
       <div id="join-form" hidden>
-        <label class="field-label" for="join-server" data-i18n="shell.serverLabel">服务器地址</label>
-        <div class="row">
+        <p id="join-server-label" class="field-label" data-i18n="shell.serverLabel">服务器</p>
+        <div id="join-server-pick" class="seg" role="group" aria-labelledby="join-server-label"></div>
+        <div class="row server-own" hidden>
           <input id="join-server" data-default-server placeholder="服务器地址(wss://…)" data-i18n-placeholder="shell.serverPh" spellcheck="false"
                  inputmode="url" autocapitalize="off" autocomplete="off" />
         </div>
@@ -2817,7 +2820,7 @@
                  autocapitalize="off" autocomplete="off" />
           <button id="join-go" data-i18n="sync.join">加入</button>
         </div>
-        <p class="fine field-hint" data-i18n="shell.syncManualNote">在另一台设备朱简的「同步」里点「添加设备」,把服务器地址和配对码填到上面。</p>
+        <p class="fine field-hint" data-i18n="shell.syncManualNote">在另一台设备朱简的「同步」里点「添加设备」,照它显示的在上面选服务器、填配对码。</p>
       </div>
       <div id="join-progress" class="fine" hidden></div>
       <!-- 164:加入失败的原话留在这一行,到下一次点「加入」才清(同同步面 #sync-form-err,Q4)。⚠ 放在 #join-form 外面:有扫码那条路的端试完一次就收表单。 -->
@@ -2862,10 +2865,11 @@
           <button id="sync-alt-pair" class="ghost grow" data-i18n="shell.syncAltPair">用配对码加入</button>
           <button id="sync-alt-create" class="ghost grow" data-i18n="sync.altCreateMain">没有其他设备?创建新账户</button>
         </div>
-        <!-- Q2 / A50:地址框有标签、弹网址键盘,框下那一行跟着框里的值说是不是官方服务器;预填照 Q3(sync.ts::prefillServer)。 -->
+        <!-- Q2 / A50 / 115:服务器几选一(sync.ts::paintServerPick 画),选「其他」才露地址框(弹网址键盘);预选照 Q3(sync.ts::prefillServer)。 -->
         <div id="sync-server-row" hidden>
-          <label class="field-label" for="sync-server" data-i18n="shell.serverLabel">服务器地址</label>
-          <div class="row">
+          <p id="sync-server-label" class="field-label" data-i18n="shell.serverLabel">服务器</p>
+          <div id="sync-server-pick" class="seg" role="group" aria-labelledby="sync-server-label"></div>
+          <div class="row server-own" hidden>
             <input id="sync-server" data-default-server placeholder="服务器地址(wss://…)" data-i18n-placeholder="shell.serverPh" spellcheck="false"
                    inputmode="url" autocapitalize="off" autocomplete="off" />
           </div>
@@ -2878,7 +2882,7 @@
                    autocapitalize="off" autocomplete="off" />
             <button id="sync-join-btn" data-i18n="sync.join">加入</button>
           </div>
-          <p class="fine" data-i18n="shell.syncManualNote">在另一台设备朱简的「同步」里点「添加设备」,把服务器地址和配对码填到上面。</p>
+          <p class="fine" data-i18n="shell.syncManualNote">在另一台设备朱简的「同步」里点「添加设备」,照它显示的在上面选服务器、填配对码。</p>
         </div>
         <div id="sync-create" hidden>
           <div class="row">

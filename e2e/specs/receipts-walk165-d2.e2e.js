@@ -152,7 +152,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     await focusDots(".tcard", t);
     await browser.keys("s");
     await $(".due-input").waitForExist({ timeout: 5000 });
-    await browser.keys(["2", "0", "2", "6", "1", "1", "0", "8"]); // 照常理连着打:年那一格全吃进去
+    await browser.keys(["2", "0"]); // 只打两位:日期框「年月日 / 月日年」哪个在前跟 Windows 语言走,两位在哪种排法下都还不成日期(#115)
     const typed = await browser.execute(() => ({ v: document.querySelector(".due-input").value, bad: document.querySelector(".due-input").validity.badInput }));
     expect(typed.v).toBe("");
     await browser.keys("Enter");

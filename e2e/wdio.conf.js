@@ -67,6 +67,9 @@ if (isLinux && !fast) {
   );
 }
 const tauriDriverBin = resolve(homedir(), `.cargo/bin/tauri-driver${isWin ? ".exe" : ""}`);
+// 115:全量可以分几片同时跑(`--shard=x/y`;每片各给一个 `TEMP`,库与浏览器目录就各是一份)⇒ 驱动端口要能错开。不设 = 4444。
+// 配方在 dev-and-testing 的 e2e 那节。
+const driverPort = Number(process.env.YS_E2E_PORT ?? 4444);
 // A disposable DB so e2e never touches the real notebook (see YS_DB_PATH in lib.rs).
 const testDb = resolve(tmpdir(), "ys-nb-e2e.sqlite3");
 // 57: with YS_DB_PATH set the app writes window geometry to this separate state
@@ -130,7 +133,7 @@ export const config = {
 
   // Talk directly to tauri-driver's WebDriver endpoint.
   hostname: "127.0.0.1",
-  port: 4444,
+  port: driverPort,
   path: "/",
 
   onPrepare: async () => {
@@ -171,7 +174,7 @@ export const config = {
     // ⚠ 这里改的是 worker 自己那份 `caps`,`_initSession` 就在本钩子之后用它。
     const profile = sessionProfile(cid);
     if (profile) capabilities["tauri:options"].webviewOptions = { userDataFolder: profile };
-    tauriDriver = spawn(tauriDriverBin, ["--native-driver", nativeDriver], {
+    tauriDriver = spawn(tauriDriverBin, ["--port", String(driverPort), "--native-port", String(driverPort + 1), "--native-driver", nativeDriver], {
       // 394:整套 spec 的断言都是**中文串**(⋯ 菜单项、筛选 pill、空态文案),而 358 起
       // 语言「自动」档跟 `navigator.language` 走 —— Linux 上那是**进程 locale**。英文
       // locale 的机器上 app 渲染英文,断言一条都对不上:2026-08-16 在 en_US 的容器里
@@ -212,6 +215,25 @@ export const config = {
   // 目录可换)。可接受 —— 草稿的定位本就是「还没记下的临时暂存」(393 拍板同一取舍),
   // 而文档早已要求跑 e2e 前先退出生产朱简。
   before: async () => {
+    // 115:394 那条「语言钉死在中文」的 Windows 半边。WebView2 的「自动」档跟 Windows **显示语言**走,上面 env 里那两个变量它不看
+    // ⇒ 英文 Windows 上 app 渲染英文,中文断言一条都对不上(整套稳定红三十几支,此前只能整格跳过)。
+    // 各窗记下「中文」再重载一次(= 设置里改语言那条路)。系统本来就是中文的机器一步不走。
+    if (!(await browser.execute(() => navigator.language)).toLowerCase().startsWith("zh")) {
+      const back = await browser.getWindowHandle();
+      for (const h of await browser.getWindowHandles()) {
+        await browser.switchToWindow(h);
+        await browser.execute(() => {
+          localStorage.setItem("zhujian.lang", "zh");
+          window.__e2eBeforeLang = true; // 重载后就没了 = 看到的是新页,不是还没走掉的旧页
+          location.reload();
+        });
+        await browser.waitUntil(
+          () => browser.execute(() => !window.__e2eBeforeLang && document.readyState === "complete" && document.documentElement.lang === "zh"),
+          { timeout: 20000, timeoutMsg: "e2e 开场把界面切到中文没成" },
+        );
+      }
+      await browser.switchToWindow(back);
+    }
     await browser.execute(() => {
       // 603:名单里补上第四个键 `zhujian.capture-mods` —— 捕获窗的**修饰草稿**
       // (`main.ts` 的 `MODS_KEY`:`{mode, tags}`,它自己的头注就写着「与 compose-draft

@@ -342,12 +342,23 @@ const main = async () => {
       await tapSel("#sync-alt-create");
       await until(`!document.getElementById("sync-server-row").hidden`, 2000);
       await dropIme();
-      const f = await evalJs(`(()=>{const i=document.getElementById("sync-server");const l=document.querySelector('label[for="sync-server"]');
-        return {v:i.value,mode:i.inputMode,label:l&&l.textContent,hint:document.getElementById("sync-server-hint").textContent}})()`);
-      step("S0 Q2 地址框有标签「服务器地址」、弹网址键盘", f.label === "服务器地址" && f.mode === "url", JSON.stringify(f));
-      step("S0 Q3 从没连上过 ⇒ 预填官方那台,框下说「官方服务器,一般不用改」", /^wss:\/\/sync\.zhujian\.(app|cool)$/.test(f.v) && /^官方服务器,一般不用改/.test(f.hint), JSON.stringify(f));
+      // 115 起服务器几选一:境外包 = 官网版 / 应用商店版 / 其他,国内包 = 应用商店版 / 其他;选「其他」才露地址框。
+      const pickNow = () => evalJs(`(()=>{const i=document.getElementById("sync-server");
+        return {v:i.value,mode:i.inputMode,label:document.getElementById("sync-server-label").textContent,hint:document.getElementById("sync-server-hint").textContent,
+          choices:[...document.querySelectorAll("#sync-server-pick button")].map(b=>b.textContent),on:[...document.querySelectorAll("#sync-server-pick button.on")].map(b=>b.textContent).join("|"),
+          pressed:document.querySelectorAll('#sync-server-pick button[aria-pressed="true"]').length,boxHidden:i.parentElement.hidden}})()`);
+      const f = await pickNow();
+      const known = f.v === "wss://sync.zhujian.app" ? ["官网版", "应用商店版", "其他"] : ["应用商店版", "其他"];
+      step("S0 Q2 / 115 服务器那一组有标签、几枚都在、地址框收着", f.label === "服务器" && JSON.stringify(f.choices) === JSON.stringify(known) && f.boxHidden && f.pressed === 1, JSON.stringify(f));
+      step("S0 Q3 从没连上过 ⇒ 预选这条渠道默认那台,下面写明是哪台", f.on === known[0] && f.hint.endsWith(`默认连这台:${new URL(f.v).host}`), JSON.stringify(f));
+      await tapSel('#sync-server-pick [data-server$=".cool"]');
+      const c = await pickNow();
+      step("S0 115 点「应用商店版」⇒ 地址就是境内那台,不用打字", c.on === "应用商店版" && c.v === "wss://sync.zhujian.cool" && c.boxHidden, JSON.stringify(c));
+      await tapSel('#sync-server-pick [data-server=""]');
+      await dropIme();
       await setVal("#sync-server", URL_);
-      step("S0 Q2 改成别的地址 ⇒ 那一行说「不是官方服务器:…另一套」", /^不是官方服务器/.test(await txt("#sync-server-hint")), await txt("#sync-server-hint"));
+      const o = await pickNow();
+      step("S0 115 选「其他」⇒ 露出地址框(弹网址键盘)、下面说账户各是一套", o.on === "其他" && !o.boxHidden && o.mode === "url" && /每台服务器上的账户各是一套,互不相通/.test(o.hint), JSON.stringify(o));
       await openSpaces();
       const g = await evalJs(`(()=>{const s=document.getElementById("join-scan-btn"),a=document.getElementById("join-alt-btn"),all=document.getElementById("sync-all-btn");
         return {scan:s.textContent,alt:a.textContent,scanGhost:s.classList.contains("ghost"),altGhost:a.classList.contains("ghost"),allGhost:all.classList.contains("ghost"),allText:all.textContent,
@@ -359,8 +370,8 @@ const main = async () => {
       await tapSel("#join-alt-btn");
       await until(`!document.getElementById("join-form").hidden`, 2000);
       await dropIme();
-      const j = await evalJs(`(()=>({ph:document.getElementById("join-code").placeholder,l1:document.querySelector('label[for="join-server"]')?.textContent,l2:document.querySelector('label[for="join-code"]')?.textContent,mode:document.getElementById("join-server").inputMode}))()`);
-      step("S0 A27 / A50 两个框都有标签、码框先给长相", j.l1 === "服务器地址" && j.l2 === "配对码" && /123456789-XXXX-XXXX/.test(j.ph) && j.mode === "url", JSON.stringify(j));
+      const j = await evalJs(`(()=>({ph:document.getElementById("join-code").placeholder,l1:document.getElementById("join-server-label")?.textContent,l2:document.querySelector('label[for="join-code"]')?.textContent,mode:document.getElementById("join-server").inputMode}))()`);
+      step("S0 A27 / A50 服务器那一组与码框都有标签、码框先给长相", j.l1 === "服务器" && j.l2 === "配对码" && /123456789-XXXX-XXXX/.test(j.ph) && j.mode === "url", JSON.stringify(j));
       await setVal("#join-code", "111111111-AAAA-BBBB");
       await setVal("#join-server", "ws://127.0.0.1:1");
       await tapSel("#join-alt-btn");
@@ -370,6 +381,22 @@ const main = async () => {
       await dropIme();
       const k = await evalJs(`({c:document.getElementById("join-code").value,s:document.getElementById("join-server").value})`);
       step("S0 A50 收起再展开:码清掉、地址照 Q3 重填", k.c === "" && k.s !== "ws://127.0.0.1:1", JSON.stringify(k));
+      // 115:上次连的是自建那台 ⇒ 一展开就停在「其他」、地址摆在框里;切去官方那枚再切回来,地址还在(不用重打)。
+      await evalJs(`localStorage.setItem("zhujian.last-server","ws://127.0.0.1:1");1`);
+      await tapSel("#join-alt-btn");
+      await sleep(400);
+      await tapSel("#join-alt-btn");
+      await until(`!document.getElementById("join-form").hidden`, 2000);
+      await dropIme();
+      const own = () => evalJs(`({on:document.querySelector("#join-server-pick button.on")?.textContent,v:document.getElementById("join-server").value,boxHidden:document.getElementById("join-server").parentElement.hidden})`);
+      const o1 = await own();
+      await tapSel('#join-server-pick [data-server$=".cool"]');
+      const o2 = await own();
+      await tapSel('#join-server-pick [data-server=""]');
+      await dropIme();
+      const o3 = await own();
+      await evalJs(`localStorage.removeItem("zhujian.last-server");1`);
+      step("S0 115 上次连的是自建那台 ⇒ 预选「其他」、地址在框里;切走再切回来还在", o1.on === "其他" && o1.v === "ws://127.0.0.1:1" && !o1.boxHidden && o2.boxHidden && o2.v === "wss://sync.zhujian.cool" && o3.on === "其他" && o3.v === o1.v && !o3.boxHidden, JSON.stringify([o1, o2, o3]));
       // 没开同步的空间点「全部同步」:提示条说、不留在页上(A33 / WM-33)—— ⚠ 只有本机一本同步都没开时才落这一形;用户机上有开的就跳过
       const anySynced = await evalJs(`(async()=>(await window.__TAURI__.core.invoke("list_spaces")).some(x=>x.configured))()`);
       if (anySynced) step("S0 A33 没开同步时点「全部同步」走提示条", "skip", "本机已有开了同步的空间");
@@ -504,7 +531,7 @@ const main = async () => {
       await joinWith("123456789-ABCD-EFGH");
       await until(`(window.__m2bars||[]).length>0`, 8000);
       const b2 = await bars();
-      step("S6 A42 / Q3 码不存在:回出码那台「重新出码」+ 核对服务器地址", /在出码的那台上点「重新出码」,再输新码;也核对一下服务器地址是不是对方那台/.test(b2), b2);
+      step("S6 A42 / Q3 / 115 码不存在:先核对服务器,再回出码那台「重新出码」", /没找到这个配对码。先看服务器选的是不是出码那台上显示的;.*在出码的那台上点「重新出码」,再输新码/.test(b2), b2);
     }
 
     if (on("S7")) {

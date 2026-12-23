@@ -24,7 +24,7 @@ import { buildKeySheet } from "./keysheet";
 import "./settings.css";
 import { errText } from "./err";
 import { toastError } from "./toast";
-import { holdKeyboard, type KeyboardHold } from "./dom";
+import { holdKeyboard, segOn, type KeyboardHold } from "./dom";
 import { closeSyncPanel, rosterIds } from "./sync";
 import { shortIds } from "./devices";
 import { loadHotkeys, setHotkeys, type Hotkeys } from "./hotkey-state";
@@ -589,14 +589,6 @@ function buildAliasRow(): HTMLDivElement {
   const wrap = document.createElement("div");
   wrap.append(line, msg);
   return wrap as HTMLDivElement;
-}
-
-/** 分段钮(开 | 关、自动 亮 暗…)的「选中」一处画(165 / W5 A41,WD-30):此前只靠选中那段字变红、底色略深来分 ——
- *  字一样粗、没有勾,选中「关」时是红的反像在警告,读屏也读不出哪段是选中的(状态不单靠颜色,§五)。⇒ `aria-pressed`
- *  + 选中那段前面一枚勾、字加粗(settings.css `.seg-btn.on`)。⛔ 别在点击处各自 toggle:都走这里。 */
-function segOn(b: HTMLButtonElement, on: boolean): void {
-  b.classList.toggle("on", on);
-  b.setAttribute("aria-pressed", on ? "true" : "false");
 }
 
 // ---- 截止提醒(用户面 39 第一版)----

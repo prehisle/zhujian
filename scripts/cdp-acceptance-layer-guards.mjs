@@ -283,8 +283,10 @@ const main = async () => {
   step("E-前置-空间面开着", await until(`!document.getElementById("spaces").hidden&&document.body.classList.contains("pane-open")`, 3000));
   await evalJs(`(()=>{if(document.getElementById("join-form").hidden)document.getElementById("join-alt-btn").click();return 1})()`);
   step("E-前置-输码表单摊开", await until(`!document.getElementById("join-form").hidden`, 2000));
+  // 115:地址框只在选「其他」时露着(藏着的框拿不到光标)⇒ 先选它;收表单再展开会照 Q3 重新预选,不必还回去。
   const e = await evalJs(`(async()=>{const s=document.getElementById("join-server"),c=document.getElementById("join-code");
     const s0=s.value,c0=c.value;const r={};
+    document.querySelector('#join-server-pick [data-server=""]').click();
     s.value="";c.value="";document.getElementById("join-go").click();
     const b=document.getElementById("error");r.noServer=[b.hidden?"":b.textContent,document.activeElement?.id];
     b.hidden=true;s.value="wss://example.invalid";document.getElementById("join-go").click();
