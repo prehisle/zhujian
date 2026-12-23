@@ -414,7 +414,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       on: "官网版",
       value: "wss://sync.zhujian.app",
       boxShown: false,
-      hint: "从官网下载的朱简默认连这台:sync.zhujian.app",
+      hint: "从官网或微软商店装的朱简默认连这台:sync.zhujian.app",
       focused: true,
       line: false,
     });

@@ -313,7 +313,7 @@
   border: 1px solid var(--seal-line);
   max-width: 100%;
 } /* 其余声明 = 共享件徽记 chip 族(controls.css,352) */
-.v-inbox .tag-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-inbox .tag-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; margin-block: -0.25em; } /* 后两句:别裁掉 g / y / p 的下半截,同 tasktime.css 的 `.chip-label` */
 /* 每个标签 chip 尾部的 ✕:去掉这个标签(灵感卡才有;回收站卡只读不给)。 */
 .v-inbox .tag-x {
   flex: none;

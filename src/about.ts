@@ -14,7 +14,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { buildStamp, formatBuiltAt } from "../shared/build-stamp";
-import { checkForUpdateManual } from "./update";
+import { checkForUpdateManual, fromMsStore } from "./update";
 import { copyButton } from "./clipboard";
 import { currentSpaceId } from "./space";
 import { DEFAULT_SYNC_URL, configuredServer } from "./sync";
@@ -50,10 +50,18 @@ export function buildAboutPane(pane: HTMLElement, probeUrl: string | null, gotoF
   // 复制诊断信息时要拼的几段,各自拿到结果后填进来;没拿到的那段照实说「没拿到」。
   const report: Report = { version: "", build: "", db: [], probe: [] };
 
+  const sub = el("p", "settings-sub", t("settings.aboutSub"));
+  const versionRow = buildVersionRow(report);
+  // 微软商店版(#128):新版由商店送 ⇒ 说明换一句,「检查更新」那枚钮连同它下面那格结论一起拿掉。
+  void fromMsStore().then((store) => {
+    if (!store) return;
+    sub.textContent = t("settings.aboutSubMsStore");
+    for (const cls of [".about-check", ".about-update-msg"]) versionRow.querySelector(cls)!.remove();
+  });
   pane.append(
     el("h2", "settings-title settings-sect", t("settings.catAbout")),
-    el("p", "settings-sub", t("settings.aboutSub")),
-    buildVersionRow(report),
+    sub,
+    versionRow,
     // 作者一句:是一句话不是读数 ⇒ 正文字体(⛔ 别套 .about-mono)。手机端那格逐字同句(也是三段拼,
     // 同 android shell.aboutAuthorPre / Link / Post)。「意见反馈」做成链接跳过去(WD-33:此前点了没反应)。
     buildAuthorLine(gotoFeedback),

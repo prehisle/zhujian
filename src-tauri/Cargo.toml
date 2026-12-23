@@ -117,9 +117,14 @@ gdkx11 = "0.18"
 # WINDOWPLACEMENT.rcNormalPosition 从不弄丢。GetWindowPlacement / SetWindowPlacement 住在
 # `windows` 0.61 —— tauri 自己就依赖它(`hwnd()` 交出来的 HWND 就是这个版本的类型),这里只是
 # 提成直接依赖、**只挂 Windows target 段**,mac/Linux 构建拉都不拉;特性按需勾。
+# 后四项归微软商店版(src/ms_store.rs,#128):认包、开机启动那一格、系统通知。
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_UI_WindowsAndMessaging",
+    "ApplicationModel",
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Win32_Storage_Packaging_Appx",
 ] }

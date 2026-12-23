@@ -13,6 +13,7 @@
 // - **响不响**只看逾期 + 今天(用户 2026-09-01 拍板:只在真出事时才说话);**说什么** 158 G3 / Q10 起
 //   与看板顶栏汇总钮逐字同一句(`dueSummaryFullLabel`,带「3 天内 K」)—— 此前通知比看板少那一段,
 //   点进去看到的数对不上(W2 走查 WD-35 / WM-09;手机 android/src/reminder.ts 同一改法)。
+// - 真发那一下在壳里(lib.rs `send_notice`):平常走 tauri-plugin-notification,微软商店版走包自己的名字(#128)。
 // - ⚠ **桌面点通知不跳转**:通知走 tauri-plugin-notification 的桌面实现(notify-rust),它不回传
 //   点击 ⇒ 前端收不到「通知被点了」。要做得在 src-tauri 自己发 WinRT toast(带 launch 参数 /
 //   on_activated)再转成主窗事件,本轮范围外(只做 src/)。手机点通知进看板只看到期,见安卓那份。
@@ -22,11 +23,8 @@
 // 强制立即判定(detail.now 可注入「现在几点」,免依赖墙钟),判定完成广播
 // zhujian:due-remind-done(detail.body:string|null,null = 到点无事)。真通知在系统面,
 // e2e 断言的是这条缝 + 水位;通知管道本身由「试一条」按钮人工验。
-import {
-  isPermissionGranted,
-  requestPermission,
-  sendNotification,
-} from "@tauri-apps/plugin-notification";
+import { invoke } from "@tauri-apps/api/core";
+import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { invokeInSpace, listSpaces, spaceLabel } from "./space";
 import { dueAttentionState, dueSummaryFullLabel, isDueSoon, localToday, type TaskItem } from "./tasktime";
 import { type Board, doneColumnSet } from "./boards";
@@ -101,7 +99,7 @@ async function digestBody(): Promise<string | null> {
 
 async function notify(body: string): Promise<void> {
   if (!(await reminderPermissionOk())) throw new Error(t("reminder.permDenied"));
-  sendNotification({ title: t("reminder.notifTitle"), body });
+  await invoke("send_notice", { title: t("reminder.notifTitle"), body });
 }
 
 /** 设置面「试一条」:当场把今天的数发出去(没有就发「目前没有…」)——用户唯一能确认

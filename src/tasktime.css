@@ -65,8 +65,11 @@
   min-width: 0;
 }
 /* 只有名字缩,✕ 不缩(否则窄卡上先没的是操作)。overflow 非 visible 让它作为 flex item
-   的最小尺寸解析成 0,才缩得下去。 */
-.task-meta .chip-label { overflow: hidden; text-overflow: ellipsis; }
+   的最小尺寸解析成 0,才缩得下去。
+   行高 1.5 + 上下各收回 0.25em(#128):chip 的行高是 1,裁剪框贴着字身 ⇒ g / y / p 往下出头的那截会被裁掉
+   (中文没有这截,拍英文图才看见)。收回去之后占的高度不变,chip 仍是 22。同一格另两处:inbox.css 的
+   `.tag-label`、identity.css 的 `.sig-chip`。 */
+.task-meta .chip-label { overflow: hidden; text-overflow: ellipsis; line-height: 1.5; margin-block: -0.25em; }
 .task-meta .chip.topic.set:hover { color: var(--seal); background: var(--seal-tint); }
 .task-meta .chip-x {
   flex: none;

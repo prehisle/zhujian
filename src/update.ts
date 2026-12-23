@@ -6,6 +6,7 @@
 import { check, type Update, type DownloadEvent } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 import "./update.css";
 import { elText as el, btn } from "./dom";
@@ -84,10 +85,17 @@ async function run(update: Update, msg: HTMLElement, acts: HTMLElement): Promise
   }
 }
 
+/** 这一份是不是微软商店装的(#128)。商店的规矩是装和更新都只许经过它 ⇒ 商店版自己一处都不查,
+ *  「关于」页也没有「检查更新」那枚钮(about.ts)。 */
+export function fromMsStore(): Promise<boolean> {
+  return invoke<boolean>("from_ms_store");
+}
+
 // 启动静默查。只在生产构建跑:dev/e2e 走 vite dev server(PROD=false),不打网络也不弹,
 // 免得开发/测试期被弹窗或网络往返打扰。
 export async function initUpdate(): Promise<void> {
   lastCheckedAt = Date.now();
+  if (await fromMsStore()) return;
   try {
     const update = await check();
     if (update) showBanner(update);

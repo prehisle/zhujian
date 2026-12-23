@@ -262,9 +262,9 @@
         <h1 class="doc-title">朱简 隐私政策</h1>
         <p class="doc-sub">开发者:张大云 · 联系邮箱:3069848@qq.com</p>
         <div class="prose">
-<p>生效日期:2026年12月24日<br />最近更新:2026年12月24日</p>
+<p>生效日期:2026年12月24日<br />最近更新:2026年12月24日<br />English summary: at the end of this page</p>
 <p>朱简(以下称「本应用」)是一款个人事务记录工具,由张大云(以下称「我们」)开发和运营。</p>
-<p><strong>本页适用于从官网 zhujian.app 下载的朱简。</strong> 它使用位于中国境外的同步服务器。如果你的朱简是从中国大陆应用市场安装的,请看 zhujian.cool 上的隐私政策:两者的同步服务器不在同一个地方,关于数据存放地点的说明也不一样。</p>
+<p><strong>本页适用于从官网 zhujian.app 下载的朱简,以及从微软商店安装的电脑版。</strong> 它们使用位于中国境外的同步服务器。如果你的朱简是从中国大陆应用市场安装的,请看 zhujian.cool 上的隐私政策:两者的同步服务器不在同一个地方,关于数据存放地点的说明也不一样。</p>
 <p>我们把这份政策写得尽量具体,因为本应用的隐私特点不在于承诺,而在于结构:<strong>你写下的内容默认存在你自己的设备上,不上传任何服务器</strong>;只有你主动开启「多设备同步」之后,才会有数据离开设备,而且离开之前已在本机加密。</p>
 <p>请你在使用本应用前完整阅读本政策,特别是加粗的部分。</p>
 <h2>一、我们收集哪些个人信息,用来做什么</h2>
@@ -273,7 +273,7 @@
 <ul>
 <li>你写下的全部内容——随记正文、长文、任务、标签、图片、截止日期、编辑历史、回收站与归档——保存在本设备的应用私有目录内的数据库文件里。</li>
 <li>这些内容<strong>不会上传到任何服务器</strong>,我们也无从获取。</li>
-<li>除了查有没有新版本,本应用<strong>不会主动发起任何网络连接</strong>。打开应用时、从别处切回来时(十分钟内只查一次),以及你点「检查更新」时,它会向 zhujian.app 取一份版本清单;请求里不带你的内容,也不带账户或设备标识;和打开任何网页一样,服务器会看到你的 IP 地址和访问时间。</li>
+<li>除了查有没有新版本,本应用<strong>不会主动发起任何网络连接</strong>。打开应用时、从别处切回来时(十分钟内只查一次),以及你点「检查更新」时,它会向 zhujian.app 取一份版本清单;请求里不带你的内容,也不带账户或设备标识;和打开任何网页一样,服务器会看到你的 IP 地址和访问时间。从微软商店安装的电脑版不查这个,更新由商店负责。</li>
 <li>本应用不收集你的位置、通讯录、短信、通话记录、日历、已安装应用列表,也不收集设备的硬件标识符(如 IMEI、MAC 地址、序列号、OAID 等)。</li>
 </ul>
 <h3>2. 开启「多设备同步」后:我们处理下列信息</h3>
@@ -378,6 +378,21 @@
 <li>电子邮箱:3069848@qq.com</li>
 </ul>
 <p>我们将在收到你的请求后 15 个工作日内答复。</p>
+<h2>English summary</h2>
+<p>A short version of the policy above. If the two differ, the Chinese text applies.</p>
+<ul>
+<li><strong>Your notes stay on your device.</strong> Unless you turn on sync, nothing you write is uploaded and we collect no personal information.</li>
+<li><strong>Checking for updates.</strong> Zhujian downloaded from zhujian.app fetches a list of versions from zhujian.app when you open it or come back to it. The request carries no content and no account or device identifier; as with any website, the server sees your IP address and the time. Zhujian from the Microsoft Store does not do this, because the Store delivers its updates.</li>
+<li><strong>Sync is optional.</strong> When you turn it on, your notes and images are encrypted on your device before they leave it. Neither the server nor we can read them. To make sync work, the server does see these in plain form: randomly generated account and device identifiers, device public keys, device names if you set them, your IP address, connection times and the amount of data sent. The sync server is outside mainland China.</li>
+<li><strong>How long things are kept.</strong> Encrypted content waits in the server's memory for at most 72 hours and is never written to disk. Account and device records are kept while the account exists. Service logs are kept for no more than 30 days and never contain your content.</li>
+<li><strong>Devices on the same Wi-Fi</strong> sync directly with each other. Others on that network cannot read your content, but they can see that the two devices are syncing.</li>
+<li><strong>No ads, no analytics, no third-party SDKs.</strong> We do not share, transfer or publish your personal information, except where the law requires it; even then your notes remain encrypted.</li>
+<li><strong>Android permissions</strong>: network (sync and update checks), camera (scanning the pairing code, taking a photo for a note) and notifications (due reminders). The last two are asked for when first needed, and everything else works without them.</li>
+<li><strong>Older versions.</strong> In Android 0.3.46 and earlier, the QR scanner used Google ML Kit, which reported the device model, system version, app version, an installation identifier and usage data to Google after a scan. In desktop 0.2.50 and earlier, the Windows component that draws the interface (WebView2) contacted Microsoft for configuration and updates. Both stopped with Android 0.3.47 and desktop 0.2.51.</li>
+<li><strong>Deleting your data.</strong> On Android, uninstalling removes everything. On a computer, uninstalling keeps your notes; to remove them on Windows as well, delete the folders named <code>app.zhujian.notebook</code> in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> afterwards. To have the account and device records on the server deleted, write to us and we will do it within 15 working days.</li>
+<li><strong>We cannot recover your notes for you.</strong> If every paired device is lost and you have no backup file, they are gone.</li>
+<li><strong>Contact</strong>: 3069848@qq.com</li>
+</ul>
         </div>
       </div>
     </main>

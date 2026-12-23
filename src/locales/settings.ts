@@ -136,6 +136,8 @@ export const settings = defineMessages({
   "settings.autostartSub": { zh: "开机后朱简悄悄待在托盘里,热键和截止提醒一开机就能用。", en: "Zhujian waits quietly in the tray after you log in, so the shortcuts and due reminders work right away." },
   "settings.autostartOn": { zh: "开", en: "On" },
   "settings.autostartOff": { zh: "关", en: "Off" },
+  // 只有微软商店版会见到(#128):在系统里关掉过的,Windows 不许程序自己再打开。
+  "settings.autostartBlocked": { zh: "在系统里关掉了,朱简自己打不开。到 Windows 的「设置 → 应用 → 启动」里把朱简打开。", en: "It was turned off in Windows, so Zhujian can’t turn it back on. Open Windows Settings → Apps → Startup and switch Zhujian on." },
   "settings.hotkeyUpdated": { zh: "已更新,立即生效", en: "Updated, effective immediately" },
   // W4 A6 / Q8 ①:被别的程序占着、按了没反应的那枚键帽旁。
   "settings.hotkeyTakenTag": { zh: "没生效:被占用", en: "Not working: taken" },
@@ -145,6 +147,7 @@ export const settings = defineMessages({
   // 搬家时换了键名前缀,措辞一字没动。链接的词与官网页脚逐字一致(site/index.html 的 foot.* / nav.source),更新日志的英文除外(见该键)。
   "settings.catAbout": { zh: "关于", en: "About" },
   "settings.aboutSub": { zh: "这台电脑上装的是哪一版。有新版时启动会自动提示,也可以在这里手动查。", en: "Which version is installed on this computer. Zhujian tells you about new versions at startup; you can also check here." },
+  "settings.aboutSubMsStore": { zh: "这台电脑上装的是哪一版。从微软商店装的,新版由商店送来。", en: "Which version is installed on this computer. It came from the Microsoft Store, which also delivers new versions." },
   // 作者一句(2026-09-25 用户拍板「更像真人」)。「意见反馈」= settings.feedbackTitle 的真名,那边改名这里跟着改。
   // W4 Q11 / WD-33:「意见反馈」几个字做成链接、点了跳到通用页那一节 ⇒ 拆成三段(同手机 shell.aboutAuthorPre / Link / Post,逐字同)。
   "settings.aboutAuthorPre": { zh: "朱简是我一个人做的。好用、不好用,都欢迎在", en: "I build Zhujian on my own. Whether it works for you or not, tell me through " },

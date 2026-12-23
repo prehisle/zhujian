@@ -33,6 +33,8 @@ type Which = "capture" | "notebook";
 /** lib.rs `HOTKEY_TAKEN` 的镜像:`set_hotkey` 「新键注册不上」那一格的判别记号(⛔ 不是显示文案,
  *  两处逐字同)。见到它就换成「哪一枚、为什么」的人话(W4 A2)。 */
 const HOTKEY_TAKEN = "hotkey-taken";
+/** lib.rs `AUTOSTART_BLOCKED` 的镜像(同上,逐字同):微软商店版的开机启动在系统里被关掉了,程序自己打不开。 */
+const AUTOSTART_BLOCKED = "autostart-blocked";
 /** 左栏那几类。445 定「只分 3 类」(backlog 用户面 27:小节太少,分细了是另一种难看);
  *  第四类「关于」是盈利准备 C7 / C10 加的 —— 版本 / 链接 / 诊断三节是一整块新东西,
  *  塞进「通用」会把那一页拖到两屏半。⛔ 再加第五类之前先问能不能并进这四类。 */
@@ -723,7 +725,11 @@ function buildAutostartRow(): HTMLDivElement {
         paint(on);
         setMsg(msg, "", "");
       })
-      .catch((e) => setMsg(msg, errText(e), "err"))
+      .catch((e) => {
+        if (String(e) !== AUTOSTART_BLOCKED) return setMsg(msg, errText(e), "err");
+        paint(false); // 系统里此刻就是关着的(可能是这一页开着的时候刚关的)
+        setMsg(msg, t("settings.autostartBlocked"), "err");
+      })
       .finally(() => {
         onBtn.disabled = offBtn.disabled = false;
       });

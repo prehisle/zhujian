@@ -155,7 +155,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     expect(await panelText()).toContain("账户就回不来");
     // 换成官网版 / 应用商店版 ⇒ 地址就定了、框收起,下面那行跟着说是哪台。
     await clickIn(".sync-panel .sync-field .seg-btn", "官网版");
-    expect(await serverPick()).toEqual({ label: "服务器", on: "官网版", value: "wss://sync.zhujian.app", boxShown: false, hint: "从官网下载的朱简默认连这台:sync.zhujian.app" });
+    expect(await serverPick()).toEqual({ label: "服务器", on: "官网版", value: "wss://sync.zhujian.app", boxShown: false, hint: "从官网或微软商店装的朱简默认连这台:sync.zhujian.app" });
     // 切回「其他」:刚才那格里的地址还在(本机 1 号口没人听 ⇒ 当场被拒)。点「创建」两次:钮的位置不随报错挪动。
     await clickIn(".sync-panel .sync-field .seg-btn", "其他");
     expect((await serverPick()).value).toBe("ws://127.0.0.1:1");
@@ -223,7 +223,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       on: "应用商店版",
       value: "wss://sync.zhujian.cool",
       boxShown: false,
-      hint: "从应用商店装的朱简(如鸿蒙版)默认连这台:sync.zhujian.cool",
+      hint: "从手机应用商店装的朱简(如鸿蒙版)默认连这台:sync.zhujian.cool",
     });
     await browser.execute(() => (document.querySelectorAll(".sync-panel .sync-input")[1].value = "123456789-ABCD-EFGH"));
     await clickIn(".sync-panel .sync-actions button", "加入");

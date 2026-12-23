@@ -11,6 +11,9 @@ mod test_temp;
 // applicationDockMenu:,整块 objc 关在这个平台专属模块里。
 #[cfg(target_os = "macos")]
 mod dock_menu;
+// 微软商店版(#128):同一只 exe 从商店的包里跑起来时,更新 / 开机启动 / 系统通知三样走包自己的路。
+#[cfg(windows)]
+mod ms_store;
 
 use spaces::Spaces;
 use zhujian_core::sync::supervisor::{ActivateSpec, ActiveRuntime as SpaceRuntime, SpaceSupervisor};
@@ -3277,6 +3280,8 @@ struct HotkeysDto {
 // 「默认开」的意思(他们同样没选过),设置里一拍即关。
 // ⛔ 两种形不碰系统:e2e / 探针(`YS_DB_PATH`,测试实例不许把自己注册成开机启动)与
 // debug 构建(会把 `target/debug` 那只写进开机项)。
+// 微软商店版(#128)真相源同理也是系统那一格,只是换了地方(包清单里登记的 `StartupTask`);「默认开」由清单写着,
+// 不走下面替用户打开那一步。
 
 /// 开机那一趟的命令行参数:带着它启动 = 不弹捕获条、只进托盘。
 const AUTOSTART_ARG: &str = "--autostart";
@@ -3293,9 +3298,18 @@ fn launched_by_autostart() -> bool {
     std::env::args().any(|a| a == AUTOSTART_ARG)
 }
 
+/// 这一份是不是微软商店装的(只有 Windows 有这种装法)。哪几样不同见 `ms_store.rs`;前端据此不自己查新版。
+#[tauri::command]
+fn from_ms_store() -> bool {
+    #[cfg(windows)]
+    return ms_store::packaged();
+    #[cfg(not(windows))]
+    false
+}
+
 fn apply_autostart_default<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     use tauri_plugin_autostart::ManagerExt;
-    if e2e_db_path().is_some() || cfg!(debug_assertions) {
+    if e2e_db_path().is_some() || cfg!(debug_assertions) || from_ms_store() {
         return Ok(());
     }
     let marker = app
@@ -3312,20 +3326,46 @@ fn apply_autostart_default<R: Runtime>(app: &AppHandle<R>) -> Result<(), String>
     std::fs::write(&marker, b"").map_err(|e| format!("write {}: {e}", marker.display()))
 }
 
-/// 开机自启此刻开着没有(读系统那一格)。
-#[tauri::command]
+/// `set_autostart` 「系统里关掉了、程序自己打不开」那一格的错误串(只有微软商店版会撞上)。⚠ **是判别记号,不是
+/// 显示文案**:前端(`settings.ts` 的 `AUTOSTART_BLOCKED`)见到它换成去哪儿打开的那句人话。两处逐字同。
+#[cfg(windows)]
+const AUTOSTART_BLOCKED: &str = "autostart-blocked";
+
+/// 开机自启此刻开着没有(读系统那一格)。`async` = 不占主线程:商店版那条路要等系统的异步结果。
+#[tauri::command(async)]
 fn get_autostart(app: AppHandle) -> Result<bool, String> {
+    #[cfg(windows)]
+    if ms_store::packaged() {
+        return ms_store::autostart().map_err(|e| e.to_string());
+    }
     use tauri_plugin_autostart::ManagerExt;
     app.autolaunch().is_enabled().map_err(|e| e.to_string())
 }
 
 /// 开 / 关开机自启,返回改后系统那一格的读数(不回显入参)。
-#[tauri::command]
+#[tauri::command(async)]
 fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
+    #[cfg(windows)]
+    if ms_store::packaged() {
+        return ms_store::set_autostart(on)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| AUTOSTART_BLOCKED.into());
+    }
     use tauri_plugin_autostart::ManagerExt;
     let al = app.autolaunch();
     if on { al.enable() } else { al.disable() }.map_err(|e| e.to_string())?;
     al.is_enabled().map_err(|e| e.to_string())
+}
+
+/// 发一条系统通知(截止提醒;调度与文案全在前端 `src/reminder.ts`)。
+#[tauri::command(async)]
+fn send_notice(app: AppHandle, title: String, body: String) -> Result<(), String> {
+    #[cfg(windows)]
+    if ms_store::packaged() {
+        return ms_store::notify(&title, &body).map_err(|e| e.to_string());
+    }
+    use tauri_plugin_notification::NotificationExt;
+    app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
 }
 
 /// 当前两枚热键的加速键串 + 哪枚被占着(设置面板、随记页顶那条提示、随记空态都读它)。
@@ -4222,8 +4262,9 @@ pub fn run() {
     if e2e_db_path().is_none() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             // 第二实例是被 zhujian:// 链接拉起的:交给 deep-link 插件的 on_open_url 处理
-            // (它会唤起主窗+定位条目),这里别再抢一次焦点。
-            if argv.iter().any(|a| a.starts_with("zhujian://")) {
+            // (它会唤起主窗+定位条目),这里别再抢一次焦点。带 `--autostart` 的 = 官网版和商店版两份都装着、
+            // 开机各起一次:后到的那只安静走开,别弹窗。
+            if argv.iter().any(|a| a.starts_with("zhujian://") || a == AUTOSTART_ARG) {
                 return;
             }
             summon_notebook(app);
@@ -4482,9 +4523,9 @@ pub fn run() {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 // Win/Linux 每次启动自注册 zhujian://(指向当前 exe):比「只靠安装器注册」更稳
                 // ——移动/复制安装、便携运行都能自愈,scheme 恒指向正在跑的这个。e2e 用独立库、
-                // 刻意不注册,免污染机器的 scheme 关联。macOS 由 Info.plist 声明,无需运行期注册。
+                // 刻意不注册,免污染机器的 scheme 关联。macOS 由 Info.plist 声明,微软商店版由包清单声明,都无需运行期注册。
                 #[cfg(any(target_os = "linux", target_os = "windows"))]
-                if e2e_db_path().is_none() {
+                if e2e_db_path().is_none() && !from_ms_store() {
                     let _ = app.deep_link().register_all();
                 }
                 // 冷启动:被链接拉起时 URL 在启动 argv。运行期注册的 scheme 必须自己查 argv
@@ -4754,8 +4795,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            from_ms_store,
             get_autostart,
             set_autostart,
+            send_notice,
             capture_note,
             set_foreground_space,
             get_foreground_space,

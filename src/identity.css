@@ -4,7 +4,8 @@
    它是一句要读的「谁记的」,不是装饰(ui-guidelines §2.1 那句「--ink-faint 只给纯装饰」)。 */
 .sig-chip {
   font-size: var(--fs-12);
-  line-height: 1;
+  line-height: 1.5; /* 与下一句一对:别裁掉 g / y / p 的下半截、占的高度不变,同 tasktime.css 的 `.chip-label` */
+  margin-block: -0.25em;
   color: var(--ink-soft);
   letter-spacing: 0.02em;
   white-space: nowrap;
