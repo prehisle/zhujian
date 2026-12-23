@@ -66,7 +66,7 @@
         /* 西文排在栈首:font-family 是逐字符回退,故英文走人文衬线、汉字照旧落楷体。
            不排的话,普通 Windows 的英文标题会落到 KaiTi 的等宽拉丁字形上(字距被撑开)。 */
         --font-brush: "Palatino Linotype", "Palatino", "Book Antiqua", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", "SimSun", serif;
-        --font-serif: "Georgia", "SimSun", "Songti SC", "Source Han Serif SC", serif;
+        --font-serif: "Georgia", "Noto Serif SC", "SimSun", "Songti SC", "Source Han Serif SC", serif;
         --font-sans: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
         /* 英文档的界面字(C6 / 用户面 127):只经下面那条 `:root:lang(en)` 接进 --font-sans,
            中文档一个像素不动。理由与「栈首必须点名 Segoe UI」见桌面 src/theme.css。 */
@@ -524,7 +524,7 @@
       .crop-inbox > img:first-child { width: 160%; } /* 904:175% 时第二张卡上的标签正好被下沿切掉,配的那句讲的就是打标签 */
       /* 看板:「进行中」「待确认」两列,带小清单的那张卡在正中 */
       .crop.crop-board { aspect-ratio: 3 / 2; }
-      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -24%); }
+      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -10.5%); }
       /* ⚠ 这里曾有一条英文档专属的多上移 6%(那时英文看板顶栏折成两行)。899 起页头收纳后英文也是一行,
          那条反而把列名推出了框 ⇒ 撤掉;重拍配图后顶栏行数要是又变了,先量列头位置再回来改。 */
       /* 同一份随记在手机上,压在右下角、底边出框 */
@@ -1424,7 +1424,7 @@
 <li>⚠ <strong>层级只是看着有</strong>:筛选、计数、合并都还把它当独立标签。筛「工作」<strong>不会</strong>自动包含「工作/汇报」;一条内容两边都想算,就两个标签都打上。挂标签时选项里写全名「工作/汇报」,和卡上一样。</li>
 <li><strong>名字不分大小写</strong>:有了 <code>Work</code> 就建不了、也改不成 <code>work</code>(只改自己的大小写可以);挂标签时打 <code>work</code> 会挂上已有的 <code>Work</code>。想把两枚并成一枚用「合并」。</li>
 <li><strong>删标签只摘标签</strong>:挂着它的内容一条不动,只是不再挂这枚;标签本身不进回收站,删了就没了,所以确认里会写清有几项受影响。</li>
-<li><strong>类型</strong>:给标签填一个类型(比如「人名」),随记页和看板的筛选条上就能按类型筛,选一种只看挂着这类标签的内容;不填就是没有类型。</li>
+<li><strong>类型</strong>:给标签填一个类型(比如「人名」),随记页的筛选条上、看板里(电脑上在页头【筛选】里)就能按类型筛,选一种只看挂着这类标签的内容;不填就是没有类型。</li>
 </ul>
         </div>
         <nav class="docs-pager" aria-label="上一页与下一页">

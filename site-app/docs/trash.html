@@ -66,7 +66,7 @@
         /* 西文排在栈首:font-family 是逐字符回退,故英文走人文衬线、汉字照旧落楷体。
            不排的话,普通 Windows 的英文标题会落到 KaiTi 的等宽拉丁字形上(字距被撑开)。 */
         --font-brush: "Palatino Linotype", "Palatino", "Book Antiqua", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", "SimSun", serif;
-        --font-serif: "Georgia", "SimSun", "Songti SC", "Source Han Serif SC", serif;
+        --font-serif: "Georgia", "Noto Serif SC", "SimSun", "Songti SC", "Source Han Serif SC", serif;
         --font-sans: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
         /* 英文档的界面字(C6 / 用户面 127):只经下面那条 `:root:lang(en)` 接进 --font-sans,
            中文档一个像素不动。理由与「栈首必须点名 Segoe UI」见桌面 src/theme.css。 */
@@ -524,7 +524,7 @@
       .crop-inbox > img:first-child { width: 160%; } /* 904:175% 时第二张卡上的标签正好被下沿切掉,配的那句讲的就是打标签 */
       /* 看板:「进行中」「待确认」两列,带小清单的那张卡在正中 */
       .crop.crop-board { aspect-ratio: 3 / 2; }
-      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -24%); }
+      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -10.5%); }
       /* ⚠ 这里曾有一条英文档专属的多上移 6%(那时英文看板顶栏折成两行)。899 起页头收纳后英文也是一行,
          那条反而把列名推出了框 ⇒ 撤掉;重拍配图后顶栏行数要是又变了,先量列头位置再回来改。 */
       /* 同一份随记在手机上,压在右下角、底边出框 */
@@ -1419,7 +1419,7 @@
         <div class="docs-prose">
 <ul>
 <li><strong>删除 = 进回收站</strong>,不是销毁。随记卡、看板卡片和长文的【删除】两端都不弹确认(反正找得回来),删完屏底说一句「已移入回收站」,有几秒的【撤销】(电脑上按 <code>Ctrl+Z</code> 也行),撤成了会说一句「已撤销」。电脑上各种确认出来时焦点停在【取消】上,要做就 <code>Tab</code> 一下到执行钮。从回收站拿回来叫【还原】。</li>
-<li>回收站<strong>按视图分开</strong>:随记页的回收站只装随记、长文和它们删掉的配图,看板的回收站只装卡片,两边的计数各数各的。手机上回收站是底栏一格,页里分「随记」「卡片」两段,段头各写几条,每段末尾一枚【清空…】只清那一段(连同那一段的已删配图);带图的条目显示缩略图。</li>
+<li>回收站<strong>按视图分开</strong>:随记页的回收站只装随记、长文和它们删掉的配图,看板的回收站只装卡片,两边的计数各数各的。电脑上看板的回收站和归档在页头【⋯】里,也可以直接按 <code>R</code> / <code>G</code>。手机上回收站是底栏一格,页里分「随记」「卡片」两段,段头各写几条,每段末尾一枚【清空…】只清那一段(连同那一段的已删配图);带图的条目显示缩略图。</li>
 <li>留言<strong>不进回收站</strong>,所以留言上的那一下叫【销毁】,要确认(手机上在那条留言的 ⋯ 后面)。</li>
 <li>真要销毁,去回收站【彻底删除】,那一步要再确认一次,确认里写明无法恢复、连带删掉几张配图。彻底删除会连带删掉这条的标签归属、编辑历史和配图。【清空回收站】也是先展开一块确认,写清几条、几张配图,也写明只清这一只(随记与长文,或看板的卡片)、另一只不动,再点整行宽的那枚钮。</li>
 <li>还原、彻底删除、清空做完都有回执;还原的回执说它回到了哪(随记、「长文」页、看板哪一列),带【去看看】;彻底删除的回执写出删的是哪条。回收站卡上写的是删掉的时刻「删于 …」;很长的条目也折在八行。</li>

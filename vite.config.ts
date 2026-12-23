@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
 import { buildStampDefine } from "./scripts/lib/build-stamp.mjs";
+import { serifFont } from "./scripts/lib/serif-font.mjs";
 
 // Tauri expects a fixed dev port and a static `dist` build output.
 // Three windows = three HTML entry points: capture (the floating quick-capture
@@ -12,6 +13,7 @@ export default defineConfig({
   // 构建身份戳(701):这只产物是从哪棵树出来的。⛔ 三个 vite 工程都要有,漏一个
   // 那一端就在运行期报 `__ZJ_BUILD__ is not defined`(注入侧顶注写了为什么不留兜底)。
   define: buildStampDefine(),
+  plugins: [serifFont()],
   server: {
     port: 1420,
     strictPort: true,

@@ -67,7 +67,7 @@
         /* 西文排在栈首:font-family 是逐字符回退,故英文走人文衬线、汉字照旧落楷体。
            不排的话,普通 Windows 的英文标题会落到 KaiTi 的等宽拉丁字形上(字距被撑开)。 */
         --font-brush: "Palatino Linotype", "Palatino", "Book Antiqua", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", "SimSun", serif;
-        --font-serif: "Georgia", "SimSun", "Songti SC", "Source Han Serif SC", serif;
+        --font-serif: "Georgia", "Noto Serif SC", "SimSun", "Songti SC", "Source Han Serif SC", serif;
         --font-sans: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
         /* 英文档的界面字(C6 / 用户面 127):只经下面那条 `:root:lang(en)` 接进 --font-sans,
            中文档一个像素不动。理由与「栈首必须点名 Segoe UI」见桌面 src/theme.css。 */
@@ -525,7 +525,7 @@
       .crop-inbox > img:first-child { width: 160%; } /* 904:175% 时第二张卡上的标签正好被下沿切掉,配的那句讲的就是打标签 */
       /* 看板:「进行中」「待确认」两列,带小清单的那张卡在正中 */
       .crop.crop-board { aspect-ratio: 3 / 2; }
-      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -24%); }
+      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -10.5%); }
       /* ⚠ 这里曾有一条英文档专属的多上移 6%(那时英文看板顶栏折成两行)。899 起页头收纳后英文也是一行,
          那条反而把列名推出了框 ⇒ 撤掉;重拍配图后顶栏行数要是又变了,先量列头位置再回来改。 */
       /* 同一份随记在手机上,压在右下角、底边出框 */

@@ -479,7 +479,18 @@ for (const side of ["-wal", "-shm", ".writer.lock", ".backup.json", ".backup-aut
   rmSync(`${DB}${side}`, { force: true, recursive: true });
 }
 rmSync(resolve(process.env.APPDATA, "app.zhujian.notebook/.window-state.e2e.json"), { force: true });
-rmSync(PROFILE, { force: true, recursive: true });
+// 上一只 app 刚关,它的 WebView2 浏览器进程还占着这个目录一小会儿(私有仓 #86)⇒ 紧接着再起一趟会撞 EPERM
+// (site-shots 中英各一趟,连着跑就是这个形)。等它放手,最多 60 秒;还占着就照旧响亮抛。
+// ⚠ 自己等,别用 rmSync 的 maxRetries / retryDelay:node 24.19 上它一下都没等,当场就抛了。
+for (let i = 0; ; i++) {
+  try {
+    rmSync(PROFILE, { force: true, recursive: true });
+    break;
+  } catch (e) {
+    if (i >= 240) throw e;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
 mkdirSync(OUT, { recursive: true });
 
 const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();

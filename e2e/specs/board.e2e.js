@@ -1,5 +1,5 @@
 import { browser, $, $$, expect } from "@wdio/globals";
-import { invoke, goNotebook, boardAction, cornerMenuHas, openCompose, boardPickTopicPill } from "./support.js";
+import { invoke, goNotebook, boardAction, boardSort, cornerMenuHas, openCompose, boardPickTopicPill } from "./support.js";
 
 // The backend status of a task by title — the real closed loop we assert against
 // (the DOM is driven by drags; the DB is the source of truth).
@@ -460,17 +460,6 @@ describe("任务看板 · 列内排序轴", () => {
       titles,
     );
   }
-  const pickSort = async (label) => {
-    // 循环钮:最多点三下必然轮到目标档(三档一圈)。
-    for (let i = 0; i < 3; i += 1) {
-      // ⚠ 读 textContent 不读 getText:158 起窗 1260(顶栏 ② 档)这枚只显 ↕,全名藏着 ⇒ getText 恒空。
-      const cur = await browser.execute(() => document.querySelector("#board-sort-lbl").textContent);
-      if (cur === label) return;
-      await browser.execute(() => document.querySelector("#board-sort").click());
-      await browser.pause(120);
-    }
-    throw new Error(`排序钮转了一圈也没到「${label}」`);
-  };
   const draggableOf = (title) =>
     browser.execute(
       (t) => [...document.querySelectorAll(".tcard")].find((c) => c.textContent.includes(t)).draggable,
@@ -486,17 +475,17 @@ describe("任务看板 · 列内排序轴", () => {
   });
 
   after(async () => {
-    await pickSort("顺序:手动"); // ⛔ 别把排序态泄漏给后面靠拖拽的例
+    await boardSort("manual"); // ⛔ 别把排序态泄漏给后面靠拖拽的例
   });
 
   it("默认「手动」:新建的落列首(position 序),卡片可拖", async () => {
-    await pickSort("顺序:手动");
+    await boardSort("manual");
     expect(await domOrder("todo", [O1, O2])).toEqual([O2, O1]); // create_task 插列首
     expect(await draggableOf(O1)).toBe(true);
   });
 
   it("切「最早在前」→ 先建的排前面;且拖动被停用", async () => {
-    await pickSort("顺序:最早在前");
+    await boardSort("oldest");
     await browser.waitUntil(async () => JSON.stringify(await domOrder("todo", [O1, O2])) === JSON.stringify([O1, O2]), {
       timeout: 8000,
       timeoutMsg: "切到「最早在前」后顺序没变",
@@ -507,12 +496,12 @@ describe("任务看板 · 列内排序轴", () => {
   });
 
   it("切「最新在前」→ 反过来;切回「手动」→ position 序与拖动都回来", async () => {
-    await pickSort("顺序:最新在前");
+    await boardSort("newest");
     await browser.waitUntil(async () => JSON.stringify(await domOrder("todo", [O1, O2])) === JSON.stringify([O2, O1]), {
       timeout: 8000,
       timeoutMsg: "切到「最新在前」后顺序没变",
     });
-    await pickSort("顺序:手动");
+    await boardSort("manual");
     await browser.waitUntil(async () => (await draggableOf(O1)) === true, {
       timeout: 8000,
       timeoutMsg: "切回手动后卡片仍不可拖",
@@ -671,7 +660,7 @@ describe("任务看板 · 文本过滤", () => {
 
   // Type into the filter box like a user: set value + fire input (the box filters
   // on every keystroke through load(); the input lives OUTSIDE renderTopicFilter's
-  // replaceChildren, so it survives every repaint).
+  // replaceChildren, so it survives every repaint). #116 起它住在「筛选」那一块里,收着时照样收得到 input。
   async function setFilter(text) {
     await browser.execute((v) => {
       const box = document.querySelector("#board-filter");
@@ -1069,18 +1058,25 @@ describe("任务看板 · 列有下限,装不下就横滚", () => {
 });
 
 // B(窄窗第二件):**顶栏恒一行**。改前的断点按「窗口有多宽」判、且是 485 按当时六枚控件量的
-// 机制值(1099),502 加第七枚后没人回头量 ⇒ 1100–1300 一整档掉成两行(首行只剩「新建任务」
-// 被 .spacer 顶到右边,屏上读作「按钮乱了」)。后来按顶栏自己有多宽判(container query)、分档让位;
+// 机制值(1099),502 加第七枚后没人回头量 ⇒ 1100–1300 一整档掉成两行(屏上读作「按钮乱了」)。
 // ⭐ W4 A20 起改成按「这一刻装不装得下」挑档(board.ts::fitHeader)—— 写死的宽度只能按最坏内容取,
-// 平常内容就白白多让一档(字号放大一档就进字母态,WD-11)。
+// 平常内容就白白多让一档(字号放大一档就进字母态,WD-11)。#116 起页头只剩四枚,平时窗 900 都放得下全形 ⇒
+// 每一格都在「标题旁挂着好几枚筛选小块」下再量一遍,那才是会塌缩的情形。
 // ⚠ 三条判据盯的是三件不同的事,缺一不可:「一行」盯掉行本身;「再少让一档就放不下」盯白让(WD-11);
-// 字母态里图标顶替键帽盯那个空椭圆(567 / WD-29)。
+// 字母态里每一枚都还认得出、一样高,盯那个空椭圆(567 / WD-29)。
 describe("任务看板 · 顶栏恒一行,逐档只让该让的", () => {
   const T = "顶栏分档-写年度总结";
+  const tags = [];
   let id;
 
   before(async () => {
-    id = await invoke("create_task", { title: T });
+    // 三枚名字不短的标签,都挂在这张卡上:筛上它们 + 一个过滤词,标题旁就有四枚小块(卡照样在)
+    for (let i = 0; i < 3; i++) {
+      const tid = await invoke("create_topic", { title: `${T}标签${i}` });
+      tags.push(tid);
+    }
+    id = await invoke("create_task", { title: T, topicId: tags[0] });
+    for (const topicId of tags.slice(1)) await invoke("add_task_topic", { id, topicId });
     await invoke("set_task_due", { id, dueOn: "2020-01-01" }); // 让「到期汇总」那枚也在场
     await goNotebook("board");
     await $(`.tcard*=${T}`).waitForExist({ timeout: 8000 });
@@ -1088,46 +1084,78 @@ describe("任务看板 · 顶栏恒一行,逐档只让该让的", () => {
 
   after(async () => {
     await browser.setWindowSize(1260, 700); // ⛔ 别把窄窗泄漏给后面的 spec
+    await setConds(false);
     await invoke("archive_task", { id });
     await invoke("purge_task", { id });
+    for (const tid of tags) await invoke("delete_topic", { id: tid });
   });
+
+  /** 挂上 / 摘掉四枚筛选小块(三枚标签 + 过滤词)。 */
+  async function setConds(on) {
+    if (on) {
+      for (const tid of tags) {
+        await browser.execute(
+          (x) => document.querySelector(`#topic-filter .tf-pill[data-topic-id="${x}"]`).dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })),
+          tid,
+        );
+        await browser.waitUntil(() => browser.execute((x) => document.querySelector(`#topic-filter .tf-pill[data-topic-id="${x}"]`).classList.contains("active"), tid), { timeout: 5000 });
+      }
+    } else await boardPickTopicPill("所有");
+    await browser.execute((v) => {
+      const box = document.querySelector("#board-filter");
+      box.value = v;
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    }, on ? T : "");
+    await browser.waitUntil(async () => (await browser.execute(() => document.querySelectorAll("#head-chips .hchip").length)) === (on ? 4 : 0), {
+      timeout: 8000,
+      timeoutMsg: `标题旁的小块数不对(该${on ? "有四枚" : "清空"})`,
+    });
+  }
 
   const readHeader = () =>
     browser.execute(() => {
       const h = document.querySelector(".v-board header");
-      const cs = getComputedStyle(h);
-      const kbd = h.querySelector("#trash-toggle .k");
+      const vis = (sel) => {
+        const n = document.querySelector(sel);
+        return !!n && n.getBoundingClientRect().width > 0;
+      };
+      const tools = [...h.querySelectorAll(".head-tools > :not([hidden])")];
       return {
-        content: Math.round(h.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)),
+        fit: Number(h.dataset.fit),
         height: Math.round(h.getBoundingClientRect().height),
         overflow: h.scrollWidth - h.clientWidth,
-        trashText: document.querySelector("#trash-toggle").innerText.replace(/\s+/g, " ").trim(),
-        kbdShown: kbd ? getComputedStyle(kbd).display !== "none" : "absent",
-        // 158 G3 / Q13(WD-29):字母态里回收站 / 归档 / 到期三枚各留一枚线稿图标(量宽,不只看 display)。
-        icoW: ["#trash-toggle", "#seal-toggle", "#due-soon"].map((id) =>
-          Math.round(document.querySelector(`${id} .ico`)?.getBoundingClientRect().width ?? -1),
-        ),
-        // 898 B1:「复制看板 / 管理看板」住进「⋯」—— 那枚钮哪一档都在(量宽,不只看 display)。
-        moreW: Math.round(document.querySelector("#board-more")?.getBoundingClientRect().width ?? 0),
-        // 「顺序」哪一档都带字:全句或状态词(此前窄档是无字的 ↕)。
-        sortText: document.querySelector("#board-sort").innerText.trim(),
+        ids: tools.map((n) => n.id),
+        heights: [...new Set(tools.map((n) => Math.round(n.getBoundingClientRect().height)))].length,
+        addText: document.querySelector("#add-task").innerText.replace(/\s+/g, " ").trim(),
+        addKey: vis("#add-task .k"),
+        filterText: document.querySelector("#board-filter-btn").innerText.replace(/\s+/g, " ").trim(),
+        filterIco: vis("#board-filter-btn .ico"),
+        dueText: document.querySelector("#due-soon").innerText.replace(/\s+/g, " ").trim(),
+        dueIco: vis("#due-soon .ico"),
+        // 小块:看得见的几枚 / 折下去的几枚(后者连焦点一起拦掉)
+        chips: [...document.querySelectorAll("#head-chips .hchip")].map((n) => (getComputedStyle(n).visibility === "hidden" ? "clip" : "shown")),
       };
     });
 
-  it("四档窗宽下顶栏都只有一行、不横向溢出", async () => {
-    for (const w of [1260, 1200, 1150, 1000, 900]) {
-      await browser.setWindowSize(w, 700);
-      await browser.pause(250);
-      const h = await readHeader();
-      // 前置:确认真的在「会塌缩」的区间里量(顶栏内容宽 < 全形需要的 1010),否则这一格恒绿。
-      // ⛔ 别改成断言一个写死的宽度:顶栏内容宽 = 窗宽 − 侧栏 − 内边距 − 窗控死区,后两项在
-      // 别的平台上未必是同一个数(Windows 实测 370)。要的是「落在哪一档」,不是那个差值。
-      expect(h.content).toBeLessThan(1010);
-      // 「几行」用**顶栏高度**判,⛔ 别去数子元素有几个不同的顶边:顶栏是 align-items:baseline,
-      // 同一行上 h1 与那几枚钮的 top 本来就不同(第一版这么写,一行的顶栏被判成 3 行)。
-      // 实测:一行 71–73px、两行 116px ⇒ 90 是干净的分界。
-      expect({ w, oneRow: h.height < 90, overflow: h.overflow }).toEqual({ w, oneRow: true, overflow: 0 });
+  it("各档窗宽下顶栏都只有一行、不横向溢出(平时 / 标题旁挂着四枚小块)", async () => {
+    for (const on of [false, true]) {
+      await setConds(on);
+      for (const w of [1260, 1150, 1000, 900]) {
+        await browser.setWindowSize(w, 700);
+        await browser.pause(250);
+        const h = await readHeader();
+        // 「几行」用**顶栏高度**判,⛔ 别去数子元素有几个不同的顶边(第一版这么写,一行的顶栏被判成 3 行)。
+        // 一行 65px 上下、两行 100 出头 ⇒ 90 是干净的分界。
+        expect({ on, w, oneRow: h.height < 90, overflow: h.overflow, heights: h.heights }).toEqual({ on, w, oneRow: true, overflow: 0, heights: 1 });
+        expect(h.ids).toEqual(["due-soon", "board-filter-btn", "add-task", "board-more"]); // 哪一档都是这四枚
+        if (!on) continue;
+        // 折下去的小块不留半截、「筛选」钮上写明一共几条;全看得见就不写
+        const cut = h.chips.filter((c) => c === "clip").length;
+        expect({ w, first: h.chips[0], n: h.filterText.match(/\d+$/)?.[0] ?? null }).toEqual({ w, first: "shown", n: cut > 0 ? "4" : null });
+      }
     }
+    await setConds(false);
+    await browser.setWindowSize(1260, 700);
   });
 
   // ⭐ W4 A20(WD-11)起让位按「这一刻装不装得下」挑档(board.ts::fitHeader),不再按写死的宽度:
@@ -1135,14 +1163,16 @@ describe("任务看板 · 顶栏恒一行,逐档只让该让的", () => {
   // ①这一档一行放得下;②**再少让一档就放不下**(否则就是白白多让了一档 —— WD-11 那个形)。
   // ⚠ 不断言落在第几档:累积库里别的 spec 留下的卡会改到期汇总与计数的字宽,档数随之变,规矩不变。
   it("A20:取第一档放得下的 —— 再少让一档就放不下", async () => {
+    await setConds(true);
+    const seen = new Set();
     for (const w of [1260, 1150, 1000, 900]) {
       await browser.setWindowSize(w, 700);
       await browser.pause(250);
       const r = await browser.execute(() => {
         const h = document.querySelector(".v-board header");
         const fit = Number(h.dataset.fit);
-        const tiers = [[], ["hdr-nok"], ["hdr-nok", "hdr-short"], ["hdr-short", "hdr-letter"]];
-        const all = ["hdr-nok", "hdr-short", "hdr-letter"];
+        const tiers = [[], ["hdr-nok"], ["hdr-letter"]];
+        const all = ["hdr-nok", "hdr-letter"];
         const fits = () =>
           h.querySelector(".head-tools").getBoundingClientRect().top < h.querySelector("h1").getBoundingClientRect().bottom &&
           h.scrollWidth <= h.clientWidth;
@@ -1161,42 +1191,44 @@ describe("任务看板 · 顶栏恒一行,逐档只让该让的", () => {
         }
         return { fit, classesOk, nowFits, looserFits };
       });
+      seen.add(r.fit);
       expect({ w, classesOk: r.classesOk }).toEqual({ w, classesOk: true });
-      if (r.fit < 3) expect({ w, nowFits: r.nowFits }).toEqual({ w, nowFits: true });
+      if (r.fit < 2) expect({ w, nowFits: r.nowFits }).toEqual({ w, nowFits: true });
       if (r.fit > 0) expect({ w, looserFits: r.looserFits }).toEqual({ w, looserFits: false });
     }
+    expect(seen.size).toBeGreaterThan(1); // 自证:真的跨过档(全落在同一档的话上面两句多半是空判)
+    await setConds(false);
+    await browser.setWindowSize(1260, 700);
   });
 
-  it("②档以内(窗 1260):名字还在;「⋯」在,「顺序」带字", async () => {
+  it("平时(窗 1260、没在筛):四枚都带名字,一枚都没让", async () => {
     await browser.setWindowSize(1260, 700);
     await browser.pause(250);
     const h = await readHeader();
-    const fit = await browser.execute(() => Number(document.querySelector(".v-board header").dataset.fit));
-    expect(fit).toBeLessThan(3); // 1260 宽、这几张卡,名字放得下(字母态就是 WD-11 那个形)
-    expect(h.trashText).toContain("回收站");
-    expect(h.icoW).toEqual([0, 0, 0]); // 名字还在时图标藏着(display:none ⇒ 宽 0)
-    // 158 G2 / A11(WD-11)的意思照旧:「复制看板」够得着 —— 898 B1 起它在「⋯」菜单里,那枚钮在。
-    expect(h.moreW).toBeGreaterThan(0);
-    expect(["顺序:手动", "手动"]).toContain(h.sortText);
+    expect(h.fit).toBeLessThan(2); // 名字放得下(字母态就是 WD-11 那个形)
+    expect(h.addText).toContain("新建卡片");
+    expect(h.filterText).toBe("筛选");
+    expect(h.dueText).toMatch(/^逾期 \d+/);
+    expect(h.dueIco).toBe(false); // 名字还在时到期那枚图标藏着
   });
 
-  it("字母态(窗 900,最小窗):名字让位,图标顶替键帽当记号(158 G3 / Q13)", async () => {
+  it("字母态(窗 900、挂着小块):名字让位,每一枚都还认得出、一样高(158 G3 / Q13)", async () => {
+    await setConds(true);
     await browser.setWindowSize(900, 700);
     await browser.pause(250);
-    const fit = await browser.execute(() => Number(document.querySelector(".v-board header").dataset.fit));
     const h = await readHeader();
-    // ⚠ 「窗 900 ⇒ 字母态」不是规矩,是 WebView2 字宽下的读数:898 把两枚钮收进「⋯」之后页头窄了,
-    //    WebKitGTK 的字宽下 900 已经放得下第 2 档(公开 CI 那趟收到 fit=2,900)—— 产品没坏,
+    // ⚠ 「窗 900 ⇒ 字母态」不是规矩,是 WebView2 字宽下的读数;WebKitGTK 的汉字窄,可能还放得下前一档 —— 产品没坏,
     //    `fitHeader` 本来就按「放不放得下」挑档。⇒ 没进字母态的引擎上只核「名字还在」,字母态那几句留给进了的。
-    if (fit < 3) {
-      expect(h.trashText).toContain("回收站");
-      return;
+    if (h.fit < 2) expect(h.addText).toContain("新建卡片");
+    else {
+      expect(h.addText).toBe("+ N"); // 键帽在这一档反而回来:名字没了,它是唯一的记号
+      expect(h.addKey).toBe(true);
+      expect(h.filterIco).toBe(true);
+      expect(h.filterText).toMatch(/^(4)?$/); // 图标,外加折下去时的条数
+      expect(h.dueIco).toBe(true);
+      expect(h.dueText).toMatch(/^\d+$/); // 三段合一的总数
     }
-    expect(h.trashText).not.toContain("回收站");
-    // 此前这一档键帽 G / R 回来当记号,屏上读作「3 G」「0 R」(WD-29)⇒ 现在是图标,键帽让位。
-    expect(h.kbdShown).toBe(false);
-    for (const w of h.icoW) expect(w).toBeGreaterThan(0);
-    expect(h.moreW).toBeGreaterThan(0);
-    expect(h.sortText).toBe("手动"); // 898 B1:字母态里「顺序」仍带状态词
+    await setConds(false);
+    await browser.setWindowSize(1260, 700);
   });
 });

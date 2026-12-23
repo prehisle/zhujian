@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goNotebook } from "./support.js";
+import { boardSort, invoke, goNotebook } from "./support.js";
 
 // 看板长卡折叠(704):正文超过 8 行的卡默认折起、下面长一枚「展开」;短卡一个像素不动。
 //
@@ -63,20 +63,18 @@ async function clickFold(title) {
   }, title);
 }
 
-/** 排序钮走一圈(手动 → 最新在前 → 最早在前 → 手动)= **三次真的全量重画**,而 mount 没换
+/** 「顺序」换一圈(最新在前 → 最早在前 → 手动)= **三次真的全量重画**,而 mount 没换
  *  (它每次都清 lastSig,见 board.ts 那句「排序不改数据,指纹不会变」)。
  *  ⭐ 等的是**正面字据**:重画走 `replaceChildren`,卡片是全新节点 ⇒ 点之前打在旧 DOM 上的
  *  记号消失,就是「这一发重画真落地了」。⛔ 别改成 `browser.pause(N)` —— 那是拿墙钟赌。 */
 async function repaintInPlace() {
-  for (let i = 0; i < 3; i++) {
-    await browser.execute(() => {
-      document.querySelectorAll(".tcard").forEach((c) => c.setAttribute("data-e2e-stale", "1"));
-      document.getElementById("board-sort").click();
-    });
+  for (const which of ["newest", "oldest", "manual"]) {
+    await browser.execute(() => document.querySelectorAll(".tcard").forEach((c) => c.setAttribute("data-e2e-stale", "1")));
+    await boardSort(which);
     await browser.waitUntil(
       async () =>
         (await browser.execute(() => document.querySelectorAll(".tcard[data-e2e-stale]").length)) === 0,
-      { timeout: 8000, timeoutMsg: "点了排序钮之后整版一直没重画(旧 DOM 上的记号没被换掉)" },
+      { timeout: 8000, timeoutMsg: "换了顺序之后整版一直没重画(旧 DOM 上的记号没被换掉)" },
     );
   }
 }

@@ -202,6 +202,7 @@
    908 D1:长文页(`main.docs-main` 与编辑器左右两栏)同病漏在外面,补进来。 */
 .v-board .col-body::-webkit-scrollbar,
 .v-board .cols::-webkit-scrollbar,
+.v-board .filter-pop::-webkit-scrollbar,
 .v-board main.trash::-webkit-scrollbar,
 .v-inbox main::-webkit-scrollbar,
 .v-topics main::-webkit-scrollbar,
@@ -220,6 +221,7 @@
 }
 .v-board .col-body::-webkit-scrollbar-thumb,
 .v-board .cols::-webkit-scrollbar-thumb,
+.v-board .filter-pop::-webkit-scrollbar-thumb,
 .v-board main.trash::-webkit-scrollbar-thumb,
 .v-inbox main::-webkit-scrollbar-thumb,
 .v-topics main::-webkit-scrollbar-thumb,
@@ -241,6 +243,8 @@
 .v-board .col-body::-webkit-scrollbar-corner,
 .v-board .cols::-webkit-scrollbar-track,
 .v-board .cols::-webkit-scrollbar-corner,
+.v-board .filter-pop::-webkit-scrollbar-track,
+.v-board .filter-pop::-webkit-scrollbar-corner,
 .v-board main.trash::-webkit-scrollbar-track,
 .v-board main.trash::-webkit-scrollbar-corner,
 .v-inbox main::-webkit-scrollbar-track,
@@ -372,7 +376,8 @@
 
 /* ---- 视口很矮时(900 C9):筛选条跟着内容一起滚 ----------------------------------------
    界面字号放到 200%(WebView 缩放 ⇒ CSS 视口只剩 ~630×350)时,页头 + 提示条 + 筛选条把这 350 吃掉近 300,
-   看板一张卡都看不见、随记页连记一笔框都不在屏内 —— 而这几条都是 `flex:none`、不滚,人没有任何办法把内容够上来。
+   随记页连记一笔框都不在屏内 —— 而这几条都是 `flex:none`、不滚,人没有任何办法把内容够上来。
+   (看板没有筛选条了,#116;它的提示条与收容区说明照样会挤,同一条规则留着。)
    ⇒ 只在 CSS 高度 ≤ 420px 时(壳挂 `body.vh-short`,notebook.ts 那几行 matchMedia):整个视图自己能滚(页头吸在顶上,
    它身上是窗口拖拽区与全局动作),页头以下的提示条 / 筛选条随滚动让开;内容区(main)至少占视图高的 62%,
    滚到底时它的底贴着视口的底。

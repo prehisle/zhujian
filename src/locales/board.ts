@@ -12,9 +12,7 @@ export const board = defineMessages({
   // 空看板那一句。
   "board.newTaskNoLanding": { zh: "这块看板现在没有能放新卡片的列:到「管理看板」里新建一列,或取消完成列", en: "This board has no column that can take new cards: add a column in “Manage board”, or unset the done column" },
   "board.sealTitle": { zh: "已归档的成就(可查、不可删)", en: "Archived achievements (viewable, not deletable)" },
-  "board.sealLbl": { zh: "归档 ", en: "Archive " },
   "board.trashTitle": { zh: "回收站", en: "Trash" },
-  "board.trashLbl": { zh: "回收站 ", en: "Trash " },
   "board.backToBoard": { zh: "‹ 看板", en: "‹ Board" },
   "board.composePlaceholder": { zh: "新卡片…", en: "New card…" },
   // 158 G2 / A16:提交型两端都叫「记下」(ui-guidelines §4.2;随记那枚早就是)。
@@ -22,6 +20,16 @@ export const board = defineMessages({
   // W4 A29(WD-32):这枚只是把新建那一行收起,此前叫「完成」,在看板上读成「标为完成」。
   "board.composeDone": { zh: "收起", en: "Close" },
   "board.filterPlaceholder": { zh: "过滤卡片…", en: "Filter cards…" },
+  // #116:页头那枚「筛选」(filter-pop.ts)与标题旁那一排小块。
+  "board.filterBtn": { zh: "筛选", en: "Filter" },
+  "board.filterTitle": { zh: "筛选:按文字、标签、类型或记下的时间", en: "Filter by text, tag, kind or when cards were added" },
+  "board.condOff": { zh: "去掉这个条件", en: "Remove this filter" },
+  "board.condKind": { zh: "类型:{kind}", en: "Kind: {kind}" },
+  "board.condCreated": { zh: "记于:{time}", en: "Created: {time}" },
+  "board.condText": { zh: "「{q}」", en: "“{q}”" },
+  "board.shownCount": { zh: "筛出 {n} 张", en: "{n} {n|match|matches}" },
+  // 拖起一张卡片时盖在页头上的那一条(只有标签):这句排在最前面。
+  "board.tagStripTip": { zh: "拖到标签上,给这张卡打上:", en: "Drop on a tag to add it:" },
   "board.gotIt": { zh: "知道了", en: "Got it" },
   "board.colTodo": { zh: "待办", en: "To do" },
   "board.colDoing": { zh: "进行中", en: "In progress" },
@@ -124,19 +132,17 @@ export const board = defineMessages({
   "board.noDueMatch": { zh: "到期与快到期的卡片不在当前筛选里", en: "No due or upcoming card matches the current filter" },
   // W4 Q11 / WD-38:「顶栏那枚到期钮」换白话(与设置里截止提醒那段同一个说法)。
   "board.noDueMatchHint": { zh: "放宽标签 / 类型 / 时间 / 过滤词,或再点一次页头显示到期数的那枚按钮回到全部。", en: "Loosen the tag / kind / time / text filter, or click the button showing the due count in the header again for all." },
-  "board.sortManual": { zh: "顺序:手动", en: "Order: manual" },
-  "board.sortNewest": { zh: "顺序:最新在前", en: "Order: newest first" },
-  "board.sortOldest": { zh: "顺序:最早在前", en: "Order: oldest first" },
-  // 898 B1:页头窄档里「顺序」那枚只剩的一个词(此前是无字的 ↕;英文档默认窗宽就落在这一档)。
-  "board.sortManualShort": { zh: "手动", en: "Manual" },
-  "board.sortNewestShort": { zh: "最新", en: "Newest" },
-  "board.sortOldestShort": { zh: "最早", en: "Oldest" },
-  // 898 B1:页头那枚「⋯」的悬停提示与读屏名(里面就这两项)。
-  "board.moreTitle": { zh: "更多:复制看板、管理看板", en: "More: copy board, manage board" },
-  "board.sortTitle": { zh: "点击切换列内顺序(手动 / 最新在前 / 最早在前)", en: "Click to change order within columns (manual / newest first / oldest first)" },
-  "board.sortTitleLocked": { zh: "按创建时间排序中,拖不了。切回「手动」就能拖。", en: "Sorted by creation time, so dragging is off. Switch back to Manual to drag." },
+  // 「⋯」菜单里「顺序 ▸」那一层的三档;不在「手动」那一档时,同一个名字也是标题旁的一枚小块(#116)。
+  "board.sort": { zh: "顺序", en: "Order" },
+  "board.sortManual": { zh: "手动", en: "Manual" },
+  "board.sortNewest": { zh: "最新在前", en: "Newest first" },
+  "board.sortOldest": { zh: "最早在前", en: "Oldest first" },
+  // 页头那枚「⋯」的悬停提示与读屏名:里面有哪几样。
+  "board.moreTitle": { zh: "更多:顺序、归档、回收站、复制看板、管理看板", en: "More: order, archive, trash, copy board, manage board" },
+  "board.sortTitle": { zh: "每一列里卡片的先后", en: "The order of cards within each column" },
+  "board.sortTitleLocked": { zh: "按创建时间排着,卡片拖不了。点一下回到「手动」,就能拖。", en: "Sorted by creation time, so dragging is off. Click to go back to Manual." },
   // 158 G3 / Q13(WD-28):排序 / 只看到期时按住卡一拖,在指针边上说一句。
-  "board.noDragSorted": { zh: "按创建时间排序时不能拖 —— 把「顺序」切回「手动」就能拖", en: "Can’t drag while sorted by creation time — switch Order back to Manual" },
+  "board.noDragSorted": { zh: "按创建时间排着时不能拖 —— 点一下标题旁的「{sort}」回到手动,就能拖", en: "Can’t drag while sorted by creation time — click “{sort}” next to the title to go back to Manual" },
   "board.noDragDue": { zh: "只看到期时不能拖 —— 再点一次页头显示到期数的那枚按钮就能拖", en: "Can’t drag while showing due cards only — click the button showing the due count in the header again" },
   "board.sortTitleLockedDue": { zh: "只看到期时按紧急度排,拖不了。再点一次「到期」就能拖。", en: "Showing due cards only, sorted by urgency, so dragging is off. Click Due again to drag." },
   "board.moveToTop": { zh: "移到列首", en: "Move to top" },
@@ -165,7 +171,8 @@ export const board = defineMessages({
   "board.trashCount": { zh: "{n} 张已删除的卡片", en: "{n} deleted {n|card|cards}" },
   "board.sealedEmpty": { zh: "还没有归档的卡片", en: "No archived cards yet" },
   // {col} = 眼前这块看板的完成列名;这块没有完成列时换 boards.sealedEmptyHintNoDone。
-  "board.sealedEmptyHint": { zh: "在「{col}」列点「全部归档」,或把那一列的卡片拖到看板底部。归档的卡片可查、不可删。", en: "Click “Archive all” in the “{col}” column, or drag one of its cards to the bottom of the board. Archived cards can be viewed but not deleted." },
+  // 「全部归档」那枚平时收着、鼠标移到列头才显(#116)⇒ 得说清先把鼠标移过去。
+  "board.sealedEmptyHint": { zh: "把鼠标移到「{col}」的列头上,点「全部归档」;或把那一列的卡片拖到看板底部。归档的卡片可查、不可删。", en: "Point at the “{col}” column header and click “Archive all”, or drag one of its cards to the bottom of the board. Archived cards can be viewed but not deleted." },
   // 158 G3 / Q13(WD-33):归档页的页头与卡上日期(老卡没有完成日时写入档那天)。
   "board.sealedTitle": { zh: "归档", en: "Archive" },
   "board.sealedAt": { zh: "归档于 {day}", en: "Archived · {day}" },
@@ -186,18 +193,18 @@ export const board = defineMessages({
   "board.colHintDoing": { zh: "正在做的。", en: "What you’re working on." },
   "board.colHintConfirming": { zh: "做完了,等对方回音。", en: "Finished, waiting to hear back." },
   "board.colHintDone": { zh: "做完的放这儿。", en: "Finished cards go here." },
-  // 165 / W5 Q15(WD-34 前半):看板空了、归档册里有 —— 说一句它在哪(手机那句不写「页头」,键 main.emptyTasksSealed)。
+  // 165 / W5 Q15(WD-34 前半):看板空了、归档册里有 —— 说一句它在哪(手机那句不写位置,键 main.emptyTasksSealed)。
   // R3 起 {n} 只数这块看板的成就;这块没有完成列就不说这句。
-  "board.emptySealed": { zh: "归档了 {n} 张,在页头「归档」里。", en: "{n} {n|card|cards} archived, under Archive in the header." },
+  "board.emptySealed": { zh: "归档了 {n} 张,在右上角「⋯」里的「归档」。", en: "{n} {n|card|cards} archived — see Archive in the “⋯” menu, top right." },
   "board.noMatch": { zh: "没有匹配「{q}」的卡片", en: "No cards matching “{q}”" },
-  "board.noMatchHint": { zh: "换个词,或清空过滤框(Esc)。", en: "Try another word, or clear the filter (Esc)." },
+  "board.noMatchHint": { zh: "换个词,或点标题旁的小块去掉筛选。", en: "Try another word, or click a chip next to the title to drop that filter." },
   "board.listSeparator": { zh: "、", en: ", " },
   "board.noTasksUnder": { zh: "「{label}」下没有卡片", en: "No cards under “{label}”" },
-  "board.noTasksUnderHint": { zh: "切到「所有」看全部卡片,或在卡片上打个标签。", en: "Switch to All to see every card, or tag a card." },
+  "board.noTasksUnderHint": { zh: "点标题旁的小块去掉筛选,或在卡片上打个标签。", en: "Click a chip next to the title to drop that filter, or tag a card." },
   "board.noTasksInKind": { zh: "「{kind}」类型下没有卡片", en: "No cards of kind “{kind}”" },
-  "board.noTasksInKindHint": { zh: "切到「全部类型」看全部卡片。", en: "Switch “Kind” to “All kinds” to see every card." },
   "board.noTasksInTime": { zh: "这段时间内没有卡片", en: "No cards in this time range" },
-  "board.noTasksInTimeHint": { zh: "切到「记于」轴的「全部」看全部卡片。", en: "Switch “Created” to “All” to see every card." },
+  // 类型 / 记于筛空都说这句。
+  "board.noTasksInCondHint": { zh: "点标题旁的小块去掉筛选。", en: "Click a chip next to the title to drop that filter." },
   "board.loadFailed": { zh: "读取失败", en: "Failed to load" },
   "board.retry": { zh: "重试", en: "Retry" },
   // 903(用户拍板):三档屏上叫「高 / 中 / 低」(en High / Medium / Low),两端同词(手机 main.prio* / cardpanel.prio*)。
@@ -232,7 +239,7 @@ export const board = defineMessages({
   "boards.sealedAll": { zh: "全部看板", en: "All boards" },
   "boards.sealedStatsOnBoards": { zh: "(含各看板完成列里还没归档的 {n} 张)", en: " (including {n} {n|card|cards} still in boards’ done columns, not archived yet)" },
   "boards.sealedNoneHere": { zh: "这块看板还没有归档的卡片", en: "Nothing archived from this board yet" },
-  "boards.sealedEmptyHintNoDone": { zh: "归档只在有完成列的看板上:在完成列点「全部归档」,或把完成列里的卡片拖到看板底部。归档的卡片可查、不可删。", en: "Archiving works on boards with a done column: click “Archive all” there, or drag a card from it to the bottom of the board. Archived cards can be viewed but not deleted." },
+  "boards.sealedEmptyHintNoDone": { zh: "归档只在有完成列的看板上:把鼠标移到完成列的列头上,点「全部归档」;或把完成列里的卡片拖到看板底部。归档的卡片可查、不可删。", en: "Archiving works on boards with a done column: point at its header and click “Archive all”, or drag a card from it to the bottom of the board. Archived cards can be viewed but not deleted." },
   // R3:非默认看板空着时的那句(「转待办」落默认看板,这里说「放进看板」;≥ 2 块看板时随记 ⋯ 里才有它,而非默认看板在场就 ≥ 2 块)。
   "boards.emptyHintOther": { zh: "点右上角「+ 新建卡片」;或在「随记」里点开卡片上的「⋯」菜单,选「放进看板」。", en: "Click “+ New card” in the top right, or open a note’s ⋯ menu in Notes and pick “Put on board”." },
   "boards.holdingTitle": { zh: "已删除的看板 / 列", en: "Deleted boards / columns" },

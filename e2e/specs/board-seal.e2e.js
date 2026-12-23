@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goNotebook, boardAction, boardMenuHas, tryInvoke } from "./support.js";
+import { invoke, goNotebook, boardAction, boardGo, boardMenuHas, boardMoreRows, tryInvoke } from "./support.js";
 
 // 归档(成就册,sealed_at 轴)e2e:与回收站(archived_at)是两根互斥的轴。
 // 归档 = 干完的活入册:可查、不可删;取消归档回「已完成」列;删除须先取消归档再走两段式。
@@ -19,10 +19,10 @@ async function seedDoneTask(title) {
   return id;
 }
 
-// 打开归档视图(header 的 归档 toggle)。归档列表复用 trash 布局(main.trash.sealed-view),
+// 打开归档视图(页头「⋯ → 归档」)。归档列表复用 trash 布局(main.trash.sealed-view),
 // 空态是 .center。
 async function openSealed() {
-  await $("#seal-toggle").click();
+  await boardGo("sealed");
   await browser.waitUntil(
     async () => (await $("main.sealed-view").isExisting()) || (await $(".center").isExisting()),
     { timeout: 8000 },
@@ -71,7 +71,8 @@ describe("任务看板 · 归档(成就册,可查不可删)", () => {
     // 头部一行统计(本周完成 + 累计,纯派生、只算不存;0030 决定 A:按完成日计数)。
     // 刚 seed→done→归档的 A 完成日=今天,必在本周。
     const statsText = await (await $(".trash-bar .grow")).getText();
-    expect(/^本周完成 [1-9]\d* · 累计 [1-9]\d*$/.test(statsText)).toBe(true);
+    // 后面可能还跟半句「含看板「已完成」列里还没归档的 N 张」(别的 spec 留了卡在那一列时)。
+    expect(statsText).toMatch(/^本周完成 [1-9]\d* · 累计 [1-9]\d*/);
 
     // 不可删:软删/彻底删的命令层都 fail-fast(DB 触发器是终极后盾)。
     const row = await sealedRow(A);
@@ -115,6 +116,8 @@ describe("任务看板 · 归档(成就册,可查不可删)", () => {
     await $(".col.done").$(`.tcard*=${B}`).waitForExist({ timeout: 10000 });
 
     // 第一步:列头「全部归档」→ slot 换成行内确认;第二步:点「归档」执行。
+    // 平时收着,指针挪到列头上才显(#116)。
+    await $(".col.done .col-head").moveTo();
     const sealAll = await $(".col.done .seal-all-slot").$("button*=全部归档");
     await sealAll.waitForClickable({ timeout: 5000 });
     await sealAll.click();
@@ -177,13 +180,7 @@ describe("任务看板 · 归档(成就册,可查不可删)", () => {
     expect(normal.copyShown).toBe(false);
     // 整板那份复制够得着:页头「⋯」在,菜单里有「复制看板」。
     expect(normal.moreW).toBeGreaterThan(0);
-    const items = await browser.execute(() => {
-      document.querySelector("#board-more").click();
-      const ids = [...document.querySelectorAll(".board-more-menu .hk-item")].map((x) => x.id);
-      document.querySelector("#board-more").click();
-      return ids;
-    });
-    expect(items).toEqual(["copy-board", "manage-cols"]);
+    expect((await boardMoreRows()).map((r) => r.id)).toContain("copy-board");
     expect(normal.sealShown).toBe(true);
     expect(normal.clipped).toEqual([false]);
 

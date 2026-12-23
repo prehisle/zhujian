@@ -8,7 +8,7 @@
 // 阴性对照(本轮手工三刀,读数在回报):摘掉 hotkey-menu.ts 的 onFocusIn 里 setActiveRow → ① 红;
 // leave() 里不落到后一张 → ② 红;revealConfirm 改回 .act.primary → ④ 红(④ 今天由随记回收站「彻底删除」那例守;看板删卡不再有确认,F 组 F4)。
 import { browser, $, expect } from "@wdio/globals";
-import { clearInbox, goNotebook, inboxShow, invoke, typeText } from "./support.js";
+import { boardGo, clearInbox, goNotebook, inboxShow, invoke, typeText } from "./support.js";
 
 const P = "W5D1-";
 
@@ -343,17 +343,12 @@ describe("W5 D1 · 桌面键盘与焦点", () => {
     await browser.keys("Enter");
     await $(".v-board").waitForExist({ timeout: 8000 });
     await waitState((s) => s.selected[0] === `${P}右`, "第二次跳过去落点不对");
-    await browser.execute(() => document.querySelector(".v-board #trash-toggle").click());
-    // 908 D10:顶栏开关在回收站里不再点亮 ⇒ 认左上那枚「‹ 看板」显出来
-    await browser.waitUntil(async () => browser.execute(() => document.querySelector(".v-board #board-back-row")?.hidden === false), {
-      timeout: 6000,
-      timeoutMsg: "回收站没打开",
-    });
+    await boardGo("trash");
     await browser.execute(() => document.activeElement?.blur());
     await browser.keys("Escape");
     await browser.pause(400);
     expect(await browser.execute(() => !!document.querySelector(".v-search"))).toBe(false);
-    await browser.execute(() => document.querySelector(".v-board #trash-toggle").click()); // 回看板
+    await boardGo("board");
   });
 
   it("标签合并:M 进来焦点在第一枚方框,空格勾选,Esc 退出、焦点回「合并」钮(A8)", async () => {

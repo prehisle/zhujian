@@ -1,13 +1,13 @@
 import { browser, $, $$, expect } from "@wdio/globals";
-import { boardAction, clearInbox, goNotebook, inboxAction, inboxShow, invoke, tryInvoke } from "./support.js";
+import { boardAction, boardGo, clearInbox, goNotebook, inboxAction, inboxShow, invoke, tryInvoke } from "./support.js";
 
 // 应用评审取舍题 · 桌面 F 组(第二波,用户 2026-11-13 拍的那几条里能自动化的):
 //  F1 随记编辑态与看板卡片就地编辑态,框下常驻一行「回车或点别处保存 · Esc 不要了」;红字那句出来时让位;
 //     放大面板里不显(那里是它自己那句 Ctrl+Enter)。
 //  F3 复制失败带原因:钮上 / 菜单行里闪短的「复制失败」,同时屏底一条全句;单键触发的直接出全句。
 //     ⛔ 默认套件不碰真剪贴板:劫持 `navigator.clipboard.writeText` 让它拒(同 inbox-copy / deeplink 的形)。
-//  F5 标签筛选条两行折叠:「更多 N ▾」/「收起 ▴」、选中的不藏、按视图记、拖卡片时自动展开、窗口变窄重算;
-//     不满两行时不出这枚钮。
+//  F5 随记页标签行两行折叠:「更多 N ▾」/「收起 ▴」、选中的不藏、记得住、拖卡片时自动展开、窗口变窄重算;
+//     不满两行时不出这枚钮。(看板的标签住在「筛选」弹层里,不折,#116。)
 //  F6 同步浮层:第一屏「创建账户」是唯一主钮、加入是一行淡字链接;创建屏两句常显、「同步是可选的…」进「说明」折叠、
 //     服务器地址收成一行 +「更改…」。⛔ 这支绝不在地址框收着(= 官方地址)时点「创建」。
 //  F7 从备份恢复:三步(① 备份文件 ② 备份码 ③ 开始前要知道)、两只框有真 <label>、第 2 / 3 句在折叠「恢复之后会怎样」里。
@@ -218,7 +218,6 @@ describe("应用评审取舍 · 桌面 F 组", () => {
           controls: more ? more.getAttribute("aria-controls") : null,
           isButton: more ? more.tagName === "BUTTON" : null,
           stored: localStorage.getItem("zhujian.tagrows-open.inbox"),
-          storedBoard: localStorage.getItem("zhujian.tagrows-open.board"),
           activeShown: [...b.querySelectorAll(".tf-pill.active")].map((p) => p.offsetParent !== null),
         };
       }, bar);
@@ -264,7 +263,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       let s = await st();
       expect(s.moreText).toBe("收起▴");
       expect(s.rows).toBeGreaterThan(2);
-      expect({ stored: s.stored, storedBoard: s.storedBoard }).toEqual({ stored: "1", storedBoard: null }); // 按视图记:看板那一枚没动
+      expect(s.stored).toBe("1");
       // 筛最后一枚(默认态下它在折叠区)
       await browser.execute(
         (sel, name) => [...document.querySelectorAll(`${sel} .tf-pill`)].find((p) => p.textContent.includes(name)).click(),
@@ -318,22 +317,17 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       expect((await st()).stored).toBe("0");
     });
 
-    it("不满两行 ⇒ 不出这枚钮(看板页:只有两枚标签在用)", async () => {
-      const topics = await invoke("list_topics");
-      const t0 = topics.find((t) => t.title === tagName(0)).id;
-      const t1 = topics.find((t) => t.title === tagName(1)).id;
-      const a = await invoke("create_task", { title: `${P}看板带标签甲` });
-      const b = await invoke("create_task", { title: `${P}看板带标签乙` });
-      await invoke("add_task_topic", { id: a, topicId: t0 });
-      await invoke("add_task_topic", { id: b, topicId: t1 });
-      await goNotebook("board");
-      await $("#topic-filter .tf-pill[data-topic-id]").waitForExist({ timeout: 10000 });
-      const s = await browser.execute(() => {
-        const b2 = document.querySelector("#topic-filter");
-        const more = b2.parentElement.querySelector(".tf-more");
-        return { exists: !!more, hidden: more?.hidden, folded: b2.querySelectorAll("[data-fold]").length, shown: more ? more.offsetParent !== null : null };
-      });
-      expect(s).toEqual({ exists: true, hidden: true, folded: 0, shown: false });
+    it("不满两行 ⇒ 不出这枚钮(只剩两枚标签在用)", async () => {
+      const keep = [`${P}带标签 0`, `${P}带标签 1`];
+      for (const n of [...(await invoke("list_inbox")), ...(await invoke("list_processed"))]) {
+        if (!n.content.startsWith(`${P}带标签 `) || keep.includes(n.content)) continue;
+        await invoke("archive_note", { id: n.id });
+        await invoke("purge_note", { id: n.id });
+      }
+      await inboxShow("ideas");
+      await waitSt((s) => s.pills === 2, "只剩两条挂着标签的随记,标签行却不是两枚标签");
+      const s = await st();
+      expect({ rows: s.rows, moreHidden: s.moreHidden, folded: s.folded }).toEqual({ rows: 1, moreHidden: true, folded: 0 });
     });
   });
 
@@ -535,7 +529,6 @@ describe("应用评审取舍 · 桌面 F 组", () => {
         timeoutMsg: `页头没换成「${name}」`,
       });
     };
-    const toggleSealed = () => browser.execute(() => document.querySelector("#seal-toggle").click());
     const seal = async (title) => {
       const id = await invoke("create_task", { title });
       await invoke("update_task_status", { id, to: "done" });
@@ -557,20 +550,19 @@ describe("应用评审取舍 · 桌面 F 组", () => {
 
     it("只有一块看板的库:归档册照旧不出筛选排、卡上不挂来处名", async () => {
       await goNotebook("board");
-      await $("#seal-toggle").waitForExist({ timeout: 8000 });
-      await toggleSealed();
+      await boardGo("sealed");
       await waitSealed((s) => s.cards.some((c) => c.title === A1), "归档册没画出来");
       const s = await sealed();
       expect(s.pills).toEqual([]);
       expect(s.cards.filter((c) => c.title.startsWith(P)).map((c) => c.from)).toEqual([null, null]);
-      await toggleSealed();
+      await boardGo("board");
     });
 
     it("两块看板:从没有归档的那块进册 ⇒ 筛选排在、选的是它、说「这块看板还没有归档的卡片」;切「全部看板」⇒ 卡出来、挂来处名", async () => {
       await invoke("create_board", { title: FLOW, columns: ["待处理", "进行中", "已完成"], doneIndex: 2 });
       await goNotebook("board");
       await navClick(FLOW);
-      await toggleSealed();
+      await boardGo("sealed");
       await waitSealed((s) => s.pills.length > 0, "两块看板了,归档册却没有筛选排");
       let s = await sealed();
       expect(s.pills).toEqual(["全部看板", "任务", FLOW]); // 当前看板恒在,哪怕它一张归档都没有
@@ -594,9 +586,9 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       await boardAction(A2, "取消归档"); // 走卡上的 ⋯:做完册子自己重载
       await waitSealed((s) => !s.cards.some((c) => c.title === A2), "取消归档后册子没重载");
       expect((await sealed()).active).toEqual(["任务"]); // 没被拉回「周报」
-      await toggleSealed(); // 回看板
+      await boardGo("board");
       await browser.waitUntil(async () => !(await $(".sealed-view").isExisting()), { timeout: 8000 });
-      await toggleSealed(); // 再进
+      await boardGo("sealed"); // 再进
       await waitSealed((s) => s.pills.length > 0, "再进归档册没画出来");
       expect((await sealed()).active).toEqual([FLOW]);
     });
@@ -608,7 +600,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       for (const t of await invoke("list_tasks")) if (t.title.startsWith(P)) await invoke("archive_task", { id: t.id }); // 完成列里那几张也清掉(它们算「有内容」)
       await goNotebook("board");
       await navClick(FLOW);
-      await browser.keys("g"); // 0 张归档:钮可能不显,G 照开
+      await browser.keys("g"); // 0 张归档:G 照开
       await waitSealed((s) => s.pills.length > 0, "整本都空时筛选排没出");
       let s = await sealed();
       expect(s.pills[0]).toBe("全部看板");

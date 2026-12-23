@@ -267,17 +267,16 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await clearInbox();
   });
 
-  it("A25 / A29:看板后冒出来的几枚排在「新建任务」左边;新建那一行的收起钮叫「收起」", async () => {
+  it("A25 / A29:看板后冒出来的两枚(到期 / 筛选)排在「新建卡片」左边;新建那一行的收起钮叫「收起」", async () => {
     await goNotebook("board");
     const order = await browser.execute(() =>
       [...document.querySelector(".v-board .head-tools").children].map((n) => n.id || n.className),
     );
     const at = (id) => order.indexOf(id);
-    expect(at("add-task")).toBeGreaterThan(at("due-soon"));
-    expect(at("add-task")).toBeGreaterThan(at("board-sort"));
-    // 898 B1:「复制看板 / 管理看板」收进「⋯」;「⋯ / 归档 / 回收站」仍在「新建」右边(它们不随数据出没)。
-    expect(at("add-task")).toBeLessThan(at("board-more"));
-    expect(at("board-more")).toBeLessThan(at("seal-toggle"));
+    expect(at("due-soon")).toBeGreaterThanOrEqual(0);
+    expect(at("board-filter-btn")).toBeGreaterThan(at("due-soon"));
+    expect(at("add-task")).toBeGreaterThan(at("board-filter-btn"));
+    expect(at("board-more")).toBeGreaterThan(at("add-task")); // 「⋯」不随数据出没,在最右
     expect(await browser.execute(() => document.getElementById("compose-close").textContent)).toBe("收起");
   });
 

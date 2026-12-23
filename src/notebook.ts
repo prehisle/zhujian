@@ -43,6 +43,7 @@ import { closeToTray } from "./tray-hint";
 import { loadHotkeys } from "./hotkey-state";
 import { holdKeyboard, type KeyboardHold } from "./dom";
 import { initBoardNav, refreshBoardNav } from "./board-nav";
+import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
 // The notebook is one window hosting many views. Only one view is mounted into
 // the shared content root at a time, so each view can own page-scoped DOM ids

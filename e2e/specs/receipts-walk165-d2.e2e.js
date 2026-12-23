@@ -10,7 +10,7 @@
 //   ⑧ A21 库里有标签时摘掉唯一那枚,记一笔框不跳。
 // 用真键(browser.keys)的地方:单键与焦点、日期框逐段输入 —— 合成事件给不了那几样默认动作。
 import { browser, $, expect } from "@wdio/globals";
-import { clearInbox, goNotebook, inboxShow, invoke, typeText } from "./support.js";
+import { boardGo, clearInbox, goNotebook, inboxShow, invoke, typeText } from "./support.js";
 
 const P = "W5D2-";
 
@@ -219,7 +219,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     await invoke("update_task_status", { id, to: "done" });
     await invoke("seal_task", { id });
     await goNotebook("board");
-    await browser.execute(() => document.querySelector("#seal-toggle").click());
+    await boardGo("sealed");
     await waitCard(".tcard.sealed", `${P}要归档`);
     const card = await browser.execute((t) => {
       const c = [...document.querySelectorAll(".tcard.sealed")].find((n) => n.textContent.includes(t));
@@ -236,7 +236,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
       await goNotebook("board");
       await $(".v-board .col-empty").waitForExist({ timeout: 8000 });
       const said = await browser.execute(() => document.querySelector(".col-empty-sealed")?.textContent ?? null);
-      expect(said).toMatch(/^归档了 \d+ 张,在页头「归档」里/);
+      expect(said).toMatch(/^归档了 \d+ 张,在右上角「⋯」里的「归档」。/);
     } finally {
       for (const t of live) await invoke("restore_task", { id: t.id });
     }

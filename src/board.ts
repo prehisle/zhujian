@@ -23,17 +23,16 @@ import {
   autoTagTopicIds,
   filterActive,
   markFilterHits,
-  paintFilterCount,
   reconcileKindFilter,
   reconcileTopicFilter,
   renderFilterPills,
-  wireFilterFold,
   renderKindPills,
   renderTimePills,
   otherLayersNote,
   selectedTopicLabels,
   wireFilterInput,
 } from "./filter-bar";
+import { type Cond, wireFilterPop } from "./filter-pop";
 import {
   type BoardColumn,
   boardColumns,
@@ -123,7 +122,7 @@ export function focusBoardView(v: BoardView): void {
 // 属性)。读不到 / 不认识的值一律回落 manual —— 这不是「静默兜底」,是「用户还没选过」。
 export type BoardSort = "manual" | "newest" | "oldest";
 const SORT_KEY = "zhujian.board-sort";
-const SORT_CYCLE: BoardSort[] = ["manual", "newest", "oldest"];
+const SORTS: BoardSort[] = ["manual", "newest", "oldest"];
 let boardSort: BoardSort = readBoardSort();
 function readBoardSort(): BoardSort {
   const raw = localStorage.getItem(SORT_KEY);
@@ -131,10 +130,6 @@ function readBoardSort(): BoardSort {
 }
 function sortLabel(s: BoardSort): string {
   return s === "newest" ? t("board.sortNewest") : s === "oldest" ? t("board.sortOldest") : t("board.sortManual");
-}
-/** 页头窄档里「顺序」那枚只剩的一个词(898 B1):状态字,中英都有 —— 此前窄档是无字的 ↕,看不出此刻哪一档。 */
-function sortLabelShort(s: BoardSort): string {
-  return s === "newest" ? t("board.sortNewestShort") : s === "oldest" ? t("board.sortOldestShort") : t("board.sortManualShort");
 }
 // 卡上的交互件(⋯ 钮 / 标签 chip 与它的 ✕ / 勾选框 / 留言徽章 / 「图N」链接 / 缩略图 /
 // 行内确认的钮与勾选)。按下或双击落在它们上面,那一下归它们自己:不是拖卡、不是开编辑。
@@ -208,35 +203,29 @@ function boardMarkdown(cols: BoardColumn[], items: TaskItem[], doneId: string | 
     .join("\n\n");
 }
 
-// 顶栏窄到「字母态」(board.css 那条 839 的 container query)时,到期 / 归档 / 回收站三枚此前只剩
-// 「6」「3 G」「0 R」(158 G3 / Q13,WD-29)。字母态里给它们各留一枚小图标(全名照旧在 title 里),
-// 平时藏着。线稿走 currentColor,明暗两档跟着字色走;⛔ 别换成 emoji(WebView2 会画成彩色)。
+// 页头那两枚线稿:「筛选」常带着;「到期」平时藏着、字母态(board.css `.hdr-letter`)里顶替那句话(158 G3 / Q13)。
+// 走 currentColor,明暗两档跟着字色走;⛔ 别换成 emoji(WebView2 会画成彩色)。
 const ICON_DUE =
   '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.6V8l2.4 1.6"/></svg>';
-const ICON_SEAL =
-  '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.8" y="2.5" width="12.4" height="3.5" rx="0.8"/><path d="M3 6v7.2h10V6M6.3 8.6h3.4"/></svg>';
-const ICON_TRASH =
-  '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.2h11M6.2 4.2V2.6h3.6v1.6M3.8 4.2l.8 9.2h6.8l.8-9.2"/></svg>';
+const ICON_FILTER =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.2 4.4h11.6M4.6 8h6.8M6.8 11.6h2.4"/></svg>';
 
-// W4 A25(新撞-5):有了第一张任务才冒出来的几枚(到期汇总 / 顺序)排在「+ 新建卡片」**左边**——
-// 页头这一组整体靠右,新冒出来的只吃掉左边的空当,「+ 新建任务」及右边几枚原地不动。此前它们排在右边,
-// 记下第一张时整排往左挪约 100px,手正要再点「+ 新建任务」就点空了。
-// 898 B1(页头收纳):此前一排七枚同样轻重。「+ 新建卡片」成了这一页唯一的实心主钮(与随记页「记下」同一档,
-// `.hbtn.primary`),位置不动 —— 仍在后冒出来那两枚之右、「⋯ / 归档 / 回收站」之左:放最右的话进归档 / 回收站
-// (它收起)那一下,「归档」「回收站」两枚开关会从手底下滑走;放到「到期汇总」紧后面则「顺序」冒出来时它要挪(A25)。
-// 「复制看板」「管理看板」收进一枚「⋯」(`#board-more`,菜单是点开才建的 `.hk-menu`);「顺序」留在页头(它的
-// 当前档决定卡能不能拖,得常显),窄了缩成「手动 / 最新 / 最早」一个词,⛔ 不再退成无字的 ↕。
+// #116(用户 2026-12-23 看图拍板):第一张卡片之前只留四枚钮 —— 到期 · 筛选 · 新建卡片 · ⋯。此前页头六枚 +
+// 三排筛选 + 每列列头两枚,加起来二十来个能点的,卡片从窗口三分之一处才开始。
+// · 筛选三排与过滤框收进「筛选」那一块(`#board-filter-pop`);在筛什么由标题旁那一排小块说,点一下就去掉那一条。
+// · 「顺序」「归档」「回收站」「复制看板」「管理看板」收进「⋯」(`#board-more`,点开才建)。顺序决定卡片拖不拖得动
+//   (898 B1),得看得见 ⇒ 不是手动时它也是标题旁的一枚小块。
+// · 四枚的先后承重(W4 A25):有了第一张卡才冒出来的两枚(到期 / 筛选)排在「+ 新建卡片」左边,只吃左边的空当,
+//   「+ 新建卡片」与「⋯」原地不动 —— 手正要再点「+ 新建卡片」时不会点空。
 const SKELETON = `
   <header data-tauri-drag-region>
     <h1>${t("board.title")}</h1>
-    <span class="spacer" data-tauri-drag-region></span>
+    <span class="head-chips" data-tauri-drag-region><span class="hchips" id="head-chips" data-tauri-drag-region></span><span class="filter-count" id="board-filter-count" data-tauri-drag-region hidden></span></span>
     <span class="head-tools">
       <button class="hbtn due-soon" id="due-soon" title="${t("board.dueSoonTitle", { days: DUE_SOON_DAYS })}" hidden><span class="lbl" id="due-soon-lbl"></span><span class="ico">${ICON_DUE}</span><span class="lbl-short" id="due-soon-n"></span></button>
-      <button class="hbtn" id="board-sort" title="${t("board.sortTitle")}"><span class="lbl" id="board-sort-lbl">${t("board.sortManual")}</span><span class="lbl-short" id="board-sort-short">${t("board.sortManualShort")}</span></button>
+      <button class="hbtn" id="board-filter-btn" type="button" title="${t("board.filterTitle")}" aria-label="${t("board.filterTitle")}" aria-haspopup="dialog" aria-expanded="false" aria-controls="board-filter-pop" hidden><span class="ico">${ICON_FILTER}</span><span class="lbl">${t("board.filterBtn")}</span><span class="tn" id="board-filter-n" hidden></span></button>
       <button class="hbtn primary" id="add-task" type="button" title="${t("board.newTask")}">+ <span class="lbl">${t("board.newTask")}</span> <kbd class="k">N</kbd></button>
       <button class="hbtn" id="board-more" type="button" title="${t("board.moreTitle")}" aria-label="${t("board.moreTitle")}" aria-haspopup="menu" aria-expanded="false">⋯</button>
-      <button class="hbtn" id="seal-toggle" title="${t("board.sealTitle")}"><span class="lbl">${t("board.sealLbl")}</span><span class="ico">${ICON_SEAL}</span><span class="tn" id="seal-n">0</span> <kbd class="k">G</kbd></button>
-      <button class="hbtn" id="trash-toggle" title="${t("board.trashTitle")}"><span class="lbl">${t("board.trashLbl")}</span><span class="ico">${ICON_TRASH}</span><span class="tn" id="trash-n">0</span> <kbd class="k">R</kbd></button>
     </span>
   </header>
   <div class="compose" id="compose" hidden>
@@ -245,21 +234,19 @@ const SKELETON = `
     <button class="compose-close" id="compose-close" type="button">${t("board.composeDone")}</button>
     <span class="compose-err" id="compose-err"></span>
   </div>
-  <div class="filter-row" id="filter-row" hidden>
-    <div class="kind-filter" id="kind-filter"></div>
-    <div class="time-filter" id="time-filter"></div>
-    <div class="filter-main">
-      <div class="topic-filter" id="topic-filter"></div>
-      <span class="filter-count" id="board-filter-count" hidden></span>
-      <input class="filter-text" id="board-filter" type="search" placeholder="${t("board.filterPlaceholder")}" autocomplete="off" spellcheck="false" />
-    </div>
-  </div>
   <div class="op-err" id="op-err" hidden>
     <span class="op-err-msg" id="op-err-msg"></span>
     <button class="act ghost" id="op-err-x" type="button">${t("board.gotIt")}</button>
   </div>
   <div class="page-back-row" id="board-back-row" hidden><button class="hbtn page-back" id="board-back" type="button">${t("board.backToBoard")}</button></div>
   <main id="board"></main>
+  <div class="filter-pop" id="board-filter-pop" role="dialog" aria-label="${t("board.filterBtn")}" tabindex="-1" hidden>
+    <span class="strip-tip">${t("board.tagStripTip")}</span>
+    <input class="filter-text" id="board-filter" type="search" placeholder="${t("board.filterPlaceholder")}" autocomplete="off" spellcheck="false" />
+    <div class="kind-filter" id="kind-filter"></div>
+    <div class="topic-filter" id="topic-filter"></div>
+    <div class="time-filter" id="time-filter"></div>
+  </div>
 `;
 
 // One topic, for the filter bar and the per-card topic picker. `color` (`#RRGGBB` or
@@ -348,23 +335,18 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
   const board = view.querySelector("#board") as HTMLElement;
   const boardTitle = view.querySelector("header h1") as HTMLElement;
-  const filterRow = view.querySelector("#filter-row") as HTMLElement;
   const filterBar = view.querySelector("#topic-filter") as HTMLElement;
-  const offFilterFold = wireFilterFold(filterBar, "board", view); // 标签行两行折叠(902 F5)
   const kindBar = view.querySelector("#kind-filter") as HTMLElement;
   const timeBar = view.querySelector("#time-filter") as HTMLElement;
   const filterInput = view.querySelector("#board-filter") as HTMLInputElement;
   const filterCount = view.querySelector("#board-filter-count") as HTMLElement;
-  const trashToggle = view.querySelector("#trash-toggle") as HTMLButtonElement;
-  const trashN = view.querySelector("#trash-n") as HTMLElement;
-  const sealToggle = view.querySelector("#seal-toggle") as HTMLButtonElement;
-  const sealN = view.querySelector("#seal-n") as HTMLElement;
+  const filterBtn = view.querySelector("#board-filter-btn") as HTMLButtonElement;
+  const filterN = view.querySelector("#board-filter-n") as HTMLElement;
+  const headChips = view.querySelector("#head-chips") as HTMLElement;
+  const boardHeader = view.querySelector("header") as HTMLElement;
   const backRow = view.querySelector("#board-back-row") as HTMLElement;
   const backBtn = view.querySelector("#board-back") as HTMLButtonElement;
   const addTaskBtn = view.querySelector("#add-task") as HTMLButtonElement;
-  const sortBtn = view.querySelector("#board-sort") as HTMLButtonElement;
-  const sortLbl = view.querySelector("#board-sort-lbl") as HTMLElement;
-  const sortShort = view.querySelector("#board-sort-short") as HTMLElement;
   const dueSoonBtn = view.querySelector("#due-soon") as HTMLButtonElement;
   const dueSoonLbl = view.querySelector("#due-soon-lbl") as HTMLElement;
   const dueSoonN = view.querySelector("#due-soon-n") as HTMLElement;
@@ -418,8 +400,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   let sealedTagged = false;
   // 这一趟归档册是从收容区(「已删除的看板 / 列」)进来的 ⇒ 没有「当前看板」:筛选排里不硬塞一枚、进来选「全部看板」(902 F8)。
   let sealedNoHome = false;
-  /** 这一趟挂着看板以来,活卡上出现过标签的看板(标签行恒占位的判据,见 load 里 B8 / W3 那段)。 */
-  const tagRowBoards = new Set<string>();
   /** 跨过本地午夜自动重算一次:`today` 只在 load() 里刷新,而「今天到期」这件事**没人
    *  操作也会变**。算到下一个本地零点的毫秒数,到点重画并再排一次。unmount 清。 */
   let midnightTimer: ReturnType<typeof setTimeout> | undefined;
@@ -845,6 +825,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       pill.addEventListener("dragstart", (e) => {
         draggingTopic = topicId;
         pill.classList.add("tag-dragging");
+        setTimeout(() => filterPop.lift(draggingTopic !== null), 0); // 下一拍:dragstart 里同步改版式,引擎会取消这次拖
         if (e.dataTransfer) {
           e.dataTransfer.setData("text/plain", topicId);
           e.dataTransfer.effectAllowed = "copy";
@@ -852,6 +833,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       });
       pill.addEventListener("dragend", () => {
         draggingTopic = null;
+        filterPop.lift(false);
         pill.classList.remove("tag-dragging");
         clearTagHovers();
       });
@@ -1192,6 +1174,14 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
   // 文本过滤:输入即筛,走 load() 单一渲染路径(行为在共享件,细节见 filter-bar.ts)。
   wireFilterInput(filterInput, filter, () => void load());
+  const filterPop = wireFilterPop({
+    view,
+    header: boardHeader,
+    btn: filterBtn,
+    pop: view.querySelector("#board-filter-pop") as HTMLElement,
+    input: filterInput,
+    chips: headChips,
+  });
 
   // 上个 mount 留下的草稿/暂存图:同空间才灌回并把 compose 开回来;空间对不上整体
   // 丢弃(P1 #9d + codex H1 空间隔离)。mountSpace 在 mount 顶部捕获。
@@ -1227,52 +1217,120 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     if (compose.hidden && blockedCompose()) return;
     setComposeOpen(compose.hidden);
   });
-  // ---- 页头「⋯」菜单(898 B1):复制看板 / 管理看板 ------------------------------------------
-  // 点开才建、portal 到 body(同卡片 ⋯ 那只 `.hk-menu` 的样子与层级);打开焦点进第一项、↑ ↓ 走项、Esc / 点别处关、
-  // 关完焦点还给「⋯」(W5 Q2 那一族)。这两项此前没有单键,收进来也没有 ⇒ 右侧不印键帽。
+  // ---- 页头「⋯」菜单(898 B1;#116 起「顺序」「归档」「回收站」也住这儿)---------------------------------
+  // 点开才建、portal 到 body(同卡片 ⋯ 那只 `.hk-menu` 的样子与层级);打开焦点进第一项、↑ ↓ 走项、→ 进「顺序 ▸」、← 退回、
+  // 字母 = 右侧键帽那一项、Esc 一次退一层、点别处关、关完焦点还给「⋯」(W5 Q2 那一族)。
   /** 此刻看板上画着的那批卡抄成的 Markdown(renderBoard 写;空看板 / 没在看板态 = null ⇒ 菜单里不出「复制看板」)。 */
   let boardMd: string | null = null;
-  let moreMenu: { close(restoreFocus?: boolean): void } | null = null;
+  /** 菜单里要写的几样,load() 每次重画时摆定。`sealed` = null ⇒ 不出「归档」(B12:这块看板没有完成列、也没有成就)。 */
+  let moreFacts: { cards: boolean; sealed: number | null; trash: number } = { cards: false, sealed: null, trash: 0 };
+  let moreMenu: { view: BoardView; close(restoreFocus?: boolean): void } | null = null;
   function closeMoreMenu(restoreFocus = false): void {
     moreMenu?.close(restoreFocus);
   }
-  function openMoreMenu(): void {
-    const item = (id: string, label: string, title: string, run: () => void): HTMLButtonElement => {
-      const b = el("button", { className: "hk-item", type: "button", id, title }, [el("span", { className: "hk-label", textContent: label })]);
-      b.setAttribute("role", "menuitem");
-      b.addEventListener("click", () => {
-        closeMoreMenu(true); // 先收菜单、焦点回「⋯」:随后打开的面板关掉时焦点还到它身上
-        run();
-      });
-      return b;
-    };
-    const items: HTMLButtonElement[] = [];
-    // 复制看板:抄的是此刻筛出来的那批(同此前页头那枚)。回执走屏底那句(菜单已收,同卡片单键 C 的报法)。
+  /** 菜单里一行。`n` = 名字后面的计数;`now` = 右侧写着的此刻那一档;`key` = 右侧键帽;`sub` = 点了不收菜单、原地换成下一层;
+   *  `on` = 下一层里此刻选着的那一项。 */
+  type MoreRow = { id: string; label: string; title?: string; n?: number; now?: string; key?: string; on?: boolean; sub?: MoreRow[]; run?: () => void };
+  /** 这一页的「⋯」里有哪些行(null = 一道分隔线)。回收站 / 归档册 / 收容区里只剩「归档」「回收站」、且不列正在的那一页。 */
+  function moreRows(): (MoreRow | null)[] {
+    const here = boardView;
+    const order: MoreRow[] =
+      here === "board" && moreFacts.cards
+        ? [
+            {
+              id: "board-sort",
+              label: t("board.sort"),
+              title: dueOnly ? t("board.sortTitleLockedDue") : t("board.sortTitle"),
+              now: sortLabel(boardSort),
+              sub: SORTS.map((s) => ({ id: `sort-${s}`, label: sortLabel(s), on: s === boardSort, run: () => setBoardSort(s) })),
+            },
+          ]
+        : [];
+    const places: MoreRow[] = [];
+    if (here !== "sealed" && moreFacts.sealed !== null)
+      places.push({ id: "seal-toggle", label: t("board.sealedTitle"), title: t("board.sealTitle"), n: moreFacts.sealed, key: BOARD_VIEW_KEYS.sealed, run: toggleSealed });
+    if (here !== "trash")
+      places.push({ id: "trash-toggle", label: t("board.trashTitle"), n: moreFacts.trash, key: BOARD_VIEW_KEYS.trash, run: toggleTrash });
+    const whole: MoreRow[] = [];
+    // 复制看板:抄的是此刻筛出来的那批。回执走屏底那句(菜单已收,同卡片单键 C 的报法)。
     const md = boardMd;
-    if (md !== null) {
-      items.push(
-        item("copy-board", t("board.copyBoard"), t("board.copyBoard"), () => {
+    if (md !== null)
+      whole.push({
+        id: "copy-board",
+        label: t("board.copyBoard"),
+        run: () =>
           void copyText(md).then(
             () => toastAction(t("clipboard.copied")),
             (e) => toastError(copyFailText(e)),
-          );
-        }),
-      );
-    }
+          ),
+      });
     // 管理看板:列管理面(B-f 第 2 段)。每笔写落地就广播一声,本视图(onBoardsChanged)与侧栏各取各的,
     // ⛔ 别在这里再 load 一遍(D10)。0043:开的是**这块**看板(列、两个角色、改名 / 删看板都在那一面里)。
-    items.push(
-      item("manage-cols", t("board.manageCols"), t("board.manageColsTitle"), () => {
-        if (cur === null) return; // 首帧 load 之前点不到(钮随 load 显形);防的是那一瞬
-        openColumnManager({ boardId: cur.id, onChanged: boardsChanged });
-      }),
-    );
-    const menu = el("div", { className: "hk-menu board-more-menu" }, items);
+    if (here === "board")
+      whole.push({
+        id: "manage-cols",
+        label: t("board.manageCols"),
+        title: t("board.manageColsTitle"),
+        run: () => {
+          if (cur !== null) openColumnManager({ boardId: cur.id, onChanged: boardsChanged }); // 首帧 load 之前点不到;防的是那一瞬
+        },
+      });
+    return [order, places, whole].filter((g) => g.length > 0).flatMap((g, i) => (i === 0 ? g : [null, ...g]));
+  }
+  function openMoreMenu(): void {
+    const menu = el("div", { className: "hk-menu board-more-menu" });
     menu.setAttribute("role", "menu");
+    const node = (r: MoreRow): HTMLButtonElement => {
+      const label = el("span", { className: "hk-label", textContent: r.label });
+      if (r.n !== undefined) label.append(" ", el("span", { className: "bm-n", textContent: String(r.n) }));
+      const b = el("button", { className: r.sub ? "hk-item hk-has-sub" : "hk-item", type: "button", id: r.id, title: r.title ?? "" }, [label]);
+      b.setAttribute("role", r.on === undefined ? "menuitem" : "menuitemradio");
+      if (r.on !== undefined) b.setAttribute("aria-checked", String(r.on));
+      if (r.now !== undefined) b.append(el("span", { className: "bm-now", textContent: `${r.now} ▸` }));
+      if (r.on) b.append(el("span", { className: "bm-now", textContent: "✓" }));
+      if (r.key !== undefined) {
+        b.dataset.key = r.key;
+        b.append(el("kbd", { className: "hk-key", textContent: r.key }));
+      }
+      b.addEventListener("click", () => {
+        if (r.sub) return showSub(r);
+        closeMoreMenu(true); // 先收菜单、焦点回「⋯」:随后打开的面板关掉时焦点还到它身上
+        r.run?.();
+      });
+      return b;
+    };
+    const showMain = (): void =>
+      menu.replaceChildren(...moreRows().map((r) => (r === null ? el("div", { className: "bm-sep" }) : node(r))));
+    function showSub(r: MoreRow): void {
+      const back = el("button", { className: "hk-item hk-back", type: "button" }, [el("span", { className: "hk-label", textContent: `‹ ${r.label}` })]);
+      back.setAttribute("role", "menuitem");
+      back.addEventListener("click", () => {
+        showMain();
+        menu.querySelector<HTMLElement>(`#${r.id}`)?.focus({ preventScroll: true }); // 退回来落在刚才进去的那一项
+      });
+      menu.replaceChildren(back, ...(r.sub ?? []).map(node));
+      menu.querySelector<HTMLElement>('[aria-checked="true"]')?.focus({ preventScroll: true });
+    }
+    showMain();
     const r = moreBtn.getBoundingClientRect();
     menu.style.top = `${r.bottom + 6}px`;
     menu.style.right = `${Math.max(6, window.innerWidth - r.right)}px`;
     document.body.append(menu);
+    // ⚠ 先于 arrowWalk 与 holdKeyboard 挂(同一元素按注册序跑):层里的 ← / Esc 是退一层,不是走项 / 关菜单。
+    menu.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const at = document.activeElement;
+      const hit =
+        e.key === "ArrowRight" && at?.classList.contains("hk-has-sub")
+          ? (at as HTMLButtonElement)
+          : e.key === "ArrowLeft" || e.key === "Escape"
+            ? menu.querySelector<HTMLButtonElement>(".hk-back")
+            : menu.querySelector<HTMLButtonElement>(`[data-key="${CSS.escape(e.key.toUpperCase())}"]`);
+      if (!hit) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      hit.click();
+    });
     arrowWalk(menu);
     const onDown = (e: MouseEvent): void => {
       const n = e.target as Node;
@@ -1282,10 +1340,11 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const onBlur = (): void => closeMoreMenu();
     document.addEventListener("mousedown", onDown, true);
     window.addEventListener("blur", onBlur);
-    const hold = holdKeyboard(menu, menu, { onEscape: () => closeMoreMenu(true), focus: items[0] });
+    const hold = holdKeyboard(menu, menu, { onEscape: () => closeMoreMenu(true) });
     moreBtn.setAttribute("aria-expanded", "true");
     moreBtn.classList.add("on");
     const me = {
+      view: boardView,
       close(restoreFocus = false): void {
         if (moreMenu !== me) return;
         moreMenu = null;
@@ -2134,7 +2193,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         const onMove = (e: MouseEvent): void => {
           if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
           stop();
-          flashToast(e.clientX, e.clientY - 12, dueOnly ? t("board.noDragDue") : t("board.noDragSorted"), { ms: 2600 });
+          flashToast(e.clientX, e.clientY - 12, dueOnly ? t("board.noDragDue") : t("board.noDragSorted", { sort: sortLabel(boardSort) }), { ms: 2600 });
         };
         const stop = (): void => {
           document.removeEventListener("mousemove", onMove);
@@ -2157,11 +2216,14 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         c.classList.add("dragging");
         // 归档条只对能落进去的拖动现身(完成列的卡),显示条件=接收条件。
         if (item.status === doneId()) board.classList.add("drag-done");
+        // 标签条盖到页头上(拖上去 = 打标签)。⚠ 下一拍才摆:dragstart 里同步改版式,引擎会当场取消这次拖。
+        setTimeout(() => filterPop.strip(dragging !== null), 0);
         e.dataTransfer?.setData("text/plain", item.id);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
       });
       c.addEventListener("dragend", () => {
         dragging = null;
+        filterPop.strip(false);
         setDraggingCard(null);
         stopAutoScroll();
         c.classList.remove("dragging");
@@ -2981,13 +3043,13 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     if (filter.kind !== "all") {
       renderCentered(
         el("div", { className: "big", textContent: t("board.noTasksInKind", { kind: filter.kind }) }),
-        el("div", { textContent: hint("kind", t("board.noTasksInKindHint")) }),
+        el("div", { textContent: hint("kind", t("board.noTasksInCondHint")) }),
       );
       return;
     }
     renderCentered(
       el("div", { className: "big", textContent: t("board.noTasksInTime") }),
-      el("div", { textContent: t("board.noTasksInTimeHint") }),
+      el("div", { textContent: t("board.noTasksInCondHint") }),
     );
   }
 
@@ -3166,12 +3228,8 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       // Cleared here; renderBoard sets it again. Trash/empty states have nothing to copy.
       boardMd = null;
 
-      // The toggles always reflect the live counts.
-      // 顶栏计数 = 条目 + 已删配图(只剩几张图时钮上不能写 0)。
-      // 158 G3 / Q13(WD-33):页头随视图改名(此前归档页 / 回收站页都还写着「任务看板」,看不出在哪);
-      // 908 D10(用户拍):进了归档 / 回收站,顶栏那两枚开关**照原样**(字、数、键帽都不换,也不点亮)——
-      // 此前它们换成点亮的「← 看板」返回钮;返回改走页面左上那枚「‹ 看板」(`.page-back-row`,同随记回收站「‹ 随记」、
-      // 长文阅读页「‹ 长文」)。R / G 两枚单键照旧是开关(进 / 出都是它)。
+      // 页头随视图改名(158 G3 / Q13,WD-33);进了归档 / 回收站,返回走页面左上那枚「‹ 看板」(908 D10,`.page-back-row`)。
+      // R / G 两枚单键照旧是开关(进 / 出都是它)。
       // 0043:看板态的页头 = 这块看板的名字(侧栏里点的那块);收容区一个固定的名。
       // D11:页头里的字与显隐**变了才写**(setText / setHidden)—— 原样再写一遍也会惊动页头的 MutationObserver,
       // 每次 load 白量一趟 fitHeader。
@@ -3187,15 +3245,16 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       );
       markActiveBoard(boardView === "holding" ? "holding" : boardView === "board" ? cur.id : null);
       setHidden(backRow, boardView !== "trash" && boardView !== "sealed");
-      // 条目 + 已删配图**张数**(core 两格各自按同一谓词数好,⛔ 别再把配图组数 / 列表长度叠上去)。
-      setText(trashN, String(trashCounts.tasks + trashCounts.task_images));
-      // B12(用户 2026-11-12 拍):「归档 N」的 N 只数**这块看板**的成就(来处按卡所在列的归属认,同归档册那排筛选);
-      // 这块看板没有完成列、也没有成就 ⇒ 这枚不显(纯分类看板上一枚恒 0 的「归档」是噪音)。快捷键 G 照旧开得了归档册。
-      // 在归档册里它恒显(人就在它开的那一页上)。
-      // W3:这块看板那一组的 n(core 按卡所在列的归属分组,含已删看板与 null 组 —— 那两种不属任何活看板,这里自然不取)。
+      // 「⋯」里那两项的数。回收站 = 条目 + 已删配图**张数**(core 两格各自按同一谓词数好,⛔ 别再把配图组数 / 列表长度叠上去)。
+      // B12(用户 2026-11-12 拍):「归档 N」的 N 只数**这块看板**的成就(core 按卡所在列的归属分组,含已删看板与 null 组 ——
+      // 那两种不属任何活看板,这里自然不取);这块看板没有完成列、也没有成就 ⇒ 这一项不出(纯分类看板上一枚恒 0 的「归档」
+      // 是噪音)。快捷键 G 照旧开得了归档册。
       const sealedHere = sealedCounts.find((g) => g.board_id === cur!.id)?.n ?? 0;
-      setHidden(sealToggle, boardView !== "sealed" && cur.done === null && sealedHere === 0);
-      setText(sealN, String(sealedHere));
+      moreFacts = {
+        cards: active.some((x) => cols.some((c) => c.id === x.status)), // 没有卡就没有可排的东西(用户面 85 ②)
+        sealed: cur.done === null && sealedHere === 0 ? null : sealedHere,
+        trash: trashCounts.tasks + trashCounts.task_images,
+      };
 
       // 新建卡片 only makes sense on the board, not in the 回收站/归档.
       setHidden(addTaskBtn, boardView !== "board");
@@ -3208,16 +3267,18 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         else addTaskBtn.removeAttribute("aria-disabled");
       }
       addTaskBtn.title = noLanding ? t("board.newTaskNoLanding") : t("board.newTask");
-      // 「⋯」(复制看板 / 管理看板)同理:回收站 / 归档册里根本没有列(B-f 第 2 段)。⚠ 看板态下「顺序」还要
-      // 过一道「有没有卡」(下面算完 visible 再定;「管理看板」159 起空看板也在),这里先按视图收。
-      setHidden(moreBtn, boardView !== "board");
-      if (boardView !== "board") closeMoreMenu(); // 开着菜单时被带去了回收站 / 归档册(深链接、搜索落点):一并收
-      // 排序轴同理只属看板(回收站按 archived_at、归档册按完成日,各有各的轴,500 不碰)。
-      setHidden(sortBtn, boardView !== "board");
-      // ⚠ paintSortBtn() 的调用挪到 paintDueSoon 之后(dueOnly title 要读它这一轮的
-      // 终值——focusOnBoard 与「到期数归零」两条路都会在这之后才把 dueOnly 摆定,这里
-      // 调会读到上一轮的旧值)。
-      if (boardView !== "board") setHidden(dueSoonBtn, true); // 汇总也只属看板;计数在下面算
+      // 「⋯」每一页都在(回收站里也能直接去归档册);开着它时被带去了别的页(深链接、搜索落点)就收。
+      setHidden(moreBtn, moreRows().length === 0);
+      if (moreMenu !== null && moreMenu.view !== boardView) closeMoreMenu();
+      if (boardView !== "board") {
+        // 到期、筛选只属看板(计数在下面算);小块说的是看板上在筛什么,别的页上收着。
+        setHidden(dueSoonBtn, true);
+        setHidden(filterBtn, true);
+        filterPop.close();
+        filterPop.conds([]);
+        setHidden(filterCount, true);
+      }
+      if (dragging === null) filterPop.strip(false); // 拖完的 dragend 没等到(那张卡被重画换掉了)也收得回来
       if ((boardView !== "board" || noLanding) && !compose.hidden) setComposeOpen(false); // 框里的字留着(DOM 不动)
 
       // 搜索直达回收站/归档(P1 #8):目标在列表才脉冲+滚动;已离场(还原/取消归档的
@@ -3225,14 +3286,12 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       if (boardView === "trash") {
         if (trashLists === null) throw new Error("trash view loaded without trash lists");
         const [archived, removed] = trashLists;
-        filterRow.hidden = true;
         if (focus !== null && archived.some((t) => t.id === focus)) locateId = focus;
         renderTrash(archived, removed);
         if (focus !== null) board.querySelector(".just-located")?.scrollIntoView({ block: "center" });
         return;
       }
       if (boardView === "holding") {
-        filterRow.hidden = true;
         if (focus !== null && active.some((t) => t.id === focus)) locateId = focus;
         renderHolding(active);
         if (focus !== null) board.querySelector(".just-located")?.scrollIntoView({ block: "center" });
@@ -3240,7 +3299,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       }
       if (boardView === "sealed") {
         if (sealedList === null) throw new Error("sealed view loaded without the sealed list");
-        filterRow.hidden = true;
         if (focus !== null && sealedList.some((t) => t.id === focus)) {
           locateId = focus;
           sealedBoard = null; // 跳来定位那一张:回「全部看板」,免得它正好被筛掉、落空(同手机 sealedLocate)
@@ -3256,8 +3314,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       doneIds = visible.filter((t) => t.status === doneId()).map((t) => t.id);
       // 空看板照样摆出列和「管理列」(W3 159 / Q12,WD-40,用户拍板 —— **推翻用户面 85 ② 那半**):新空间
       // 的看板此前一根列都没有、也没有「管理列」,想先把列排好再往里放卡,无处下手。⇒ 空态也画列(renderEmptyBoard),
-      // 「管理列」常在。「顺序」仍按数据藏(没有卡就没有可排的东西,85 ② 这半照旧);⛔ 不造开关(408-411)。
-      setHidden(sortBtn, visible.length === 0);
+      // 「管理看板」常在。「顺序」「筛选」仍按数据藏(没有卡就没有可排、可筛的东西,85 ② 这半照旧);⛔ 不造开关(408-411)。
+      setHidden(filterBtn, visible.length === 0);
+      if (visible.length === 0) filterPop.close();
 
       // 跨视图跳转(搜索命中任务 → 看板):focus 已在上方 seq 守卫之后取走(`focus`)。
       // 目标仍在看板(boardView==='board' 且在 visible)才动作——**在过滤之前**清掉标签/
@@ -3274,41 +3333,20 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         locateId = focus;
       }
 
-      // The filter row (状态[时间]/标签 pills + 文本过滤框) only appears once there is
-      // something to filter. Pills 计数与三维应用都在共享件(与灵感同源);文本只匹配
-      // 当前标题。时间轴(461)在类型轴之下、标签轴之上——独立第四维,先按创建时间
-      // 分区圈定,类型/标签 pill 的计数与筛选都在这个已收窄的集合里算(同 kind 圈定
-      // topics 的先后关系)。
-      // W4 A25(同随记页那条,WD-27 / 新撞-5):空看板时这一行也占着位置、只是看不见(`.reserve`),
-      // 记下第一张任务时它原地显出来,下面那几列不被整体往下推。
-      filterRow.hidden = false;
-      filterRow.classList.toggle("reserve", visible.length === 0);
-      // 165 / W5 A21(WD-16):有标签就让标签那一行恒占着(filter-bar.css .keep-tags)—— 此前最后一张归档后两行筛选
-      // 收成一行,四列整体上移 39px。
-      // ⭐ B8(多看板优化,用户 2026-11-12 拍):「有标签」从「库里有」收窄到「**这块看板**上有卡打过标签」:
-      // 书单这类从不打标签的看板上,标签那一行此前只剩一枚「过滤卡片…」单占一行;现在它并到时间那一行右端。
-      // W3(第二波)起看板页不再拉成就全表 ⇒ 判据 = 这块看板的活卡有标签,**或这一趟打开看板以来它有过**(tagRowBoards):
-      // A21 守的那几下(最后一张归档 / 转走唯一挂着的)照旧不跳;重开看板时按眼前的活卡重新判(那不是「跳」)。
-      // 这块看板上**第一次**打标签那一下会长出那一行(同 800 那格,在库里第一枚标签建成时就长,留着)。
-      if (visible.some((x) => x.topics.length > 0)) tagRowBoards.add(cur.id);
-      filterRow.classList.toggle("keep-tags", tagRowBoards.has(cur.id));
+      // Pills 计数与三维应用都在共享件(与灵感同源);文本只匹配当前标题。时间轴(461)是独立第四维:先按创建时间
+      // 分区圈定,类型 / 标签 pill 的计数与筛选都在这个已收窄的集合里算(同 kind 圈定 topics 的先后关系)。
       const timeNarrowed = applyTimeFilter(visible, timeFilter, (t) => t.created_at);
-      if (visible.length > 0) {
-        renderTimePills(timeBar, visible, (t) => t.created_at, timeFilter, (b) => {
-          timeFilter = b;
-          void load();
-        }, "created");
+      filterPop.repaint(() => {
         // 类型轴在标签 pills 之上(路线 A 钻取器);renderKindPills 无 kind 时清空、CSS
         // :empty 隐整行。标签 pills 随 kind 收到该类型内(见 filter-bar.ts)。
         renderKindPills(kindBar, timeNarrowed, allTopics, filter, () => void load());
         renderFilterPills(filterBar, timeNarrowed, allTopics, filter, () => void load());
         wireTagPills();
-      } else {
-        // 占位那一行与第一张进来之后同高:时间轴照画(全是 0、看不见),类型 / 标签两轴清空。
-        renderTimePills(timeBar, visible, (t) => t.created_at, timeFilter, () => {}, "created");
-        kindBar.replaceChildren();
-        filterBar.replaceChildren();
-      }
+        renderTimePills(timeBar, visible, (t) => t.created_at, timeFilter, (b) => {
+          timeFilter = b;
+          void load();
+        }, "created");
+      });
 
       // 到期汇总(502):计数按**整块看板**算(不随任何筛选收缩)—— 它回答的是「今天我
       // 该处理什么」,那句话的意思不该被当前视野改写。跳转定位那条路把筛选清空时它也一并
@@ -3318,7 +3356,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       const dueLate = visible.filter((t) => dueAttentionState(t, today, doneCols) === "overdue").length;
       const dueNext = visible.filter((t) => isDueSoon(t, today, doneCols)).length; // 快到期(60-A)
       paintDueSoon(dueNow, dueLate, dueNext);
-      paintSortBtn(); // dueOnly 这一轮的终值已经摆定(上面 paintDueSoon 可能刚把它归零)
 
       const shownAll = applyFilter(timeNarrowed, filter, (t) => t.title, allTopics);
       const shown = dueOnly
@@ -3332,7 +3369,10 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       // drops route through reorder_task_visible (merged server-side). Unfiltered: the
       // strong-contract path.
       filtered = timeFilter !== "all" || filterActive(filter) || dueOnly;
-      paintFilterCount(filterCount, filtered ? shown.length : null); // Q8(WD-20):筛着写「筛出 N 条」
+      filterPop.conds(activeConds());
+      // 筛着写「筛出 N 张」(W3 159 / Q8,WD-20;看板上叫「张」);筛空(0)交给空态那句。
+      setHidden(filterCount, !filtered || shown.length === 0);
+      setText(filterCount, filtered ? t("board.shownCount", { n: shown.length }) : "");
 
       if (visible.length === 0) renderEmptyBoard(sealedHere);
       else if (shown.length === 0) renderFilteredEmpty();
@@ -3353,24 +3393,47 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     }
   }
 
-  // 排序钮:点一下换下一档(手动 → 最新在前 → 最早在前 → 手动)。非默认档高亮成朱砂,
-  // 且 title 明说「拖动已停用」—— 否则用户会以为拖拽坏了(那正是 498 那条账的教训)。
-  // dueOnly 同理会停拖拽(sortByDue 接管列内序),即使 boardSort 仍是「手动」也要说清楚,
-  // 不然这颗按钮自己看着还是「手动」、没人告诉你为什么拖不动了。
-  function paintSortBtn(): void {
-    sortLbl.textContent = sortLabel(boardSort);
-    sortShort.textContent = sortLabelShort(boardSort);
-    sortBtn.classList.toggle("active", boardSort !== "manual");
-    sortBtn.title =
-      boardSort !== "manual" ? t("board.sortTitleLocked") : dueOnly ? t("board.sortTitleLockedDue") : t("board.sortTitle");
+  /** 标题旁那一排小块:此刻收窄着看板的每一条,点一下就去掉它。到期不在里面(它自己那枚钮亮着);「顺序」不在手动那一档时
+   *  也在 —— 那会儿卡片拖不动,得让人看见为什么、点一下就回得来(498 那条账的教训)。 */
+  function activeConds(): Cond[] {
+    const list: Cond[] = [];
+    const off = (drop: () => void) => (): void => {
+      drop();
+      lastSig = ""; // 顺序不进指纹,不清它这一次重画会被短路掉
+      void load();
+    };
+    // 「顺序」排最前:窄窗里只有第一枚一定看得见,而拖不动时那句提示(board.noDragSorted)指的就是它。
+    if (boardSort !== "manual")
+      list.push({ label: sortLabel(boardSort), neutral: true, title: t("board.sortTitleLocked"), off: () => setBoardSort("manual") });
+    if (filter.kind !== "all") list.push({ label: t("board.condKind", { kind: filter.kind }), off: off(() => (filter.kind = "all")) });
+    for (const tok of filter.topics) {
+      const tp = allTopics.find((x) => x.id === tok);
+      list.push({
+        label: tok === "none" ? t("filter.none") : (tp?.title ?? t("filter.thatTag")),
+        color: tp?.color,
+        off: off(() => (filter.topics = filter.topics.filter((x) => x !== tok))),
+      });
+    }
+    if (timeFilter !== "all") {
+      const time = timeFilter === "1d" ? t("filter.time1d") : timeFilter === "7d" ? t("filter.time7d") : t("filter.timeOld");
+      list.push({ label: t("board.condCreated", { time }), off: off(() => (timeFilter = "all")) });
+    }
+    if (filter.text.trim() !== "")
+      list.push({
+        label: t("board.condText", { q: filter.text.trim() }),
+        off: off(() => {
+          filter.text = "";
+          filterInput.value = "";
+        }),
+      });
+    return list;
   }
-  sortBtn.addEventListener("click", () => {
-    boardSort = SORT_CYCLE[(SORT_CYCLE.indexOf(boardSort) + 1) % SORT_CYCLE.length];
-    localStorage.setItem(SORT_KEY, boardSort);
+  function setBoardSort(s: BoardSort): void {
+    boardSort = s;
+    localStorage.setItem(SORT_KEY, s);
     lastSig = ""; // 排序不改数据,指纹不会变 —— 不清它这一次重画会被短路掉
     void load();
-  });
-  paintSortBtn(); // 首帧就按记住的档显示,别先闪一下「手动」再被 load() 改掉(163 契约)
+  }
 
   /** 到期汇总钮:有逾期就说逾期(朱砂),否则只说今天;60-A 起再挂一段「N 天内 K」。
    *  ⭐ **三者皆无才整枚藏起** —— 「今天没事、但后天有」正是提前预警最该说话的那天,
@@ -3404,7 +3467,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     boardView = boardView === "trash" ? "board" : "trash";
     load();
   }
-  trashToggle.addEventListener("click", toggleTrash);
 
   function toggleSealed(): void {
     clearSearchBack();
@@ -3419,8 +3481,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     }
     load();
   }
-  sealToggle.addEventListener("click", toggleSealed);
-  // 左上「‹ 看板」(908 D10):回收站 / 归档册里才显(load 里按 boardView 摆);点它 = 再按一下那枚开关。
+  // 左上「‹ 看板」(908 D10):回收站 / 归档册里才显(load 里按 boardView 摆);点它 = 再按一下那枚单键。
   backBtn.addEventListener("click", () => (boardView === "trash" ? toggleTrash() : toggleSealed()));
 
   // 视图级全局单键(不悬停卡片也生效;键义和卡片单键错开):N 新建任务、R 回收站切换、
@@ -3432,34 +3493,33 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     { key: BOARD_VIEW_KEYS.sealed, run: toggleSealed },
   ]);
 
-  const boardHeader = view.querySelector("header") as HTMLElement;
   // ⭐ W4 A20(WD-11)**页头让位改成「按这一刻真装不装得下」**:此前三档断点是 container query 写死的
   // 宽度,按**最坏内容**量的(到期三段全满、计数三位数、英文另一套)⇒ 界面字号放大一档(110%,顶栏 CSS 宽
   // 少一截)就掉进字母态,只剩「+ N」「≡」「0」「0」,而页头中间其实还空着一大截。⇒ 从全形起逐档试,
   // 取**第一档放得下一行**的(板子上真有的字、真有的计数);让的顺序照旧「先让不丢能力的」(board.css)。
   // 何时重量:顶栏变宽变窄(窗 / 侧栏折叠 / 字号档,ResizeObserver 看宽)、页头里的字或显隐变了
-  // (到期数、计数、「顺序」换档、进出回收站 —— MutationObserver)、字体加载完。
-  const FIT_TIERS: string[][] = [
-    [],
-    ["hdr-nok"],
-    ["hdr-nok", "hdr-short"],
-    ["hdr-short", "hdr-letter"],
-  ];
-  const FIT_ALL = ["hdr-nok", "hdr-short", "hdr-letter"];
+  // (到期数、标题旁的小块、进出回收站 —— MutationObserver)、字体加载完。
+  const FIT_TIERS: string[][] = [[], ["hdr-nok"], ["hdr-letter"]];
+  const FIT_ALL = ["hdr-nok", "hdr-letter"];
   const headTools = boardHeader.querySelector(".head-tools") as HTMLElement;
   const headTitle = boardHeader.querySelector("h1") as HTMLElement;
   /** 一行放得下:那一组钮没被挤到第二行,也没横着溢出。 */
   const headerFits = (): boolean =>
     headTools.getBoundingClientRect().top < headTitle.getBoundingClientRect().bottom &&
     boardHeader.scrollWidth <= boardHeader.clientWidth;
-  // D11:上一次排档时页头里长什么样(标题 + 那排钮的标记)。没变就不重排 —— 每次 load 都会重写几枚钮的类、
-  // 原样写回计数,MutationObserver 照样派过来;逐档试一遍要强制重排 5 次。`force` = 量的前提变了而标记没变:
-  // 内容宽变了(ResizeObserver 已按宽去重;⚠ 别拿 clientWidth 进 key —— 它含内边距,内边距一变它不动)、字体刚加载完。
+  // D11:上一次排完时页头里长什么样(标题 + 小块 + 那排钮的标记)。没变就不重排 —— 每次 load 都会重画小块、原样写回计数,
+  // MutationObserver 照样派过来;逐档试一遍要强制重排好几次。`force` = 量的前提变了而标记没变:内容宽变了(ResizeObserver
+  // 已按宽去重;⚠ 别拿 clientWidth 进 key —— 它含内边距,内边距一变它不动)、字体刚加载完。
+  const headLook = (): string => `${headTitle.textContent}|${headChips.innerHTML}|${headTools.innerHTML}`;
   let fitKey = "";
   const fitHeader = (force = false): void => {
-    const key = `${headTitle.textContent}|${headTools.innerHTML}`;
-    if (!force && key === fitKey) return;
-    fitKey = key;
+    if (!force && headLook() === fitKey) return;
+    // 小块一行放不下的先都摆出来、「筛选」钮上的条数也先占着位,再量(收掉条数只会更宽松,不用再量第二遍)。
+    const conds = [...headChips.children] as HTMLElement[];
+    for (const c of conds) delete c.dataset.clip;
+    const picked = conds.filter((c) => !c.classList.contains("neutral"));
+    setText(filterN, String(picked.length));
+    setHidden(filterN, picked.length === 0);
     let tier = FIT_TIERS.length - 1;
     for (let i = 0; i < FIT_TIERS.length; i++) {
       boardHeader.classList.remove(...FIT_ALL);
@@ -3469,7 +3529,13 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         break;
       }
     }
+    // 折到第二行的小块看不见 ⇒ 连焦点一起拦掉(board.css `[data-clip]`),「筛选」钮上写明一共几条;都看得见就不写。
+    const clipped = conds.filter((c) => c.offsetTop > conds[0].offsetTop);
+    for (const c of clipped) c.dataset.clip = "1";
+    setHidden(filterN, !clipped.some((c) => picked.includes(c)));
     boardHeader.dataset.fit = String(tier); // e2e 与探针读这一格,不靠猜断点
+    fitKey = headLook();
+    filterPop.place(force); // 开着的弹层跟着钮走
   };
   let fitWidth = -1;
   const hdrRO = new ResizeObserver((entries) => {
@@ -3480,7 +3546,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     fitHeader(true);
   }); // observe() 自己会先派一次,不必手动初始化
   hdrRO.observe(boardHeader);
-  // 页头自己的类(换档)不算内容变化 —— 只认它**里面**那几枚钮的字与显隐。
+  // 页头自己的类(换档)不算内容变化 —— 只认它**里面**那些小块与钮的字与显隐。
   const hdrMO = new MutationObserver((records) => {
     if (records.some((r) => r.target !== boardHeader)) fitHeader();
   });
@@ -3527,7 +3593,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       // mount 的 focusId、在已脱离 DOM 的旧看板上渲染,新看板反而拿不到跳转。顺带清 focusId,
       // 明确取消"离开看板时尚未落地的这次定位"。
       unmounted = true;
-      offFilterFold();
+      filterPop.close(); // 开着的话 document 上还挂着它的按键 / 点击监听,不随视图根节点走
       document.removeEventListener(BOARDS_CHANGED, onBoardsChanged);
       setBoardViewLive(false);
       markActiveBoard(null); // 侧栏上「正在看哪块」的标随视图走

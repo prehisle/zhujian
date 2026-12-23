@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goNotebook, boardAction, boardMenuHas, clearInbox, boardMore } from "./support.js";
+import { invoke, goNotebook, boardAction, boardGo, boardMenuHas, clearInbox, boardMore, boardMoreRows } from "./support.js";
 
 // 158 G3(W2「做事」规矩 Q1–Q13,用户全取 ★)桌面那一半 + A7 两端对齐。能自动化的那几条:
 //  Q1 挪完 / 新建完卡落在视野外 → 回执带「去看看」,点了滚过去并闪一下;落点在视野里不挂;
@@ -197,7 +197,7 @@ describe("158 G3 · 看板规矩 Q1–Q13(桌面)+ A7 对齐", () => {
     await invoke("update_task_status", { id, to: "done" });
     await invoke("seal_task", { id });
     await goNotebook("board");
-    await $("#seal-toggle").click();
+    await boardGo("sealed");
     await $(".sealed-view").$(`.tcard*=${T}`).waitForExist({ timeout: 8000 });
     await boardAction(T, "取消归档");
     await waitToast("已取消归档,回到「已完成」");
@@ -210,7 +210,7 @@ describe("158 G3 · 看板规矩 Q1–Q13(桌面)+ A7 对齐", () => {
     expect(await browser.execute(() => document.querySelector(".sealed-view"))).toBe(null);
   });
 
-  it("Q13:归档页页头写「归档」、顶栏开关照原样 + 左上「‹ 看板」(908 D10)、卡上写完成日期", async () => {
+  it("Q13:「⋯」里写着「归档 N G」;归档页页头写「归档」、左上「‹ 看板」(908 D10)、卡上写完成日期", async () => {
     const T = `${P}Q13-归档页`;
     const id = await invoke("create_task", { title: T });
     await invoke("update_task_status", { id, to: "done" });
@@ -218,21 +218,19 @@ describe("158 G3 · 看板规矩 Q1–Q13(桌面)+ A7 对齐", () => {
     await goNotebook("board");
     // 0043 多看板:看板态的页头 = 这块看板的名字(种子看板没改名 = 「任务」)。
     expect(await $(".v-board header h1").getText()).toBe("任务");
-    await $("#seal-toggle").click();
+    const row = (await boardMoreRows()).find((r) => r.id === "seal-toggle");
+    expect({ ...row, n: /^\d+$/.test(row.n) }).toMatchObject({ label: "归档", n: true, key: "G" });
+    await boardGo("sealed");
     await $(".sealed-view").$(`.tcard*=${T}`).waitForExist({ timeout: 8000 });
     const s = await browser.execute((sel) => ({
       h1: document.querySelector(".v-board header h1").textContent,
-      toggleText: document.querySelector("#seal-toggle").innerText.replace(/\s+/g, " ").trim(),
-      toggleActive: document.querySelector("#seal-toggle").classList.contains("active"),
       back: document.querySelector("#board-back").textContent,
       backShown: document.querySelector("#board-back").offsetParent !== null,
       dx: Math.abs(document.querySelector("#board-back").getBoundingClientRect().left - document.querySelector(".v-board header h1").getBoundingClientRect().left),
       date: eval(sel).querySelector(".done-at")?.textContent,
     }), cardEl(T));
     expect(s.h1).toBe("归档");
-    // 908 D10 / D12:顶栏「归档 N G」进了册子照原样(字、数、键帽都在,不点亮);返回在页面左上,与页头标题左缘对齐。
-    expect(s.toggleText).toMatch(/^归档 \d+ G$/);
-    expect(s.toggleActive).toBe(false);
+    // 908 D10:返回在页面左上,与页头标题左缘对齐。
     expect(s.back).toBe("‹ 看板");
     expect(s.backShown).toBe(true);
     expect(s.dx).toBeLessThanOrEqual(1);
@@ -294,7 +292,7 @@ describe("158 G3 · 看板规矩 Q1–Q13(桌面)+ A7 对齐", () => {
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: x + 30, clientY: y + 20 }));
       return [...document.querySelectorAll(".copy-toast")].map((n) => n.textContent);
     }, cardEl(T));
-    expect(said).toEqual(["按创建时间排序时不能拖 —— 把「顺序」切回「手动」就能拖"]);
+    expect(said).toEqual(["按创建时间排着时不能拖 —— 点一下标题旁的「最新在前」回到手动,就能拖"]);
     // 手动档下同一手势不说话(那时卡可拖)
     await browser.execute(() => localStorage.setItem("zhujian.board-sort", "manual"));
     await goNotebook("board");

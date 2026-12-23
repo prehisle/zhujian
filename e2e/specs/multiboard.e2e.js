@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { boardAction, boardMenuHas, cornerMenuHas, goNotebook, inboxAction, invoke, openCompose, tryInvoke, boardMore } from "./support.js";
+import { boardAction, boardGo, boardMenuHas, cornerMenuHas, goNotebook, inboxAction, invoke, openCompose, tryInvoke, boardMore } from "./support.js";
 
 // 多看板第 3 段(multiboard-plan §6 / §9 格 3):桌面侧栏看板组、新建看板、列管理里的两个角色、
 // 挪到看板、收容区、归档册按看板筛。
@@ -275,7 +275,7 @@ describe("多看板 · 桌面", () => {
     await $(".v-board header h1").waitForExist({ timeout: 8000 });
     await $("#board .col").waitForExist({ timeout: 8000 });
     const homeName = await browser.execute(() => document.querySelector(".v-board header h1").textContent);
-    await browser.execute(() => document.querySelector("#seal-toggle").click());
+    await browser.keys("g"); // 此刻可能停在只分类的那块(「⋯」里没有「归档」,B12):G 照开
     await $(".sealed-view").waitForExist({ timeout: 8000 });
     const pills = await browser.execute(() => [...document.querySelectorAll(".sealed-boards .tf-pill")].map((p) => p.textContent.trim()));
     expect(pills).toEqual(expect.arrayContaining(["全部看板", "任务", FLOW]));

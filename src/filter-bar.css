@@ -1,5 +1,6 @@
 /* ---- filter row: 标签 pills + 文本过滤框(共享件 filter-bar.ts 的样式)----
-   看板与灵感共用;两视图的内容区横向 padding 同为 30px,故本行的 padding 也通用。 */
+   `.filter-row` 这层外壳只有随记页用(padding 同内容区的 30px);看板把同一套 pill 与过滤框装在「筛选」弹层里
+   (#116,外壳是 board.css 的 `.filter-pop`)。 */
 .filter-row {
   flex: none;
   display: flex;
@@ -18,7 +19,7 @@
    那一行照旧被过滤框撑着,屏上省不下任何东西)。
    165 / W5 A21(WD-16):这一并只在**库里一枚标签都没有**时做(800 那条用户报的就是「还没有标签时」)。库里有标签
    (`.keep-tags`,视图按 list_topics 挂)⇒ 标签那一行恒占着(这一批没人挂标签时只剩过滤框)—— 此前挂上一枚 / 转走唯一
-   挂着的那张 / 看板最后一张归档,这一行一出一收,记一笔框和看板列整块上下跳 39px。⚠ 库里第一枚标签建成那一下仍会长出
+   挂着的那张,这一行一出一收,记一笔框整块上下跳 39px。⚠ 库里第一枚标签建成那一下仍会长出
    这一行(800 与 A21 在这一格打架,留着 800)。 */
 .filter-row:not(.keep-tags):has(.topic-filter:empty):has(.kind-filter:empty) {
   flex-direction: row;
@@ -127,7 +128,7 @@ mark.filter-hit {
   color: var(--seal-ink-on-seal-tint);
   border-radius: var(--radius-xs);
   padding: 0 1px;
-  font-weight: 600;
+  font-weight: 700; /* 正文是 500 起的思源宋体(#116),600 与它几乎分不出 */
 }
 /* 占位字是这枚框唯一的说明(框外没有标签)⇒ --ink-soft,不走 --ink-faint(336 判例;progress-log 896)。 */
 .filter-text::placeholder { color: var(--ink-soft); }

@@ -1,5 +1,5 @@
 import { $, $$, expect, browser } from "@wdio/globals";
-import { invoke, tryInvoke, goNotebook, clearInbox } from "./support.js";
+import { boardGo, invoke, tryInvoke, goNotebook, clearInbox } from "./support.js";
 
 // 正文里的待办清单(用户 2026-09-01 提):行首 `- [ ] ` / `- [x] ` 画成一枚可点的方框,
 // 点一下把那一行的标记翻面、**整条正文写回**。
@@ -105,7 +105,7 @@ describe("正文待办清单", () => {
     // 上一例把任务那枚勾上了 —— 进回收站要看的正是「勾没勾照显」。
     await invoke("archive_task", { id: taskId });
     await goNotebook("board");
-    await $("#trash-toggle").click();
+    await boardGo("trash");
     const card = await $(".tcard*=E2ECK-任务清单");
     await card.waitForExist({ timeout: 10000 });
     const row = await card.$(".ckline");

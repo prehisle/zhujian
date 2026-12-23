@@ -149,14 +149,10 @@ export async function goNotebook(view) {
   // 是一对;485 那次是 1000 → 1100,原话在 git 历史里)。顶栏塌缩本轮改成按**顶栏自己的宽**判、
   // 分三档,断点 1009 / 929 / 839(顶栏内容宽)。窗 1260 ⇒ 顶栏内容宽 **890**
   // (= 窗宽 − 172 侧栏 − 30 左内边距 − 138 窗控死区 − 30 右呼吸),落在「摘键帽 + 摘复制看板、
-  // 名字还在」那一档 ⇒ `viewkeys.e2e.js` 拿 `#trash-toggle` 的**可见文字**当观测面的那四句
-  // (`toContain("回收站")`)照旧有得看。
-  // ⚠ 窗还停在 1100 的话顶栏内容宽只有 730 ⇒ 整套 e2e 从此只跑得到字母态,那四句当场红。
-  // ⚠ W4 A20 起顶栏不再按那三个写死的断点让位,改成按「这一刻装不装得下」挑档(board.ts::fitHeader)。
-  // 这一格的推论不变:②档(名字还在)在最坏内容下也只要 840,窗 1260(内容宽 890)恒放得下 ⇒ 名字恒在。
-  // ⛔ **别为了覆盖「全形」那一档把窗开到 1380** —— Linux CI 的 xvfb 默认屏只有 1280 宽,
-  // 那样 Linux 那半会以「窗被钳住」的形安静地跑在另一档上。全形与「只摘键帽」两档 e2e 覆盖
-  // 不到,是知情的边界(理由与读数在 board.css 同一段)。
+  // 名字还在」那一档。
+  // ⚠ W4 A20 起顶栏不再按那三个写死的断点让位,改成按「这一刻装不装得下」挑档(board.ts::fitHeader);#116 起页头只剩四枚,
+  // 窗 1260 平时就落在全形。⛔ 别把窗开到 1280 以上 —— Linux CI 的 xvfb 默认屏只有 1280 宽,那半会以「窗被钳住」的形
+  // 安静地跑在另一个宽度上。
   // ⭐⭐ **改窗口大小走 Tauri API,⛔ 别用 `browser.setWindowSize`**(606 换掉的)。
   // 原因是量出来的:606 多了第三个窗口壳(看大图的遮罩窗)之后,**WebDriver 附着到哪个窗
   // 变成不确定的** —— 同一棵树,探针三趟连着落在 `notebook`(resize 完美生效),而全量里
@@ -364,7 +360,8 @@ export async function cornerMenuHas(cardSel, content, label) {
     label,
   );
 }
-/** 看板页头「⋯」菜单里点一项(898 B1):`copy-board` 复制看板 / `manage-cols` 管理看板。菜单点开才建,
+/** 看板页头「⋯」菜单里点一项(898 B1;#116 起顺序 / 归档 / 回收站也住这儿):`board-sort`(点开的是下一层)/
+ *  `seal-toggle` 归档 / `trash-toggle` 回收站 / `copy-board` 复制看板 / `manage-cols` 管理看板。菜单点开才建,
  *  ⛔ 别直接 `document.querySelector("#manage-cols")` —— 菜单没开时那一项不在 DOM 里。 */
 export async function boardMore(itemId) {
   await $("#board-more").waitForDisplayed({ timeout: 8000 });
@@ -374,6 +371,49 @@ export async function boardMore(itemId) {
     if (!it) throw new Error(`看板「⋯」菜单里没有 #${id}`);
     it.click();
   }, itemId);
+}
+
+/** 「⋯」里此刻有哪几行、各写着什么(点开、读、收回去)。 */
+export async function boardMoreRows() {
+  await $("#board-more").waitForDisplayed({ timeout: 8000 });
+  return browser.execute(() => {
+    if (!document.querySelector(".board-more-menu")) document.querySelector("#board-more").click();
+    const rows = [...document.querySelectorAll(".board-more-menu .hk-item")].map((x) => ({
+      id: x.id,
+      label: x.querySelector(".hk-label").firstChild.textContent.trim(),
+      n: x.querySelector(".bm-n")?.textContent ?? null,
+      now: x.querySelector(".bm-now")?.textContent ?? null,
+      key: x.querySelector(".hk-key")?.textContent ?? null,
+      title: x.title,
+    }));
+    document.querySelector("#board-more").click();
+    return rows;
+  });
+}
+
+/** 列内先后(「⋯ → 顺序 ▸」):`manual` 手动 / `newest` 最新在前 / `oldest` 最早在前。 */
+export async function boardSort(which) {
+  await boardMore("board-sort");
+  await browser.execute((w) => document.querySelector(`.board-more-menu #sort-${w}`).click(), which);
+}
+
+/** 进看板的回收站 / 归档册(`"trash"` / `"sealed"`,走「⋯」),或回看板(`"board"`,走左上「‹ 看板」)。等到真切过去才回。 */
+export async function boardGo(where) {
+  if (where === "board") await browser.execute(() => document.querySelector("#board-back").click());
+  else await boardMore(where === "trash" ? "trash-toggle" : "seal-toggle");
+  const at = () =>
+    browser.execute(() =>
+      document.querySelector("#board-back-row").hidden ? "board" : document.querySelector(".v-board header h1").textContent === "归档" ? "sealed" : "trash",
+    );
+  await browser.waitUntil(async () => (await at()) === where, { timeout: 8000, timeoutMsg: `看板没切到「${where}」那一页` });
+}
+
+/** 看板「筛选」那一块:`true` 开着 / `false` 收着(#116)。⚠ 收着时 pill 与过滤框照样在 DOM 里,页内 `.click()` / 派 input
+ *  都有效 ⇒ 只在要「看得见」(读显隐、量位置、真打字)时才开它。 */
+export function boardFilter(open) {
+  return browser.execute((want) => {
+    if (document.querySelector("#board-filter-pop").hidden === want) document.querySelector("#board-filter-btn").click();
+  }, open);
 }
 
 export const boardMenuHas = (content, label) => cornerMenuHas(".tcard", content, label);
@@ -448,7 +488,8 @@ export async function openCompose() {
 // 传进去会被当普通对象序列化,页内拿到的 `n` 是 undefined(现场:`undefined is not an object`)。
 export async function shownText(el) {
   const node = await el;
-  if (!(await node.isDisplayed())) throw new Error("元素存在但不可见");
+  // 列表项进场是从 opacity:0 浮起来的(controls.css 的 rise),正好在头一帧问,驱动答「不可见」⇒ 给它两秒;真不可见照样红。
+  await node.waitForDisplayed({ timeout: 2000, timeoutMsg: "元素存在但不可见" });
   return browser.execute((n) => n.textContent.trim(), node);
 }
 
@@ -456,9 +497,8 @@ export async function shownText(el) {
 //
 // ⛔ **必须限定在标签轴那一行**:`.tf-pill` 在一条筛选行里**不唯一** —— 类型轴
 // (`#kind-filter`)与时间轴(`#time-filter`,461 起)发的也是 `.tf-pill`,而时间轴的
-// 重置档**复用同一个词「所有」**、且在 DOM 里排在标签轴**之前**(`board.ts` / `inbox.ts`
-// 的 `.filter-row`:kind → time → main>topic)⇒ 裸 `querySelectorAll(".tf-pill")` 再
-// `.find()` 取的是**文档序第一枚**,点「所有」会被时间轴截胡。
+// 重置档**复用同一个词「所有」**、在随记页还排在标签轴**之前**(`inbox.ts` 的 `.filter-row`:kind → time →
+// main>topic)⇒ 裸 `querySelectorAll(".tf-pill")` 再 `.find()` 取的是**文档序第一枚**,点「所有」会被时间轴截胡。
 //
 // **475 补的判例**:那笔时间轴没跟着改 spec,公开仓 CI 上 `board.e2e.js` 1 例 +
 // `inbox-filter.e2e.js` 4 例全部 `waitUntil 8s` 超时;更阴的是 `board-multitag` 与

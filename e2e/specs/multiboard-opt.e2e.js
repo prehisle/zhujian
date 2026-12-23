@@ -1,12 +1,12 @@
 import { browser, $, expect } from "@wdio/globals";
-import { boardAction, boardPickTopicPill, goNotebook, inboxAction, inboxShow, invoke, openCompose, tryInvoke, boardMore } from "./support.js";
+import { boardAction, boardGo, boardPickTopicPill, goNotebook, inboxAction, inboxShow, invoke, openCompose, tryInvoke, boardMore, boardMoreRows } from "./support.js";
 
 // 多看板优化(用户 2026-11-12 拍;两端共用的行为规矩 R1–R6)桌面那一半能自动化的几条:
 //  D1 / R3 空看板提示只说这块看板(归档数只数这块的成就、没有完成列不提归档、非默认看板不说「转待办」);
 //  D2 列管理里「+ 新建一块看板」点取消 / Esc ⇒ 回到列管理面(此前两层都没了);
 //  D3 / R2 落点 ⊥ 的看板「+ 新建卡片」事前灰、title 说原因,按 N 不开框只说原因;
 //  D6 / R5 切看板时标签 / 时间筛选回「所有」;
-//  D8 / B12 顶栏「归档 N」只数这块看板、纯分类且 0 张不显(G 照开)、从这块看板进归档册预选这块;
+//  D8 / B12 「⋯」里的「归档 N」只数这块看板、纯分类且 0 张不出这一行(G 照开)、从这块看板进归档册预选这块;
 //  D9 侧栏切看板不整页卸载重挂(新建框里打了一半的字还在);
 //  D12 / C14 「管理看板」+ 侧栏右键改名 / 管理 / 删除(不空响亮拒、种子看板不给删);
 //  D13 / C16 拖卡时侧栏里放得进的看板亮起,拖到看板名上放下 ⇒ 回执带「去看看」。
@@ -107,15 +107,8 @@ describe("多看板优化 · 桌面", () => {
 
   it("D12:页头「⋯」里那一项叫「管理看板」,title 说清管哪些事", async () => {
     await navClick(SEED);
-    await $("#board-more").waitForDisplayed({ timeout: 8000 });
-    const b = await browser.execute(() => {
-      document.querySelector("#board-more").click();
-      const x = document.querySelector(".board-more-menu #manage-cols");
-      const out = { lbl: x.querySelector(".hk-label").textContent, title: x.title };
-      document.querySelector("#board-more").click(); // 收回去
-      return out;
-    });
-    expect(b.lbl).toBe("管理看板");
+    const b = (await boardMoreRows()).find((r) => r.id === "manage-cols");
+    expect(b.label).toBe("管理看板");
     for (const w of ["看板名", "新卡片落在哪一列", "完成列", "删除看板"]) expect(b.title).toContain(w);
   });
 
@@ -154,33 +147,30 @@ describe("多看板优化 · 桌面", () => {
     await invoke("seal_task", { id: s });
 
     await navClick(FLOW);
-    const st = () =>
-      browser.execute(() => ({
-        empty: document.querySelector(".col-empty")?.textContent ?? null,
-        sealHidden: document.querySelector("#seal-toggle").hidden,
-        sealN: document.querySelector("#seal-n").textContent,
-      }));
+    const st = async () => ({
+      empty: await browser.execute(() => document.querySelector(".col-empty")?.textContent ?? null),
+      sealN: (await boardMoreRows()).find((r) => r.id === "seal-toggle")?.n ?? null, // null = 「⋯」里没有「归档」这一行
+    });
     await browser.waitUntil(async () => (await st()).empty !== null, { timeout: 8000, timeoutMsg: "周报看板没出空态" });
     let x = await st();
     expect(x.empty).toContain("归档了 1 张"); // 只数这块(种子看板那张不算)
     expect(x.empty).toContain("放进看板"); // 非默认看板不说「转待办」
     expect(x.empty).not.toContain("转待办");
-    expect(x.sealHidden).toBe(false);
     expect(x.sealN).toBe("1");
     // 从这块看板进归档册 ⇒ 预选这块
-    await browser.execute(() => document.querySelector("#seal-toggle").click());
+    await boardGo("sealed");
     await $(".sealed-view").waitForExist({ timeout: 8000 });
     const active = await browser.execute(() => document.querySelector(".sealed-boards .tf-pill.active")?.textContent.trim() ?? null);
     expect(active).toBe(FLOW);
-    await browser.execute(() => document.querySelector("#seal-toggle").click());
+    await boardGo("board");
     await onBoard(FLOW);
 
-    // 纯分类、0 张成就:空态不提归档,「归档」钮不显;G 照样开得了归档册
+    // 纯分类、0 张成就:空态不提归档,「⋯」里没有「归档」;G 照样开得了归档册
     await navClick(READ);
     await browser.waitUntil(async () => (await st()).empty !== null, { timeout: 8000, timeoutMsg: "书单看板没出空态" });
     x = await st();
     expect(x.empty).not.toContain("归档");
-    expect(x.sealHidden).toBe(true);
+    expect(x.sealN).toBe(null);
     await browser.execute(() => document.activeElement?.blur());
     await browser.keys("g");
     await onBoard("归档");
@@ -340,7 +330,7 @@ describe("多看板优化 · 桌面", () => {
       { timeout: 8000, timeoutMsg: "看板画的列与 accepts_cards 对不上" },
     );
     // 改前的判据(holdingColumns 要求 live_items > 0)在这里会漏:那一列此刻是空的 ⇒ 回执说「已还原到「临时列」」,卡却进了收容区。
-    await browser.execute(() => document.querySelector("#trash-toggle").click());
+    await boardGo("trash");
     await onBoard("回收站");
     await browser.waitUntil(() => cardShown(T), { timeout: 8000 });
     await boardAction(T, "还原");
@@ -428,7 +418,7 @@ describe("多看板优化 · 桌面", () => {
     await goNotebook("board");
   });
 
-  it("W3:看板页不拉回收站 / 归档册全表,顶栏两个数走计数命令且与库对得上;进了那一页才拉那一张", async () => {
+  it("W3:看板页不拉回收站 / 归档册全表,「⋯」里那两个数走计数命令且与库对得上;进了那一页才拉那一张", async () => {
     const x = await invoke("create_task", { title: `${P}进回收站` });
     await invoke("archive_task", { id: x });
     await browser.execute(() => {
@@ -455,12 +445,12 @@ describe("多看板优化 · 桌面", () => {
       const tc = await invoke("trash_counts");
       const sc = await invoke("sealed_counts_by_board");
       const seedId = (await boards()).find((b) => !b.title_overridden).id;
-      const n = await browser.execute(() => ({ trash: document.querySelector("#trash-n").textContent, seal: document.querySelector("#seal-n").textContent }));
-      expect(n.trash).toBe(String(tc.tasks + tc.task_images)); // 条目 + 已删配图张数(随记那两格不算)
-      expect(n.seal).toBe(String(sc.find((g) => g.board_id === seedId)?.n ?? 0)); // 只数这块看板那一组
+      const n = Object.fromEntries((await boardMoreRows()).map((r) => [r.id, r.n]));
+      expect(n["trash-toggle"]).toBe(String(tc.tasks + tc.task_images)); // 条目 + 已删配图张数(随记那两格不算)
+      expect(n["seal-toggle"]).toBe(String(sc.find((g) => g.board_id === seedId)?.n ?? 0)); // 只数这块看板那一组
 
       await reset();
-      await browser.execute(() => document.querySelector("#trash-toggle").click());
+      await boardGo("trash");
       await onBoard("回收站");
       await browser.waitUntil(() => cardShown(`${P}进回收站`), { timeout: 8000 });
       let k = await calls();
@@ -469,13 +459,13 @@ describe("多看板优化 · 桌面", () => {
       expect(k).not.toContain("list_sealed_tasks");
 
       await reset();
-      await browser.execute(() => document.querySelector("#seal-toggle").click());
+      await boardGo("sealed");
       await onBoard("归档");
       await $(".sealed-view").waitForExist({ timeout: 8000 });
       k = await calls();
       expect(k).toContain("list_sealed_tasks");
       expect(k.filter((v) => v === "list_archived_tasks" || v === "list_removed_images")).toEqual([]);
-      await browser.execute(() => document.querySelector("#seal-toggle").click());
+      await boardGo("board");
       await onBoard(SEED);
     } finally {
       await browser.execute(() => {

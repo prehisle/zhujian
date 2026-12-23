@@ -1,9 +1,9 @@
 import { browser, $, expect } from "@wdio/globals";
-import { boardMore, goNotebook, invoke } from "./support.js";
+import { boardGo, boardMore, boardMoreRows, boardSort, goNotebook, invoke } from "./support.js";
 
 // 应用评审修复 · 桌面 B 组(看板页头收纳 / 设置通用页重排 / 切视图键 / 长文历史「复制这一版」/ 帮助入口):
-//  B1 看板页头:「+ 新建卡片」是这一页唯一的实心主钮;「复制看板」「管理看板」住进「⋯」菜单(点开才建、Esc 关、焦点还回);
-//     「顺序」留在页头,窄档里带状态词(不再是无字的 ↕);
+//  B1 看板页头:「+ 新建卡片」是这一页唯一的实心主钮;「复制看板」「管理看板」住进「⋯」菜单(点开才建、Esc 关、焦点还回)。
+//     #116 起页头只剩四枚(到期 / 筛选 / 新建卡片 / ⋯),「顺序」「归档」「回收站」也进了「⋯」;顺序不在手动时标题旁有一枚小块。
 //  B2 设置「通用」页:节名与控件同一行、说明在行下;长说明只留第一句常显,其余在行下的「说明」折叠里(一句没删);
 //  B3 Ctrl+1 … Ctrl+5 依侧栏顺序切视图,记一笔框里也生效、正在改一条的框里不跳;快捷键表与侧栏悬停提示写着;
 //  B4 长文历史每一版一枚「复制这一版」:放进剪贴板的是那一版的 Markdown 源;历史仍只读(版本数不变);
@@ -56,12 +56,12 @@ describe("应用评审 B · 看板页头收纳", () => {
     await invoke("purge_task", { id });
   });
 
-  it("B1:「+ 新建卡片」是页头唯一的实心主钮;页头上不再摆「复制看板」「管理看板」", async () => {
+  it("B1 / #116:页头只有四枚、「+ 新建卡片」是唯一的实心主钮;「⋯」里那几样不再摆在页头上", async () => {
     const h = await browser.execute(() => {
       const tools = document.querySelector(".v-board .head-tools");
       const add = document.querySelector("#add-task");
       const cs = getComputedStyle(add);
-      const ghost = getComputedStyle(document.querySelector("#trash-toggle"));
+      const ghost = getComputedStyle(document.querySelector("#board-filter-btn"));
       return {
         ids: [...tools.children].map((n) => n.id),
         primary: [...tools.querySelectorAll(".hbtn.primary")].map((n) => n.id),
@@ -69,10 +69,10 @@ describe("应用评审 B · 看板页头收纳", () => {
         addBorder: cs.borderTopColor,
         ghostBg: ghost.backgroundColor,
         addText: add.innerText.replace(/\s+/g, " ").trim(),
-        inHeader: !!tools.querySelector("#manage-cols, #copy-board, .copy-slot"),
+        inHeader: !!tools.querySelector("#manage-cols, #copy-board, #board-sort, #seal-toggle, #trash-toggle"),
       };
     });
-    expect(h.ids).toEqual(["due-soon", "board-sort", "add-task", "board-more", "seal-toggle", "trash-toggle"]);
+    expect(h.ids).toEqual(["due-soon", "board-filter-btn", "add-task", "board-more"]);
     expect(h.primary).toEqual(["add-task"]);
     expect(h.addBg).not.toBe(h.ghostBg); // 实心:有底色,且底与边同色(幽灵钮底是透明的)
     expect(h.addBg).toBe(h.addBorder);
@@ -87,13 +87,14 @@ describe("应用评审 B · 看板页头收纳", () => {
     await browser.execute(() => document.querySelector("#compose-close").click());
   });
 
-  it("B1:「⋯」点开两项、焦点进第一项;Esc 关、焦点还给「⋯」;「复制看板」写剪贴板并说「已复制」", async () => {
+  it("B1:「⋯」点开焦点进第一项、每一行都点得到;Esc 关、焦点还给「⋯」;「复制看板」写剪贴板并说「已复制」", async () => {
     await hookClipboard();
     await browser.execute(() => document.querySelector("#board-more").click());
     const m = await browser.execute(() => {
       const menu = document.querySelector(".board-more-menu");
       return {
-        items: [...menu.querySelectorAll(".hk-item")].map((x) => `${x.id}=${x.textContent}`),
+        items: [...menu.querySelectorAll(".hk-item")].map((x) => `${x.id}=${x.querySelector(".hk-label").textContent.replace(/\d+/, "N")}`),
+        seps: menu.querySelectorAll(".bm-sep").length,
         focus: document.activeElement?.id,
         expanded: document.querySelector("#board-more").getAttribute("aria-expanded"),
         // 点得到吗:菜单项中心命中的就是它自己(不被别的层盖着)
@@ -103,7 +104,13 @@ describe("应用评审 B · 看板页头收纳", () => {
         }),
       };
     });
-    expect(m).toEqual({ items: ["copy-board=复制看板", "manage-cols=管理看板"], focus: "copy-board", expanded: "true", hit: true });
+    expect(m).toEqual({
+      items: ["board-sort=顺序", "seal-toggle=归档 N", "trash-toggle=回收站 N", "copy-board=复制看板", "manage-cols=管理看板"],
+      seps: 2,
+      focus: "board-sort",
+      expanded: "true",
+      hit: true,
+    });
 
     // Esc:只关菜单(身后的看板不动),焦点回「⋯」
     await browser.execute(() => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })));
@@ -132,47 +139,37 @@ describe("应用评审 B · 看板页头收纳", () => {
     });
   });
 
-  it("B1:「⋯ → 管理看板」打开列管理面;进回收站「⋯」随「新建」一起收起", async () => {
+  it("B1 / #116:「⋯ → 管理看板」打开列管理面;回收站 / 归档册里只剩「⋯」,里面只有另外那一页", async () => {
     await boardMore("manage-cols");
     await $(".bcm-panel").waitForExist({ timeout: 5000 });
     await browser.execute(() => document.querySelector(".bcm-panel .bcm-close").click());
     await $(".bcm-overlay").waitForExist({ timeout: 5000, reverse: true });
 
-    await browser.execute(() => document.querySelector("#trash-toggle").click());
-    await browser.waitUntil(async () => (await browser.execute(() => document.querySelector("#board-more").hidden)) === true, {
-      timeout: 5000,
-      timeoutMsg: "回收站里「⋯」没收起",
-    });
-    expect(await browser.execute(() => document.querySelector("#add-task").hidden)).toBe(true);
-    await browser.execute(() => document.querySelector("#trash-toggle").click());
-    await browser.waitUntil(async () => (await browser.execute(() => document.querySelector("#board-more").hidden)) === false, { timeout: 5000 });
+    const shown = () => browser.execute(() => [...document.querySelectorAll(".v-board .head-tools > *")].filter((n) => !n.hidden).map((n) => n.id));
+    await boardGo("trash");
+    expect(await shown()).toEqual(["board-more"]);
+    expect((await boardMoreRows()).map((r) => r.id)).toEqual(["seal-toggle"]);
+    await boardGo("sealed"); // 从回收站直接去归档册
+    expect(await shown()).toEqual(["board-more"]);
+    expect((await boardMoreRows()).map((r) => r.id)).toEqual(["trash-toggle"]);
+    await boardGo("board");
+    expect(await shown()).toEqual(expect.arrayContaining(["board-filter-btn", "add-task", "board-more"]));
   });
 
-  it("B1:「顺序」换档,窄档里的状态词跟着换(手动 / 最新 / 最早),不是无字的记号", async () => {
-    const read = () =>
-      browser.execute(() => {
-        // 在同一次 execute 里把页头钉进窄档(= FIT_TIERS[2])量、再原样还回(同 task-time 那例的手法)
-        const hdr = document.querySelector(".v-board header");
-        const was = hdr.getAttribute("class") ?? "";
-        hdr.classList.remove("hdr-nok", "hdr-short", "hdr-letter");
-        const full = document.querySelector("#board-sort").innerText.trim();
-        hdr.classList.add("hdr-nok", "hdr-short");
-        const short = document.querySelector("#board-sort").innerText.trim();
-        hdr.setAttribute("class", was);
-        return { full, short };
-      });
-    const seen = [];
-    for (let i = 0; i < 3; i++) {
-      seen.push(await read());
-      await browser.execute(() => document.querySelector("#board-sort").click());
-      await browser.pause(150);
-    }
-    expect(seen).toEqual([
-      { full: "顺序:手动", short: "手动" },
-      { full: "顺序:最新在前", short: "最新" },
-      { full: "顺序:最早在前", short: "最早" },
-    ]);
-    expect(await read()).toEqual({ full: "顺序:手动", short: "手动" }); // 点满三下回到手动(别把排序档留给后面的 spec)
+  it("#116:「⋯ → 顺序 ▸」换档 —— 菜单里写着此刻哪一档、标题旁有一枚小块;点掉小块就回到手动", async () => {
+    const read = async () => ({
+      menu: (await boardMoreRows()).find((r) => r.id === "board-sort").now,
+      chips: await browser.execute(() => [...document.querySelectorAll("#head-chips .hchip")].map((n) => n.querySelector(".flabel").textContent)),
+    });
+    expect(await read()).toEqual({ menu: "手动 ▸", chips: [] });
+    await boardSort("newest");
+    await browser.waitUntil(async () => (await read()).chips.length === 1, { timeout: 5000, timeoutMsg: "换了顺序,标题旁没有小块" });
+    expect(await read()).toEqual({ menu: "最新在前 ▸", chips: ["最新在前"] });
+    await boardSort("oldest");
+    await browser.waitUntil(async () => (await read()).chips[0] === "最早在前", { timeout: 5000 });
+    await browser.execute(() => document.querySelector("#head-chips .hchip").click());
+    await browser.waitUntil(async () => (await read()).chips.length === 0, { timeout: 5000, timeoutMsg: "点掉小块没回到手动" });
+    expect(await read()).toEqual({ menu: "手动 ▸", chips: [] }); // 别把排序档留给后面的 spec
   });
 });
 

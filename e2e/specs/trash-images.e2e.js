@@ -1,5 +1,5 @@
 import { $, browser, expect } from "@wdio/globals";
-import { invoke, goNotebook, inboxShow, trashImageAction } from "./support.js";
+import { boardGo, invoke, goNotebook, inboxShow, trashImageAction } from "./support.js";
 
 // 用户面 149:删掉的配图进**现有回收站**(按所属条目归组),在那里还原到原编号或彻底删除;
 // 清空回收站连它们一起销毁。全案 docs/image-trash-plan.md(§7 界面)。
@@ -68,7 +68,7 @@ describe("回收站 · 已删配图(还原回原号 / 彻底删除 / 清空)", (
     await invoke("delete_item_image", { imageId: m2.id });
 
     await goNotebook("board");
-    await $("#trash-toggle").click();
+    await boardGo("trash");
     const group = await $(`.trash-imgs-group*=${title}`);
     await group.waitForExist({ timeout: 10000 });
     expect(await $(".center").isExisting()).toBe(false);
@@ -84,6 +84,6 @@ describe("回收站 · 已删配图(还原回原号 / 彻底删除 / 清空)", (
     await group.waitForExist({ reverse: true, timeout: 10000 });
     expect(await removedIds("tasks")).toEqual([]);
     expect(await seqs(id)).toEqual([]);
-    await $("#trash-toggle").click();
+    await boardGo("board");
   });
 });

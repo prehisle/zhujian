@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goNotebook, boardAction, clearInbox, boardMore } from "./support.js";
+import { invoke, goNotebook, boardAction, boardGo, clearInbox, boardMore } from "./support.js";
 
 // 158 G1 + G2 桌面那一半(W2「做事」走查,用户全取推荐):看板这一侧能自动化的那几条。
 //  A1 卡内编辑改过按 Esc 先提醒、再按才丢;A2 截止框逐段输入不存、离开才一次性存;
@@ -174,7 +174,7 @@ describe("158 · 看板 W2 走查修的那批(桌面)", () => {
     await invoke("seal_task", { id: (await taskByTitle(D1)).id });
     await invoke("seal_task", { id: (await taskByTitle(D2)).id });
     await goNotebook("board");
-    await $("#seal-toggle").click();
+    await boardGo("sealed");
     await $(".sealed-view").$(`.tcard*=${D1}`).waitForExist({ timeout: 8000 });
     // 只钉那两个数:W3 159 / A21 起后面另挂半句「(含看板「已完成」列里还没归档的 N 张)」,取消归档让 N 加一是对的
     const stats = () =>
@@ -189,7 +189,7 @@ describe("158 · 看板 W2 走查修的那批(桌面)", () => {
       timeout: 6000,
       timeoutMsg: `取消归档后「本周完成 · 累计」变了:${before} → ${await stats()}`,
     });
-    await $("#seal-toggle").click();
+    await boardGo("board");
   });
 
   it("A7:有截止 / 优先级时确认句说会清掉;撤回后回执带「撤销」「去看看」、点「去看看」到随记页", async () => {

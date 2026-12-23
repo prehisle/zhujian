@@ -50,7 +50,7 @@ export const topics = defineMessages({
   "topics.renamed": { zh: "已改名为「{name}」", en: "Renamed to “{name}”" },
   "topics.colorSet": { zh: "已给「{name}」换了颜色", en: "Changed the color of “{name}”" },
   "topics.colorCleared": { zh: "已去掉「{name}」的颜色", en: "Removed the color from “{name}”" },
-  "topics.kindHint": { zh: "类型是给标签归的类(如「人名」)。有了类型,随记页和看板的筛选条上会多一行类型:点一个,就只看挂着这一类标签的内容。", en: "A kind groups tags (e.g. “Person”). Once tags have kinds, the filter bars in Notes and on the board get a row of kinds: pick one to see only what carries a tag of that kind." },
+  "topics.kindHint": { zh: "类型是给标签归的类(如「人名」)。有了类型,随记页的筛选条和看板的「筛选」里会多一行类型:点一个,就只看挂着这一类标签的内容。", en: "A kind groups tags (e.g. “Person”). Once tags have kinds, the filter bar in Notes and Filter on the board get a row of kinds: pick one to see only what carries a tag of that kind." },
   "topics.renameTitle": { zh: "重命名标签", en: "Rename tag" },
   "topics.priority": { zh: "优先级·{label}", en: "Priority · {label}" },
   "topics.noIdeas": { zh: "还没有随记打这个标签", en: "No notes with this tag yet" },

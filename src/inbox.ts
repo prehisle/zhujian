@@ -267,7 +267,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   const copySlot = view.querySelector("#inbox-copy-slot") as HTMLElement;
   const filterRow = view.querySelector("#filter-row") as HTMLElement;
   const filterBar = view.querySelector("#idea-topic-filter") as HTMLElement;
-  const offFilterFold = wireFilterFold(filterBar, "inbox", view); // 标签行两行折叠(902 F5)
+  const offFilterFold = wireFilterFold(filterBar, view); // 标签行两行折叠(902 F5)
   const kindBar = view.querySelector("#idea-kind-filter") as HTMLElement;
   const timeBar = view.querySelector("#idea-time-filter") as HTMLElement;
   const filterInput = view.querySelector("#idea-filter") as HTMLInputElement;

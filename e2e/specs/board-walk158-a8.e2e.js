@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goNotebook, boardAction, boardMenuHas, shownText } from "./support.js";
+import { invoke, goNotebook, boardAction, boardGo, boardMenuHas, shownText } from "./support.js";
 
 // 158 G4-A8(W2 两端对比 X-05):桌面看板卡的「改过」标记 + 历史。手机任务卡早就有(它走
 // list_timeline 的 revised),桌面看板读 list_tasks / list_sealed_tasks —— core TaskRow 此前不带
@@ -140,7 +140,7 @@ describe("158 G4-A8 · 看板卡「改过」+ 历史(桌面)", () => {
       await invoke("seal_task", { id });
     }
     await goNotebook("board");
-    await $("#seal-toggle").click();
+    await boardGo("sealed");
     await $(".sealed-view").$(`.tcard*=${P}改后`).waitForExist({ timeout: 8000 });
     expect(await hasMark(`${P}改后`)).toBe(true);
     expect(await hasMark(`${P}归档没改`)).toBe(false);
@@ -149,6 +149,6 @@ describe("158 G4-A8 · 看板卡「改过」+ 历史(桌面)", () => {
     await $(".hd-panel .hist-entry").waitForExist({ timeout: 5000 });
     await closeDialog();
     // 回看板,别把归档视图留给下一支
-    await $("#seal-toggle").click();
+    await boardGo("board");
   });
 });

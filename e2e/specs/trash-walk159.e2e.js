@@ -1,5 +1,5 @@
 import { $, $$, expect, browser } from "@wdio/globals";
-import { invoke, goNotebook, inboxShow, inboxAction, boardAction } from "./support.js";
+import { invoke, goNotebook, inboxShow, inboxAction, boardAction, boardGo, boardMoreRows } from "./support.js";
 
 // W3 走查修复(backlog 用户面 159)桌面第一波 · 回收站 / 搜索 / 看板那几条:
 //   A6  侧栏主导航回主视图;回收站与时间轴各记各的滚动位(WD-04)
@@ -242,7 +242,7 @@ describe("W3 159 · 回收站 / 搜索 / 看板(桌面第一波)", () => {
 
     // —— 看板回收站
     await goNotebook("board");
-    await $("#trash-toggle").click();
+    await boardGo("trash");
     await $(".trash-list").$(".tcard*=W159-A9 看板回收站里的一张").waitForExist({ timeout: 10000 });
     await $("button.purge-open").click();
     const pb = await purgeProbe();
@@ -282,7 +282,7 @@ describe("W3 159 · 回收站 / 搜索 / 看板(桌面第一波)", () => {
 
     await goNotebook("board");
     await armRecorder();
-    await $("#trash-toggle").click();
+    await boardGo("trash");
     const long = await $(".trash-list").$(`.tcard*=${L}`);
     await long.waitForExist({ timeout: 10000 });
     const fold = await browser.execute((el) => {
@@ -343,13 +343,13 @@ describe("W3 159 · 回收站 / 搜索 / 看板(桌面第一波)", () => {
     const doneId = await invoke("create_task", { title: "W159-A21 还在已完成列" });
     await invoke("update_task_status", { id: doneId, to: "done" });
     await goNotebook("board");
-    await $("#seal-toggle").click();
+    await boardGo("sealed");
     const bar = await $(".sealed-view .trash-bar .grow");
     await bar.waitForExist({ timeout: 10000 });
     const stats = await bar.getText();
     expect(stats).toMatch(/^本周完成 \d+ · 累计 \d+/);
     expect(stats).toMatch(/含看板「已完成」列里还没归档的 \d+ 张/);
-    await $("#seal-toggle").click();
+    await boardGo("board");
   });
 
   it("Q12(WD-40):一张卡都没有的看板也画出各列和「管理列」", async () => {
@@ -360,16 +360,9 @@ describe("W3 159 · 回收站 / 搜索 / 看板(桌面第一波)", () => {
       await $(".col-empty").waitForExist({ timeout: 10000 });
       expect(await $$(".v-board .cols .col").length).toBeGreaterThanOrEqual(3);
       expect(await $(".col-empty").getText()).toContain("还没有卡片");
-      // 898 B1:「管理看板」住进页头「⋯」—— 空看板上那枚「⋯」在,菜单里有「管理看板」、没有「复制看板」(没东西可抄)。
-      expect(await $("#board-more").isDisplayed()).toBe(true);
-      const items = await browser.execute(() => {
-        document.querySelector("#board-more").click();
-        const ids = [...document.querySelectorAll(".board-more-menu .hk-item")].map((x) => x.id);
-        document.querySelector("#board-more").click();
-        return ids;
-      });
-      expect(items).toEqual(["manage-cols"]);
-      expect(await $("#board-sort").isDisplayed()).toBe(false); // 没卡就没得排:顺序钮照旧藏
+      // 空看板上「⋯」照旧在,里面有「管理看板」;没有卡就没东西可排、可抄、可筛 ⇒ 没有「顺序」「复制看板」,页头没有「筛选」。
+      expect((await boardMoreRows()).map((r) => r.id)).toEqual(["seal-toggle", "trash-toggle", "manage-cols"]);
+      expect(await $("#board-filter-btn").isDisplayed()).toBe(false);
     } finally {
       for (const id of live) await invoke("restore_task", { id });
     }
@@ -420,7 +413,11 @@ describe("W3 159 · 回收站 / 搜索 / 看板(桌面第一波)", () => {
     await invoke("archive_note", { id: did });
     await search("W159搜长文 的题目");
     await $(".v-search .badge.archived").waitForExist({ timeout: 8000 });
-    expect((await $(".v-search .hit-text").getText()).startsWith(D)).toBe(true);
+    // 结果从全透明淡入,头几帧 getText 回空串 ⇒ 等到读得出字再判(同上)
+    await browser.waitUntil(async () => (await $(".v-search .hit-text").getText()).startsWith(D), {
+      timeout: 5000,
+      timeoutMsg: "回收站里那篇长文的搜索结果露着「#」",
+    });
     await invoke("purge_note", { id: did });
   });
 });

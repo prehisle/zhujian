@@ -2,7 +2,7 @@
 //   E4 看板卡元信息行:空的截止 / 优先级 / 颜色格不占位 ——「💬 N」与标题左缘对齐,相邻两项之间就是一份间距;
 //   E5 长文编辑单栏(视口 < 1180)时工具条与编辑框同宽:「保存」右缘 = 编辑框右缘;
 //   E6 字号放大、顶栏那组钮折到第二行时靠左,与页标题左缘同列(看板 / 长文 / 标签 / 随记);
-//   E7 小字加深:留言时间 / 「销毁」/ 随记内嵌留言的标题 = --ink-soft;筛选条轴名与计数、看板列头计数照 622 A2 / 896 留 --ink-faint(911 退回);
+//   E7 小字加深:留言时间 / 「销毁」/ 随记内嵌留言的标题 = --ink-soft;随记页筛选条轴名与计数、看板列头计数照 622 A2 / 896 留 --ink-faint(911 退回);
 //   E8 留言「记下」= 圆头药丸、满朱、与留言框单行同高;框随字数长高、钮贴底(909 尾巴);
 //   E9 管理看板浮层:钮是圆头药丸,钮与输入框同高 31;
 //   E10 同步浮层二级页:「‹ 返回」在子层左上、页底只剩主钮(靠右、主钮样式);输入框高 31;Esc 照旧退一层;
@@ -14,7 +14,7 @@
 // ⚠ Linux CI 缺中文字体、字形度量不同:凡要断言「同高」的控件都是 CSS 钉死的高,这里只比钉死的那几样;
 //   靠「放不放得下」的前置(E6 / E13)用 200% 档,留足余量(.claude/rules/e2e.md 900 那条)。
 import { $, expect, browser } from "@wdio/globals";
-import { invoke, goNotebook, inboxShow, inboxAction, boardMore, openSyncServerField } from "./support.js";
+import { invoke, goNotebook, inboxShow, inboxAction, boardFilter, boardMore, openSyncServerField } from "./support.js";
 
 const P = "L909-";
 const R = (n) => Math.round(n * 10) / 10;
@@ -96,17 +96,23 @@ describe("909 电脑版观感补看", () => {
     for (const g of r.due.gaps) expect(Math.abs(g)).toBeLessThanOrEqual(0.5);
   });
 
-  it("留淡(622 A2 / 896 用户拍):看板列头计数、筛选条轴名与药丸里的数 = --ink-faint;选中那枚的数随药丸朱字", async () => {
+  it("留淡(622 A2 / 896 用户拍):看板列头计数、随记页筛选条的轴名、药丸里的数 = --ink-faint;选中那枚的数随药丸朱字", async () => {
+    const faint = await tokenColor("--ink-faint");
+    // 轴名留淡的理由是「旁边的药丸自己说明了是哪根轴」⇒ 只管与药丸同排的随记页;看板「筛选」弹层里它独占一行当小标题,
+    // 走 --ink-soft(#116,用户看过的那张图就是这样)。
+    await inboxShow("ideas");
+    await $(".v-inbox .tf-axis").waitForExist({ timeout: 8000 });
+    expect(await browser.execute(() => getComputedStyle(document.querySelector(".v-inbox .tf-axis")).color)).toBe(faint);
     await goNotebook("board");
     await $(".v-board .col-count").waitForExist({ timeout: 8000 });
-    const faint = await tokenColor("--ink-faint");
+    await boardFilter(true); // 收着时药丸 offsetParent 是 null
     const r = await browser.execute(() => {
       const c = (e) => (e ? getComputedStyle(e).color : null);
       const pill = [...document.querySelectorAll(".tf-pill")].find((p) => p.offsetParent !== null && !p.classList.contains("active") && !p.classList.contains("empty") && p.querySelector(".tf-n"));
       const act = document.querySelector(".tf-pill.active");
       return {
         col: c(document.querySelector(".v-board .col-count")),
-        axis: c(document.querySelector(".tf-axis")),
+        axis: c(document.querySelector(".filter-pop .tf-axis")),
         pill: c(pill),
         pillN: c(pill?.querySelector(".tf-n")),
         act: c(act),
@@ -114,11 +120,12 @@ describe("909 电脑版观感补看", () => {
       };
     });
     expect(r.col).toBe(faint);
-    expect(r.axis).toBe(faint);
+    expect(r.axis).toBe(await tokenColor("--ink-soft"));
     expect(r.pill).not.toBe(null);
     expect(r.pillN).toBe(faint);
     expect(r.pill).not.toBe(faint); // 药丸字本身不淡,淡的只是数
     expect(r.actN).toBe(r.act);
+    await boardFilter(false);
   });
 
   it("E8 / E7:看板留言浮层 ——「记下」满朱圆头、与留言框同高;时间与「销毁」= --ink-soft", async () => {

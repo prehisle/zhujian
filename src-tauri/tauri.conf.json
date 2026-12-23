@@ -87,6 +87,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": ["licenses/NotoSerifSC-OFL.txt"],
     "android": {
       "debugApplicationIdSuffix": ".debug"
     },

@@ -1,11 +1,11 @@
 import { $, expect, browser } from "@wdio/globals";
-import { invoke, goNotebook, inboxShow } from "./support.js";
+import { boardGo, invoke, goNotebook, inboxShow } from "./support.js";
 
 // W3 走查修复(backlog 用户面 159)桌面第二波 · 搜索 / 筛选 / 回收站时刻 —— 走真后端(单空间就够)的那几条:
 //   A4   只在改过的旧版本里命中:结果卡标「命中改过的旧版本」、落点卡写一句去「历史」里看(WD-02)
 //   A5   时间轴滚到深处再筛 / 打过滤词 = 回到筛出来那一串的最新那条(顶上);清掉筛选仍回原处(WD-03)
 //   A17  从搜索结果点进去、再点侧栏「搜索」回来,词、结果、滚动位置都还在(WD-28)
-//   Q8   随记页 / 看板筛着时写「筛出 N 条」、过滤词标红(WD-20)
+//   Q8   随记页筛着时写「筛出 N 条」、看板写「筛出 N 张」(#116,在标题旁那排小块后面)、过滤词标红(WD-20)
 //   Q9   Ctrl+F 打开搜索、光标进搜索框,快捷键页写着(WD-19)
 //   Q12  回收站命中写「回收站 · 任务 / 随记 / 长文」(WD-31);搜索框 ↓ 进第一条、✕ 不进 Tab 序(WD-29)
 //   WD-37 两个回收站的卡写「删于 …」(删除时刻,不是创建时刻)
@@ -252,14 +252,14 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
     expect(ideaTime).toBe(`删于 ${await fmt(want.idea)}`);
 
     await goNotebook("board");
-    await browser.execute(() => document.getElementById("trash-toggle").click());
+    await boardGo("trash");
     await browser.waitUntil(async () => cardIn(".v-board .tcard.archived", `${TOK}-WD37 任务`), { timeout: 8000, timeoutMsg: "看板回收站里没有那张" });
     const taskTime = await browser.execute((t) => {
       const c = [...document.querySelectorAll(".v-board .tcard.archived")].find((x) => x.textContent.includes(t));
       return c.querySelector(".deleted-at")?.textContent ?? "(没有)";
     }, `${TOK}-WD37 任务`);
     expect(taskTime).toBe(`删于 ${await fmt(want.task)}`);
-    await browser.execute(() => document.getElementById("trash-toggle").click());
+    await boardGo("board");
     await invoke("purge_note", { id: idea });
     await invoke("purge_task", { id: task });
   });
@@ -322,7 +322,7 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
     await invoke("delete_topic", { id: tag });
   });
 
-  it("Q8:看板筛着写「筛出 N 条」、标题里的过滤词标红", async () => {
+  it("Q8:看板筛着写「筛出 N 张」、标题里的过滤词标红", async () => {
     for (const s of ["甲 报销", "乙", "丙 报销"]) await invoke("create_task", { title: `${TOK}-Q8B ${s}` });
     await goNotebook("board");
     await $(`.tcard*=${TOK}-Q8B 乙`).waitForExist({ timeout: 8000 });
@@ -332,7 +332,7 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
       box.value = q;
       box.dispatchEvent(new Event("input", { bubbles: true }));
     }, `${TOK}-Q8B`);
-    await browser.waitUntil(async () => (await browser.execute(() => document.getElementById("board-filter-count").textContent)) === "筛出 3 条", {
+    await browser.waitUntil(async () => (await browser.execute(() => document.getElementById("board-filter-count").textContent)) === "筛出 3 张", {
       timeout: 8000,
     });
     const m = await browser.execute(() => [...document.querySelectorAll(".v-board .ttitle mark.filter-hit")].map((x) => x.textContent));

@@ -1,5 +1,5 @@
 import { $, expect, browser } from "@wdio/globals";
-import { invoke, goNotebook, boardAction, shownText, boardPickTopicPill, openCompose } from "./support.js";
+import { invoke, goNotebook, boardAction, boardFilter, shownText, boardPickTopicPill, openCompose } from "./support.js";
 
 // Feature 3: a board card carries SEVERAL tags (M:N). Add one via the ＋ picker, drop one
 // via a chip's ✕; the filter bar treats a card as belonging to EACH of its tags.
@@ -225,8 +225,10 @@ describe("任务看板 · 多标签筛选(OR/并集)", () => {
       timeout: 8000,
       timeoutMsg: "选 1 枚具体标签时,行尾说明位没在教 Ctrl 多选那个手势",
     });
-    // ⚠ 别退回 toHaveText,见 support.js:这句连「确实显示」一起断。
+    // ⚠ 别退回 toHaveText,见 support.js:这句连「确实显示」一起断(#116:它住在「筛选」那一块里,开着才看得见)。
+    await boardFilter(true);
     expect(await shownText($("#topic-filter .tf-hint"))).toBe("按住 Ctrl 点另一枚可多选");
+    await boardFilter(false);
 
     await ctrlPill(idB); // Ctrl+单击 = 把乙加进选集
     await browser.waitUntil(async () => (await hintText()) === "2 个标签 · 挂任一个都算", {

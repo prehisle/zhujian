@@ -12,6 +12,7 @@ import { t, initLang, applyStaticI18n } from "./i18n";
 import { armAppContextMenu } from "./context-menu";
 import { dropEmptyChecklistLines, enterContinuesChecklist, wireChecklistInput } from "./checklist-input";
 import { errDetail, errText } from "./err";
+import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
 const input = document.getElementById("capture") as HTMLTextAreaElement;
 const slip = document.querySelector(".slip") as HTMLElement;

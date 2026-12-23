@@ -57,7 +57,7 @@
   background: var(--paper);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
-  box-shadow: 0 8px 24px -8px color-mix(in srgb, var(--ink) 40%, transparent);
+  box-shadow: var(--float-shadow);
   display: flex;
   flex-direction: column;
   gap: 1px;

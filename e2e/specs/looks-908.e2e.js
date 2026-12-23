@@ -7,7 +7,7 @@
 // 判据一律量**几何 / 计算样式**,不判 class(memory `gates-green-is-not-looks-right`)。
 // D11(标签行计数)在 topics.e2e.js,D10 随记回收站 / 归档册在 inbox-trash / board-walk158-g3。
 import { $, expect, browser } from "@wdio/globals";
-import { invoke, goNotebook, inboxShow, inboxAction } from "./support.js";
+import { boardMoreRows, invoke, goNotebook, inboxShow, inboxAction } from "./support.js";
 
 const P = "L908-";
 const NOTE = `${P}带标签的随记`;
@@ -132,7 +132,7 @@ describe("908 桌面观感:顶栏 / 药丸 / 候选 / 返回 / 回收站计数",
     expect(r.off.h - r.tagH).toBeLessThanOrEqual(2);
   });
 
-  it("D12:随记 / 看板 / 长文三页的回收站钮都写「回收站 N」,长文与随记同一个数;键帽只在看板", async () => {
+  it("D12:随记 / 看板(「⋯」里)/ 长文三页的回收站都写「回收站 N」,长文与随记同一个数;键帽只在看板", async () => {
     const read = (sel) =>
       browser.execute((s) => {
         const b = [...document.querySelectorAll(`#view > .view > header ${s}`)].find((n) => n.offsetParent !== null);
@@ -142,7 +142,8 @@ describe("908 桌面观感:顶栏 / 药丸 / 候选 / 返回 / 回收站计数",
     const inbox = await read("#inbox-trash-toggle");
     await goNotebook("board");
     await $(".v-board .tcard").waitForExist({ timeout: 8000 });
-    const board = await read("#trash-toggle");
+    const row = (await boardMoreRows()).find((r) => r.id === "trash-toggle");
+    const board = { text: `${row.label} ${row.n}`, k: row.key };
     await goNotebook("docs");
     await $(".v-docs .doc-card").waitForExist({ timeout: 8000 });
     await browser.waitUntil(async () => (await read("#docs-trash")).text.match(/\d/) !== null, { timeout: 5000, timeoutMsg: "长文页回收站钮一直没有数" });

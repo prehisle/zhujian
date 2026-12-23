@@ -85,8 +85,10 @@
      对 --on-seal 的对比度 5.32 → 4.23),250 加暗色三档时没人回头看它们。
      用量:朱砂主按钮 12%(实心),幽灵按钮 6%(半透明水痕)。 */
 
-  /* 字体:想法原文与标题走衬线(书写感),界面文字走黑体(清晰) */
-  --font-serif: "Georgia", "SimSun", "Songti SC", "Source Han Serif SC", serif;
+  /* 字体:想法原文与标题走衬线(书写感),界面文字走黑体(清晰)。
+     "Noto Serif SC"(思源宋体)只有桌面包自带(#116,scripts/lib/serif-font.mjs);手机与官网没有这份字体,
+     同一条栈自己往后退 —— 三份逐字相同是 check-theme-drift 核着的,⛔ 别只改这一份。 */
+  --font-serif: "Georgia", "Noto Serif SC", "SimSun", "Songti SC", "Source Han Serif SC", serif;
   --font-sans: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
   /* 英文档的界面字(C6):西文打头、汉字往后逐字回退。只经下面那条 `:root:lang(en)` 接进
      --font-sans ⇒ 中文档一个像素不动(361 用户拍板:存量中文用户的数字 / 快捷键不许换脸;

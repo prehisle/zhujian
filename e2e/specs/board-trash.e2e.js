@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goNotebook, boardAction } from "./support.js";
+import { invoke, goNotebook, boardAction, boardGo } from "./support.js";
 
 // A task's whereabouts straight from the backend (the real closed loop). Returns
 // "active" / "archived" / null, plus a status helper.
@@ -33,14 +33,14 @@ async function trashByBackend(title) {
 }
 
 async function openTrash() {
-  await $("#trash-toggle").click();
+  await boardGo("trash");
   await browser.waitUntil(async () => (await $("main.trash").isExisting()) || (await $(".center").isExisting()), {
     timeout: 8000,
   });
 }
 async function openBoard() {
-  // 908 D10:回收站里返回走页面左上那枚「‹ 看板」(顶栏开关照原样,不再换成返回钮)。
-  await $("#board-back").click();
+  // 908 D10:回收站里返回走页面左上那枚「‹ 看板」。
+  await boardGo("board");
   await $(".col.done").waitForExist({ timeout: 8000 });
 }
 

@@ -1,15 +1,16 @@
 import { browser, $, expect } from "@wdio/globals";
-import { boardAction, boardMore, clearInbox, goNotebook, inboxAction, inboxShow, invoke, toLightbox, tryInvoke } from "./support.js";
+import { boardAction, boardFilter, boardMore, clearInbox, goNotebook, inboxAction, inboxShow, invoke, toLightbox, tryInvoke } from "./support.js";
 
 // 应用评审二轮 · 桌面 C 组(上一轮没看到的面里的确凿毛病:浮层 / 次级页 / 边界 / 缩放 / 纯键盘)里能自动化的几条:
 //  C1 重置空间的两枚钮走 .hbtn、「确认重置」实心朱砂、焦点落「取消」(⛔ 这支绝不点「确认重置」);
 //  C2 随记编辑态「＋加图」不是原生灰钮;(C3 删卡确认里的「不再提示」方框:随确认条一起退场了,F 组 F4 / R3,见 picks-desk-f)
 //  C4 管理看板面板:长列名不把面板撑出横向滚动条;
-//  C5 卡片色板的「无色」不在自己内部折行;C6 超长标签的筛选 pill 不越出筛选条、名字省略、悬停给完整名字;
+//  C5 卡片色板的「无色」不在自己内部折行;C6 超长标签的筛选 pill 不越出筛选条(看板 = 「筛选」弹层)、名字省略、悬停给完整名字;
 //  C7 标签选择器打开 / 打字后整块在可视区内;
 //  C8 浮层关掉后焦点有处可落:管理看板 Esc → 「⋯」;新建看板建好 → 「+ 新建看板」;看大图 Esc → 那张卡的 ⋯;
 //     删掉屏上最后一张随记 → 记一笔框;
-//  C9 视口很矮(界面字号 200%)时筛选条跟着内容滚、内容够得上来;正常高度下视图不滚、页头不吸顶(零变化)。
+//  C9 视口很矮(界面字号 200%)时随记页的筛选条跟着内容滚、内容够得上来(看板没有筛选条了,#116:第一张卡直接在屏内);
+//     正常高度下视图不滚、页头不吸顶(零变化)。
 // 原生滚动条(C4 的另一半)、字色那几档(C10)是看图 / 对比度门禁的事,不在这里。
 
 const P = "评审C-";
@@ -78,6 +79,7 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
   before(async () => {
     await goNotebook("board");
     await purgeMine();
+    await clearInbox(); // 前面的 spec 留下的随记带着一串标签,会把 C6 那枚挤进「更多 N ▾」里(量出来全是 0)
     const tid = await invoke("create_topic", { title: LONG_TAG });
     taskId = await invoke("create_task", { title: `${P}带超长标签的一张卡`, dueOn: null, priority: null, topicId: tid });
     const nid = await invoke("capture_note", { content: `${P}带超长标签的一条随记` });
@@ -149,6 +151,10 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
     ]) {
       await nav(view);
       await $(`.v-${view}`).waitForExist({ timeout: 5000 });
+      if (view === "board") {
+        await $("#board-filter-btn").waitForDisplayed({ timeout: 8000 });
+        await boardFilter(true); // 收着的弹层量不出几何
+      }
       await browser.waitUntil(
         () => browser.execute((b, t) => [...document.querySelectorAll(`${b} .tf-pill`)].some((p) => p.textContent.includes(t)), bar, P),
         { timeout: 8000, timeoutMsg: `${view}:筛选条里没有那枚超长标签` },
@@ -190,6 +196,7 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
       return p.title;
     });
     expect(short).toBe("");
+    await boardFilter(false);
     await setSize(1260, 700);
   });
 
@@ -471,7 +478,6 @@ describe("应用评审 C · 视口很矮时筛选条跟着内容滚", () => {
       const root = document.querySelector(`.view.v-${v}`);
       const hdr = root.querySelector(":scope > header");
       const main = root.querySelector(":scope > main");
-      const fr = root.querySelector(":scope > .filter-row");
       return {
         vh: window.innerHeight,
         overflowY: getComputedStyle(root).overflowY,
@@ -479,7 +485,6 @@ describe("应用评审 C · 视口很矮时筛选条跟着内容滚", () => {
         scrollable: root.scrollHeight > root.clientHeight + 1,
         hdrTop: Math.round(hdr.getBoundingClientRect().top),
         hdrBottom: hdr.getBoundingClientRect().bottom,
-        filterTop: fr.getBoundingClientRect().top,
         mainTop: main.getBoundingClientRect().top,
         mainH: main.getBoundingClientRect().height,
       };
@@ -495,7 +500,7 @@ describe("应用评审 C · 视口很矮时筛选条跟着内容滚", () => {
     }
   });
 
-  it("C9:界面字号 200%(视口 630×350)⇒ 视图能滚;滚下去筛选条让开、页头仍在顶上、内容够得上来", async () => {
+  it("C9:界面字号 200%(视口 630×350)⇒ 随记页能滚、滚下去筛选条让开;两页的页头都在顶上、内容都够得上来", async () => {
     for (const [view, first] of [
       ["inbox", ".v-inbox .compose-input"],
       ["board", ".v-board .tcard"],
@@ -506,7 +511,9 @@ describe("应用评审 C · 视口很矮时筛选条跟着内容滚", () => {
       // 「矮视口」那一档是 matchMedia 的 change 事件挂上去的,比 innerHeight 变晚一帧 ⇒ 等它挂上再量(否则读到的是换档前那一帧)
       await browser.waitUntil(() => browser.execute(() => document.body.classList.contains("vh-short")), { timeout: 5000, timeoutMsg: "视口矮到 350 了,body 却没挂 vh-short" });
       const top = await layout(view);
-      expect({ view, overflowY: top.overflowY, hdrPos: top.hdrPos, scrollable: top.scrollable }).toEqual({ view, overflowY: "auto", hdrPos: "sticky", scrollable: true });
+      expect({ view, overflowY: top.overflowY, hdrPos: top.hdrPos }).toEqual({ view, overflowY: "auto", hdrPos: "sticky" });
+      // 随记页:页头 + 筛选条 + 六成的内容区超过一屏 ⇒ 得滚。看板只剩一行页头(#116),放得下就不滚。
+      if (view === "inbox") expect(top.scrollable).toBe(true);
       // 内容区至少占视图高的六成(此前只剩页头与筛选条挤剩的那一点,甚至整个在屏外)
       expect(top.mainH).toBeGreaterThanOrEqual(Math.floor(350 * 0.62) - 1);
       // 滚到底:页头还在顶上,筛选条的顶被页头盖住 / 滚出去了,第一件内容在屏内
@@ -515,13 +522,13 @@ describe("应用评审 C · 视口很矮时筛选条跟着内容滚", () => {
           const root = document.querySelector(`.view.v-${v}`);
           root.scrollTop = root.scrollHeight;
           const hdr = root.querySelector(":scope > header").getBoundingClientRect();
-          const fr = root.querySelector(":scope > .filter-row").getBoundingClientRect();
+          const fr = root.querySelector(":scope > .filter-row");
           const el = document.querySelector(sel).getBoundingClientRect();
           const main = root.querySelector(":scope > main").getBoundingClientRect();
           return {
             scrolled: root.scrollTop > 0,
             hdrTop: Math.round(hdr.top),
-            filterGaveWay: fr.top < hdr.bottom,
+            filterGaveWay: fr === null ? "没有筛选条" : fr.getBoundingClientRect().top < hdr.bottom,
             firstInView: el.top >= hdr.bottom - 0.5 && el.bottom <= window.innerHeight + 0.5,
             mainBottomAtViewport: Math.abs(main.bottom - window.innerHeight) < 1.5,
           };
@@ -529,7 +536,14 @@ describe("应用评审 C · 视口很矮时筛选条跟着内容滚", () => {
         view,
         first,
       );
-      expect({ view, ...after }).toEqual({ view, scrolled: true, hdrTop: 0, filterGaveWay: true, firstInView: true, mainBottomAtViewport: true });
+      expect({ view, ...after }).toEqual({
+        view,
+        scrolled: top.scrollable,
+        hdrTop: 0,
+        filterGaveWay: view === "inbox" ? true : "没有筛选条",
+        firstInView: true,
+        mainBottomAtViewport: true,
+      });
       await setZoom(1, 700);
     }
   });

@@ -136,7 +136,7 @@
   color: var(--seal-ink-on-seal-tint);
   border-radius: var(--radius-xs);
   padding: 0 1px;
-  font-weight: 600;
+  font-weight: 700; /* 正文是 500 起的思源宋体(#116),600 与它几乎分不出 */
 }
 .v-search .hit-meta {
   display: flex;

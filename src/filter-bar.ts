@@ -346,10 +346,10 @@ function pillRows(bar: HTMLElement): number {
 
 const FOLD_ROWS = 2;
 
-/** 给一条标签行接上「两行折叠」。`view` 进 localStorage 键名(看板 / 随记各记各的);`scope` = 这个视图的根
+/** 给随记页的标签行接上「两行折叠」(看板的标签住在「筛选」弹层里,自己滚,不折 —— #116)。`scope` = 视图的根
  *  (卡片的 dragstart / dragend 冒到它身上,监听随视图 DOM 一起走)。返回卸载钩(视图 unmount 时调)。 */
-export function wireFilterFold(bar: HTMLElement, view: "board" | "inbox", scope: HTMLElement): () => void {
-  const KEY = `zhujian.tagrows-open.${view}`;
+export function wireFilterFold(bar: HTMLElement, scope: HTMLElement): () => void {
+  const KEY = "zhujian.tagrows-open.inbox";
   // 读不到 / 读失败 = 收起(默认那一边);写失败 = 这次照做、下次回默认,不为它报错(纯版式偏好)。
   let open = false;
   try {
@@ -613,9 +613,9 @@ export function wireFilterInput(
 
 // ---- 筛着时说「筛出 N 条」、过滤词标红(W3 159 / Q8,WD-20)----------------------------------
 // 此前随记页 / 看板筛着「工作」+ 过滤「发票」只剩 4 张卡,页上没有条数、卡上那个词也不标红;搜索页两样都有。
-// 两个视图同一套:条数挂在过滤框旁边那枚 `.filter-count`(两个 SKELETON 各一枚),标红走 `markFilterHits`。
+// 标红两个视图同一套(`markFilterHits`);条数随记页挂在过滤框旁边(`.filter-count`),看板写在标题旁那排小块后面(board.ts)。
 
-/** 条数那一枚:`n === null` = 没在筛(收起);筛着就写「筛出 N 条」。筛空(0)交给视图的空态那句,这里收起。 */
+/** 随记页条数那一枚:`n === null` = 没在筛(收起);筛着就写「筛出 N 条」。筛空(0)交给视图的空态那句,这里收起。 */
 export function paintFilterCount(slot: HTMLElement, n: number | null): void {
   slot.hidden = n === null || n === 0;
   slot.textContent = n === null ? "" : t("filter.count", { n });
