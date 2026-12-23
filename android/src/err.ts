@@ -92,7 +92,34 @@ const NET_KINDS: Kind[] = [
 /** 服务器不认这台设备(transport.rs human_err 的 AUTH_FAILED / UNKNOWN_DEVICE 两形 + 局域网名册判死那句)。 */
 const REVOKED = /已吊销|本设备未注册|不被承认|不在本账户的设备名单/;
 
+/** #128:core / 壳照规矩拒的那几句 —— 正常操作就会撞上。原话本来就是人话 ⇒ 中文照原话说,不挂「出错:」也不挂「(原文:…)」;
+ *  英文屏此前照样冒整句中文,这里给它英文。撞名那两句字留在框里、红字在框下,不引导合并(W3 159 / A11 + Q12)。
+ *  **排在最前、从头锚起**:里面有用户自己起的名字,名字里可以有「不存在」「timed out」这些会被后面几条认走的字。
+ *  前一半两端同正则同句(桌面 src/err.ts;键值由 check-i18n-drift 的 CROSS_END_KEYS 核),后一半只有手机上有。 */
+const RULE_KINDS: Kind[] = [
+  { test: /^已有同名空间「(.+)」$/, text: (m) => t("err.spaceNameTaken", { name: m[1] }), next: null, bare: true },
+  { test: /^标签「(.+)」已存在(?:,已回滚)?$/, text: (m) => t("err.tagNameTaken", { name: m[1] }), next: null, bare: true },
+  { test: /^改完成列前,请先把相关列里的 (\d+) 张卡挪走$/, text: (m) => t("err.doneColumnBusy", { n: m[1] }), next: null, bare: true },
+  { test: /^内容太长\((\d+) 字节,上限 (\d+) 字节/, text: (m) => t("err.textTooLong", { n: m[1], max: m[2] }), next: null, bare: true },
+  { test: /^这个空间已加入账户,自定义看板列要等/, text: () => t("err.columnsPeers"), next: null, bare: true },
+  // 引导等不到人:同一句主句,三处各接自己的尾巴(core `NO_BOOT_PEER_HEAD` 头注)。⛔ 带「暂存清理失败」的那一形不收:那半句要照实给。
+  { test: /^没有在线设备可提供初始快照[^;]*自动继续$/, text: () => t("err.bootNoPeerAuto", { head: t("err.bootNoPeer") }), next: null, bare: true },
+  { test: /^没有在线设备可提供初始快照[^;]*再重试加入(\(已停止本次加入[^)]*\))?$/, text: () => t("err.bootNoPeerJoin", { head: t("err.bootNoPeer") }), next: null, bare: true },
+  { test: /^没有在线设备可提供初始快照[^,;]*$/, text: () => t("err.bootNoPeer"), next: null, bare: true },
+  // 自己点的「取消」。原话还让人「联系运营者吊销闲置设备」—— 有了设备名单以后,在管理设备上移除就行。
+  { test: /^已取消加入(空间)?$/, text: () => t("err.joinCancelled"), next: null, bare: true },
+  { test: /^已取消加入空间。若配对已完成/, text: () => t("err.joinCancelledPaired"), next: null, bare: true },
+  // 「全部同步」每一行后面那句状态(coord.rs `foreground_snapshot` 与逐空间那趟):不是出错,但也是后端给的中文。
+  { test: /^当前空间,实时同步中$/, text: () => t("err.syncAllLive"), next: null, bare: true },
+  { test: /^当前空间,正在初始同步$/, text: () => t("err.syncAllBooting"), next: null, bare: true },
+  { test: /^当前空间正在连接$/, text: () => t("err.syncAllConnecting"), next: null, bare: true },
+  { test: /^当前空间掉线,重连中$/, text: () => t("err.syncAllOffline"), next: null, bare: true },
+  { test: /^初始同步未在时限内完成/, text: () => t("err.syncAllBootLate"), next: null, bare: true },
+  { test: /^还有 (\d+) 张图的字节没拉完/, text: (m) => t("err.syncAllImages", { n: m[1] }), next: null, bare: true },
+];
+
 const KINDS: Kind[] = [
+  ...RULE_KINDS,
   ...NET_KINDS,
   {
     test: REVOKED,

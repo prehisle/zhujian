@@ -32,7 +32,7 @@ import {
 } from "./devices";
 import { t } from "./i18n";
 import { $, actionBar, esc, fmtTimeOfDay, showBar, showError } from "./ui";
-import { errHtml, isRevoked, showErr } from "./err";
+import { errDetail, errHtml, isRevoked, showErr } from "./err";
 
 /** 后端 `err_code::SEAT_LIMIT` 那句人话的判别片段(core `transport.rs` 的诊断串,
  *  Rust 诊断不翻)。**匹配字面量,不是显示文案** —— 翻它会破坏判据。 */
@@ -359,7 +359,7 @@ export function renderSync(s: SyncStatus) {
   // `.sync-warn` —— 朱砂压手机纸底只有 4.93:1,过不了 §2.2 小字 5.0(用户面 131)。
   const hint = $("sync-boot-hint");
   hint.hidden = !s.boot_hint;
-  hint.textContent = s.boot_hint ?? "";
+  hint.textContent = s.boot_hint ? errDetail(s.boot_hint) : "";
   $("sync-online").hidden = !s.configured;
   // Q12(A40):已不在账户里 ⇒ 收起通栏「添加设备」与设备名单(那两样要一条被服务器认的会话;此前点了说「未连接服务器(重连中)」、
   // 名单说「尚未确认服务器支持」,都把原因说成网络)。

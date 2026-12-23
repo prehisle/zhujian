@@ -189,7 +189,7 @@ async function render(panel: HTMLElement, refocus: Refocus = "keep"): Promise<vo
   // (`blocked_by === "peers"`),⛔ 别按文案 match(482 自曝 ②)。
   if (!gate.can_manage) {
     const why = el("div", { className: "bcm-shut" }, [
-      el("span", { className: "bcm-why", textContent: gate.reason ?? t("cols.shutUnknown") }),
+      el("span", { className: "bcm-why", textContent: gate.reason === null ? t("cols.shutUnknown") : errDetail(gate.reason) }),
     ]);
     if (gate.blocked_by === "peers") {
       why.append(el("span", { className: "bcm-tip", textContent: t("cols.peersTip") }));

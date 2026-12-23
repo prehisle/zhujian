@@ -661,14 +661,6 @@ function onSpaceMenuNav(e: KeyboardEvent): void {
   rows[i].focus();
 }
 
-/** 新建 / 改名空间失败的那句红字(W3 159 / A11,WD-08)。撞名是**认得出的错**,core 那句「已有同名空间「X」」
- *  本身就是人话 ⇒ 原样给、不挂「出错:」(§4.3:「出错:」只给认不出的);其余照 errText。⛔ 只认 core 那一种
- *  句形(spaces.rs::ensure_space_name_free),别放宽成「含『同名』」。同标签页那条(topics.ts::nameErrText)。 */
-function spaceNameErrText(e: unknown): string {
-  const s = String(e);
-  return /^已有同名空间「.+」$/.test(s) ? s : errText(e);
-}
-
 /** 菜单动作行:点击后原地换成「输入名字 + 回车提交」的小表单(新建/改名共用)。
  *  提交中置忙防连按(后端另有生命周期互斥兜底,这里只是不给用户造出第二次点击)。
  *  `initial` 给了 = 框里预填它并全选(改名:W3 159 / Q12,WD-39,同标签改名);原样回车 = 不改、只收菜单。
@@ -711,7 +703,7 @@ function spaceActionRow(
         busy = false;
         delete form.dataset.busy;
         inp.disabled = false;
-        err.textContent = spaceNameErrText(e);
+        err.textContent = errText(e);
         inp.focus();
       });
     });

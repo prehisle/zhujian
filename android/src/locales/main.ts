@@ -142,6 +142,7 @@ export const main = defineMessages({
   // 161 / W4 A33 / Q11(WM-33 / N-1):「属预期」改大白话;走提示条,不留在页上。
   "main.syncAllNoSpaces": { zh: "没有哪一本开了同步:只在这台上的本子不参与「全部同步」。", en: "No notebook has sync turned on; notebooks that live only on this device are skipped." },
   "main.syncAllProgressed": { zh: "(有新数据)", en: " (new data)" },
+  "main.syncAllDetail": { zh: ":{detail}", en: ": {detail}" },
   "main.syncAllRestoreError": { zh: "{error}(重启应用可恢复)", en: "{error} (restarting the app recovers it)" },
   "main.syncAllSummary": { zh: "试了 {n} 个空间,{progressed} 个有新数据:", en: "Tried {n} {n|space|spaces}, {progressed} had new data:" },
   "main.syncAllProgress": { zh: "正在逐空间同步…({done}/{total})", en: "Syncing space by space… ({done}/{total})" },

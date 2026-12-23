@@ -3954,7 +3954,7 @@ $("sync-all-btn").addEventListener("click", async () => {
         .map((o) => {
           const label = esc(spaceLabel({ id: o.space, name: o.name }));
           const verdict = OUTCOME_LABEL[o.outcome] ?? o.outcome;
-          const detail = o.detail ? `:${esc(o.detail)}` : "";
+          const detail = o.detail ? t("main.syncAllDetail", { detail: esc(errDetail(o.detail)) }) : "";
           return `<div>${label} — ${verdict}${o.progressed ? t("main.syncAllProgressed") : ""}${detail}</div>`;
         })
         .join("");

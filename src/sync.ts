@@ -25,7 +25,7 @@ import { TOAST_ERROR_MS } from "./timing";
 import { t } from "./i18n";
 import "./sync.css";
 import { elText as el, btn, focusables, holdKeyboard, segOn, type KeyboardHold } from "./dom";
-import { errLine, errNode, setErrSpaceLabel } from "./err";
+import { errDetail, errLine, errNode, setErrSpaceLabel } from "./err";
 import { copyButton } from "./clipboard";
 import { noteFold } from "./backup";
 
@@ -782,7 +782,8 @@ function paintBoot(box: HTMLElement | null = overlay?.querySelector<HTMLElement>
   const text = box.querySelector<HTMLElement>(".sync-boot-text");
   const hint = box.querySelector<HTMLElement>(".sync-boot-hint");
   if (!fill || !text || !hint) throw new Error("引导进度块缺子元素(bootBlock 漂移?)");
-  hint.textContent = cur()?.boot_hint ?? "";
+  const why = cur()?.boot_hint;
+  hint.textContent = why ? errDetail(why) : "";
   const p = bootProgress.get(currentSpaceId());
   if (!p) {
     fill.style.width = "0%";

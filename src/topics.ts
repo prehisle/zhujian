@@ -546,7 +546,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
         try {
           await invoke("update_topic", { id: topic.id, title: titleInput.value });
         } catch (e) {
-          err.textContent = topicErr(e);
+          err.textContent = errText(e);
           return;
         }
         await refresh();
@@ -951,15 +951,6 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     return seen.size;
   }
 
-  /** 新建 / 改名失败的那句红字(W3 159 / A11 + Q12,WD-33)。撞名是**认得出的错**,core 那句
-   *  「标签「X」已存在」本身就是人话 ⇒ 原样给、不挂「出错:」(§4.3:「出错:」只给认不出的);不引导合并
-   *  (用户拍的)。其余照 errText(认不出的照旧带「出错:」)。⛔ 只认 core 那一种句形(notes.rs 的
-   *  create_topic / rename_topic),别放宽成「含『已存在』」。 */
-  function topicErr(e: unknown): string {
-    const s = String(e);
-    return /^标签「.+」已存在$/.test(s) ? s : errText(e);
-  }
-
   /** 把这一行留在眼前(W3 159 / A8,WD-07 + 新撞):新建的排在列表末尾、屏幕外;改名 / 改色后整表
    *  重画。⇒ 重画后滚到它(已在视野里就不动)并闪一下(`flash`;取消改名那条路只滚不闪)。
    *  它若收在一个折起来的子标签组里,先把那一组摊开 —— 否则滚过去也看不见。 */
@@ -1086,7 +1077,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     try {
       id = await invoke<string>("create_topic", { title: ntTitle.value });
     } catch (e) {
-      ntErr.textContent = topicErr(e);
+      ntErr.textContent = errText(e);
       return;
     }
     ntTitle.value = "";

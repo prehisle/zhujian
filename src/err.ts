@@ -92,7 +92,35 @@ const NET_KINDS: Kind[] = [
  *  下一步在同步浮层里,而这类错误本来就显在同步浮层上 ⇒ 不挂钮。 */
 const REVOKED = /已吊销|本设备未注册|不被承认|不在本账户的设备名单/;
 
+/** #128:core / 壳照规矩拒的那几句 —— 正常操作就会撞上。原话本来就是人话 ⇒ 中文照原话说,不挂「出错:」也不挂「(原文:…)」;
+ *  英文屏此前照样冒整句中文,这里给它英文。撞名那两句字留在框里、红字在框下,不引导合并(W3 159 / A11 + Q12)。
+ *  **排在最前、从头锚起**:里面有用户自己起的名字,名字里可以有「不存在」「timed out」这些会被后面几条认走的字。
+ *  前一半两端同正则同句(手机 android/src/err.ts;键值由 check-i18n-drift 的 CROSS_END_KEYS 核),后一半只有电脑上有。 */
+const RULE_KINDS: Kind[] = [
+  { test: /^已有同名空间「(.+)」$/, text: (m) => t("err.spaceNameTaken", { name: m[1] }), next: null, bare: true },
+  { test: /^标签「(.+)」已存在(?:,已回滚)?$/, text: (m) => t("err.tagNameTaken", { name: m[1] }), next: null, bare: true },
+  { test: /^改完成列前,请先把相关列里的 (\d+) 张卡挪走$/, text: (m) => t("err.doneColumnBusy", { n: m[1] }), next: null, bare: true },
+  { test: /^内容太长\((\d+) 字节,上限 (\d+) 字节/, text: (m) => t("err.textTooLong", { n: m[1], max: m[2] }), next: null, bare: true },
+  { test: /^这个空间已加入账户,自定义看板列要等/, text: () => t("err.columnsPeers"), next: null, bare: true },
+  // 引导等不到人:同一句主句,三处各接自己的尾巴(core `NO_BOOT_PEER_HEAD` 头注)。⛔ 带「暂存清理失败」的那一形不收:那半句要照实给。
+  { test: /^没有在线设备可提供初始快照[^;]*自动继续$/, text: () => t("err.bootNoPeerAuto", { head: t("err.bootNoPeer") }), next: null, bare: true },
+  { test: /^没有在线设备可提供初始快照[^;]*再重试加入(\(已停止本次加入[^)]*\))?$/, text: () => t("err.bootNoPeerJoin", { head: t("err.bootNoPeer") }), next: null, bare: true },
+  { test: /^没有在线设备可提供初始快照[^,;]*$/, text: () => t("err.bootNoPeer"), next: null, bare: true },
+  // 自己点的「取消」。原话还让人「联系运营者吊销闲置设备」—— 有了设备名单以后,在管理设备上移除就行。
+  { test: /^已取消加入(空间)?$/, text: () => t("err.joinCancelled"), next: null, bare: true },
+  { test: /^已取消加入空间。若配对已完成/, text: () => t("err.joinCancelledPaired"), next: null, bare: true },
+  { test: /^两个快捷键不能设成一样的$/, text: () => t("err.hotkeySame"), next: null, bare: true },
+  { test: /^备份码不对\(/, text: () => t("err.backupCodeShape"), next: null, bare: true },
+  { test: /^这份备份不是你输入的这个备份码的/, text: () => t("err.backupCodeOther"), next: null, bare: true },
+  { test: /^这份备份不是当前备份码对应的$/, text: () => t("err.backupCodeNotCurrent"), next: null, bare: true },
+  { test: /^备份文件结构不对:魔数不对/, text: () => t("err.backupNotOurs"), next: null, bare: true },
+  { test: /^备份文件不在了$/, text: () => t("err.backupMissing"), next: null, bare: true },
+  { test: /^备份目录不能为空$/, text: () => t("err.backupDirEmpty"), next: null, bare: true },
+  { test: /^备份目录要给完整路径\(现在是「(.+)」\)$/, text: (m) => t("err.backupDirFull", { dir: m[1] }), next: null, bare: true },
+];
+
 const KINDS: Kind[] = [
+  ...RULE_KINDS,
   ...NET_KINDS,
   {
     test: REVOKED,
