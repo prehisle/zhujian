@@ -1,8 +1,8 @@
 // 官网配图一条命令重拍(官网改版第 4 格)。产物直接落 `site/shots/`(中文)与 `site/shots/en/`(英文),
 // 名字、尺寸与首页 `<img width height>` 对得上才算数 —— 对不上就响亮拒、一张都不写。
 //
-//   node scripts/site-shots.mjs            # 桌面 + 手机,六张
-//   node scripts/site-shots.mjs desktop    # 桌面四张(zh/en × 看板/随记)
+//   node scripts/site-shots.mjs            # 桌面 + 手机,八张
+//   node scripts/site-shots.mjs desktop    # 桌面六张(zh/en × 看板/随记,另有中文的小纸条与长文改前改后)
 //   node scripts/site-shots.mjs phone      # 手机两张(zh/en 随记)
 //
 // 内容全是展示库(`lib/showcase.mjs`)那一份,电脑与手机讲的是同一本笔记本。
@@ -10,6 +10,7 @@
 // ## 桌面那半
 // 转手给 `ui-shots-desktop.mjs`(它自起隔离 app、隔离库,整趟不抢前台),每种语言一趟:
 // `--seed-lang <语言> --scale 1.5 --only <语言>-light-board,<语言>-light-inbox`。
+// 小纸条(`desktop-capture`)与长文改前改后(`desktop-doc-history`)首页不用,是发帖引用的(#120),只拍中文。
 // ⭐ 1.5 倍是量出来的(780):首页裁图要把图再放大 1.75–2 倍,1 倍图必糊;1260×700 的窗 × 1.5 = 1890×1050。
 //   ⚠ 前提是这台显示缩放 100%(`Page.captureScreenshot` 的 clip.scale 乘的是 CSS 像素),
 //   换一台 150% 的机器出来是别的尺寸 ⇒ 下面的尺寸闸会拒,别去改闸,改 `--scale`。
@@ -40,7 +41,11 @@ const LANGS = ["zh", "en"];
 const outDir = (lang) => (lang === "zh" ? SHOTS : join(SHOTS, "en"));
 
 // 首页 `<img>` 上写死的尺寸就是验收判据:图与属性对不上,浏览器按属性留位、图被拉伸。
-const DESKTOP = { w: 1890, h: 1050, scale: 1.5, views: ["board", "inbox"] };
+const DESKTOP = {
+  scale: 1.5,
+  views: { board: [1890, 1050], inbox: [1890, 1050] },
+  zhOnly: { capture: [840, 192], "doc-history": [1890, 1050] },
+};
 const PHONE = { cssW: 375, cssH: 750, w: 630, h: 1260 };
 
 const which = process.argv.slice(2).filter((a) => !a.startsWith("-"));
@@ -58,7 +63,9 @@ function toWebp(src, dst, size) {
   const py = [
     "import sys",
     "from PIL import Image",
-    "im = Image.open(sys.argv[1]).convert('RGB')",
+    "im = Image.open(sys.argv[1])",
+    // 小纸条那只窗四周是透明的(圆角与投影),压成 RGB 会糊一圈黑
+    "im = im if im.mode == 'RGBA' and im.getextrema()[3][0] < 255 else im.convert('RGB')",
     "w, h = int(sys.argv[3]), int(sys.argv[4])",
     "im = im if im.size == (w, h) else im.resize((w, h), Image.LANCZOS)",
     "im.save(sys.argv[2], 'WEBP', quality=82, method=6)",
@@ -81,26 +88,25 @@ function desktop() {
   for (const lang of LANGS) {
     const dir = join(WORK, "desktop", lang);
     rmSync(dir, { force: true, recursive: true });
-    const only = DESKTOP.views.map((v) => `${lang}-light-${v}`).join(",");
+    const views = { ...DESKTOP.views, ...(lang === "zh" ? DESKTOP.zhOnly : {}) };
+    const only = Object.keys(views).map((v) => `${lang}-light-${v}`).join(",");
     const r = spawnSync(
       process.execPath,
       [join(here, "ui-shots-desktop.mjs"), dir, "--seed-lang", lang, "--scale", String(DESKTOP.scale), "--only", only],
       { stdio: "inherit" },
     );
     if (r.status !== 0) throw new Error(`ui-shots-desktop(${lang})退出码 ${r.status} —— 上面是它自己的话`);
-    for (const v of DESKTOP.views) {
+    for (const [v, want] of Object.entries(views)) {
       const f = join(dir, `${lang}-light-${v}.png`);
       const [w, h] = pngSize(f);
-      if (w !== DESKTOP.w || h !== DESKTOP.h) {
-        throw new Error(
-          `${f} 是 ${w}×${h},首页写的是 ${DESKTOP.w}×${DESKTOP.h} —— 这台显示缩放不是 100%?改 --scale,⛔ 别改闸`,
-        );
+      if (w !== want[0] || h !== want[1]) {
+        throw new Error(`${f} 是 ${w}×${h},该是 ${want.join("×")} —— 这台显示缩放不是 100%?改 --scale,⛔ 别改闸`);
       }
-      staged.push([lang, `desktop-${v}`, f]);
+      staged.push([lang, `desktop-${v}`, f, want]);
     }
   }
-  // 四张都截成了才动 site/shots(半截失败不留半新半旧的一套)
-  for (const [lang, name, f] of staged) commit(lang, name, f, [DESKTOP.w, DESKTOP.h]);
+  // 全都截成了才动 site/shots(半截失败不留半新半旧的一套)
+  for (const s of staged) commit(...s);
 }
 
 // ---- 手机 --------------------------------------------------------------------
