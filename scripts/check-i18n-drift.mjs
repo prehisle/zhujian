@@ -18,7 +18,7 @@
 //     (a) `new Error(…)`(throw 与 reject 两形)/ `console.*(…)` 的诊断串(受众=开发者,
 //         与「Rust 侧 4500+ 串不翻」同一条线,豁免**计数印在输出里**);
 //     (b) STRING_REGISTRY 逐值签字。登记了没命中也红。
-//  ② 窗口壳(notebook.html / index.html / android/index.html):CJK 只许出现在挂了
+//  ② 窗口壳(notebook.html / index.html / lightbox.html / android/index.html):CJK 只许出现在挂了
 //     data-i18n(-title/-aria-label/-placeholder)的元素文本/属性里,且**原文与 zh 字典
 //     逐字相等**(markup 保留中文防首帧闪,163 契约——相等由这里核,不靠人记「改一处改
 //     另一处」);data-i18n 元素不得有子元素(textContent 覆写会吞掉 svg)。
@@ -60,7 +60,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
  * 由判据②盖住;它也没有任何 TS)。
  */
 const PROJECTS = [
-  { label: "桌面", dict: { kind: "shards", dir: "src/locales" }, ts: "src", css: "src", shells: ["notebook.html", "index.html"] },
+  { label: "桌面", dict: { kind: "shards", dir: "src/locales" }, ts: "src", css: "src", shells: ["notebook.html", "index.html", "lightbox.html"] },
   { label: "安卓", dict: { kind: "shards", dir: "android/src/locales" }, ts: "android/src", css: null, shells: ["android/index.html"] },
   // 改版 2b(778)起官网有子页:`site/pages/*.html` 是子页正文片段(连同它自己的 <title> / 描述那两行),
   // 生成器把它塞进 site/index.html 的壳出成品。⇒ 片段与首页**同一个工程、同一份字典**,判据一条不变;

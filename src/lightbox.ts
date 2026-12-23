@@ -15,7 +15,7 @@
 //   ②`data`  —— 还没入库的暂存图(compose / 捕获窗),object URL 跨不了窗,故送 data URL。
 //     ⚠ 那份 base64 与保存时 `attachBlob` 过 IPC 的是同一个量级,不是本轮新引入的开销。
 import { invokeInSpace } from "./space";
-import { t, initLang } from "./i18n";
+import { t, initLang, applyStaticI18n } from "./i18n";
 import { flashToast } from "./toast";
 import { copyFailText } from "./clipboard";
 import { TOAST_ERROR_MS } from "./timing";
@@ -636,6 +636,7 @@ function renderData(src: string, alt: string, mon: MonitorRect | null): void {
 // ⚠ 先 present(摆位 + show)再渲染:用户点下缩略图那刻就该看见暗下来的一屏,而不是
 // 等字节取回来窗口才蹦出来(遮罩这层的存在意义之一就是「立刻有回执」)。
 initLang();
+applyStaticI18n();
 // 909 E2:跟主窗同一档界面字号(关闭钮 / 翻页钮 / 计数牌 / 回执跟着放大;图的「整图 / 铺宽」照旧按视口算)。
 // ⚠ WebView 的缩放把 devicePixelRatio 一起乘上去,awaitViewport 的「显示器物理尺寸 ÷ dpr = 视口 CSS 尺寸」照旧成立。
 followZoom();

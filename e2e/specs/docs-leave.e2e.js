@@ -81,7 +81,8 @@ describe("长文编辑器离开前问的两句 + 续列表(154 G6–G8)", () => 
       timeout: 5000,
       timeoutMsg: "空的新篇保存之后一直没说一声",
     });
-    expect(await inEditor()).toBe(false);
+    // 先弹那句、后收编辑器(隔 2–4 ms,量了六次都是)⇒ 等它收完,⛔ 别看见提示就当场量(同下一例「删掉这篇」那处)。
+    await browser.waitUntil(async () => !(await inEditor()), { timeout: 5000, timeoutMsg: "空的新篇保存之后编辑器一直没收" });
     expect((await invoke("list_docs")).length).toBe(0);
   });
 

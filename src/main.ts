@@ -467,6 +467,10 @@ initTheme();
 // 「主窗改档 → 本窗 reload」(捕获窗自己没有语言开关,只跟)。
 initLang();
 applyStaticI18n();
+// 托盘菜单由壳画、字归字典(Rust 侧不翻)⇒ 由本窗交过去(三只窗开机都会载入,交一次就够);改语言时本窗重载,自然再交一次。
+void rawInvoke("set_tray_words", {
+  words: { capture: t("shell.trayCapture"), notebook: t("shell.trayNotebook"), quit: t("shell.trayQuit") },
+});
 
 // 界面字号(909 E2):跟主窗同一档(捕获窗自己没有字号开关,只跟);落下去之后按新倍数重新量窗。
 followZoom(() => void fitWindow());

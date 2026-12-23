@@ -1,5 +1,5 @@
 // macOS Dock 右键菜单(macos-port-plan §2 的 b)。右键 Dock 上的「朱」图标,在系统
-// 默认项(Options / Show All Windows / Hide / Quit)之上多出「记录灵感 / 打开朱简」
+// 默认项(Options / Show All Windows / Hide / Quit)之上多出「记一笔 / 打开朱简」
 // 两项,点了路由回壳里现成的 show_window / summon_notebook——与托盘菜单、全局热键同
 // 三条入口共用同一段逻辑,不另起一份。(a = 左键点 Dock 开主窗,已由 lib.rs run()
 // 里的 RunEvent::Reopen 拿下;这里只补右键。)
@@ -22,15 +22,15 @@ use objc2_app_kit::{NSApplication, NSMenu};
 use objc2_foundation::{MainThreadMarker, NSString};
 use tauri::AppHandle;
 
-use crate::{show_window, summon_notebook};
+use crate::{show_window, summon_notebook, TrayWords};
 
 /// 点菜单要拿 AppHandle 回 Tauri 侧,但 ObjC 方法是裸函数、带不了闭包捕获——故存
 /// 静态。install 时写一次,之后只读。
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
 /// Dock 菜单建一次、永久持有。AppKit 每次右键都调 `applicationDockMenu:` 取菜单,
-/// 但该选择器不属于 retain 家族——调用方不接管所有权、也不会释放它。菜单是写死的
-/// 两项、没有随状态重算的东西,与其每次重建再纠缠 autorelease,不如建一次留着。
+/// 但该选择器不属于 retain 家族——调用方不接管所有权、也不会释放它。菜单恒是那
+/// 两项、只有字会跟着界面语言换(`set_titles`),与其每次重建再纠缠 autorelease,不如建一次留着。
 struct DockMenu(Retained<NSMenu>);
 
 // SAFETY: 只在主线程(setup)构建,只在主线程(AppKit 的 applicationDockMenu: 回调)
@@ -90,8 +90,21 @@ unsafe fn add_method(class: &AnyClass, sel: Sel, imp: *const (), types: &CStr) {
     );
 }
 
+/// 换两项上的字(改界面语言时,lib.rs `refresh_tray`)。只许在主线程调;比 `install` 来得早就什么都不做 ——
+/// 装的时候读的就是那一刻最新的字。
+pub fn set_titles(words: &TrayWords) {
+    MainThreadMarker::new().expect("Dock 菜单须在主线程改");
+    let Some(menu) = MENU.get() else {
+        return;
+    };
+    for (i, title) in [&words.capture, &words.notebook].into_iter().enumerate() {
+        let item = menu.0.itemAtIndex(i as isize).expect("Dock 菜单恒有两项");
+        item.setTitle(&NSString::from_str(title));
+    }
+}
+
 /// 在 tauri `setup` 里调用一次(主线程,事件循环已建成 = delegate 已就位)。
-pub fn install(app: &AppHandle) {
+pub fn install(app: &AppHandle, words: &TrayWords) {
     let mtm = MainThreadMarker::new().expect("Dock 菜单须在主线程安装");
     APP.set(app.clone()).ok().expect("Dock 菜单只装一次");
 
@@ -124,13 +137,13 @@ pub fn install(app: &AppHandle) {
     }
 
     let menu = NSMenu::new(mtm);
-    // 用词与托盘菜单完全一致(lib.rs setup 里的 "记一笔" / "打开朱简"),两处入口
-    // 同一件事就该同一个名字。不放「退出」——Dock 默认菜单自带 Quit。
+    // 与托盘菜单头两项同一份字(`TrayWords`),两处入口同一件事就该同一个名字。
+    // 不放「退出」——Dock 默认菜单自带 Quit。
     // 快捷键提示留空:Dock 菜单不显示 key equivalent,写了也只是噪音(热键本身由
     // global_shortcut 插件持有)。
     for (title, action) in [
-        ("记一笔", sel!(zjDockCapture:)),
-        ("打开朱简", sel!(zjDockNotebook:)),
+        (&words.capture, sel!(zjDockCapture:)),
+        (&words.notebook, sel!(zjDockNotebook:)),
     ] {
         // SAFETY: action 就是上面刚补进 delegate 类的选择器,target 随即设成那个
         // delegate 实例——点击必有人接。

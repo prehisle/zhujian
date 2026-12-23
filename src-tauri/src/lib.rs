@@ -21,11 +21,11 @@ use zhujian_core::{clock, comments, db, history, identity, images, notes, repo, 
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use rusqlite::Connection;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -3200,10 +3200,24 @@ const HOTKEY_TAKEN: &str = "hotkey-taken";
 /// `open_settings` 置旗,notebook 冷启动 + 收到事件各取一次(take 语义,谁先到谁处理)。
 struct PendingOpenSettings(AtomicBool);
 
-/// 托盘两枚菜单项句柄,供改键时同步刷新显示的键名。
-struct TrayHotkeyItems {
+/// 托盘三项上的字(mac 的 Dock 右键菜单用前两句)。Rust 侧不翻(i18n 边界,同 `backup_pick_file`):捕获窗一载入就按
+/// 界面语言交进来(`set_tray_words`);改语言 = 各窗重载,自然再交一次。
+#[derive(Clone, Deserialize)]
+struct TrayWords {
+    capture: String,
+    notebook: String,
+    quit: String,
+}
+
+/// 托盘菜单:上面的字 + 三枚菜单项的句柄。字在建窗**之前**就 manage 好(捕获窗的页面随时会来交),句柄等托盘建好才填。
+struct TrayMenu {
+    words: Mutex<TrayWords>,
+    items: OnceLock<TrayItems>,
+}
+struct TrayItems {
     show: MenuItem<tauri::Wry>,
     notebook: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
 }
 
 fn hotkeys_path(app: &AppHandle) -> Option<PathBuf> {
@@ -3241,24 +3255,46 @@ fn parse_hotkey_or(accel: &str, default: &str) -> (Shortcut, String) {
     }
 }
 
-/// 刷新托盘两枚项显示的键名。Linux:appindicator 不显原生加速键,焊进标签文本;
-/// Win/mac:走原生第 5 参,标签保持纯中文。托盘未装配(理论上不会)则静默跳过。
-fn refresh_tray_hotkey_labels(app: &AppHandle, capture_accel: &str, notebook_accel: &str) {
-    let Some(items) = app.try_state::<TrayHotkeyItems>() else {
+/// 托盘头两项的标签。Linux:appindicator 不显原生加速键,键名焊进字里;Win/mac 走 MenuItem 自己那一格,字里不含。
+fn tray_label(words: &str, accel: &str) -> String {
+    if cfg!(target_os = "linux") {
+        format!("{words}  ({accel})")
+    } else {
+        words.to_string()
+    }
+}
+
+/// 照此刻的字与生效的热键把托盘菜单重画一遍(改界面语言、改键都走它;mac 的 Dock 右键菜单一并换字)。
+/// 托盘还没建好就什么都不做:setup 建完会自己来一次。
+fn refresh_tray(app: &AppHandle) {
+    let tray = app.state::<TrayMenu>();
+    let Some(items) = tray.items.get() else {
         return;
     };
-    #[cfg(target_os = "linux")]
-    {
-        let _ = items.show.set_text(format!("记一笔  ({capture_accel})"));
-        let _ = items
-            .notebook
-            .set_text(format!("打开朱简  ({notebook_accel})"));
-    }
+    // ⚠ 先抄出来、放掉两把锁再动菜单:动菜单要排到主线程上等它做完,攥着锁等,主线程正好来要同一把就死锁。
+    let words = tray.words.lock().expect("tray words").clone();
+    let (capture_accel, notebook_accel) = {
+        let st = app.state::<HotkeyState>();
+        let rt = st.0.lock().expect("hotkey state");
+        (rt.capture_accel.clone(), rt.notebook_accel.clone())
+    };
+    let _ = items.show.set_text(tray_label(&words.capture, &capture_accel));
+    let _ = items.notebook.set_text(tray_label(&words.notebook, &notebook_accel));
+    let _ = items.quit.set_text(&words.quit);
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = items.show.set_accelerator(Some(capture_accel));
-        let _ = items.notebook.set_accelerator(Some(notebook_accel));
+        let _ = items.show.set_accelerator(Some(&capture_accel));
+        let _ = items.notebook.set_accelerator(Some(&notebook_accel));
     }
+    #[cfg(target_os = "macos")]
+    let _ = app.run_on_main_thread(move || dock_menu::set_titles(&words));
+}
+
+/// 捕获窗把托盘上的字交来,按它此刻的界面语言。先记下、再画:托盘还没建好也不会丢。
+#[tauri::command]
+fn set_tray_words(app: AppHandle, words: TrayWords) {
+    *app.state::<TrayMenu>().words.lock().expect("tray words") = words;
+    refresh_tray(&app);
 }
 
 #[derive(Serialize)]
@@ -3427,7 +3463,7 @@ fn set_hotkey(app: AppHandle, which: String, accel: String) -> Result<HotkeysDto
     if let Err(e) = save_hotkey_config(&app, &cfg) {
         log::error!("热键配置存盘失败(改动已生效,重启后可能丢):{e}");
     }
-    refresh_tray_hotkey_labels(&app, &cfg.capture, &cfg.notebook);
+    refresh_tray(&app);
     Ok(dto)
 }
 
@@ -4589,6 +4625,15 @@ pub fn run() {
                 notebook_accel: notebook_accel.clone(),
                 notebook_live,
             })));
+            // 这三句只管到捕获窗把当前语言的那份交来为止(开机头一秒)。
+            app.manage(TrayMenu {
+                words: Mutex::new(TrayWords {
+                    capture: "记一笔".into(),
+                    notebook: "打开朱简".into(),
+                    quit: "退出".into(),
+                }),
+                items: OnceLock::new(),
+            });
 
             // 三只窗都在这儿按配置建(827,backlog 代码与结构 65):`tauri.conf.json` 里各标 `create: false`,Tauri 就不在
             // `setup` 之前替我们建。⛔ 别改回让 Tauri 自建 —— 那样窗是在 `setup` **之前**建出来的、
@@ -4596,7 +4641,7 @@ pub fn run() {
             // 于是赶在上面那些 `.manage()` 之前到达:`state::<T>()` 当场 panic 在主线程 ⇒ 整个 app
             // 退出(冷 profile = 装完第一次打开,三窗形 3/3 崩,606 / 827);`State<T>` 参数那一路
             // 不崩,但被拒(811 的 `list_inbox`),首屏一样是坏的。建在这儿,命令要的 state 都已
-            // manage 好;⚠ 此后才 manage 的(今天只有 `TrayHotkeyItems`)命令里一律 `try_state`。
+            // manage 好;⚠ 此后才 manage 的(今天一样都没有)命令里一律 `try_state`。
             // 有人往配置里加了没标 `create: false` 的窗 ⇒ 当场拒启,不让竞态悄悄回来。
             for win in &app.config().app.windows {
                 assert!(
@@ -4719,31 +4764,29 @@ pub fn run() {
             // installs no keyboard handler), so this can't double-register / conflict.
             // Linux:appindicator 菜单经 DBusMenu 序列化,muda 传给 MenuItem 的 accelerator
             // 是挂到 GTK 窗口 accel_group(菜单栏用)、不进 DBusMenu,故 GNOME 托盘菜单不显示
-            // 快捷键——把快捷键文本焊进标签补上(Win/mac 由第 5 参原生渲染,标签不含,免重复)。
+            // 快捷键——把快捷键文本焊进标签补上(`tray_label`;Win/mac 由第 5 参原生渲染,免重复)。
             // 键名跟着当前生效的热键走(232 可改),故用上面从配置解析出的 accel 串、不再用常量。
-            #[cfg(target_os = "linux")]
-            let (show_label, notebook_label) = (
-                format!("记一笔  ({capture_accel})"),
-                format!("打开朱简  ({notebook_accel})"),
-            );
-            #[cfg(not(target_os = "linux"))]
-            let (show_label, notebook_label) = ("记一笔".to_string(), "打开朱简".to_string());
-            let show_item =
-                MenuItem::with_id(app, "show", &show_label, true, Some(capture_accel.as_str()))?;
+            let tray = app.state::<TrayMenu>();
+            let words = tray.words.lock().expect("tray words").clone();
+            let show_item = MenuItem::with_id(
+                app,
+                "show",
+                tray_label(&words.capture, &capture_accel),
+                true,
+                Some(capture_accel.as_str()),
+            )?;
             let notebook_item = MenuItem::with_id(
                 app,
                 "notebook",
-                &notebook_label,
+                tray_label(&words.notebook, &notebook_accel),
                 true,
                 Some(notebook_accel.as_str()),
             )?;
-            let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", &words.quit, true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &notebook_item, &quit_item])?;
-            // 句柄留一份给 set_hotkey 改键后刷新显示的键名。
-            app.manage(TrayHotkeyItems {
-                show: show_item.clone(),
-                notebook: notebook_item.clone(),
-            });
+            // 句柄留一份:改键、改界面语言之后就地换字(`refresh_tray`)。
+            let items = TrayItems { show: show_item, notebook: notebook_item, quit: quit_item };
+            tray.items.set(items).ok().expect("托盘只建一次");
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().expect("default icon").clone())
                 .menu(&menu)
@@ -4772,7 +4815,10 @@ pub fn run() {
             // macOS Dock 右键菜单(§2 的 b):与托盘菜单同两项、同用词,路由回同一对
             // show_window/summon_notebook。Windows/Linux 无 Dock,整段 cfg 掉。
             #[cfg(target_os = "macos")]
-            dock_menu::install(app.handle());
+            dock_menu::install(app.handle(), &words);
+
+            // 捕获窗可能正好在上面建菜单的当口把字交来了(那一下还没有句柄可换)⇒ 建完照最新的再画一遍。
+            refresh_tray(app.handle());
 
             // 默认开开机自启(只做一次,见 apply_autostart_default)。失败不挡启动:写进日志,
             // 设置里那枚开关读的是系统真值,用户看得见它没开。
@@ -4799,6 +4845,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             send_notice,
+            set_tray_words,
             capture_note,
             set_foreground_space,
             get_foreground_space,

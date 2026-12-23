@@ -22,6 +22,11 @@ export const shell = defineMessages({
   "shell.winMax": { zh: "最大化", en: "Maximize" },
   "shell.winClose": { zh: "关闭", en: "Close" },
   "shell.captureTitle": { zh: "朱简 · 捕获", en: "Zhujian · Capture" },
+  "shell.lightboxTitle": { zh: "朱简 · 看图", en: "Zhujian · Image" },
+  // 托盘右键菜单的三项(mac 的 Dock 右键菜单用前两句);main.ts 交给壳去画。zh 与 lib.rs 里开机头一秒摆的那三句同。
+  "shell.trayCapture": { zh: "记一笔", en: "Quick note" },
+  "shell.trayNotebook": { zh: "打开朱简", en: "Open Zhujian" },
+  "shell.trayQuit": { zh: "退出", en: "Quit" },
   // 621:标题句与三段按键说明此前是**同一条 placeholder**(四空格分隔、同色同字号同 italic)
   // ⇒ 屏上读作一句 40 字的灰话,而它是捕获窗**唯一**的功能说明(ui-consistency-plan J)。
   // 拆开之后:placeholder 只留邀请句(与随记页那句逐字相同,zh/en 都是),三段按键各自成键,

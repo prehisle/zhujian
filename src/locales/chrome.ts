@@ -17,10 +17,10 @@ export const chrome = defineMessages({
   "notebook.close": { zh: "关闭", en: "Close" },
   // 全局快捷键被别的程序占着(W4 A6 / Q8 ★①):随记页顶上那条,点了直达设置「快捷键」页。与捕获窗那条同一句。
   "notebook.hotkeyBanner": { zh: "快捷键 {keys} 被别的程序占用,点此改键", en: "Shortcut {keys} is taken by another program — click here to change it" },
-  // 第一次点 ✕(W4 A5,tray-hint.ts):✕ 实为藏进托盘,第一次先说清。托盘菜单的「退出」今天只有中文,
-  // 故两种语言都说「最下面那一项」,不点它的名字。Windows 托盘左键单击不开窗(留给双击),故写「双击」。
+  // 第一次点 ✕(W4 A5,tray-hint.ts):✕ 实为藏进托盘,第一次先说清。末尾点名的那一项 = shell.trayQuit。
+  // Windows 托盘左键单击不开窗(留给双击),故写「双击」。
   "notebook.trayHintTitle": { zh: "关掉窗口,朱简还开着", en: "Closing the window keeps Zhujian running" },
-  "notebook.trayHintBody": { zh: "点 ✕ 只是把窗口收进屏幕右下角的托盘,朱简还在后台开着 —— 快捷键和截止提醒都要靠它。双击托盘里的朱简图标(可能收在 ^ 里)就能回来;要真退出,在那个图标上点右键,选最下面那一项「退出」。", en: "✕ only tucks the window into the tray at the bottom-right of the screen; Zhujian keeps running in the background — the shortcuts and due reminders need it. Double-click the Zhujian icon in the tray (it may be under ^) to bring it back; to really quit, right-click that icon and pick the last item in its menu." },
+  "notebook.trayHintBody": { zh: "点 ✕ 只是把窗口收进屏幕右下角的托盘,朱简还在后台开着 —— 快捷键和截止提醒都要靠它。双击托盘里的朱简图标(可能收在 ^ 里)就能回来;要真退出,在那个图标上点右键,选最下面那一项「退出」。", en: "✕ only tucks the window into the tray at the bottom-right of the screen; Zhujian keeps running in the background — the shortcuts and due reminders need it. Double-click the Zhujian icon in the tray (it may be under ^) to bring it back; to really quit, right-click that icon and pick “Quit”, the last item in its menu." },
   "notebook.trayHintOk": { zh: "知道了,收进托盘", en: "Got it, hide to tray" },
   "notebook.joinPreparing": { zh: "准备中…", en: "Preparing…" },
   "notebook.joinPairing": { zh: "正在配对…", en: "Pairing…" },

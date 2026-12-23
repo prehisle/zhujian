@@ -7,6 +7,7 @@
 // 改档 = 存 + Tauri 事件广播 + 各窗 reload(语言是低频全局属性,活重渲不值;
 // 跨窗事件形照 theme-mode——localStorage 的 storage 事件跨 WebView 不保证送到)。
 import { emit, listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { messages, type MsgKey } from "./locales";
 
 export type Lang = "zh" | "en";
@@ -89,19 +90,21 @@ export async function setLangChoice(next: LangChoice): Promise<void> {
 /**
  * 覆写壳层静态文案(i18n-plan §1):markup 里保留中文原文防首帧闪(163 契约),
  * 启动时按 data-i18n 族属性统一覆写;原文与 zh 字典逐字相等由门禁核,不靠人记。
+ * 窗口标题(任务栏 / Alt+Tab / 读屏念的那句)跟着本页 <title>,在末尾一并落下去。
  */
-export function applyStaticI18n(root: ParentNode = document): void {
+export function applyStaticI18n(): void {
   const keyOf = (el: Element, attr: string): MsgKey => {
     const key = el.getAttribute(attr);
     if (!key || !(key in messages)) throw new Error(`i18n:${attr}=「${key}」不在字典里`);
     return key as MsgKey;
   };
-  for (const el of root.querySelectorAll("[data-i18n]")) {
+  for (const el of document.querySelectorAll("[data-i18n]")) {
     // textContent 覆写会吞掉子元素:data-i18n 只许挂在纯文本元素上(门禁也静态核)。
     if (el.childElementCount > 0) throw new Error(`i18n:data-i18n 元素 <${el.tagName}> 带子元素`);
     el.textContent = t(keyOf(el, "data-i18n"));
   }
-  for (const el of root.querySelectorAll("[data-i18n-title]")) el.setAttribute("title", t(keyOf(el, "data-i18n-title")));
-  for (const el of root.querySelectorAll("[data-i18n-aria-label]")) el.setAttribute("aria-label", t(keyOf(el, "data-i18n-aria-label")));
-  for (const el of root.querySelectorAll("[data-i18n-placeholder]")) el.setAttribute("placeholder", t(keyOf(el, "data-i18n-placeholder")));
+  for (const el of document.querySelectorAll("[data-i18n-title]")) el.setAttribute("title", t(keyOf(el, "data-i18n-title")));
+  for (const el of document.querySelectorAll("[data-i18n-aria-label]")) el.setAttribute("aria-label", t(keyOf(el, "data-i18n-aria-label")));
+  for (const el of document.querySelectorAll("[data-i18n-placeholder]")) el.setAttribute("placeholder", t(keyOf(el, "data-i18n-placeholder")));
+  void getCurrentWindow().setTitle(document.title);
 }

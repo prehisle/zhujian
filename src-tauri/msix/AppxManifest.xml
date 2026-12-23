@@ -3,6 +3,7 @@
      代码那一半在 src-tauri/src/ms_store.rs。三处要与代码对得上(TaskId、Parameters、链接协议名),打包脚本会核。
      - FileSystemWriteVirtualization = disabled(要受限权限 unvirtualizedResources):笔记照旧落 %APPDATA%\app.zhujian.notebook。
        ⛔ 别去掉:一去掉,电脑从没装过朱简的人,笔记会落进这个包的私有目录,卸载就全没了(#123 实测)。
+     - Identity 与 PublisherDisplayName 是微软后台「产品标识」给的,上架后永久不能改;错一个字,上传时整包被拒。
      - StartupTask Enabled = true:开机启动默认开,与官网版同一条拍板;用户在设置里或系统里都能关。 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
@@ -13,10 +14,10 @@
   xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap10 desktop desktop6 rescap">
-  <Identity Name="ZhujianTrial" Publisher="CN=ZhujianTrial" Version="0.0.0.0" ProcessorArchitecture="x64"/>
+  <Identity Name="prehisle.ZhujianNotes" Publisher="CN=BB51CED0-2985-4B7F-9FCD-A80989B374A7" Version="0.0.0.0" ProcessorArchitecture="x64"/>
   <Properties>
     <DisplayName>ms-resource:AppName</DisplayName>
-    <PublisherDisplayName>ZhujianTrial</PublisherDisplayName>
+    <PublisherDisplayName>prehisle</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>

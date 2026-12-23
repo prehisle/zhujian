@@ -15,7 +15,7 @@ import { clearInbox, goNotebook, inboxCompose, invoke, tryInvoke } from "./suppo
 //   Q9   截止提醒说明第一句就是「应用没开着时不会响」
 //   Q11  用户指南链官网文档中心(WD-23)/ 关于页「意见反馈」点了跳到那一节、邮箱是 mailto 链接(WD-33)/
 //        「修改服务器」那一屏有警告(WD-25)/ 外观 · 语言 · 字号写「只影响这台电脑」(X-10)/
-//        重开设置回到上次那一类;改完语言重载后设置开回语言那一行(WD-36)/ 白话词(WD-38)
+//        重开设置回到上次那一类;改完语言重载后设置开回语言那一行、三只窗的标题跟着换(WD-36 / #128)/ 白话词(WD-38)
 // 证不了、走真实例的(.zjshots/W4-fix/D2/):真恢复出一个空间后的回执与「去看看」(A16;YS_DB_PATH 形禁恢复)、
 // 自动备份那根 60 秒的线程(e2e 下不起)、「检查更新」(要连官网,e2e 不打网络)、字号真挪没挪位置的屏幕读数。
 
@@ -27,6 +27,23 @@ const showCat = (cat) => browser.execute((c) => document.querySelector(`.setting
 const closeSettings = async () => {
   await browser.execute(() => document.querySelector(".settings-close")?.click());
   await $(".settings-overlay").waitForExist({ timeout: 5000, reverse: true });
+};
+/** 三只窗的标题(任务栏 / Alt+Tab / 读屏念的那句)都变成这样。标题跟着窗里那一页走 ⇒ 被驱动的那只(哪一只不一定,见
+ *  support.js 的 goNotebook)此刻开着主窗那一页,就该是主窗那句。各页自己落下去 ⇒ 等到齐,别只读一次。 */
+const titlesBecome = async (byPage) => {
+  const driven = await browser.execute(() => window.__TAURI__.window.getCurrentWindow().label);
+  const want = { ...byPage, [driven]: byPage.notebook };
+  let got;
+  const read = () =>
+    browser.execute(async () => {
+      const out = {};
+      for (const w of await window.__TAURI__.window.getAllWindows()) out[w.label] = await w.title();
+      return out;
+    });
+  await browser
+    .waitUntil(async () => ((got = await read()), Object.entries(want).every(([k, v]) => got[k] === v)), { timeout: 10000 })
+    .catch(() => {}); // 等不到就由下面那句说清差在哪
+  expect(got).toEqual(want);
 };
 
 describe("W4 161 · D2 备份与设置其余", () => {
@@ -350,6 +367,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
         focus: document.activeElement?.textContent,
       }));
       expect(back).toEqual({ cat: "general", inLangRow: true, focus: "English" });
+      await titlesBecome({ capture: "Zhujian · Capture", lightbox: "Zhujian · Image", notebook: "Zhujian" });
     } finally {
       // 还原成原来那一档(又重载一次)。⚠ 走产品那条路(存 + 广播 `lang-changed`),捕获窗也跟着回中文;
       // ⛔ 别只改本窗的 localStorage 再 reload —— 捕获窗会留在英文。
@@ -362,6 +380,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
         timeout: 10000,
         timeoutMsg: "还原语言之后没回到中文",
       });
+      await titlesBecome({ capture: "朱简 · 捕获", lightbox: "朱简 · 看图", notebook: "朱简" });
       // 那一下重载不是从设置里改的 ⇒ 不该自己弹出设置(sessionStorage 那一笔只在设置里改档时记)。
       await browser.pause(500);
       expect(await browser.execute(() => !!document.querySelector(".settings-overlay"))).toBe(false);
