@@ -433,7 +433,8 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     expect(note).toMatch(/配对码到 \d{2}:\d{2} 失效,只能用一次/);
     expect(note).not.toContain("10 分钟内有效");
     expect(note).toContain("「用配对码加入」"); // Q15:手机上真有这枚钮
-    expect(note).toContain("「加入空间(输入配对码)」");
+    expect(note).toContain("「空间」→「加入空间」"); // 已有自己账户的那台走这条;124 起只指到这一页,不分扫码 / 手输
+    expect(note).toContain("安卓去 zhujian.app,鸿蒙去应用市场"); // 124:先说去哪装
     // 对方来到配对槽 → 注册 → done。
     await pair("joined", "对方已连上,正在校验配对码");
     await pair("registering", `设备 ${B} 已注册`);

@@ -30,6 +30,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { pickBuildTools, describeBuildToolsPick } from "./lib/build-tools.mjs";
+import { brokenPromises } from "./lib/apk-promises.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const devtools = process.argv.includes("--devtools");
@@ -96,6 +97,13 @@ const badging = execFileSync(aapt, ["dump", "badging", apkPath], { encoding: "ut
 const apkCode = badging.match(/versionCode='(\d+)'/)?.[1];
 if (Number(apkCode) !== versionCode) {
   console.error(`APK versionCode=${apkCode} 与预期 ${versionCode} 不符——构建异常。`);
+  process.exit(1);
+}
+
+// 对外说过的「没有第三方 SDK」「只要这几样权限」,出包时当场核(#125;判据与由来在那份头注)。
+const broken = brokenPromises(aapt, apkPath);
+if (broken.length) {
+  console.error("这只包和我们对外说的不符,停:\n  · " + broken.join("\n  · "));
   process.exit(1);
 }
 

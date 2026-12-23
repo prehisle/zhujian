@@ -3281,6 +3281,14 @@ struct HotkeysDto {
 /// 开机那一趟的命令行参数:带着它启动 = 不弹捕获条、只进托盘。
 const AUTOSTART_ARG: &str = "--autostart";
 
+/// 画界面的 WebView2(Windows 自带的组件)的启动参数;别的平台不认、也不看。
+/// 第一段照抄 wry 的缺省值(自己一给参数,缺省那份就不加了):关掉网址检查等三样。它还有一句管「自动播放」的没抄:桌面没有音视频。
+/// 后两句(126):这个组件自己会在后台连微软取实验配置(带随机编号、系统版本、安装日期)、查部件更新,
+/// 而官网写的是「不开同步时只连 zhujian.app 查新版本」。实测一句管一路,两句都在才是零。
+/// ⚠ 微软写明这类参数「随时可能去掉或改掉」⇒ 每次发桌面版前跑 `scripts/desktop-net-probe.mjs` 重新量。
+const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+     --disable-background-networking --disable-component-update";
+
 fn launched_by_autostart() -> bool {
     std::env::args().any(|a| a == AUTOSTART_ARG)
 }
@@ -4555,7 +4563,9 @@ pub fn run() {
                     "tauri.conf.json 的窗口 `{}` 必须标 \"create\": false(由 setup 末段建,见 progress-log 827)",
                     win.label
                 );
-                tauri::WebviewWindowBuilder::from_config(app.handle(), win)?.build()?;
+                tauri::WebviewWindowBuilder::from_config(app.handle(), win)?
+                    .additional_browser_args(WEBVIEW2_ARGS)
+                    .build()?;
             }
 
             // 合成器探测(Linux,见 `wm_composited`):setup 跑在主线程、且窗口都已建好

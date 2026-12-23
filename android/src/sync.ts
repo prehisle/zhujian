@@ -8,11 +8,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 // **平台接缝**(OH-d/D3):扫码的实现按端分,由 vite 换成各自那份 `platform.ts`
-// (安卓 = tauri 扫码插件;鸿蒙 658 起 = Scan Kit 系统扫码页,此前 `HAS_SCANNER` 为 false、
+// (安卓 125 起 = 页面自己开相机认码;鸿蒙 658 起 = Scan Kit 系统扫码页,此前 `HAS_SCANNER` 为 false、
 // 两枚按钮整个不渲染 —— 那条摘 UI 的路还留着给将来没有扫码器的端)。判据见 `platform.ts`。
-import { cancelScan, ensureCameraPermission, HAS_SCANNER, scanQrContent, writeClipboard } from "./platform";
+import { cancelScan, HAS_SCANNER, scanQrContent, writeClipboard } from "./platform";
 // 渠道接缝(651):加入 / 建账户的地址框从没连上过时预填哪台(161 / W4 Q3)。
-import { SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
+import { SITE_URL, SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
 import {
   getCurrentSpace,
   sinvoke,
@@ -335,6 +335,8 @@ export function renderSync(s: SyncStatus) {
   // 而没有扫码器的端(658 之前的鸿蒙;今天两端都有)连 main 上也没有 —— 那时只剩「输码」那半。
   (($("sync-scan-btn").parentElement) as HTMLElement).hidden = !isMain || !HAS_SCANNER;
   $("sync-alt-pair").hidden = !isMain;
+  $("sync-get-desktop").hidden = !isMain; // 124:电脑版去哪儿下(只在「连接电脑」这条路在的时候说)
+  $("sync-get-desktop").textContent = t("shell.syncGetDesktop", { site: new URL(SITE_URL).host });
   // 471(用户面 33 第③格):`ghost` 是「这是辅路」的视觉记号。没有扫码器的端(658 前的鸿蒙)
   // 主路整行已经摘掉,输码**就是**这一屏唯一的配对入口 —— 还长着辅路的样子就是排版在
   // 说另一件事(主按钮位置空着、剩两条像文字链)。⇒ 那时它按主按钮画。
@@ -515,15 +517,14 @@ function parsePairQr(text: string): PairPayload {
   return { server: o.server, code: o.code };
 }
 
-let scanCancelled = false;
+/** 第几次扫码。开一次、收一次都往上加 ⇒ 上一次迟到的结果 / 报错都不再算数(相机授权框还弹着就按了取消、
+ *  鸿蒙那页在取消之后才把结果送回来,都是迟到的)。 */
+let scanRun = 0;
 
-/** 收扫码层(146 真机取证):plugin 的 cancel 命令会 resolve,但**部分状态下不
- *  reject 挂着的 scan()**——页面若只等 startScan.finally 收尾,会永远停在挖空态
- *  (「取消扫码」按钮此前同患)。故 UI 收尾自己做、不等插件:cancel 尽力发出,
- *  scanning/挖空层立即收,与 startScan.finally 幂等;返回键与取消按钮共用这一条。 */
+/** 收扫码层:取消钮、返回键、扫到了、出错了,都走这一条;在飞的那次连同相机一起收掉。 */
 export function dismissScanOverlay() {
-  scanCancelled = true;
-  void cancelScan().catch(() => {});
+  scanRun++;
+  cancelScan();
   document.body.classList.remove("scanning");
   $("scan").hidden = true;
 }
@@ -531,29 +532,26 @@ export function dismissScanOverlay() {
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** 扫码取一枚配对载荷,交给 `onGot` 路由(两条消费路:main 装机配对 doJoin /
- *  「加入空间」doJoinSpace——扫码只管拿码,去哪由入口按钮决定)。 */
+ *  「加入空间」doJoinSpace——扫码只管拿码,去哪由入口按钮决定)。认出来之后的错由调用方说。 */
 async function startScan(onGot: (p: PairPayload) => Promise<void>) {
-  if (!(await ensureCameraPermission())) {
-    showError(t("sync.noCamera"));
-    return;
-  }
-  scanCancelled = false;
+  const run = ++scanRun;
   document.body.classList.add("scanning");
   $("scan").hidden = false;
+  let text: string;
   try {
-    const p = parsePairQr(await scanQrContent());
-    document.body.classList.remove("scanning");
-    $("scan").hidden = true;
-    await onGot(p);
+    text = await scanQrContent();
   } catch (err) {
-    // 两种「取消」都静默:本页「取消扫码」钮(scanCancelled)/ 系统扫码页上按返回
-    // (鸿蒙那份 platform.ts 把 Scan Kit 的退出码翻成 name = "ScanCancelled";安卓那条
-    // 取消时不 reject,永远走不到这儿)。
-    if (!scanCancelled && !(err instanceof Error && err.name === "ScanCancelled")) showError(errMsg(err));
-  } finally {
-    document.body.classList.remove("scanning");
-    $("scan").hidden = true;
+    if (run !== scanRun) return; // 本页按了取消:层当时就收了
+    dismissScanOverlay();
+    const name = err instanceof Error ? err.name : "";
+    if (name === "NotAllowedError") showError(t("sync.noCamera"));
+    // 另一种取消也不出声:人离开了这个应用(安卓)/ 系统扫码页上按了返回(鸿蒙)。
+    else if (name !== "ScanCancelled") showError(errMsg(err));
+    return;
   }
+  if (run !== scanRun) return;
+  dismissScanOverlay();
+  await onGot(parsePairQr(text));
 }
 
 // ---- 加入空间(space-entry-plan §3:app 级入口,不收目标 space_id) -------------

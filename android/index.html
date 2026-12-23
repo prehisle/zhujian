@@ -894,17 +894,18 @@
         padding: 5px 14px; font-size: var(--fs-13); font-weight: 600; font-family: var(--font-sans);
       }
 
-      /* 扫码层(107):windowed 扫码 = WebView 整个变透明、相机画面在底下——期间
-         body.scanning 把页面挖空,只留这层取景框与取消(背景色也必须让掉)。 */
-      body.scanning { background: transparent; }
+      /* 扫码层(107):期间 body.scanning 把别的都藏起来,只留这一层。125 起相机画面就在层里那枚 <video> 上
+         (此前是原生画面垫在 WebView 底下、整页挖成透明);没出画面之前是黑底。 */
       body.scanning > :not(#scan) { visibility: hidden; }
       #scan {
         position: fixed; inset: 0; z-index: 10;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 16px; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+        gap: 16px; background: #000; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
       }
+      #scan > * { position: relative; } /* 框和字在画面之上 */
+      #scan > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
       #scan .scan-frame {
-        width: min(68vw, 300px); aspect-ratio: 1;
+        width: min(68vw, 300px, 50vh); aspect-ratio: 1; /* 50vh:横放时框、字、钮三样要一屏放得下 */
         border: 2px solid rgba(255, 255, 255, 0.9); border-radius: var(--radius-lg);
         box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.35);
       }
@@ -993,6 +994,8 @@
          ⚠ 病根是**两个毫不相干的语义共用一个裸类名**;同族风险还剩一枚 `.fpill.child` ——
          今天没有通用 `.child` 规则纯属运气,不是设计。 */
       p.empty { text-align: center; margin: 40px 0; }
+      /* 124:还没转过待办时,随记列表底下那一行(main.ts projectTimeline;同桌面 .teach-hint)。 */
+      p.teach-hint { text-align: center; margin: 18px 0 0; }
       /* 165 / W5 Q15:任务空态底下那句「归档了 N 张,在「归档」里」(main.ts sealedHintHtml):接在空态那句话下面、同居中;
          上外边距负一截与 p.empty 的下边距折叠成一行间距。 */
       p.sealed-hint { text-align: center; margin: -28px 0 40px; }
@@ -1366,6 +1369,7 @@
       .field-label + .seg { margin-bottom: 8px; }
       .server-own input { min-height: 44px; }
       .sync .fine.sync-intro { margin: 0 0 10px; }
+      .sync .fine.sync-get { margin: 0 0 12px; text-align: center; }
       .sync .fine.join-note { margin: 0 0 10px; }
       #sync-gone .row { margin-top: 10px; }
       /* ⚠ 名字叫 sync、定义住在同步面小节,实为**全部 7 个面板 section 的通用容器**
@@ -1731,6 +1735,9 @@
         overflow: auto;
       }
       .gate h2 { color: var(--seal); font-size: var(--fs-16); margin: 0 0 12px; }
+      /* 124:首启那页最上面「这是什么」两行(名字 + 一句话)。 */
+      .gate .gate-name { color: var(--seal); font-size: var(--fs-24); margin: 0 0 4px; }
+      .gate .gate-lead { font-size: var(--fs-16); margin: 0 0 28px; }
       .gate p { font-size: var(--fs-14); }
       .gate .fine { font-size: var(--fs-12); color: var(--ink-soft); }
       .gate .gate-msg {
@@ -2860,6 +2867,7 @@
         <div class="row">
           <button id="sync-scan-btn" class="grow" data-i18n="shell.syncScan">扫码连接电脑</button>
         </div>
+        <p id="sync-get-desktop" class="fine sync-get"></p>
         <!-- 161 / W4 A35(WM-19):两枚并排挤不下时整枚换行(§3.6),别在钮里把字折成两行。 -->
         <div class="row wrap">
           <button id="sync-alt-pair" class="ghost grow" data-i18n="shell.syncAltPair">用配对码加入</button>
@@ -3404,6 +3412,8 @@
          ⛔ 「不同意」必须真的退出应用(用户 2026-09-10 拍板),它走 `app_exit` 命令:
          WebView 里的 JS 关不掉原生应用,没有那条命令这颗钮就是点了没反应还不报错。 -->
     <div id="privacy-gate" class="gate">
+      <h1 class="gate-name" data-i18n="shell.appName">朱简</h1>
+      <p class="gate-lead" data-i18n="shell.privacyLead">随手记笔记,待办进看板。</p>
       <h2 data-i18n="shell.privacyTitle">隐私政策</h2>
       <p data-i18n="shell.privacyIntro">你写下的内容默认只存在这台设备上,不上传任何服务器。只有你自己开启「多设备同步」之后,才会有数据离开这台设备;而且离开之前已在本机加密,我们读不到。</p>
       <p data-i18n="shell.privacyNone">应用里没有广告,没有第三方 SDK,也没有任何 AI。</p>
@@ -3440,8 +3450,9 @@
       <button id="viewer-close" class="viewer-close" type="button" aria-label="关闭" data-i18n-aria-label="shell.close">✕</button>
     </div>
 
-    <!-- 扫码层(107):真正的相机画面由插件画在 WebView 底下,这里只是取景框与取消。 -->
+    <!-- 扫码层(107):相机画面 + 取景框 + 取消。画面由 platform.ts::scanQrContent 接上、收场时摘掉。 -->
     <div id="scan" hidden>
+      <video id="scan-video" autoplay muted playsinline></video>
       <div class="scan-frame"></div>
       <p data-i18n="shell.scanHint">对准电脑「添加设备」出示的二维码</p>
       <button id="scan-cancel" data-i18n="shell.scanCancel">取消扫码</button>

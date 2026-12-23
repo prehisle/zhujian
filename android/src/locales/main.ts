@@ -27,8 +27,10 @@ export const main = defineMessages({
   "main.completed": { zh: "已完成", en: "Completed" },
   "main.imageGone": { zh: "这张图已不在(列表可能已刷新)", en: "That image is gone (the list may have refreshed)" },
   "main.finishDraftFirst": { zh: "先保存或取消正在编辑的内容", en: "Save or cancel what you are editing first" },
-  "main.emptyIdeas": { zh: "还没有随记。", en: "No notes yet." },
-  "main.emptyIdeasHint": { zh: "点右下角 ＋ 随手记一笔", en: "Tap ＋ at the bottom right to jot one down" },
+  // 124:空页与第一条之后各说一句「记了能干什么」,话同桌面 inbox.emptyIdeasTitle / emptyIdeasHint / teachHint(只把操作换成手机的)。
+  "main.emptyIdeas": { zh: "想到什么,先记在这儿", en: "Whatever comes to mind, note it here first" },
+  "main.emptyIdeasHint": { zh: "点右下角 ＋ 记一笔。要做的事,之后转成待办放进看板。", en: "Tap ＋ at the bottom right. Things to do can be turned into tasks on the board later." },
+  "main.teachHint": { zh: "点开卡片,可以打标签,或转成待办放进看板。", en: "Tap a card to tag it, or turn it into a task on the board." },
   "main.emptyBooting": { zh: "正在从其他设备取回记录…", en: "Fetching your entries from your other devices…" },
   // mbopt R4(用户 2026-11-11 拍):看板不一定管任务(书单 / 话术),卡片的统称一律「卡片」。⛔ 键名不动(命名铁律)。
   // mbopt R3:空态只说**这块看板**的事 ——「转待办」那半句只在默认看板上说(emptyTasksHintPromote;随记转待办落默认看板)。

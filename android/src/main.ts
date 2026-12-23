@@ -25,6 +25,7 @@ import {
   fileNoteToTopic,
   renameTask,
   listBoardColumns,
+  ideaStats,
   listBoards,
   listSpaces,
   listTimeline,
@@ -631,6 +632,9 @@ function renderDayGroups(items: TimelineItem[], hideTopic: string | null): strin
 
 // 时间轴最新一次渲染的条目快照(卡片操作面板的真值来源;refreshOnce 每轮重建)。
 let lastItems = new Map<string, TimelineItem>();
+/** 124:这个空间里记过随记、但一条都没转成过待办 ⇒ 随记列表底下多一行怎么转(同桌面 inbox.ts 的 `teaching`,判据逐字同)。
+ *  ⛔ 不另记状态:转过第一条,下一轮刷新这行自己没了。 */
+let teaching = false;
 /** 任务的看板手动序(id → 名次),同 lastItems 一起在成功读取后更新(157 G4 / P3)。 */
 let taskOrder = new Map<string, number>();
 /** 同一份看板手动序的全量列表(id + 列;含被筛掉的)—— 挪卡撤销回原位(taskmove.ts)与长按拖的落点都按它算。 */
@@ -707,20 +711,29 @@ function settleHistory() {
 //   直接关最上层并销账。
 let nativeBackPending = false; // native 请求的 history.back() 已发、popstate 未归
 
-(window as unknown as Record<string, unknown>).__zhujianHandleBack = (): boolean => {
-  // 政策全文那一页(161 / W4 A11,WM-07):盖在一切之上(首启告知、设置「关于」都开它),返回键先收它、回到开它的那一页。
-  // 它**不压守门条目**(同扫码层):首启告知那会儿账本还没开张,压了反而多一枚「按一下没反应」的空炮。
-  // 框里切页签是把那一份**写进**框里、框从不导航(showPolicyPage 那段)⇒ 点过「用户协议」也是一下就回。
+/**
+ * 盖在最上头、却**不压守门条目**的三样:政策全文、扫码层、不会自己收的确认条。收了一样返回 true,底下的面板 / 时间轴原地不动。
+ *
+ * ⭐ **两条返回路都得先问它**:底下没有守门条目时,返回键走原生入口 `__zhujianHandleBack`;底下有(设置 / 同步面开着)时,
+ * 新的 WebView **自己**先退一步会话历史,原生入口根本没被问到(V1986A 真机插桩,WebView 156、157:只见 popstate)
+ * ⇒ 只在原生入口里收的话,先没掉的是底下那一面,盖在上头的还在(政策页 161 补过,扫码层漏到 125 才补上)。
+ */
+function closeTopCover(): boolean {
+  // 政策全文(161 / W4 A11,WM-07):首启告知、设置「关于」都开它。不压条目是因为首启告知那会儿账本还没开张,压了反而多一枚
+  // 「按一下没反应」的空炮。框里切页签是把那一份**写进**框里、框从不导航(showPolicyPage 那段)⇒ 点过「用户协议」也是一下就回。
   if (!$("policy-view").hidden) {
     closePolicy();
     return true;
   }
   if (document.body.classList.contains("scanning")) {
-    dismissScanOverlay(); // 扫码层收掉(UI 收尾不等插件),下面的面板/时间轴原地不动
+    dismissScanOverlay();
     return true;
   }
-  // 878:sticky 的确认条(混版提醒)不会自己收 ⇒ 返回键先收它(= 先不用、不记),下面的层原地不动。它不压守门条目(同扫码层)。
-  if (dismissStickyConfirm()) return true;
+  return dismissStickyConfirm(); // 878 混版提醒:收掉 = 先不用、不记
+}
+
+(window as unknown as Record<string, unknown>).__zhujianHandleBack = (): boolean => {
+  if (closeTopCover()) return true;
   // 挂账层必须先于「在飞合并」判(codex 终局审 M1):deferredLayers 只在
   // popSuppress>0 窗口内产生,后判就永远够不着——「UI 关层 back 在飞→重开层→
   // 硬件返回」会被合并吞掉、重开的层却还开着。挂账层没有已压的历史条目,直关销账。
@@ -814,12 +827,8 @@ window.addEventListener("popstate", () => {
     }
     return;
   }
-  // 政策全文那一页开着时**也会走到这里**(161 / W4 A11,V1986A / WebView 156 真机量的):底下有守门条目(设置面开着)时,
-  // 按返回键是 WebView **自己**在整页会话历史里后退 —— 原生那条 `__zhujianHandleBack` 根本没被问到(页内插桩:只见 popstate、
-  // 不见入口被调),弹掉的是底下那一面的守门条目,于是政策页还盖着、设置面先没了。⇒ 这里同样先收政策页,
-  // 把刚被弹掉的那枚守门条目补压回去(底下那一面还开着)。没有守门条目时(首启告知)WebView 退无可退,才轮到原生入口那一支。
-  if (!$("policy-view").hidden) {
-    closePolicy();
+  // 弹掉的是底下那一面的守门条目,而盖在最上头的还在 ⇒ 先收上头那样,再把条目补压回去(底下那一面还开着)。
+  if (closeTopCover()) {
     pushLayer();
     return;
   }
@@ -1152,7 +1161,7 @@ function projectTimeline(): void {
     // (零新 CSS —— 「一组内容的头」在这一端就长这样)。
     // ⚠ 后端已按 created_at 倒序 ⇒ 顺着扫、`key` 一变就起新段即可,别再排一次。
     box.innerHTML = shown.length
-      ? renderDayGroups(shown, hideTopic)
+      ? renderDayGroups(shown, hideTopic) + (teaching ? `<p class="muted teach-hint">${t("main.teachHint")}</p>` : "")
       : modeItems.length === 0
         ? emptyModeHtml(t("main.emptyIdeas"), t("main.emptyIdeasHint"))
         : filteredEmptyHtml(f);
@@ -1863,7 +1872,7 @@ async function refreshOnce(): Promise<void> {
     // 留言计数(0035 徽章)与设备名册同批并发:它是**聚合计数**这一个真相源,列表另走
     // 分页(§4.14.2 第 4 条)——别为了对齐把留言正文整批拉过来。同样内部吞错(装饰)。
     // 159 / W3 Q2:底栏「回收站」「归档」两格空了也常在 ⇒ 不再为它俩的显形取 pane_counts。
-    const [items, ftopics, cols, bds, , , tasksInOrder] = await Promise.all([
+    const [items, ftopics, cols, bds, , , tasksInOrder, stats] = await Promise.all([
       listTimeline(space),
       listTopicsFull(space),
       listBoardColumns(space), // 看板列(B-f 第 1 段):没有它连「这行是不是任务」都答不了 ⇒ 失败同走整轮错误页
@@ -1873,6 +1882,7 @@ async function refreshOnce(): Promise<void> {
       // 157 G4 / P3:任务面每一节的卡序 = 看板的手动序(同桌面看板默认那一档)⇒ 刚转成的待办落在「待办」最上,
       // 与桌面同一处。时间轴本身是按创建时间倒序的,转待办的老随记会沉到那一节最底下(W1 走查 WM-17)。
       listTasks(space),
+      ideaStats(space, new Date().toISOString()), // 只用它的两个总数(teaching);「本周几条」这一端不显,起点传什么都行
     ]);
     if (space !== getCurrentSpace()) return;
     // 161 / W4 A14(WM-03 / WP-12):设备名字刚随这一轮重读过 —— 开着的设备名单跟着换(此前卡上的来源十几秒就换了,名单还是编号)。
@@ -1889,6 +1899,7 @@ async function refreshOnce(): Promise<void> {
     // 该筛选就成了一条永远筛空的死路 ⇒ 清掉。⛔ 别改成在渲染处回落显 id。
     if (taskStageFilter !== null && !boardColumns(currentView(space)).some((c) => c.id === taskStageFilter)) taskStageFilter = null;
     lastItems = new Map(items.map((i) => [i.id, i])); // 全量真值,只在成功读取后更新
+    teaching = stats.born_inbox > 0 && stats.converted === 0;
     taskOrder = new Map(tasksInOrder.map((x, i) => [x.id, i]));
     boardOrder = tasksInOrder.map((x) => ({ id: x.id, stage: x.status }));
     allFilterTopics = ftopics.map((t) => ({ id: t.id, title: t.title, color: t.color, kind: t.kind }));

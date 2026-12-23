@@ -85,16 +85,15 @@ export function takeDeepLink(): Promise<string | null> {
 
 // ---- 扫码配对:走华为 Scan Kit 的系统扫码页(658 起) ------------------------------
 //
-// `tauri-plugin-barcode-scanner` 在鸿蒙上编不过(依赖 gate 写死 `target_os = android|ios`,
-// ohos/src-tauri/Cargo.toml 里"刻意不带的三样"第①条),这一端的扫码是**另一座桥**:
+// 安卓那端是页面自己开相机认码(125);这一端走**另一座桥**,用系统自带的扫码页,本 app 不碰相机:
 // 壳里 `shell/ScanBridge.ets` 经 `registerJavaScriptProxy` 挂成 `window.__zhujianScan`,
 // 页面调 `start()` 发令、结果由壳 `runJavaScript` 回推到 `window.__zhujianScanDone`
 // (ArkWeb 的异步接口拿不到返回值,只能这么来回)。扫到的文本喂给同一条 `parsePairQr` →
 // 加入路,协议一个字不改。
 //
 // ⚠ 与安卓那条的三处形差,调用方(`sync.ts::startScan`)不用知道:
-//   · 相机权限:Scan Kit 默认界面拿的是系统预授权,本 app 不申请 ⇒ `ensureCameraPermission` 恒 true;
-//   · 取景框:系统扫码页整页盖上来,`#scan` 那层挖空取景框被盖在底下(不碍事,也不用摘);
+//   · 相机权限:Scan Kit 默认界面拿的是系统预授权,本 app 不申请;
+//   · 取景框:系统扫码页整页盖上来,`#scan` 那层黑底取景框被盖在底下(不碍事,也不用摘);
 //   · 取消:系统页自带返回,`cancelScan` 无事可做;用户按返回时 Scan Kit 以错误码回来,
 //     这里把它翻成 `name = "ScanCancelled"` 的错,`startScan` 见到就静默收场。
 
@@ -114,11 +113,6 @@ declare global {
 /** Scan Kit 报「用户退出扫码页」用的错误码(1000500002 "The user canceled the barcode scanning.",
  *  Mate 60 Pro 真机实测,见 progress-log 658;⚠ 网上两种说法 201 / 1300006 都不对,别照抄)。 */
 const SCAN_CANCEL_CODES = new Set<number>([1000500002]);
-
-/** Scan Kit 默认界面不需要本 app 的相机权限 ⇒ 恒 true。 */
-export function ensureCameraPermission(): Promise<boolean> {
-  return Promise.resolve(true);
-}
 
 /** 拉起系统扫码页,扫到一枚二维码就返回它的文本。 */
 export function scanQrContent(): Promise<string> {
@@ -141,9 +135,7 @@ export function scanQrContent(): Promise<string> {
 }
 
 /** 系统扫码页自带返回,这一端没有可从页面取消的在飞扫码。 */
-export function cancelScan(): Promise<void> {
-  return Promise.resolve();
-}
+export function cancelScan(): void {}
 
 // ---- 剪贴板写入(696)-------------------------------------------------------------
 //
@@ -153,7 +145,7 @@ export function cancelScan(): Promise<void> {
 // ⛔ **别据此推断 ArkWeb**:它既不是 110 也不是 151,是另一个引擎 —— 那正是本条要量的东西。
 //
 // ⛔ **鸿蒙这一端刻意没跟着改**,两条判据:
-//   ① 那个插件在这一端**没验过能不能编**(同 `tauri-plugin-barcode-scanner` 那族的风险:
+//   ① 那个插件在这一端**没验过能不能编**(手机专用插件的通病:
 //      依赖 gate 写死 `target_os = android|ios`,而 `cfg(mobile)` 在鸿蒙上为真 ⇒ 编不过);
 //   ② 更要紧的是:**改了就是在一个我今天没有验收手段的端上动既有行为**。保持现状
 //      = 这一端的复制钮行为与 696 之前逐字相同,不多不少。

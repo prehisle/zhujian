@@ -56,9 +56,5 @@ tauri-plugin-notification = "2"
 # `navigator.clipboard`(ArkWeb 上行不行**没量过**,但那是它今天的行为,这一轮不去改它)。
 tauri-plugin-clipboard-manager = "2"
 
-# 107 扫码配对:官方扫码插件,移动端专属(桌面 dev 构型不编它,代码 cfg(mobile) 守)。
-[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
-tauri-plugin-barcode-scanner = "2"
-
 # ⛔ **没有 [dev-dependencies]**:唯一那条(起真同步服务的「加入空间」集成测)
 # 随 coord.rs 一起搬进了 `mobile/`(OH-d/D1)。

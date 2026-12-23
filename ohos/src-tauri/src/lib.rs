@@ -19,9 +19,9 @@
 //!   `renameat2` 那一支。走错编排 = 建空间当场崩在归位那一步。
 //!   ⇒ D1 之后这条由共享层的 `setup_shell` 保证,两端**同一段代码**。
 //! - **`cfg(mobile)` 在鸿蒙上为真**(`tauri_utils::platform::Target::is_mobile` 含
-//!   `OpenHarmony`)⇒ ⛔ 安卓壳那句 `#[cfg(mobile)] .plugin(barcode_scanner::init())`
-//!   **不能照抄**:那个 crate 的依赖 gate 写死在 `target_os = android|ios`,
-//!   在这一端会编不过。判据与另外两样不带的东西写在 Cargo.toml 里。
+//!   `OpenHarmony`)⇒ ⛔ 手机专用插件别拿 `#[cfg(mobile)] .plugin(…)` 注册:
+//!   那类 crate 的依赖 gate 写死在 `target_os = android|ios`,在这一端会编不过。
+//!   判据与另外两样不带的东西写在 Cargo.toml 里。
 //!
 //! # 启动时序(与安卓同序,顺序本身是判据)
 //!

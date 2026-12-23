@@ -30,8 +30,9 @@
 //    `ohos/src/platform.ts`(那一份逐条写明「这一端没有这条路」)。
 //    ⭐ 加新的端专属 `invoke` 时,把它加到这个文件里,**别直接写在业务模块里**。
 import { invoke } from "@tauri-apps/api/core";
-import { cancel, checkPermissions, Format, requestPermissions, scan } from "@tauri-apps/plugin-barcode-scanner";
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { decodeQR } from "qr/decode.js";
+import { t } from "./i18n";
 
 // ---- 两条原生窄桥「这一端有没有」(471,用户面 33)-----------------------------------
 //
@@ -136,35 +137,103 @@ export function takeDeepLink(): Promise<string | null> {
   return invoke<string | null>("take_deep_link");
 }
 
-// ---- 扫码配对(107)-----------------------------------------------------------------
+// ---- 扫码配对(107;125 换掉了底下那只库)------------------------------------------------
 //
-// ⛔ **鸿蒙那一端没有这条路**,且这不是"还没做":`tauri-plugin-barcode-scanner` 的依赖
-// gate 写死在 `target_os = android|ios`,在鸿蒙上**编不过**(ohos/src-tauri/Cargo.toml
-// 里那三条"刻意不带"的第①条)。鸿蒙侧配对**走手输码**,加入空间仍走 core 的
-// `JoiningSlot`/publish —— 协议一个字不改。
-// ⇒ `HAS_SCANNER` 为 false 时,两枚「扫码」按钮**整个不渲染**(⛔ 不是禁用、更不是
-//   点了报错:那两种都是「入口在、但说了不算」)。
+// 页面自己开后置相机(`getUserMedia`),画面放进扫码层那枚 `<video>`,隔一会儿取一帧交给 `qr` 认 ——
+// 零依赖、不联网的小库,画面一帧都不出这台手机。授权框由壳那边弹(wry 的
+// `RustWebChromeClient.onPermissionRequest`),清单里的 CAMERA 是它的前提。
+// ⛔ **别换回 `tauri-plugin-barcode-scanner`**:它底下是谷歌 ML Kit,扫一次码就往谷歌报设备型号、
+// 安装标识和使用事件(125 真机实测),而我们对外写的是「没有第三方 SDK」。⛔ 也别改用网页自带的
+// `BarcodeDetector`:安卓上它背后还是谷歌服务那一套。
+//
+// 鸿蒙那一端是另一条路(系统扫码页,见 `ohos/src/platform.ts`),协议一个字不改。
+// `HAS_SCANNER` 为 false 时,两枚「扫码」按钮**整个不渲染**(⛔ 不是禁用、更不是点了报错:
+// 那两种都是「入口在、但说了不算」)。今天两端都有,这条路留给将来没有扫码器的端。
 
 /** 这一端有没有摄像头扫码。⚠ 它是**构建期常数**,不是运行期探测。 */
 export const HAS_SCANNER = true;
 
-/** 要一次相机权限;拿不到返回 false(调用方负责说人话)。 */
-export async function ensureCameraPermission(): Promise<boolean> {
-  let perm = await checkPermissions();
-  if (perm !== "granted" && perm !== "denied") perm = await requestPermissions();
-  return perm === "granted";
+/** 隔多久认一帧。认一帧几毫秒到几十毫秒、人对准要一两秒 ⇒ 每秒六七帧够用,主线程也空得出来。 */
+const SCAN_EVERY_MS = 130;
+
+/** 收掉在飞的那次扫码;没有在飞的是 null。 */
+let endScan: (() => void) | null = null;
+
+/** 一帧里有没有码。「没认出」是库拿一个普通 Error 说的(它的约定);TypeError / RangeError 是用错了,照抛。 */
+function readQr(frame: ImageData): string | null {
+  try {
+    return decodeQR(frame);
+  } catch (e) {
+    if (e instanceof TypeError || e instanceof RangeError) throw e;
+    return null;
+  }
 }
 
-/** 扫一枚二维码,返回它的文本内容。 */
-export async function scanQrContent(): Promise<string> {
-  const got = await scan({ windowed: true, formats: [Format.QRCode] });
-  return got.content;
+/**
+ * 开相机扫一枚二维码,返回它的文本。⛔ 怎么收场都得关掉相机。
+ * 抛的错分三种:没给相机权限 = 浏览器原样的 `NotAllowedError`;`cancelScan()` 或人离开了这个应用 =
+ * `name = "ScanCancelled"`;相机本身不行(没有 / 被占着 / 中途断了)= 一句给人看的话。
+ */
+export function scanQrContent(): Promise<string> {
+  endScan?.();
+  const video = document.getElementById("scan-video") as HTMLVideoElement;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+  return new Promise<string>((resolve, reject) => {
+    let stream: MediaStream | null = null;
+    let over = false;
+    const finish = (settle: () => void) => {
+      if (over) return;
+      over = true;
+      endScan = null;
+      document.removeEventListener("visibilitychange", onHidden);
+      stream?.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      settle();
+    };
+    const cancel = () => finish(() => reject(Object.assign(new Error("scan cancelled"), { name: "ScanCancelled" })));
+    const fail = (e: unknown) => {
+      const err = e instanceof Error ? e : new Error(String(e));
+      finish(() => reject(err.name === "NotAllowedError" ? err : new Error(t("sync.cameraFailed", { why: err.message }))));
+    };
+    const onHidden = () => {
+      if (document.hidden) cancel();
+    };
+    endScan = cancel;
+    void (async () => {
+      const opened = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+      });
+      if (over) {
+        // 授权框还弹着、相机还没开出来时就按了取消 ⇒ 它这会儿才开,当场关上。
+        opened.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream = opened;
+      opened.getVideoTracks()[0].addEventListener("ended", () => fail(new Error("camera ended")));
+      document.addEventListener("visibilitychange", onHidden);
+      // 拿到画面时页面可能正藏着:授权框刚收(马上就回来),或者人已经切走了 ⇒ 过两秒再看一眼。
+      if (document.hidden) setTimeout(onHidden, 2000);
+      video.srcObject = opened;
+      await video.play();
+      while (!over) {
+        const { videoWidth: w, videoHeight: h } = video;
+        const side = Math.min(w, h); // 只认画面正中那一方:取景框就在那儿
+        if (side > 0) {
+          if (canvas.width !== side) canvas.width = canvas.height = side;
+          ctx.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, side, side);
+          const text = readQr(ctx.getImageData(0, 0, side, side));
+          if (text !== null) return finish(() => resolve(text));
+        }
+        await new Promise((next) => setTimeout(next, SCAN_EVERY_MS));
+      }
+    })().catch(fail);
+  });
 }
 
-/** 尽力取消一次在飞的扫码(⚠ 部分状态下它 resolve 了但挂着的 `scan()` 不 reject,
- *  故调用方的 UI 收尾**不许等它**——146 真机取证)。 */
-export function cancelScan(): Promise<void> {
-  return cancel();
+/** 取消在飞的那次扫码:相机当场关,`scanQrContent` 抛 `ScanCancelled`。没有在飞的就什么都不做。 */
+export function cancelScan(): void {
+  endScan?.();
 }
 
 // ---- 剪贴板写入(696;判据被 696 补改口过一次,别只读上半)---------------------------

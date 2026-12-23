@@ -98,8 +98,8 @@ jobs:
       # ⛔ **为什么排在构建之后**(不是「想晚点跑」,是排不到前面去):`gen/android` 在干净检出里
       # **根本编不了** —— `tauri.settings.gradle`、`app/tauri.build.gradle.kts`、整个
       # `app/src/main/**/generated/` 都是 gitignore 的 tauri CLI 生成物,而 `tauri.settings.gradle`
-      # 里写的还是**作者机器**的绝对路径(指向本机 cargo registry 里 tauri / barcode-scanner /
-      # opener 三个安卓子工程)。上面那步 `tauri android build` 会按**本 runner** 的路径把这几样
+      # 里写的还是**作者机器**的绝对路径(指向本机 cargo registry 里 tauri / notification /
+      # opener 等安卓子工程)。上面那步 `tauri android build` 会按**本 runner** 的路径把这几样
       # 重新生成,之后 gradle 才配置得起来 ⇒ **顺车跑最省**;单独立一格要么重跑一整趟安卓构建,
       # 要么把 CLI 模板搬进仓里。⚠ `keystore.properties` 同理 —— 缺它 gradle 在配置期就死在
       # `app/build.gradle.kts` 的 `keyAlias ... as String`(实测:`null cannot be cast to

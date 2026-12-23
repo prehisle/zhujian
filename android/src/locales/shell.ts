@@ -41,6 +41,8 @@ export const shell = defineMessages({
   // 「并进当前空间 vs 另开一个空间」要讲清(用户面 121):旧句「要把别处的账户带到手机,用
   // 「加入空间」」把**全新手机**也往另开空间引 —— 它该走「同步」里的扫码,让主空间并进电脑的账户。
   "shell.spacesNote": { zh: "每个空间是一本独立的本子,记录落在当前空间。要让某一本在几台设备上同步,到那一本的「同步」里创建账户。", en: "Each space is a separate notebook; new entries land in the current space. To sync a notebook across devices, create an account under that notebook's Sync." },
+  // 124:电脑版去哪儿下 —— 只装了手机的人此前在应用里找不到这句。{site} 从渠道接缝的 SITE_URL 来。
+  "shell.syncGetDesktop": { zh: "电脑上还没装?在电脑上打开 {site} 下载。", en: "Not on your computer yet? Open {site} there to download it." },
   "shell.syncScan": { zh: "扫码连接电脑", en: "Scan to connect a computer" },
   "shell.syncAltPair": { zh: "用配对码加入", en: "Join with a pairing code" },
   "shell.syncManualNote": { zh: "在另一台设备朱简的「同步」里点「添加设备」,照它显示的在上面选服务器、填配对码。", en: "On the other device, open Sync in Zhujian and tap Add device, then choose the server and enter the pairing code it shows above." },
@@ -117,6 +119,8 @@ export const shell = defineMessages({
   // 首启隐私政策告知(651;华为 2026-09-04 上架审核驳回第 3 条)。⛔ 别在这几条里
   // 写破折号(649 刚把两端字典里 125 枚清零),也别写成条款腔:它是这个应用给用户的
   // 第一印象。
+  // 124:装好第一眼看到的就是这一页 ⇒ 先用一句话说它是什么,再说隐私政策。
+  "shell.privacyLead": { zh: "随手记笔记,待办进看板。", en: "Jot notes, turn them into tasks on a board." },
   "shell.privacyTitle": { zh: "隐私政策", en: "Privacy policy" },
   "shell.privacyIntro": { zh: "你写下的内容默认只存在这台设备上,不上传任何服务器。只有你自己开启「多设备同步」之后,才会有数据离开这台设备;而且离开之前已在本机加密,我们读不到。", en: "What you write stays on this device by default and is not uploaded anywhere. Data leaves this device only after you turn on multi-device sync yourself, and it is encrypted on your device first, so we cannot read it." },
   "shell.privacyNone": { zh: "应用里没有广告,没有第三方 SDK,也没有任何 AI。", en: "There are no ads, no third-party SDKs, and no AI anywhere in the app." },

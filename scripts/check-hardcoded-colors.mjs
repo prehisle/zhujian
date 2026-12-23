@@ -121,6 +121,12 @@ const REGISTERED = [
       "抓取器的 rgb( 正则咬到了它。⛔ 别为了躲闸改成 color-mix() —— Chrome 110 不认、含 var() 时兜底也救不了(mobile.md 643)",
   },
   { file: "android/index.html#style", prop: "color", color: "#fff", why: OVERLAY_ON_PHOTO + "(安卓看大图那一套:角标 / 关闭钮 / 计数)" },
+  {
+    file: "android/index.html#style",
+    prop: "background",
+    color: "#000",
+    why: "扫码层的底(125):相机还没出画面那一瞬的黑。这一层只有相机画面和压在它上面的白字,没有纸面;随明暗翻面的话,亮色档下会先闪一屏白、字也看不见",
+  },
   { file: "android/index.html#style", prop: /^(border|box-shadow)$/, color: /^rgba\(255, 255, 255, [\d.]+\)$/, why: "同上那批深色蒙版上的描边 —— 底是照片,故用白而不是 --line" },
   {
     file: "site/index.html#style",

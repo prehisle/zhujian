@@ -53,6 +53,8 @@ export const sync = defineMessages({
   "sync.connectedNameHint": { zh: "已连接,正在初始同步…(可在「空间」面板给本空间起个名字)", en: "Connected, initial sync running… (you can name this space in the Spaces panel)" },
   "sync.connected": { zh: "已连接,正在初始同步…", en: "Connected, initial sync running…" },
   "sync.noCamera": { zh: "没有相机权限,无法扫码;可以手动输入配对码,或到系统设置里给朱简开相机。", en: "No camera permission, so scanning is unavailable. Enter the pairing code by hand, or grant Zhujian camera access in system settings." },
+  // 125:没有相机 / 被别的应用占着 / 扫到一半断了。{why} 是系统的原话。
+  "sync.cameraFailed": { zh: "相机用不了({why});可以手动输入配对码。", en: "The camera is unavailable ({why}). Enter the pairing code by hand instead." },
   "sync.phasePreparing": { zh: "准备中…", en: "Preparing…" },
   "sync.phasePairing": { zh: "正在配对…", en: "Pairing…" },
   "sync.phaseBooting": { zh: "正在拉取账户数据…", en: "Fetching account data…" },

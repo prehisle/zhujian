@@ -2,7 +2,7 @@
 //   ① 没同意过 ⇒ 闸挡在最前面(fail-closed:键不在 = 重新问)、政策网址印在页上;
 //   ② 「阅读完整隐私政策」⇒ **应用内**展开烤进包里的那份(不跳浏览器,鸿蒙上没有 xdg-open),
 //      三份协议互链都指向包内(没有一条 href 指回 `/` 或外网 —— 那是 policy-asset.mjs 的承诺);
-//   ③ 「关闭」回到闸;④ 「不同意」⇒ **进程真的退了**(`app_exit` = `std::process::exit`,
+//   ③ 「关闭」回到闸,**系统返回键**也回到闸(125;不是退到桌面);④ 「不同意」⇒ **进程真的退了**(`app_exit` = `std::process::exit`,
 //      `AppHandle::exit` 在鸿蒙上是空操作;「退出」失灵的样子就是「什么也没发生」),
 //      且什么都没记住 ⇒ 重启后闸**再次**在场;⑤ 「同意」⇒ 闸撤、启动继续到时间轴;⑥ reload 不再问。
 //
@@ -17,9 +17,9 @@
 // ⚠ 每一下都是 `Input.dispatchTouchEvent` 真触摸(合成 click 穿得过遮挡,证明不了「手指点得到」);
 //   538 那形(轻点偶尔不落上)按「点 → 看动没动 → 再点」处理,落在第几次记进 detail。
 //
-// 阴性对照(三把,各守一根轴;**都在 2026-09-12 MuMu 上真跑过**,x86_64 devtools 包,663 那只构建 ——
+// 阴性对照(四把,各守一根轴;前三把**都在 2026-09-12 MuMu 上真跑过**,x86_64 devtools 包,663 那只构建 ——
 // 闸这段代码从 651 起一字未改,见 669):`ZJ_KNIFE=<刀名> node scripts/cdp-acceptance-privacy-gate.mjs`。
-// 三把都是**页内注入**(594 那条分界:要验的是「点下去之后这一层怎么处置」,直接在页内改那颗钮就够,
+// 四把都是**页内注入**(594 那条分界:要验的是「点下去之后这一层怎么处置」,直接在页内改那颗钮就够,
 // 零重建);⚠ 它们代演的是「代码本该做的事没做」,不是「代码改坏成什么样」——要验 Rust 那半真坏了
 // (比如把 app_exit 换回 AppHandle::exit)得重建整包,651 在鸿蒙真机上就是那么栽出来的。
 //  A. href-external ✅ 往包内那页塞回一条外链 ⇒ 红一格「② 页内每条 href 都指向三份之一」,其余十格照常绿。
@@ -27,6 +27,8 @@
 //     随即响亮停(后面的格无从谈起),退出码 2。⚠ 这把跑完设备停在「键已清、闸开着」,下一趟先把键还回去。
 //  C. agree-nopersist ✅ 「同意」只撤闸不落键 ⇒ 红两格:「⑤ 键落 1 / 启动继续」与「⑥ reload 后不再问」
 //     (reload 之后闸又在场了,正是 fail-closed 的反面样子)。
+//  D. back-skips-cover ✅ 原生返回入口不先问「盖在最上头的是什么」⇒ 红在「③ …系统返回键」,随即响亮停,退出码 2
+//     (2026-12-23 V1986A,WebView 157)。⚠ 同 B:设备停在「键已清」,下一趟先把键还回去。
 import { execFile as execFileCb } from "node:child_process";
 import { promisify } from "node:util";
 import { openSession, pageTarget, sleep, touchSwipe } from "./lib/cdp.mjs";
@@ -35,7 +37,7 @@ const execFile = promisify(execFileCb);
 const PORT = Number(process.env.CDP_PORT || 9222);
 const PKG = "app.zhujian.notebook";
 const KEY = "zhujian.privacy";
-// 阴性对照的刀(见文件头):`ZJ_KNIFE=href-external|decline-noop|agree-nopersist`,平时空。
+// 阴性对照的刀(见文件头):`ZJ_KNIFE=href-external|decline-noop|agree-nopersist|back-skips-cover`,平时空。
 const KNIFE = process.env.ZJ_KNIFE || "";
 
 const pidof = async () => (await execFile("adb", ["shell", "pidof", PKG]).catch(() => ({ stdout: "" }))).stdout.trim();
@@ -169,6 +171,16 @@ async function main() {
     st = await s.evaluate(gateState);
     step("③ 真触摸关闭 ⇒ 全文收起、闸仍在场", closeHit > 0 && st.policyHidden && st.gateDisplay !== "none" && st.centerInGate, { hitOn: closeHit, gateDisplay: st.gateDisplay });
 
+    // ③ 同一页按系统返回键:这一屏还没有守门条目,WebView 也不会自己先退一步历史 ⇒ 全靠原生入口先问一句
+    //    「盖在最上头的是什么」(main.ts::closeTopCover)。漏了它,按一下就退到桌面、全文还开着。
+    const reopened = await tap(s, "#privacy-link", `!document.getElementById("policy-view").hidden`);
+    if (KNIFE === "back-skips-cover") await s.evaluate(`(()=>{window.__zhujianHandleBack=()=>false;return 1})()`);
+    await execFile("adb", ["shell", "input", "keyevent", "4"]);
+    await sleep(900);
+    const front = (await execFile("adb", ["shell", "dumpsys", "activity", "activities"])).stdout.match(/(?:topResumedActivity|mResumedActivity)[^\n]*?([\w.]+)\//)?.[1];
+    st = await s.evaluate(gateState);
+    if (!step("③ 全文开着时按系统返回键 ⇒ 全文收起、闸仍在场、应用还在前台", reopened > 0 && st.policyHidden && st.centerInGate && front === PKG, { hitOn: reopened, policyHidden: st.policyHidden, front })) throw new Error("返回键把应用退走了,后面的格无从谈起");
+
     // ④ 「不同意」⇒ 进程退出;键没写 ⇒ 重启后闸再次在场
     if (KNIFE === "decline-noop") {
       // 刀:把「不同意」的监听摘掉 ⇒ 它成了一颗点了没反应的钮(651 在鸿蒙上 AppHandle::exit 的样子)
@@ -231,7 +243,7 @@ async function main() {
     try { s.close(); } catch {}
   }
   // 格数写死当自证:少跑一格(中途抛了)不许算过。
-  const pass = steps.length === 11 && steps.every((x) => x.ok) && (restored === "unchanged" || restored === "key-removed");
+  const pass = steps.length === 12 && steps.every((x) => x.ok) && (restored === "unchanged" || restored === "key-removed");
   console.log(JSON.stringify({ pass, steps, initialPrivacy, restored }, null, 1));
   process.exit(pass ? 0 : 1);
 }

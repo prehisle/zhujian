@@ -15,9 +15,7 @@
 //! | `check_update`(见 `update.rs`) | 分发通道是 `android.json` 比 versionCode;鸿蒙没有对应的东西 |
 //! | `backup_outbox_dir` | **给 Kotlin 的 SAF 桥比对用的期望值**(backup-plan §17.5 那道运行时相等闸) |
 //!
-//! 另有三样也只在这一端:`tauri-plugin-log`(logcat 后端)、107 的 barcode-scanner 扫码插件
-//! (那个 crate 的依赖 gate 写死 `target_os = android|ios`,鸿蒙上编不过),以及
-//! `tauri-plugin-notification`(用户面 39① 截止提醒;鸿蒙的对位物是 `@ohos.notificationManager`,
+//! 另有两样也只在这一端:`tauri-plugin-log`(logcat 后端)与 `tauri-plugin-notification`(用户面 39① 截止提醒;鸿蒙的对位物是 `@ohos.notificationManager`,
 //! 要另写一条 ArkTS 桥,⇒ 那一端前端由 `HAS_NOTIFICATION=false` 把整节摘掉)。
 
 mod update;
@@ -110,9 +108,6 @@ pub fn run() {
         // capability 用 `clipboard-manager:allow-write-text`(⛔ 只给写,不开读 —— 插件自己的
         // default 是空集,它的说法是"剪贴板天生危险,读写都得显式开")。
         .plugin(tauri_plugin_clipboard_manager::init());
-    // 107 扫码配对:官方扫码插件是移动端专属 crate(桌面 dev 构型里没有它)。
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     builder
         .setup(|app| {
             // 库进 app 私有数据目录(安卓 /data/data/<pkg>/…);schema 权威与桌面

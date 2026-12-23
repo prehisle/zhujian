@@ -98,15 +98,6 @@ dependencies {
     // (⛔ 不做会在用户目录里留垃圾的"假写探针")。列目录走 DocumentsContract 的
     // 游标,不用它——一次查询比逐个 DocumentFile 便宜一个量级。
     implementation("androidx.documentfile:documentfile:1.0.1")
-    // 107 扫码配对(审查抓出的机制性坑):官方 barcode-scanner 插件只带 GMS 版 ML Kit
-    // (play-services-mlkit-*,unbundled——识别模型由 Google Play services 托管下发),
-    // 国行 vivo 无 GMS,scan() 永不回话(插件 issue #2238 的根因)。补一件 bundled 引擎:
-    // 统一架构下 API 类仍来自 play-services 件(本件的 POM 自己就依赖它 18.3.1),
-    // 本件 = 离线厚引擎 + dynamite ModuleDescriptor——引擎在场 ML Kit 就地用、不找 GMS;
-    // APK 增重 ~6MB(核验:包里有 lib/arm64-v8a/libbarhopper_v3.so = 引擎在场)。
-    // ⚠️ 别 exclude play-services 件(API 类在那,剔了 R8 缺类必炸);
-    // 也别用 dependencySubstitution/useTarget 替换(换了模块沿用旧产物名去要 aar,恒失败)。
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
     testImplementation("junit:junit:4.13.2")
     // ⚠ 单测里 `org.json` 若只有 android.jar 那份**存根**,每一个调用都抛 "Stub!" ——
     // 把真实现放在测试类路径上,`SafStore` 那几只解析/收尸的测才跑得起来

@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- 107 扫码配对:相机只在点「扫码加入」时 runtime 请求;无相机设备照旧手输,
-         故 required=false。 -->
+    <!-- 107 扫码配对:相机只在点「扫码连接电脑」时 runtime 请求(125 起页面自己开相机,授权框由 wry 的
+         onPermissionRequest 弹,这一行是它的前提);无相机设备照旧手输,故 required=false。 -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <!-- 125:通知插件为「定时通知」带进来的两个权限和一枚开机接收器。朱简只在自己开着时当场发一条,
+         从不定时 ⇒ 摘掉,别向用户多要。将来真做后台提醒时再放回来,隐私政策的权限表同轮改。 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
 
     <!-- AndroidTV support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -63,6 +69,11 @@
                 <data android:scheme="zhujian" android:host="open" />
             </intent-filter>
         </activity>
+
+        <receiver android:name="app.tauri.notification.LocalNotificationRestoreReceiver" tools:node="remove" />
+
+        <!-- 126:画界面的系统 WebView 会在用户同意过的手机上往谷歌传使用统计,按应用算;朱简这一份替用户关掉。 -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
 
         <provider
           android:name="androidx.core.content.FileProvider"
