@@ -334,7 +334,7 @@
 <h3>2. 存储在同步服务器上(仅在你开启同步后)</h3>
 <ul>
 <li><strong>加密内容</strong>:作为其他设备的中转暂存,保存在服务器内存中,<strong>不写入磁盘</strong>,取走即清,最长保留 <strong>72 小时</strong>,服务重启即消失。</li>
-<li><strong>账户与设备注册信息</strong>(账户标识、设备标识、设备公钥、哪台设备有管理权限,以及账户的设备额度与流量计量):写入服务器上的注册表文件,在你的账户存续期间保留。</li>
+<li><strong>账户与设备注册信息</strong>(账户标识、设备标识、设备公钥、哪台设备有管理权限,以及账户的设备额度与流量计量):写入服务器上的注册表文件,在你的账户存续期间保留;注销后只留账户标识那一串随机字符,防止别人拿它重新开户。这份文件每天留一份备份,在同一台服务器上,30 天后自动删除。</li>
 <li><strong>服务日志</strong>(连接时刻、设备标识、流量计数):保留不超过 30 天,用于故障排查与滥用防范。<strong>日志中从不记录你的内容。</strong></li>
 </ul>
 <h3>3. ⚠ 跨境传输(重要)</h3>
@@ -385,7 +385,7 @@
 <li><strong>Your notes stay on your device.</strong> Unless you turn on sync, nothing you write is uploaded and we collect no personal information.</li>
 <li><strong>Checking for updates.</strong> Zhujian downloaded from zhujian.app fetches a list of versions from zhujian.app when you open it or come back to it. The request carries no content and no account or device identifier; as with any website, the server sees your IP address and the time. Zhujian from the Microsoft Store does not do this, because the Store delivers its updates.</li>
 <li><strong>Sync is optional.</strong> When you turn it on, your notes and images, along with tags, boards and the names you give your devices, are encrypted on your device before they leave it. Neither the server nor we can read them. To make sync work, the server does see these in plain form: randomly generated account and device identifiers, device public keys, which devices have admin rights, your IP address, connection times and the amount of data sent. The sync server is outside mainland China.</li>
-<li><strong>How long things are kept.</strong> Encrypted content waits in the server's memory for at most 72 hours and is never written to disk. Account and device records are kept while the account exists. Service logs are kept for no more than 30 days and never contain your content.</li>
+<li><strong>How long things are kept.</strong> Encrypted content waits in the server's memory for at most 72 hours and is never written to disk. Account and device records are kept while the account exists; after you delete it, only the random account ID stays, so that nobody can open an account under it again. Daily backups of these records stay on the same server and are deleted after 30 days. Service logs are kept for no more than 30 days and never contain your content.</li>
 <li><strong>Devices on the same Wi-Fi</strong> sync directly with each other. Others on that network cannot read your content, but they can see that the two devices are syncing.</li>
 <li><strong>No ads, no analytics, no third-party SDKs.</strong> We do not share, transfer or publish your personal information, except where the law requires it; even then your notes remain encrypted.</li>
 <li><strong>Android permissions</strong>: network (sync and update checks), camera (scanning the pairing code, taking a photo for a note) and notifications (due reminders). The last two are asked for when first needed, and everything else works without them.</li>

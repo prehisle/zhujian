@@ -262,7 +262,7 @@
         <h1 class="doc-title">朱简 隐私权利</h1>
         <p class="doc-sub">开发者:张大云 · 联系邮箱:3069848@qq.com</p>
         <div class="prose">
-<p>生效日期:2026年12月24日</p>
+<p>生效日期:2026年12月24日<br />English: how to delete your account is at the end of this page</p>
 <p>本页告诉你:对于你在「朱简」里留下的信息,你享有哪些权利,以及<strong>每一项具体怎么行使</strong>。</p>
 <p>这一页是《朱简隐私政策》的配套说明。若你想先了解我们处理哪些信息、为什么处理,请阅读《朱简隐私政策》。</p>
 <h2>先说清楚一件事</h2>
@@ -304,8 +304,8 @@
 <p><strong>另外</strong>:当你的两台设备处于同一个局域网时,本应用会自动尝试点对点直传。<strong>本版本暂未提供关闭该功能的开关。</strong> 若你介意在公共网络下被同网络的人观察到「这两台设备正在同步」这一事实,请在这类网络下暂时停用多设备同步。</p>
 <h2>五、注销账户</h2>
 <p><strong>你想做的事</strong>:删除服务器上与你有关的那几行注册信息。</p>
-<p><strong>这里指的是什么</strong>:如果你开启过多设备同步,同步服务器上会有你的<strong>账户标识、设备标识、设备公钥、哪台设备有管理权限</strong>这几项记录(它们是同步得以进行的必要信息,不含你的任何内容)。注销即删除这几行。</p>
-<p><strong>怎么做</strong>:发邮件到 3069848@qq.com,在信中说明你要注销,并附上你的<strong>账户标识</strong>(在应用的同步设置界面里可以看到)。</p>
+<p><strong>这里指的是什么</strong>:如果你开启过多设备同步,同步服务器上会有你的<strong>账户标识、设备标识、设备公钥、哪台设备有管理权限</strong>这几项记录,还有账户的设备额度与流量计量(它们是同步得以进行的必要信息,不含你的任何内容)。注销就是把这些删掉,只留下账户标识那一串随机字符 —— 有它在,别人没法拿同一个标识重新开户;它不含你的任何信息。服务器每天给注册信息留一份备份,30 天后自动删,所以旧记录最晚在那时彻底消失。</p>
+<p><strong>怎么做</strong>:发邮件到 3069848@qq.com,在信中说明你要注销,并附上你的<strong>账户标识</strong>(应用里叫「账户号」,在同步页:手机点「连接信息」,电脑点「高级」)。</p>
 <p>我们会在核实后 <strong>15 个工作日内</strong>处理完毕并回复你。</p>
 <p><strong>注销之后</strong>:你在自己设备上的全部内容<strong>不受影响</strong>,照常可以查看、编辑、导出——本应用的本机功能不依赖我们的任何服务。</p>
 <h2>六、要求解释说明</h2>
@@ -331,6 +331,16 @@
 <li>电子邮箱:3069848@qq.com</li>
 </ul>
 <p>本页与《朱简隐私政策》一并发布于 <a href="https://zhujian.app/">https://zhujian.app/</a>。</p>
+<h2>Deleting your account</h2>
+<p>This part is for people who use Zhujian (朱简) in English. If it differs from the Chinese text above, the Chinese text applies.</p>
+<ul>
+<li><strong>Do you have an account?</strong> Only if you turned on sync. An account is a random ID made on your device. We never ask for a name, an email address or a phone number. If you never turned on sync, there is nothing on our server to delete.</li>
+<li><strong>How to delete it.</strong> Email 3069848@qq.com, say that you want to delete your account, and include your account ID. To find the ID, open Sync in the app, then Connection info; on a computer, open Sync, then Advanced. We may ask you to open the app at a certain time, to check that the account is yours. We delete it within 15 working days, tell you when it is done, and charge nothing.</li>
+<li><strong>What is deleted.</strong> The IDs and public keys of your devices, the list of devices with admin rights, the account's device limit and its traffic counters. Your devices then stop syncing with each other.</li>
+<li><strong>What is kept.</strong> The random account ID stays, so that nobody can open an account under it again. Daily backups of the account records are deleted after 30 days. Service logs (connection times, device IDs, amounts of data) are kept for no more than 30 days and never contain your content.</li>
+<li><strong>Your notes are not affected.</strong> Every device keeps its own copy. The server never stored them: it only passes them on, encrypted, and holds them in memory for at most 72 hours.</li>
+<li><strong>Deleting your notes.</strong> Delete them in the app, then once more in the trash. On Android, uninstalling removes everything. On a computer, uninstalling keeps your notes; on Windows, delete the folders named <code>app.zhujian.notebook</code> in <code>%APPDATA%</code> and <code>%LOCALAPPDATA%</code> afterwards.</li>
+</ul>
         </div>
       </div>
     </main>
