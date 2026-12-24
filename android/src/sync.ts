@@ -12,7 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 // 两枚按钮整个不渲染 —— 那条摘 UI 的路还留着给将来没有扫码器的端)。判据见 `platform.ts`。
 import { cancelScan, HAS_SCANNER, scanQrContent, writeClipboard } from "./platform";
 // 渠道接缝(651):加入 / 建账户的地址框从没连上过时预填哪台(161 / W4 Q3)。
-import { SITE_URL, SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
+import { ASK_OTHER_SERVER, SITE_URL, SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
 import {
   getCurrentSpace,
   sinvoke,
@@ -31,7 +31,7 @@ import {
   rosterDeparted,
 } from "./devices";
 import { t } from "./i18n";
-import { $, actionBar, esc, fmtTimeOfDay, showBar, showError } from "./ui";
+import { $, actionBar, confirmBar, esc, fmtTimeOfDay, showBar, showError } from "./ui";
 import { errDetail, errHtml, isRevoked, showErr } from "./err";
 
 /** 后端 `err_code::SEAT_LIMIT` 那句人话的判别片段(core `transport.rs` 的诊断串,
@@ -213,6 +213,21 @@ function serverHint(s: SyncServer): string {
 function serverText(url: string): string {
   const s = findServer(url);
   return s ? t("sync.serverNamed", { name: serverName(s), url }) : url;
+}
+
+/** 加入之前的一道问话(只有国内渠道问,渠道接缝 `ASK_OTHER_SERVER`):账户不在官方那台上 ⇒ 先说清数据会发到哪,点了「同意并加入」才 `go()`。
+ *  扫码与输码、同步页与「加入空间」四条路都过这一道。sticky:这段话 6 秒读不完;取消 / 返回键 / 换面 = 作罢,什么都没发出去。
+ *  `from` = 输码那条路点的「加入」:同意钮要躲开它,别让连点的第二下替人点了同意(扫码时它藏着,量出来高 0 = 不用躲)。 */
+function askOtherServer(serverUrl: string, from: HTMLElement, go: () => void): void {
+  if (!ASK_OTHER_SERVER || findServer(serverUrl)) {
+    go();
+    return;
+  }
+  const host = serverUrl.replace(/^wss?:\/\//, "");
+  confirmBar(t("sync.otherServerQ"), t("sync.otherServerYes"), go, undefined, { from }, {
+    sticky: true,
+    body: t("sync.otherServerBody", { host }),
+  });
 }
 
 /** 把这一组填成「这台最近一次连上的」/ 渠道默认那台。 */
@@ -471,9 +486,13 @@ function lacksInput(serverUrl: string, serverId: string, code?: string, codeId?:
 
 // 手输与扫码共用同一条加入路(107 抽出:后端 sync_pair_join 不区分码怎么来的)。
 // 配对目标 = 点击那刻的当前空间(写类命令,不走 sinvoke,明确处理响应)。
-async function doJoin(serverUrl: string, code: string) {
+function doJoin(serverUrl: string, code: string): void {
   clearFormErr(); // 「下次点加入才清」(Q4):⚠ 排在空框那道闸前面 —— 空着点也算这一下
   if (lacksInput(serverUrl, "sync-server", code, "sync-code")) return;
+  askOtherServer(serverUrl, $("sync-join-btn"), () => void joinHere(serverUrl, code));
+}
+
+async function joinHere(serverUrl: string, code: string) {
   const target = getCurrentSpace();
   const btn = $("sync-join-btn") as HTMLButtonElement;
   btn.disabled = true;
@@ -533,7 +552,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** 扫码取一枚配对载荷,交给 `onGot` 路由(两条消费路:main 装机配对 doJoin /
  *  「加入空间」doJoinSpace——扫码只管拿码,去哪由入口按钮决定)。认出来之后的错由调用方说。 */
-async function startScan(onGot: (p: PairPayload) => Promise<void>) {
+async function startScan(onGot: (p: PairPayload) => void) {
   const run = ++scanRun;
   document.body.classList.add("scanning");
   $("scan").hidden = false;
@@ -551,7 +570,7 @@ async function startScan(onGot: (p: PairPayload) => Promise<void>) {
   }
   if (run !== scanRun) return;
   dismissScanOverlay();
-  await onGot(parsePairQr(text));
+  onGot(parsePairQr(text));
 }
 
 // ---- 加入空间(space-entry-plan §3:app 级入口,不收目标 space_id) -------------
@@ -596,9 +615,13 @@ function clearJoinErr(): void {
   box.textContent = "";
 }
 
-async function doJoinSpace(serverUrl: string, code: string) {
+function doJoinSpace(serverUrl: string, code: string): void {
   clearJoinErr(); // 「下次点加入才清」(同 doJoin 的 Q4):空着点也算这一下
   if (lacksInput(serverUrl, "join-server", code, "join-code")) return;
+  askOtherServer(serverUrl, $("join-go"), () => void joinAsSpace(serverUrl, code));
+}
+
+async function joinAsSpace(serverUrl: string, code: string) {
   if (joinAttempt) {
     showError(t("sync.joinInFlight"));
     return;
@@ -749,16 +772,16 @@ export function initSync(d: Deps): void {
       .finally(() => void sinvoke<SyncStatus>("sync_status").then(renderSync).catch(() => {}));
   });
   $("sync-join-btn").addEventListener("click", () => {
-    void doJoin(
+    doJoin(
       ($("sync-server") as HTMLInputElement).value.trim(),
       ($("sync-code") as HTMLInputElement).value.trim(),
     );
   });
   $("sync-scan-btn").addEventListener("click", () =>
-    void startScan(async (p) => {
+    void startScan((p) => {
       ($("sync-server") as HTMLInputElement).value = p.server;
       ($("sync-code") as HTMLInputElement).value = p.code;
-      await doJoin(p.server, p.code);
+      doJoin(p.server, p.code);
     }).catch((e) => showError(errMsg(e))),
   );
   $("scan-cancel").addEventListener("click", dismissScanOverlay);
@@ -775,8 +798,8 @@ export function initSync(d: Deps): void {
     },
   );
   $("join-scan-btn").addEventListener("click", () =>
-    void startScan(async (p) => {
-      await doJoinSpace(p.server, p.code);
+    void startScan((p) => {
+      doJoinSpace(p.server, p.code);
     }).catch((e) => showError(errMsg(e))),
   );
   // OH-d/D3:没有扫码器的端(658 前的鸿蒙;今天没有这样的端,路留着)—— 那一行两枚按钮(「扫码加入」+ 切换用的「输码加入」)
@@ -794,7 +817,7 @@ export function initSync(d: Deps): void {
     if (!f.hidden) prefillServer($("join-server") as HTMLInputElement);
   });
   $("join-go").addEventListener("click", () => {
-    void doJoinSpace(
+    doJoinSpace(
       ($("join-server") as HTMLInputElement).value.trim(),
       ($("join-code") as HTMLInputElement).value.trim(),
     );

@@ -46,6 +46,10 @@ export const SYNC_SERVERS: readonly { kind: "site" | "store"; url: string }[] = 
   { kind: "store", url: "wss://sync.zhujian.cool" },
 ];
 
+/** 要加入的账户不在 `SYNC_SERVERS` 那几台上时,加入前先问一句(sync.ts `askOtherServer`)。国内那两份是 `true`:它们的隐私政策写的是
+ *  「默认存在境内」,而官网电脑版建的账户在境外 —— 扫码加入就会往外发,得先说清、点了同意才继续。官网版的政策本来就写着在境外 ⇒ 不问。 */
+export const ASK_OTHER_SERVER: boolean = false;
+
 /** 首次启动那道隐私政策告知里的链接。⚠ 必须是**活的**页面 —— 审核员和用户都会点它。 */
 export const PRIVACY_URL = "https://zhujian.app/privacy.html";
 

@@ -18,6 +18,10 @@ export const SYNC_DEFAULT_URL = "wss://sync.zhujian.cool";
 /** 能直接点选的官方服务器:只有境内这台(说明见 `channel.ts`)。境外那台上的账户照旧能加:扫码自带地址,或选「其他」照抄。 */
 export const SYNC_SERVERS: readonly { kind: "site" | "store"; url: string }[] = [{ kind: "store", url: SYNC_DEFAULT_URL }];
 
+/** 加入别的服务器上的账户之前先问一句(为什么见 `channel.ts`)。⚠ 境内版隐私政策第四节第 3 条写着「加入之前会写明是哪一台、点了同意才继续」,
+ *  关掉它那句就成了假话。 */
+export const ASK_OTHER_SERVER: boolean = true;
+
 /** 首次启动那道隐私政策告知里的链接 —— 备案站上那份(境内版正文)。 */
 export const PRIVACY_URL = "https://zhujian.cool/privacy.html";
 

@@ -7,6 +7,8 @@
 //   node scripts/ui-shots-wide.mjs <目录> --only phone-360x800-ideas --keep     # 隔离实例,CDP :9245,⛔ 用完自己杀
 //   CDP_PORT=9245 node scripts/cdp-acceptance-scan.mjs                          # 真机先 android-cdp.mjs forward,口 9222
 // ⚠ 扫到真码那格会真的去加入,地址写的是本机一个没人听的口 ⇒ ⛔ 别改成官方服务器。
+// 国内渠道多两格(⑪ ⑫,#130):要加入的账户不在默认那台上 ⇒ 先问一句。上面那条起法前面加 `ZJ_ANDROID_CHANNEL=cn`,或真机装 `--channel-cn --devtools` 的包;
+//   哪条渠道由页面自己说(政策链接的域名),不用另给参数。阴性对照(2026-12-24):把国内那份的 `ASK_OTHER_SERVER` 改成 false ⇒ ⑪ ⑫ 红、⑩ 仍绿。
 //
 // 阴性对照(2026-12-23,热重载下改产品代码真跑过):去掉收场时关相机那句 ⇒ ②–⑩ 红;去掉「迟到的相机当场关」⇒ ⑤–⑩ 红
 // (漏关的那条一直算在「还开着几条」里);去掉 visibilitychange 那句 ⇒ ④ 红;取景框去掉 50vh ⇒ ① 红;`popstate` 里不先问 `closeTopCover()` ⇒ ③ 红
@@ -71,6 +73,13 @@ const SHOW = (text) => `() => __cam.stream(${JSON.stringify(matrix(text))})`;
 const DENY = (name, msg) => `() => Promise.reject(new DOMException(${JSON.stringify(msg)}, ${JSON.stringify(name)}))`;
 
 const home = await go("main");
+/** 这份包是不是国内渠道:政策指向哪个站,由渠道接缝说。 */
+const cn = await ev(`document.getElementById("policy-canonical").textContent.includes("zhujian.cool")`);
+/** 国内渠道那条问话此刻的样子;`tried` = 有没有真去加入过(加入中钮会变灰改字,没人听的口几秒内必报错)。 */
+const ASK = `(() => { const bar = document.getElementById("confirmbar"), err = document.getElementById("error"), b = document.getElementById("sync-join-btn"); return {
+  up: !bar.hidden, text: document.getElementById("confirmbar-q").innerText.replace(/\\s+/g, " "), yes: document.getElementById("confirmbar-yes").textContent,
+  tried: b.disabled || !err.hidden || !document.getElementById("join-progress").hidden || !document.getElementById("join-err").hidden }; })()`;
+const askOk = (a) => a.up && !a.tried && a.text.includes("127.0.0.1:9") && !a.text.includes("ws://") && a.text.includes("可能在中国境外") && a.yes === "同意并加入";
 try {
   // 假相机:竖着的 720×1280 画布,码歪 9 度、带一圈白边;一直在重画,否则 captureStream 不出新帧。
   await ev(`(() => {
@@ -171,15 +180,40 @@ try {
 
   await scan(SHOW(JSON.stringify(PAIR)));
   await until(`document.getElementById("scan").hidden`);
+  if (cn) {
+    await until(`!document.getElementById("confirmbar").hidden`);
+    const ask = await ev(ASK);
+    if (ask.up) await tap("#confirmbar-no");
+    await sleep(6000); // 真去加入的话,本机那个没人听的口这几秒里必已报错
+    const after = await ev(ASK);
+    step("⑪ 国内渠道:扫到的账户不在默认那台上 ⇒ 先写明是哪台、可能在境外;取消 ⇒ 什么都没发出去", askOk(ask) && !after.up && !after.tried, { ask, after });
+    await scan(SHOW(JSON.stringify(PAIR)));
+    await until(`document.getElementById("scan").hidden`);
+    if (await until(`!document.getElementById("confirmbar").hidden`, 1500)) await tap("#confirmbar-yes");
+  }
   const got = await ev(`({ server: document.getElementById("sync-server").value, code: document.getElementById("sync-code").value })`);
   await until(`!document.getElementById("error").hidden`, 15000);
   st = await ev(STATE);
-  step("⑩ 扫到配对码 ⇒ 地址与码一字不差填进去、当场去加入(本机那个口没人听,所以报连不上)", closed(st) && got.server === PAIR.server && got.code === PAIR.code && st.error !== "", { got, st });
+  step(`⑩ 扫到配对码 ⇒ 地址与码一字不差填进去、${cn ? "点了同意就去加入" : "当场去加入"}(本机那个口没人听,所以报连不上)`, closed(st) && got.server === PAIR.server && got.code === PAIR.code && st.error !== "", { got, st });
+
+  if (cn) {
+    // 输码那条路,而且走的是「加入空间」那一处(与上面不是同一个函数)
+    await ev(`(document.getElementById("error").hidden = true, document.getElementById("sync-spaces-btn").click())`);
+    await until(`!!document.getElementById("join-alt-btn").offsetParent`);
+    if (await ev(`document.getElementById("join-form").hidden`)) await ev(`document.getElementById("join-alt-btn").click()`);
+    await ev(`(() => { document.querySelector('#join-server-pick [data-server=""]').click(); const s = document.getElementById("join-server"); s.value = ${JSON.stringify(PAIR.server)}; s.dispatchEvent(new Event("input")); document.getElementById("join-code").value = ${JSON.stringify(PAIR.code)}; document.getElementById("join-go").click(); })()`);
+    await until(`!document.getElementById("confirmbar").hidden`);
+    const ask = await ev(ASK);
+    const eatenAsk = await ev(`window.__zhujianHandleBack()`);
+    await sleep(6000);
+    const after = await ev(ASK);
+    step("⑫ 国内渠道:「加入空间」输码也先问;按返回键 ⇒ 收掉、什么都没发出去", askOk(ask) && eatenAsk === true && !after.up && !after.tried, { ask, eatenAsk, after });
+  }
 } finally {
   if (home && home !== "main") await go(home).catch(() => {});
   else await ev(`(window.__cam?.restore(), document.getElementById("error").hidden = true)`).catch(() => {});
   s.close();
 }
-const pass = steps.length === 10 && steps.every((x) => x.ok); // 格数写死当自证:少跑一格不许算过
+const pass = steps.length === (cn ? 12 : 10) && steps.every((x) => x.ok); // 格数写死当自证:少跑一格不许算过
 console.log(JSON.stringify({ pass, red: steps.filter((x) => !x.ok).map((x) => x.name) }));
 process.exitCode = pass ? 0 : 1;

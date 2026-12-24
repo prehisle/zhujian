@@ -60,6 +60,10 @@ export const sync = defineMessages({
   "sync.phaseBooting": { zh: "正在拉取账户数据…", en: "Fetching account data…" },
   "sync.phasePublishing": { zh: "正在落成空间…", en: "Setting up the space…" },
   "sync.phaseIntegrating": { zh: "正在装入空间列表…", en: "Adding to the space list…" },
+  // 国内渠道(渠道接缝 ASK_OTHER_SERVER):要加入的账户不在官方那台上,先说清数据会发到哪。「可能」:{host} 也可以是用户自己搭的。
+  "sync.otherServerQ": { zh: "这个账户在另一台服务器上", en: "This account is on another server" },
+  "sync.otherServerBody": { zh: "{host},不是应用商店版默认的那台。加入后,你的内容(先在本机加密)、设备标识和 IP 地址会发到那里,它可能在中国境外。", en: "{host}, not the one the app store version uses by default. If you join, your content (encrypted on this device first), device ID and IP address go there, and it may be outside mainland China." },
+  "sync.otherServerYes": { zh: "同意并加入", en: "Agree and join" },
   "sync.joinInFlight": { zh: "已有一次「加入空间」在进行中", en: "A “Join a space” is already running" },
   "sync.joinWarn": { zh: "(注意:{list})", en: " (note: {list})" },
   "sync.joined": { zh: "已加入空间「{name}」{warn}", en: "Joined space “{name}”{warn}" },
