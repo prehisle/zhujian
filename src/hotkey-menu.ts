@@ -319,6 +319,7 @@ export function createHotkeyController(hopts: HotkeyOpts = {}): HotkeyController
     queueMicrotask(() => resolve(true));
   }
   function resolve(retry: boolean): void {
+    if (!resolveQueued) return; // want() 已经替这一批接完了
     resolveQueued = false;
     const k = keep;
     if (k === null) return;
@@ -730,6 +731,9 @@ export function createHotkeyController(hopts: HotkeyOpts = {}): HotkeyController
   function want(id: string, focus: boolean): void {
     // 同一张本来就记着「焦点在它身上」(重画前焦点就在它那儿)的,别因为这次不要焦点就丢了那一半
     const f: FocusMark | null = focus ? "btn" : keep !== null && keep.id === id ? keep.focus : null;
+    // 上一批刚画完、接力还排在微任务里:先替它接完。不然它醒来拿到的是这份点名,而这张还没画出来 ⇒ 点名被白白用掉,等真画
+    // 出来时没人选它。WebKit 忙的时候会把「旧列表」和「撤销成了」两条回信攒到同一拍里兑现,正好夹出这一格(Linux CI 上撞到)。
+    resolve(false);
     keep = { id, after: [], before: [], focus: f, wanted: true };
     // ⛔ 不当场接:调用方都是「点名之后紧跟一次重画」(撤销 / 收起放大编辑 / 落点那一发),当场接的话会在
     // 重画**之前**就把这份点名用掉(那时焦点还在要被拆掉的浮层里,接不上),重画后反而什么也不剩。

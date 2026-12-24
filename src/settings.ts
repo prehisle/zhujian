@@ -812,8 +812,9 @@ function buildLangRow(): HTMLDivElement {
 // ---- 界面字号(W4 A21,WD-12 / WD-29)----
 // 此前每点一档整窗缩放,这一行在浮层里的位置跟着变:到 120% 掉出可视区、得先滚才能接着点,200% 时被浮层
 // 底边切掉半截;到 200% 再点「＋」没反应也不说到顶,两头的钮也不变灰。⇒ 三件:
-//   ① 点完把右栏滚回去,让刚点的那枚钮落回点之前在屏幕上的位置(缩放改的是 CSS 像素对屏幕像素的比,
-//      ⇒ 按「CSS 坐标 × 倍数」对齐),对不齐的(滚到头了)至少整行滚进视口;
+//   ① 点完让刚点的那枚钮(按中心算)落回点之前在屏幕上的位置,鼠标不动也能接着点(缩放改的是 CSS 像素对屏幕像素的比,
+//      ⇒ 按「CSS 坐标 × 倍数」对齐)。上下靠滚右栏,对不齐的(滚到头了)至少整行滚进视口;左右没得滚 —— 浮层居中
+//      往两边长,「＋」每档往右跑 26px,第二下就点在数字上、没反应 —— 靠把这排钮整个横移,鼠标离开这一行再归位;
 //   ② 到头那枚钮变灰;③ 说明格写「已到最大 / 最小」(两头一样;平时写范围,一行常在、不跳)。
 function buildZoomRow(): HTMLDivElement {
   const line = document.createElement("div");
@@ -841,39 +842,58 @@ function buildZoomRow(): HTMLDivElement {
   };
   paint(currentZoomPercent());
 
-  /** 点一档,点完把这枚钮钉回点之前的屏幕位置(①)。 */
-  const step = (btn: HTMLButtonElement, run: () => Promise<number>): void => {
-    const content = line.closest<HTMLElement>(".settings-content");
-    const z0 = currentZoomPercent() / 100;
-    const y0 = btn.getBoundingClientRect().top * z0;
-    const w0 = window.innerWidth;
-    void run().then(() =>
-      afterZoomLayout(w0).then(() => {
-        if (!content || !line.isConnected) return;
-        const z1 = currentZoomPercent() / 100;
-        // 滚多少(CSS 像素):让 `top × z1` 回到 `y0`。
-        content.scrollTop += btn.getBoundingClientRect().top - y0 / z1;
-        keepRowInView(line, content);
-        // 到头那枚变灰了,焦点别丢在一枚禁用的钮上:落到同一行还能按的那枚。
-        if (btn.disabled) (btn === plus ? minus : plus).focus();
-      }),
-    );
-  };
-  minus.addEventListener("click", () => step(minus, zoomOut));
-  plus.addEventListener("click", () => step(plus, zoomIn));
-  reset.addEventListener("click", () => step(reset, zoomReset));
-  // 键盘 / 滚轮 / 这三个按钮任一改了字号,都回来刷新这一行(单一真相源)。
-  onZoomChange(paint);
-
   const ctrls = document.createElement("div");
   ctrls.className = "zoom-ctrls";
   ctrls.append(minus, val, plus, reset);
   line.append(ctrls, desc); // 623:单行组不写行名(见 buildPane 头上那条)
+
+  let slid = 0; // 这排钮眼下横移了多少(CSS 像素)
+  const slide = (to: number): void => {
+    slid = to;
+    ctrls.style.transform = to ? `translateX(${to}px)` : "";
+    if (to) document.addEventListener("mousemove", home);
+    else document.removeEventListener("mousemove", home);
+  };
+  const home = (e: MouseEvent): void => {
+    if (!line.contains(e.target as Node)) slide(0);
+  };
+
+  let turn: Promise<void> = Promise.resolve();
+  /** 点一档,点完把这枚钮钉回点之前的屏幕位置(①)。连着点要排队:上一档的版面还没落定,量到的位置是半截的。 */
+  const step = (btn: HTMLButtonElement, run: () => Promise<number>, byMouse: boolean): void => {
+    turn = turn.then(async () => {
+      const content = line.closest<HTMLElement>(".settings-content");
+      const p0 = currentZoomPercent();
+      const at = centre(btn);
+      const w0 = window.innerWidth;
+      if ((await run()) === p0) return; // 本来就是这一档(100% 时点「复位」),版面没动
+      await afterZoomLayout(w0);
+      if (!content || !line.isConnected) return;
+      const k = p0 / currentZoomPercent(); // 屏幕上同一处,换档之后的 CSS 坐标 = 原来的 × k
+      content.scrollTop += centre(btn).y - at.y * k;
+      keepRowInView(line, content);
+      if (btn === reset) slide(0); // 一下跳好几档,钉不住
+      else if (byMouse) {
+        const c = content.getBoundingClientRect();
+        const g = ctrls.getBoundingClientRect();
+        const want = at.x * k - centre(btn).x;
+        slide(slid + Math.max(c.left - g.left, Math.min(want, c.left + content.clientWidth - g.right))); // 不移出右栏
+      }
+      // 到头那枚变灰了,焦点别丢在一枚禁用的钮上:落到同一行还能按的那枚。
+      if (btn.disabled) (btn === plus ? minus : plus).focus();
+    });
+  };
+  // `detail` = 0 是键盘按的:没有鼠标要对准,不横移。
+  minus.addEventListener("click", (e) => step(minus, zoomOut, e.detail > 0));
+  plus.addEventListener("click", (e) => step(plus, zoomIn, e.detail > 0));
+  reset.addEventListener("click", (e) => step(reset, zoomReset, e.detail > 0));
+  // 键盘 / 滚轮 / 这三个按钮任一改了字号,都回来刷新这一行(单一真相源)。
+  onZoomChange(paint);
   return line;
 }
 
 /** 等缩放落到版面上:WebView 换了倍数之后视口的 CSS 宽跟着变(`setZoom` 的 promise 回来时未必已经变了),
- *  逐帧看 `innerWidth` 离开点之前那个值再量。倍数没变(复位时本来就是 100%)就等满一小会儿收手。 */
+ *  逐帧看 `innerWidth` 离开点之前那个值再量;半秒还没变就收手(别让后面排着的那几下一直等)。 */
 function afterZoomLayout(w0: number): Promise<void> {
   const until = performance.now() + 500;
   return new Promise((done) => {
@@ -883,6 +903,11 @@ function afterZoomLayout(w0: number): Promise<void> {
     };
     requestAnimationFrame(tick);
   });
+}
+
+function centre(el: HTMLElement): { x: number; y: number } {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
 /** 整行都在右栏的可视区里(上下都不被切);放不下时顶对齐。 */

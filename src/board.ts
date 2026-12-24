@@ -562,7 +562,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     .catch(() => {});
 
   // ---- mutations: call the backend, then reflect the new truth by reloading --
-  async function call(cmd: string, args: Record<string, unknown>): Promise<boolean> {
+  // `pick` = 成了之后重画时要重新选中的那张。⚠ 点名紧贴下面那发 load、别挪到 invoke 之前:在途的那趟重画里还没有这张卡,
+  // 点名会被它白白用掉(同 inbox.ts undoVia)。
+  async function call(cmd: string, args: Record<string, unknown>, pick?: string): Promise<boolean> {
     clearOpError();
     try {
       await invoke(cmd, args);
@@ -573,6 +575,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       load();
       return false;
     }
+    if (pick !== undefined) hk.want(pick, true);
     load();
     return true;
   }
@@ -642,10 +645,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // ⛔ 别的两拍确认(清空回收站 / 销毁 / 全部归档 / 删列 / 删看板…)不在此列。菜单与单键 D 走的都是这一条;
   // 删后选中 / 焦点落原位后一张(重画接力,hotkey-menu 的 RegisterOpts.id,W5 A3)。
   const archive = async (id: string): Promise<void> => {
-    undoable(await call("archive_task", { id }), t("board.undoDeleted"), () => {
-      hk.want(id, true); // 撤回来的那张重新是选中、焦点回它的 ⋯(同删随记的撤销,W5 A1)
-      return restore(id);
-    });
+    undoable(await call("archive_task", { id }), t("board.undoDeleted"), () => restore(id));
   };
   // 158 G2 / A7(WD-06 / 36):撤回为随记此前一声不吭。回执带「去看看」(随记页定位那条)。
   // 158 G3 / A7 对齐手机(74fe6f65):再配「撤销」= 转回待办,并把撤回时清掉的截止 / 优先级原样设回 ——
@@ -685,7 +685,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       },
     );
   };
-  const restore = (id: string) => call("restore_task", { id });
+  const restore = (id: string) => call("restore_task", { id }, id); // 撤回来的那张重新是选中、焦点回它的 ⋯(同删随记的撤销,W5 A1)
   // W3 159 / A7(WD-06 / WD-11):回收站里的三个动作做完都说一声。还原说回了哪一列、带「去看看」——
   // 此前卡默默消失,而它回到的那一列可能很长(实测排在待办第 38 / 38 张、在屏外)。点了 = 回看板并定位
   // 那张卡(复用跨视图跳转那条 focusId 通道:清筛选、滚到中央、常亮)。

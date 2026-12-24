@@ -165,11 +165,15 @@ describe("W4 161 · D2 备份与设置其余", () => {
         const now = await read();
         if (now.plusOff) break;
         await browser.execute(() => document.querySelectorAll(".zoom-size-row button")[1].click());
-        await browser.waitUntil(async () => (await read()).val !== now.val, {
-          timeout: 5000,
-          timeoutMsg: `点「＋」之后字号没变(停在 ${now.val})`,
-        });
-        await browser.pause(150); // 点完那一下的滚动校正在下一帧(settings.ts afterZoomLayout)
+        // 数字先变,滚回视口在版面落定之后(settings.ts afterZoomLayout)⇒ 两样都到了再点下一下。⛔ 别改回「固定等 150 ms」:
+        // 慢的机器上版面落得更晚,最后一读读到的是还没滚回来的那一瞬(Linux CI 红过一次)。
+        await browser.waitUntil(
+          async () => {
+            const r = await read();
+            return r.val !== now.val && r.inView;
+          },
+          { timeout: 5000, timeoutMsg: `点「＋」之后字号没变、或那一行没回到视口里(点之前是 ${now.val})` },
+        );
       }
       const top = await read();
       expect(top).toEqual({ val: "200%", plusOff: true, minusOff: false, desc: "已到最大(200%)", inView: true });
@@ -177,6 +181,47 @@ describe("W4 161 · D2 备份与设置其余", () => {
       // 复位(别把 200% 泄漏给后面的 spec)。
       await browser.execute(() => [...document.querySelectorAll(".zoom-size-row button")].find((b) => b.textContent === "复位").click());
       await browser.waitUntil(async () => (await read()).val === "100%", { timeout: 5000, timeoutMsg: "复位没回到 100%" });
+    }
+    await closeSettings();
+  });
+
+  it("鼠标点「＋」:整窗放大一档,这枚钮还在鼠标底下(不动手就能接着点);鼠标离开这一行,钮回到右边对齐", async () => {
+    await goNotebook("inbox");
+    await openSettings();
+    await showCat("general");
+    // 位置一律换成屏幕上的像素(CSS 坐标 × 倍数)比:整窗放大之后 CSS 坐标本来就会变。
+    const where = () =>
+      browser.execute(() => {
+        const row = document.querySelector(".zoom-size-row");
+        const val = row.querySelector(".zoom-val").textContent;
+        const k = parseInt(val, 10) / 100;
+        const b = row.querySelectorAll("button")[1].getBoundingClientRect();
+        const gap = row.getBoundingClientRect().right - row.querySelector(".zoom-ctrls").getBoundingClientRect().right;
+        return { val, x: (b.left + b.width / 2) * k, y: (b.top + b.height / 2) * k, gap };
+      });
+    const plus = await $(".zoom-size-row button:nth-of-type(2)");
+    await plus.scrollIntoView({ block: "center" });
+    const from = await where();
+    expect(from.val).toBe("100%");
+    try {
+      await plus.click();
+      let now = from;
+      await browser
+        .waitUntil(
+          async () => {
+            now = await where();
+            return now.val === "110%" && Math.abs(now.x - from.x) <= 2 && Math.abs(now.y - from.y) <= 2;
+          },
+          { timeout: 5000 },
+        )
+        .catch(() => {
+          throw new Error(`「＋」没留在原处:点之前 ${JSON.stringify(from)},点之后 ${JSON.stringify(now)}`);
+        });
+      await browser.execute(() => document.body.dispatchEvent(new MouseEvent("mousemove", { bubbles: true })));
+      expect(Math.abs((await where()).gap)).toBeLessThanOrEqual(1);
+    } finally {
+      await browser.execute(() => [...document.querySelectorAll(".zoom-size-row button")].find((b) => b.textContent === "复位").click());
+      await browser.waitUntil(async () => (await where()).val === "100%", { timeout: 5000, timeoutMsg: "复位没回到 100%" });
     }
     await closeSettings();
   });
