@@ -4,7 +4,7 @@
 
 Zhujian is a tool for notes and tasks. Jot a thought down; when it becomes something to do, turn it into a task and see it through. Your data stays on your own device, and the app works offline.
 
-![Zhujian's task board: To do / In progress / To confirm / Done](site/shots/desktop-board.png)
+![Zhujian's task board: To do / In progress / To confirm / Done](site/shots/en/desktop-board.webp)
 
 - **Download**: Windows and Android are the supported builds, at [zhujian.app](https://zhujian.app); the HarmonyOS build is on [Huawei AppGallery](https://appgallery.huawei.com/app/detail?id=C6917614407069105862); macOS and Linux are early builds.
 - **Free to use · Open source (MIT)** · No sign-up.
