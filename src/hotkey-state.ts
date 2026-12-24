@@ -7,8 +7,14 @@
 // ⛔ 别在别处另存一份:三处读同一份,改完键三处才会一起变。
 import { invoke } from "@tauri-apps/api/core";
 
-/** lib.rs `HotkeysDto` 的镜像。 */
-export type Hotkeys = { capture: string; notebook: string; capture_taken: boolean; notebook_taken: boolean };
+/** lib.rs `HotkeysDto` 的镜像。`summon_command` 有值 = Wayland 桌面,两枚热键都不灵,要用户在系统的键盘设置里绑这一句。 */
+export type Hotkeys = {
+  capture: string;
+  notebook: string;
+  capture_taken: boolean;
+  notebook_taken: boolean;
+  summon_command: string | null;
+};
 
 let state: Hotkeys | null = null;
 const subs = new Set<(h: Hotkeys) => void>();

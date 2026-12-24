@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { invoke as rawInvoke } from "@tauri-apps/api/core";
 import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-manager";
 import { listen } from "@tauri-apps/api/event";
+import { exit } from "@tauri-apps/plugin-process";
 import { mount as mountInbox, inboxHasStashedDraft, focusInboxItem, focusInboxCompose } from "./inbox";
 import { mount as mountBoard, boardHasStashedDraft, focusTask, focusBoardView } from "./board";
 import { mount as mountTopics } from "./topics";
@@ -42,6 +43,7 @@ import { clearSearchBack, goSearchBack, searchBackArmed } from "./locate";
 import { closeToTray } from "./tray-hint";
 import { loadHotkeys } from "./hotkey-state";
 import { holdKeyboard, type KeyboardHold } from "./dom";
+import { armLinuxUndo, IS_LINUX } from "./keys";
 import { initBoardNav, refreshBoardNav } from "./board-nav";
 import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
@@ -289,6 +291,19 @@ document.addEventListener("keydown", (e) => {
     if (undoLast()) e.preventDefault();
   }
 });
+// Linux 的惯例:Ctrl+Q = 退出(#136)。那里常常没有托盘图标(GNOME 原样就没有),而 ✕ 只是收起来 ⇒ 没有它就退不掉。
+// 让位同 Ctrl+F(正在改东西的框里不退:字会丢);走捕获相 —— 设置 / 同步浮层开着时也要认(holdKeyboard 截的是冒泡的键)。
+if (IS_LINUX) {
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.key.toLowerCase() !== "q") return;
+      e.preventDefault();
+      if (ctrlFMayLeave(document.activeElement)) void exit(0);
+    },
+    true,
+  );
+}
 // 落点上按 Esc 回搜索(Q11 ★①,WD-24)。挂在 **window 冒泡相**:document 上各层(⋯ 菜单 / 选择器 / 编辑框 / 确认 /
 // 摊开的历史…)的 Esc 都先跑,接了就 preventDefault 或截住 —— 这里只收「没人要的那一记 Esc」。
 window.addEventListener("keydown", (e) => {
@@ -1102,6 +1117,7 @@ void (async () => {
 
   // 界面字号缩放:恢复上次字号并挂 Ctrl+/-/0 与 Ctrl+滚轮。纯设备本地、不进同步。
   initZoom();
+  armLinuxUndo();
 
   // 明暗三档(250):首帧的定色已由 notebook.html 头里的内联脚本做掉,这里接上「自动」
   // 档跟随系统变化 + 跨窗改档广播。同样纯设备本地、不进同步。

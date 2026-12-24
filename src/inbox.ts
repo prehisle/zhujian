@@ -308,7 +308,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // (W4 A6 / Q8 ①)。此前写死 Ctrl+Alt+N,改过键也照旧。
   function emptyIdeasHint(): string {
     const h = hotkeys();
-    return h && !h.capture_taken ? t("inbox.emptyIdeasHint", { key: h.capture }) : t("inbox.emptyIdeasHintNoKey");
+    return h && !h.capture_taken && h.summon_command === null
+      ? t("inbox.emptyIdeasHint", { key: h.capture })
+      : t("inbox.emptyIdeasHintNoKey");
   }
   const offHotkeys = onHotkeysChange(() => {
     renderHotkeyBanner();
@@ -785,6 +787,12 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   }
   /** 读写分两趟(同看板):先一次性量完「夹到东西没有」「褶子下有没有没勾的框」,再统一改。 */
   function settleFolds(): void {
+    // 藏着开起来的那一趟(开机自启、只弹小窗):Linux 上没露过面的窗还没有尺寸,照那一点点宽量,一行字的卡也成了长卡(#136)
+    // ⇒ 等有了真宽再量。线划在 300:主窗最窄 900,界面放到 200% 也还有 450。
+    if (window.innerWidth < 300) {
+      window.addEventListener("resize", settleFolds, { once: true });
+      return;
+    }
     const bodies = [...list.querySelectorAll<HTMLElement>(".note-text.clamped")];
     const read = bodies.map((p) => ({ over: p.scrollHeight > p.clientHeight + FOLD_SLACK_PX, boxCut: hasBoxBelowFold(p) }));
     bodies.forEach((p, i) => {

@@ -353,7 +353,7 @@
       .hero h1 {
         font-family: var(--font-display);
         font-weight: 700;
-        font-size: clamp(44px, 7.4vw, 84px);
+        font-size: clamp(min(44px, 11.4vw), 7.4vw, 84px); /* 下界跟着宽度收:360 宽的安卓机照 44px 第二行放不下七个字,折成「再慢慢想清 / 楚。」 */
         line-height: 1.12;
         letter-spacing: 0.03em;
         margin: 26px 0 0;
@@ -1628,7 +1628,7 @@
                卡降成一行,链接一个没少,发版全文替换那一步该数到的处数不变。 -->
           <p class="dl-trial">
             <span class="trial-tag" data-i18n="dl.trialTag">尝鲜版</span>
-            <span data-i18n="dl.trialLine">macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)上热键与托盘在部分桌面环境可能不全。</span>
+            <span data-i18n="dl.trialLine">macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)的 Wayland 桌面不许软件自己登记全局快捷键,要在系统里绑一次,设置里写着怎么绑。</span>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_aarch64.dmg" data-i18n="dl.macBtn">下载 dmg</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_amd64.AppImage">AppImage</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_amd64.deb">.deb</a>
@@ -1901,7 +1901,7 @@
           "dl.trialTag": { zh: "尝鲜版", en: "Early build" },
           /* 更新日志页只有中文(同三份协议页),英文档把这一点说在链接上。 */
           "dl.changelog": { zh: "看看最近更新了什么", en: "What's new (changelog, in Chinese)" },
-          "dl.trialLine": { zh: "macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)上热键与托盘在部分桌面环境可能不全。", en: "macOS (Apple silicon) is not notarized by Apple, so allow it in System Settings on first launch; on Linux (x86_64) the hotkey and tray may be incomplete on some desktops." },
+          "dl.trialLine": { zh: "macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)的 Wayland 桌面不许软件自己登记全局快捷键,要在系统里绑一次,设置里写着怎么绑。", en: "macOS (Apple silicon) is not notarized by Apple, so allow it in System Settings on first launch; on Linux (x86_64), Wayland desktops do not let apps register global shortcuts, so you bind one in the system yourself (Settings shows how)." },
           "dl.blocked": { zh: "被拦下来了?怎么放行", en: "Blocked? How to let it through" },
           "dl.macBtn": { zh: "下载 dmg", en: "Download dmg" },
           "dl.verifyLead": { zh: "核对安装包(SHA-256):", en: "Check your download (SHA-256):" },

@@ -9,6 +9,7 @@
 // 那条路(lib.rs,直接藏),不经这里 —— 那两样是知道自己在干嘛的人才按的。
 import { t } from "./i18n";
 import { confirmDialog } from "./confirm-dialog";
+import { IS_LINUX } from "./keys";
 
 const KEY = "zhujian.tray-hint-seen";
 
@@ -24,8 +25,8 @@ export function closeToTray(hide: () => void): void {
   }
   void confirmDialog({
     title: t("notebook.trayHintTitle"),
-    body: t("notebook.trayHintBody"),
-    ok: t("notebook.trayHintOk"),
+    body: IS_LINUX ? t("notebook.trayHintBodyLinux") : t("notebook.trayHintBody"),
+    ok: IS_LINUX ? t("notebook.trayHintOkLinux") : t("notebook.trayHintOk"),
     cancel: t("notebook.cancel"),
     focus: "ok",
     returnFocusOnOk: false, // 要藏窗就不必把焦点还回去(还回 ✕ 上,下次回窗焦点就停在那枚钮上)

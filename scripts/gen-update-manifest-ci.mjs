@@ -44,6 +44,7 @@ const macDmg = pick(".dmg");
 const linApp = pick(".AppImage");
 const linSig = pick(".AppImage.sig");
 const linDeb = pick(".deb");
+const linDebSig = pick(".deb.sig");
 
 // 统一带版本命名(mac tar 原名 zhujian.app.tar.gz 不带版本,补上;VPS 上「只留最新」但命名一致防混)
 const winName = `zhujian_${version}_x64-setup.exe`;
@@ -60,6 +61,8 @@ const manifest = {
     "windows-x86_64": { signature: readFileSync(winSig, "utf8").trim(), url: `${BASE_URL}/${winName}` },
     "darwin-aarch64": { signature: readFileSync(macSig, "utf8").trim(), url: `${BASE_URL}/${macTarName}` },
     "linux-x86_64": { signature: readFileSync(linSig, "utf8").trim(), url: `${BASE_URL}/${linAppName}` },
+    // 装 .deb 的人要单独一格:更新插件先按安装方式找这个键,找不到才退回上面那格 —— 那是 AppImage,下完 90 MB 才报装不上(#135)
+    "linux-x86_64-deb": { signature: readFileSync(linDebSig, "utf8").trim(), url: `${BASE_URL}/${linDebName}` },
   },
 };
 
@@ -69,7 +72,7 @@ put(winExe, winName); // windows updater + 首装
 put(macTar, macTarName); // mac updater
 put(macDmg, macDmgName); // mac 首装
 put(linApp, linAppName); // linux updater + 首装
-put(linDeb, linDebName); // linux 首装(deb)
+put(linDeb, linDebName); // linux updater(装的是 deb 的那些)+ 首装
 writeFileSync(join(uploadDir, "latest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
 
 console.log(`✔ upload/ 就绪(版本 ${version}):`);

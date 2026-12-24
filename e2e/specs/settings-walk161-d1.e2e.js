@@ -218,9 +218,9 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
     const hint = await $(".empty-ideas-hint");
     await hint.waitForExist({ timeout: 8000 });
     const text = await browser.execute(() => document.querySelector(".empty-ideas-hint").textContent);
-    // 第一句恒有;第二句(在别的程序里按那枚键)只在键生效时出。
+    // 第一句恒有;第二句(在别的程序里按那枚键)只在键生效时出(Wayland 桌面上两枚都不灵,#136)。
     const first = "要做的事,之后转成待办放进看板。";
-    expect(text).toBe(hk.capture_taken ? first : `${first}在别的程序里按 ${hk.capture} 也能随手记,不用切回来。`);
+    expect(text).toBe(hk.capture_taken || hk.summon_command ? first : `${first}在别的程序里按 ${hk.capture} 也能随手记,不用切回来。`);
   });
 
   it("WD-34:搜索结果上按 Esc 回到搜索框", async () => {
@@ -252,9 +252,10 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
     const p = await browser.execute(() => ({
       text: document.querySelector(".th-panel").textContent,
       focusOk: document.activeElement?.classList.contains("th-go"),
+      linux: navigator.userAgent.includes("Linux"),
     }));
-    expect(p.text).toContain("托盘");
-    expect(p.text).toContain("双击");
+    // Linux 换一句(#136):那里的桌面可能没有托盘,说的是「再打开一次」与 Ctrl+Q。
+    for (const word of p.linux ? ["再打开一次", "Ctrl+Q"] : ["托盘", "双击"]) expect(p.text).toContain(word);
     expect(p.focusOk).toBe(true);
     // Tab 圈在这一问里;Esc = 取消(窗留着)。
     for (let i = 0; i < 4; i++) {

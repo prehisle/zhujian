@@ -79,6 +79,7 @@
   },
   "bundle": {
     "active": true,
+    "category": "Productivity",
     "targets": ["nsis", "app", "dmg", "appimage", "deb"],
     "createUpdaterArtifacts": true,
     "icon": [

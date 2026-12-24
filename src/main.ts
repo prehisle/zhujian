@@ -12,6 +12,7 @@ import { t, initLang, applyStaticI18n } from "./i18n";
 import { armAppContextMenu } from "./context-menu";
 import { dropEmptyChecklistLines, enterContinuesChecklist, wireChecklistInput } from "./checklist-input";
 import { errDetail, errText } from "./err";
+import { armLinuxUndo } from "./keys";
 import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
 const input = document.getElementById("capture") as HTMLTextAreaElement;
@@ -480,6 +481,7 @@ followZoom(() => void fitWindow());
 // 在让位名单里 ⇒ **粘贴照常**,而「凡是能输入条目正文的地方都能 Ctrl+V 配图」那条
 // 规则正靠它。
 armAppContextMenu();
+armLinuxUndo();
 
 // Capture-first: Enter saves, Shift+Enter is a newline, Esc hides but KEEPS the draft.
 // in-flight 闸(ui-audit P0 #2):capture_note 往返窗口里第二记 Enter 会用同一内容再建

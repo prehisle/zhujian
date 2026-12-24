@@ -18,6 +18,8 @@ export const settings = defineMessages({
   "settings.notes": { zh: "说明", en: "Details" },
   "settings.hotkeysTitle": { zh: "快捷键", en: "Shortcuts" },
   "settings.hotkeysIntro": { zh: "在任何程序里都能唤起朱简。和别的软件撞了,就在这里换一个。", en: "Summon Zhujian from inside any program. If a shortcut clashes with another app, change it here." },
+  // Wayland 桌面(Linux):软件登记不了全局热键,键由用户在系统里绑(#136)。
+  "settings.hotkeysIntroWayland": { zh: "这个桌面(Wayland)不许软件自己登记全局快捷键,要在系统里加一次:打开系统设置里的键盘快捷键,新加一个自定义的,命令填下面那一行,键随你定。", en: "This desktop (Wayland) does not let apps register global shortcuts, so add one in the system: open the keyboard shortcuts in your system settings, add a custom one, paste the command below, and pick any keys you like." },
   // W4 Q11 / WD-38:内部说法换白话(用户拍定的词表):「捕获窗」→「随手记小窗」、「修饰键」→ 点名是哪几个键。
   "settings.captureWin": { zh: "随手记小窗", en: "Quick-note window" },
   "settings.captureWinDesc": { zh: "从任何地方弹出快速记录窗", en: "Pop up a quick note from anywhere" },
@@ -115,6 +117,7 @@ export const settings = defineMessages({
   // W5 A1 / Q15:全局那几枚(notebook.ts 的文档级监听)。
   "settings.keysUndo": { zh: "撤销刚才那一下(屏幕下方回执还在、带「撤销」时)", en: "Undo the last action (while its notice with “Undo” is still showing)" },
   "settings.keysSettings": { zh: "打开设置", en: "Open settings" },
+  "settings.keysQuit": { zh: "退出朱简(正在改东西时不退)", en: "Quit Zhujian (not while you are editing)" },
   "settings.keysSidebar": { zh: "收起 / 展开侧栏", en: "Collapse / expand the sidebar" },
   "settings.keysEnter": { zh: "保存", en: "Save" },
   // W5 Q15(WD-33):光标停在待办行上时回车是续一行,想直接记下 / 保存按这枚(此前表里没列)。

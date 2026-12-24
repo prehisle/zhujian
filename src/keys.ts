@@ -21,3 +21,26 @@
 export function isTabKey(e: KeyboardEvent): boolean {
   return e.key === "Tab" || e.code === "Tab";
 }
+
+/** Linux(WebKitGTK)。⚠ 只许用在「这个系统的惯例 / 引擎缺的那一格」上,别拿它分功能。 */
+export const IS_LINUX = navigator.userAgent.includes("Linux");
+
+/** Linux 上打字的框里按 Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y 要有反应(#33)。WebKitGTK 存着撤销历史,只是没人把这几枚键接上去
+ *  (tauri#16299;修法 wry#1912 还没并)⇒ 每扇有输入框的窗启动时接一次。⛔ 别去掉 Linux 那道判断:Windows / mac 的引擎
+ *  自己接着,再接一遍就是按一下撤两步。走捕获相:浮层会把冒泡的键截住(dom.ts `holdKeyboard`)。 */
+export function armLinuxUndo(): void {
+  if (!IS_LINUX) return;
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      const k = e.key.toLowerCase();
+      const cmd = k === "z" ? (e.shiftKey ? "redo" : "undo") : k === "y" && !e.shiftKey ? "redo" : null;
+      const at = document.activeElement;
+      if (cmd === null || !(at instanceof HTMLInputElement || at instanceof HTMLTextAreaElement)) return;
+      e.preventDefault();
+      document.execCommand(cmd);
+    },
+    true,
+  );
+}

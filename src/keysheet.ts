@@ -11,6 +11,7 @@
 // 改那些监听时回来对一眼。
 import { t } from "./i18n";
 import { CARD_COLORS } from "./card-color";
+import { IS_LINUX } from "./keys";
 import {
   BOARD_CARD_KEYS,
   BOARD_TRASH_KEYS,
@@ -107,6 +108,7 @@ export function buildKeySheet(isMac: boolean): HTMLElement {
     [`${mod},`, t("settings.keysSettings")],
     [`${mod}B`, t("settings.keysSidebar")],
   ];
+  if (IS_LINUX) views.push(["Ctrl+Q", t("settings.keysQuit")]);
 
   const pick: Row[] = [
     ["↑ / ↓", t("settings.keysArrows")],

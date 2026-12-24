@@ -339,7 +339,7 @@
       .hero h1 {
         font-family: var(--font-display);
         font-weight: 700;
-        font-size: clamp(44px, 7.4vw, 84px);
+        font-size: clamp(min(44px, 11.4vw), 7.4vw, 84px); /* 下界跟着宽度收:360 宽的安卓机照 44px 第二行放不下七个字,折成「再慢慢想清 / 楚。」 */
         line-height: 1.12;
         letter-spacing: 0.03em;
         margin: 26px 0 0;

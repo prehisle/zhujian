@@ -17,18 +17,9 @@ import { invoke, tryInvoke, goNotebook, clearInbox, openCompose, boardAction, ty
 //      与「不接管焦点就得交出去(键盘用户走得出这个框)」只有真引擎答得了。
 // ⚠ 键必须走 `browser.keys` 真发:合成 KeyboardEvent 既不经引擎的快捷键分派,也不会让
 // execCommand 落在正确的焦点上 —— 那样测的是我们自己的假设,不是这台机器上的事实。
-// ⚠⚠ **562 那趟 Linux CI 逮到的两处引擎差异**(gate/win-desk/fdc5535,`e2e(Linux / WebKitGTK)`
-// 红两例)—— 两处都不是产品结论,是**真键盘在两个引擎上的行为不同**,同 450 那次
-// (XIM 把合成键按 keycode 重译、大写 ASCII 全变小写)与 396 那次(`getText` 读回空串)一族:
-//   ① **`Ctrl+Z` 在 WebKitWebDriver 上不触发原生 undo**:实得 `- [ ] abc`(= 那一记根本没生效),
-//      而 Windows/WebView2 上实得 `abc`。⇒ 那一例按引擎跳过,理由与代价见它自己头上那段。
-//   ② **裸 `Enter` 发不到文档级监听**:同一支里 Shift+Enter(挂在**元素**上)在 Linux 上是过的,
-//      紧接着那记裸 Enter(要冒泡到 **document** 才提交)却没让 `edit_note` 落库。⇒ 那一步
-//      **不是本轮要验的东西**(「Enter = 保存」是 561 之前就有的行为,`inbox-interactions.e2e.js`
-//      用合成事件钉着),改成只断输入框里的字,别拿它当续行那一格的判据。
-// ⛔ 别把这两条读成「Linux 上功能坏了」——那需要在真 Linux 桌面上按一次键才知道,而这台没有;
-//    已立成 backlog 的账。⛔ 也别为了让它绿而把 Windows 那半一起改掉。
-const IS_LINUX = process.platform === "linux";
+// ⚠ **562 那趟 Linux CI 逮到的引擎差异:裸 `Enter` 发不到文档级监听**(同 450 / 396 那两次一族)。同一支里 Shift+Enter(挂在
+// **元素**上)在 Linux 上是过的,紧接着那记裸 Enter(要冒泡到 **document** 才提交)却没让 `edit_note` 落库。⇒ 那一步**不是
+// 要验的东西**(「Enter = 保存」由 `inbox-interactions.e2e.js` 用合成事件钉着),只断输入框里的字,别拿它当续行那一格的判据。
 
 describe("待办清单 · 快速输入", () => {
   let taskId;
@@ -150,14 +141,8 @@ describe("待办清单 · 快速输入", () => {
     await clearField();
   });
 
-  // ⚠ **Linux 上跳过 —— 571 起理由变了,别再照旧读**:此前写的是「测不出 execCommand 有没有
-  // 保住撤销栈」(562 那趟 CI 实得 `- [ ] abc`),像是我们这边的嫌疑。**571 用真键盘量过了**
-  // (`e2e/probes/linux-real-keys.sh`,xdotool/XTEST 不经 WebDriver):控制组「只打 `abcdef`、
-  // 全程不碰 execCommand,再 Ctrl+Z」实得**仍是 `abcdef`** ⇒ **这一端整个应用的文本框都没有撤销**。
-  // ⇒ 跳过不是「测不了」,是**那一端没有这个能力**;⛔ 别再往「execCommand 把撤销栈弄没了」
-  // 这个方向查。账已另立成 backlog 用户面 67(带触发门 = Linux 桌面正式对外发)。
-  it("⭐ Ctrl+Z 撤得回来 —— 快速输入没把用户手打的字连撤销栈一起吃掉", async function () {
-    if (IS_LINUX) this.skip();
+  // Linux 上这几枚键是我们自己接的(#33,src/keys.ts `armLinuxUndo`),别的端是引擎自带 ⇒ 这一例两端都跑。
+  it("⭐ Ctrl+Z 撤得回来 —— 快速输入没把用户手打的字连撤销栈一起吃掉", async () => {
     const input = await $(".v-inbox .compose-input");
     await input.click();
     await clearField();
@@ -170,6 +155,8 @@ describe("待办清单 · 快速输入", () => {
     // ⛔ 这里要的是 "abc" 而**不是空串**:`ta.value = …` 那种写法会把整个撤销栈清掉,
     // 一记 Ctrl+Z 就把用户自己打的三个字母也吞了。
     await expectValue(input, "abc");
+    await browser.keys(["Control", "y"]); // 撤过头了再拿回来
+    await expectValue(input, "- [ ] abc");
 
     await clearField(); // 别给后面的例子留草稿
   });

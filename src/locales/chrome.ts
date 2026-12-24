@@ -21,6 +21,9 @@ export const chrome = defineMessages({
   // Windows 托盘左键单击不开窗(留给双击),故写「双击」。
   "notebook.trayHintTitle": { zh: "关掉窗口,朱简还开着", en: "Closing the window keeps Zhujian running" },
   "notebook.trayHintBody": { zh: "点 ✕ 只是把窗口收进屏幕右下角的托盘,朱简还在后台开着 —— 快捷键和截止提醒都要靠它。双击托盘里的朱简图标(可能收在 ^ 里)就能回来;要真退出,在那个图标上点右键,选最下面那一项「退出」。", en: "✕ only tucks the window into the tray at the bottom-right of the screen; Zhujian keeps running in the background — the shortcuts and due reminders need it. Double-click the Zhujian icon in the tray (it may be under ^) to bring it back; to really quit, right-click that icon and pick “Quit”, the last item in its menu." },
+  // Linux 换一句(#136):GNOME 原样没有托盘,「双击托盘图标」那套说不通;退出走 Ctrl+Q。
+  "notebook.trayHintBodyLinux": { zh: "点 ✕ 只是把窗口收起来,朱简还在后台开着 —— 截止提醒要靠它。再打开一次朱简就能回来;要真退出,按 Ctrl+Q。", en: "✕ only hides the window; Zhujian keeps running in the background — the due reminders need it. Open Zhujian again to bring it back; to really quit, press Ctrl+Q." },
+  "notebook.trayHintOkLinux": { zh: "知道了,收起来", en: "Got it, hide it" },
   "notebook.trayHintOk": { zh: "知道了,收进托盘", en: "Got it, hide to tray" },
   "notebook.joinPreparing": { zh: "准备中…", en: "Preparing…" },
   "notebook.joinPairing": { zh: "正在配对…", en: "Pairing…" },

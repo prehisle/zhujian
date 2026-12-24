@@ -2778,6 +2778,28 @@ fn raise_and_focus<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     }
 }
 
+/// 共享内存交帧那条画图路(`run()` 开头挑的),在 2.54 之前的 WebKitGTK 上**只补画一块时会补错位置**(上下颠倒,WebKit bug
+/// 326202):没开合成器的 X11 桌面上,别的窗口盖过再移开,露出来那块留一片白,等页面下次有变化才好(#135 实量)。
+/// 凡是只补画了一块的,跟着整扇再画一遍就对。有合成器的桌面和 Wayland 上没有这种补画,等于没挂。
+/// `chased` 防空转:追的那一遍万一还是不满,不再追。
+#[cfg(target_os = "linux")]
+fn redraw_whole_after_partial<R: Runtime>(window: &tauri::WebviewWindow<R>) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        use gtk::prelude::WidgetExt;
+        let chased = std::cell::Cell::new(false);
+        webview.inner().connect_draw(move |view, cr| {
+            if let Ok((_, top, _, bottom)) = cr.clip_extents() {
+                let partial = bottom - top < f64::from(view.allocated_height());
+                chased.set(partial && !chased.get());
+                if chased.get() {
+                    view.queue_draw();
+                }
+            }
+            gtk::glib::Propagation::Proceed
+        });
+    })
+}
+
 /// Summon and focus a window by label. Windows always exist (declared in
 /// tauri.conf.json), so a missing handle is a programming error, not a runtime
 /// condition to recover from.
@@ -3146,6 +3168,7 @@ impl HotkeyRuntime {
             notebook: self.notebook_accel.clone(),
             capture_taken: hotkey_taken(self.capture_live),
             notebook_taken: hotkey_taken(self.notebook_live),
+            summon_command: summon_command(),
         }
     }
 }
@@ -3255,9 +3278,10 @@ fn parse_hotkey_or(accel: &str, default: &str) -> (Shortcut, String) {
     }
 }
 
-/// 托盘头两项的标签。Linux:appindicator 不显原生加速键,键名焊进字里;Win/mac 走 MenuItem 自己那一格,字里不含。
+/// 托盘头两项的标签。Linux:appindicator 不显原生加速键,键名焊进字里(Wayland 上那枚键不灵,只写字);Win/mac 走 MenuItem
+/// 自己那一格,字里不含。
 fn tray_label(words: &str, accel: &str) -> String {
-    if cfg!(target_os = "linux") {
+    if cfg!(target_os = "linux") && !on_wayland() {
         format!("{words}  ({accel})")
     } else {
         words.to_string()
@@ -3304,6 +3328,37 @@ struct HotkeysDto {
     /// 这一枚被别的程序占着、按了没反应(见 `hotkey_taken`)。
     capture_taken: bool,
     notebook_taken: bool,
+    /// 有值 = 这个桌面上两枚热键都不灵,要用户自己在系统里绑这一句(见 `summon_command`)。
+    summon_command: Option<String>,
+}
+
+/// 这一趟跑在 Wayland 桌面上(Ubuntu 22.04 起默认就是)。
+fn on_wayland() -> bool {
+    cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
+}
+
+/// Wayland 不许软件自己登记全局热键:登记照样回「成功」,在别的程序里按了没反应(#136,GNOME 46 / 50 实量)⇒ 唯一的路是
+/// 用户在系统的键盘设置里绑一个键、命令填这一句(打开主窗;后面加 `--capture` = 弹随手记小窗)。AppImage 给的是那个文件自己。
+fn summon_command() -> Option<String> {
+    if !on_wayland() {
+        return None;
+    }
+    match tauri::process::current_binary(&tauri::Env::default()) {
+        Ok(p) => Some(shell_word(&p.to_string_lossy())),
+        Err(e) => {
+            log::error!("读不到自己的程序路径,绑键那句命令给不出来:{e}");
+            None
+        }
+    }
+}
+
+/// 路径写进一行命令里:带空格之类的套单引号(系统的键盘设置照 shell 的规矩拆词)。
+fn shell_word(s: &str) -> String {
+    if s.chars().all(|c| c.is_alphanumeric() || "/._-+".contains(c)) {
+        s.to_string()
+    } else {
+        format!("'{}'", s.replace('\'', r"'\''"))
+    }
 }
 
 // ---- 开机自启(用户面 124 ①)-------------------------------------------------------
@@ -3322,6 +3377,9 @@ struct HotkeysDto {
 /// 开机那一趟的命令行参数:带着它启动 = 不弹捕获条、只进托盘。
 const AUTOSTART_ARG: &str = "--autostart";
 
+/// 带着它启动 = 只弹随手记小窗(给 Wayland 桌面上用户自己绑的那枚键用,见 `summon_command`)。
+const CAPTURE_ARG: &str = "--capture";
+
 /// 画界面的 WebView2(Windows 自带的组件)的启动参数;别的平台不认、也不看。
 /// 第一段照抄 wry 的缺省值(自己一给参数,缺省那份就不加了):关掉网址检查等三样。它还有一句管「自动播放」的没抄:桌面没有音视频。
 /// 后两句(126):这个组件自己会在后台连微软取实验配置(带随机编号、系统版本、安装日期)、查部件更新,
@@ -3330,8 +3388,8 @@ const AUTOSTART_ARG: &str = "--autostart";
 const WEBVIEW2_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
      --disable-background-networking --disable-component-update";
 
-fn launched_by_autostart() -> bool {
-    std::env::args().any(|a| a == AUTOSTART_ARG)
+fn launched_with(arg: &str) -> bool {
+    std::env::args().any(|a| a == arg)
 }
 
 /// 这一份是不是微软商店装的(只有 Windows 有这种装法)。哪几样不同见 `ms_store.rs`;前端据此不自己查新版。
@@ -3354,6 +3412,12 @@ fn apply_autostart_default<R: Runtime>(app: &AppHandle<R>) -> Result<(), String>
         .map_err(|e| format!("resolve app config dir: {e}"))?
         .join(".autostart-default");
     if marker.exists() {
+        // Linux 的自启项里写死了程序路径:`.deb` 里的程序改过名(#135)、AppImage 换个文件名或挪个地方,它就静默失效
+        // ⇒ 开着就照这一趟的路径重写一遍。
+        #[cfg(target_os = "linux")]
+        if app.autolaunch().is_enabled().map_err(|e| format!("读开机自启失败:{e}"))? {
+            app.autolaunch().enable().map_err(|e| format!("开机自启重写路径失败:{e}"))?;
+        }
         return Ok(());
     }
     app.autolaunch().enable().map_err(|e| format!("开机自启默认打开失败:{e}"))?;
@@ -4249,6 +4313,14 @@ extern "C" {
     fn gdk_screen_is_composited(screen: *mut std::ffi::c_void) -> std::os::raw::c_int;
 }
 
+// 这台机器上的 WebKitGTK 是哪一版(Linux 专属,为什么要它见 `run()` 里挑画图路那段)。只回常数,不触发任何初始化。
+#[cfg(target_os = "linux")]
+#[link(name = "webkit2gtk-4.1")]
+extern "C" {
+    fn webkit_get_major_version() -> std::os::raw::c_uint;
+    fn webkit_get_minor_version() -> std::os::raw::c_uint;
+}
+
 pub fn run() {
     // Linux 真机冒烟(progress-log 394):Tauri 的命令跑在异步运行时线程上,而 tao 的
     // `current_monitor()` 是**直接 GDK/Xlib 调用、不经事件循环转发**(同文件里 `set_size` /
@@ -4269,15 +4341,23 @@ pub fn run() {
     unsafe {
         XInitThreads();
     }
-    // Linux 真机冒烟(progress-log 215):透明浮窗(capture,transparent:true)在
-    // GNOME/X11 + WebKitGTK 的 DMABUF 加速合成路径下整窗渲染为空——卡片一个像素不画、
-    // 用户召唤捕获看到的是「透过窗口的桌面」(不透明的 notebook 窗不走该路径,故不受影响)。
-    // 关掉 DMABUF renderer(社区对 Tauri-on-Linux 空白/透明失效的标准解;比整体禁合成
-    // WEBKIT_DISABLE_COMPOSITING_MODE 更轻、保留 GPU 合成)即恢复。必须在任何 GTK/WebKit
-    // 初始化之前设(此处是进程最早点);尊重用户既有覆盖(已设则不动)。仅 Linux。
+    // 替 WebKitGTK 挑画图路。默认那条(显卡直传)在一些机器上把透明小窗画成空的(progress-log 215,GNOME/X11
+    // 真机:看到的是「透过窗口的桌面」)⇒ 改走共享内存交帧;只有一种机器走另一条(#135,六种发行版实量):
+    //   · 2.54 之前的内核 + 英伟达官方驱动 ⇒ 关掉 DMABUF:那种搭配每画一帧漏一个句柄,漏满了网页进程就死,
+    //     走共享内存照漏,只有关掉能治(别家的真机报告;我们没有这种机器)。
+    //   · ⛔ 别把「关掉」当通用解:2.54 起透明窗只剩正在变的那一小块(召出来的小纸条整张看不见,只有一根光标);
+    //     更早的,输入法走 XIM 时画面停在第一帧(中文系统没装输入法模块的 X11 桌面,一打开就是),
+    //     2.50(AppImage 自带的就是它)上半透明的地方还越画越深。
+    // 必须在 WebKit 初始化之前设(此处是进程最早点);两条里用户自己设了任一条就不动。仅 Linux。
     #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    {
+        const DISABLE: &str = "WEBKIT_DISABLE_DMABUF_RENDERER";
+        const FORCE_SHM: &str = "WEBKIT_DMABUF_RENDERER_FORCE_SHM";
+        if std::env::var_os(DISABLE).is_none() && std::env::var_os(FORCE_SHM).is_none() {
+            let webkit = unsafe { (webkit_get_major_version(), webkit_get_minor_version()) };
+            let nvidia = std::path::Path::new("/proc/driver/nvidia/version").exists();
+            std::env::set_var(if nvidia && webkit < (2, 54) { DISABLE } else { FORCE_SHM }, "1");
+        }
     }
     // 启动期 fail-fast panic 不该「窗口没建就静默死」:最先装 panic 弹窗钩子,连下面
     // rustls install 失败都能被用户看见(见 install_panic_dialog_hook 注释)。
@@ -4301,6 +4381,10 @@ pub fn run() {
             // (它会唤起主窗+定位条目),这里别再抢一次焦点。带 `--autostart` 的 = 官网版和商店版两份都装着、
             // 开机各起一次:后到的那只安静走开,别弹窗。
             if argv.iter().any(|a| a.starts_with("zhujian://") || a == AUTOSTART_ARG) {
+                return;
+            }
+            if argv.iter().any(|a| a == CAPTURE_ARG) {
+                show_window(app, "capture");
                 return;
             }
             summon_notebook(app);
@@ -4653,6 +4737,10 @@ pub fn run() {
                     .additional_browser_args(WEBVIEW2_ARGS)
                     .build()?;
             }
+            #[cfg(target_os = "linux")]
+            for window in app.webview_windows().values() {
+                redraw_whole_after_partial(window)?;
+            }
 
             // 合成器探测(Linux,见 `wm_composited`):setup 跑在主线程、且窗口都已建好
             // (GDK 必然初始化过),是唯一能安全问 GDK 的地方——命令跑在异步运行时线程上,
@@ -4826,7 +4914,12 @@ pub fn run() {
                 log::error!("{e}");
             }
             // 开机那一趟只进托盘:每次开机都弹窗是打扰,不是指路。
-            if launched_by_autostart() {
+            if launched_with(AUTOSTART_ARG) {
+                return Ok(());
+            }
+            // 用户绑的那枚键按下时朱简没开着:开起来、只弹小窗(主窗留在后台)。
+            if launched_with(CAPTURE_ARG) {
+                show_window(app.handle(), "capture");
                 return Ok(());
             }
             // 人手打开的(开始菜单 / 桌面图标 / 装完那一下)= **露主窗,光标进「随手记一笔」框**
@@ -5187,6 +5280,14 @@ mod tests {
     fn hotkey_taken_is_silent_on_linux_only() {
         assert!(!hotkey_taken(true));
         assert_eq!(hotkey_taken(false), !cfg!(target_os = "linux"));
+    }
+
+    #[test]
+    fn shell_word_quotes_only_when_needed() {
+        assert_eq!(shell_word("/usr/bin/zhujian"), "/usr/bin/zhujian");
+        assert_eq!(shell_word("/home/u/下载/zhujian_0.2.51_amd64.AppImage"), "/home/u/下载/zhujian_0.2.51_amd64.AppImage");
+        assert_eq!(shell_word("/home/u/My Apps/zhujian.AppImage"), "'/home/u/My Apps/zhujian.AppImage'");
+        assert_eq!(shell_word("/home/u/it's/z"), r"'/home/u/it'\''s/z'");
     }
 
     fn status_in(state: &str) -> Mutex<sync::transport::SyncStatus> {

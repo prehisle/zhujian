@@ -338,7 +338,7 @@
       .hero h1 {
         font-family: var(--font-display);
         font-weight: 700;
-        font-size: clamp(44px, 7.4vw, 84px);
+        font-size: clamp(min(44px, 11.4vw), 7.4vw, 84px); /* 下界跟着宽度收:360 宽的安卓机照 44px 第二行放不下七个字,折成「再慢慢想清 / 楚。」 */
         line-height: 1.12;
         letter-spacing: 0.03em;
         margin: 26px 0 0;
@@ -1429,7 +1429,7 @@
 </ul>
 <p>⚠ <strong>它能查出什么、查不出什么</strong>:校验文件和安装包放在同一台服务器上,所以它能查出<strong>下载坏了、没下完</strong>;挡不住<strong>服务器本身被人改</strong>(那样两样可以一起被换)。后一种靠的是签名:</p>
 <ul>
-<li><strong>电脑版的更新包有开发者签名</strong>,app 自动更新前会用内置的公钥核一遍,核不过就不装。Windows 安装包和 Linux 的 AppImage 本身就是更新包,所以它们的签名也能核;macOS 的 dmg 和 Linux 的 .deb 没有这层签名。公钥是公开的,在源码仓的 <code>src-tauri/tauri.conf.json</code> 里(<code>plugins.updater.pubkey</code>)。想自己核一遍:克隆源码仓,在仓根跑 <code>node scripts/verify-update-signature.mjs</code>(要 Node 18 或更新)。它会取线上的更新清单,把那几个包下载下来,用那把公钥逐个验签,每个平台印一行结果。</li>
+<li><strong>电脑版的更新包有开发者签名</strong>,app 自动更新前会用内置的公钥核一遍,核不过就不装。Windows 安装包、Linux 的 AppImage 和 .deb 本身就是更新包,所以它们的签名也能核;macOS 的 dmg 没有这层签名。公钥是公开的,在源码仓的 <code>src-tauri/tauri.conf.json</code> 里(<code>plugins.updater.pubkey</code>)。想自己核一遍:克隆源码仓,在仓根跑 <code>node scripts/verify-update-signature.mjs</code>(要 Node 18 或更新)。它会取线上的更新清单,把那几个包下载下来,用那把公钥逐个验签,每个平台印一行结果。</li>
 <li><strong>安卓的 APK 用固定的证书签名</strong>。换了证书,系统会拒绝覆盖安装已经装着的朱简。</li>
 </ul>
         </div>

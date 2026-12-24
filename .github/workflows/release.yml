@@ -57,7 +57,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
-            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config \
+            ibus-gtk3 fcitx5-frontend-gtk3 # 打进 AppImage:没有这两只,中文用户在里面打不了中文(#135)
 
       - uses: actions/setup-node@v7
         with:
@@ -71,6 +72,12 @@ jobs:
           workspaces: "src-tauri"
 
       - run: npm ci
+
+      # 仓里锁的那版会把出包机器上的旧 libwayland-client 塞进 AppImage ⇒ 图形驱动新的系统(Ubuntu 26.04 / Arch /
+      # Fedora)上开出来整窗空白(#135),2.12 起修好。⛔ 只换 Linux 这格:Windows 的 installer.nsi 是照仓里那版的模板改的。
+      - name: Linux 换新一版打包工具
+        if: runner.os == 'Linux'
+        run: npm install --no-save @tauri-apps/cli@2.13.1
 
       # bash 统一三平台;tr 去掉粘贴 secret 时可能带入的尾换行(base64 单行钥无内部换行,删 CR/LF 安全)
       # 重试 3 次:Linux AppImage 打包现从 GitHub 拉 linuxdeploy/AppRun,偶发 Connection reset(os error 104);
@@ -109,6 +116,7 @@ jobs:
             src-tauri/target/release/bundle/**/*.AppImage
             src-tauri/target/release/bundle/**/*.AppImage.sig
             src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.deb.sig
           if-no-files-found: error
 
   publish:

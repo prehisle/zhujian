@@ -61,7 +61,7 @@ let lastScroll = 0;
 /** 改语言要重载整窗(i18n.ts):重载前记一笔,重载后把设置重新打开在「语言」那一行(WD-36)。
  *  sessionStorage = 跟着这只窗活、跨 reload 还在,退出就没了 —— 正是「这一次改语言」的寿命。 */
 const REOPEN_KEY = "zhujian.settings-reopen";
-let hotkeys: Hotkeys = { capture: "", notebook: "", capture_taken: false, notebook_taken: false };
+let hotkeys: Hotkeys = { capture: "", notebook: "", capture_taken: false, notebook_taken: false, summon_command: null };
 let recording: Which | null = null;
 let recordCleanup: (() => void) | null = null;
 
@@ -298,12 +298,17 @@ function renderPanel(
 // 623 摘过一次又照图退回来了(理由记在 backup.ts 那行旁边)。
 function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null, show: (cat: SettingsCat) => void): void {
   if (cat === "hotkeys") {
+    const cmd = hotkeys.summon_command;
     pane.append(
       el("h2", "settings-title settings-sect", t("settings.hotkeysTitle")),
-      el("p", "settings-sub", t("settings.hotkeysIntro")),
+      el("p", "settings-sub", cmd === null ? t("settings.hotkeysIntro") : t("settings.hotkeysIntroWayland")),
     );
-    for (const row of ROWS) pane.appendChild(buildRow(row));
-    pane.appendChild(el("p", "settings-foot", IS_MAC ? t("settings.recordHintMac") : t("settings.recordHint")));
+    if (cmd === null) {
+      for (const row of ROWS) pane.appendChild(buildRow(row));
+      pane.appendChild(el("p", "settings-foot", IS_MAC ? t("settings.recordHintMac") : t("settings.recordHint")));
+    } else {
+      for (const row of ROWS) pane.appendChild(buildCommandRow(row, row.which === "capture" ? `${cmd} --capture` : cmd));
+    }
     pane.appendChild(buildKeySheet(IS_MAC)); // 123:应用里的单键速查(只读;键位读 keymap.ts)
     return;
   }
@@ -886,6 +891,15 @@ function keepRowInView(row: HTMLElement, content: HTMLElement): void {
   const c = content.getBoundingClientRect();
   if (r.top < c.top) content.scrollTop -= c.top - r.top;
   else if (r.bottom > c.bottom) content.scrollTop += Math.min(r.bottom - c.bottom, r.top - c.top);
+}
+
+/** Wayland 桌面上的那两行(#136):键在系统的键盘设置里绑,这里只给要填的那句命令。 */
+function buildCommandRow(row: { name: string; desc: string }, command: string): HTMLDivElement {
+  const wrap = document.createElement("div");
+  const line = el("div", "hkset-row", "");
+  line.append(el("div", "hkset-name", row.name), el("div", "hkset-desc", row.desc), copyButton(command, "hkset-change"));
+  wrap.append(line, el("p", "hkset-msg about-mono", command));
+  return wrap;
 }
 
 function buildRow(row: { which: Which; name: string; desc: string }): HTMLDivElement {

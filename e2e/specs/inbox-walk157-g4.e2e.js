@@ -64,6 +64,35 @@ describe("157 G4 · 随记页的折叠 / 回顶 / 筛选时胶囊", () => {
     expect((await st()).clamped).toBe(true);
   });
 
+  // Linux 上没露过面的窗(开机自启、只弹小窗那一趟)没有尺寸,照那点宽量,一行字的卡也会挂上「展开」。这里把宽演成 1。
+  it("P13:窗口还没有真尺寸时先不量,一张都不长「展开」;有了真宽再量(#136)", async () => {
+    const st = () =>
+      browser.execute(() => {
+        const of = (mark) => [...document.querySelectorAll(".note")].find((x) => x.textContent.includes(mark));
+        const long = of("E2EW4-长随记");
+        return long === undefined
+          ? null
+          : { btns: document.querySelectorAll(".note .fold-toggle").length, clamped: long.querySelector(".note-text").classList.contains("clamped"), short: !!of("E2EW4-短随记").querySelector(".fold-toggle") };
+      });
+    const nav = (v) => browser.execute((x) => document.querySelector(`.sidebar nav button[data-view="${x}"]`).click(), v);
+    await browser.execute(() => {
+      window.__realWidth = Object.getOwnPropertyDescriptor(window, "innerWidth");
+      Object.defineProperty(window, "innerWidth", { configurable: true, get: () => 1 });
+    });
+    try {
+      await nav("board");
+      await nav("inbox");
+      await browser.waitUntil(async () => (await st()) !== null, { timeout: 8000, timeoutMsg: "随记页没重新画出来" });
+      expect(await st()).toEqual({ btns: 0, clamped: true, short: false });
+    } finally {
+      await browser.execute(() => {
+        Object.defineProperty(window, "innerWidth", window.__realWidth);
+        window.dispatchEvent(new Event("resize"));
+      });
+    }
+    expect(await st()).toEqual({ btns: 1, clamped: true, short: false });
+  });
+
   it("P8:已在随记页再点侧栏「随记」= 回顶,不重挂", async () => {
     const top = await browser.execute(() => {
       const l = document.querySelector("#list");
