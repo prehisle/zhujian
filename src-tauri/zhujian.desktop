@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Zhujian
+Name[zh]=朱简
+Comment=Jot it down, then get it done
+Comment[zh]=记下来,做完它
+Keywords=zhujian;notes;memo;todo;tasks;kanban;
+Keywords[zh]=zhujian;朱简;随记;笔记;待办;看板;
+Categories={{categories}}
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Terminal=false
+{{#if mime_type}}
+MimeType={{mime_type}}
+{{/if}}

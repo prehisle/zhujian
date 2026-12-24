@@ -1,4 +1,12 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "mainBinaryName": "zhujian"
+  "mainBinaryName": "zhujian",
+  "bundle": {
+    "longDescription": "Write something down; when it becomes something to do, turn it into a task and see it through. Everything is stored on your own computer and works without a connection. Syncing with your phone is optional and end-to-end encrypted.\n\n想到什么先记下来,要做的事转成待办,一步步推到完成。东西存在你自己的电脑上,没有网也照常用。想在手机上看同一份可以开同步,内容端到端加密。",
+    "linux": {
+      "deb": {
+        "desktopTemplate": "zhujian.desktop"
+      }
+    }
+  }
 }

@@ -103,6 +103,8 @@ jobs:
         if: runner.os == 'macOS'
         run: codesign --verify --strict --verbose=2 src-tauri/target/release/bundle/macos/zhujian.app
 
+      # ⚠ .AppImage 只收 appimage/ 这一层:打包工具自己那两只 .AppImage 就搁在 appimage/tools/ 里,
+      # 一起收走,下面 gen-update-manifest-ci 就挑不出是哪只、当场红(每晚那份同形,ci.yml)。
       - name: 收集产物(updater 产物 + .sig + 首装包)
         uses: actions/upload-artifact@v7
         with:
@@ -113,8 +115,8 @@ jobs:
             src-tauri/target/release/bundle/**/*.app.tar.gz
             src-tauri/target/release/bundle/**/*.app.tar.gz.sig
             src-tauri/target/release/bundle/**/*.dmg
-            src-tauri/target/release/bundle/**/*.AppImage
-            src-tauri/target/release/bundle/**/*.AppImage.sig
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
             src-tauri/target/release/bundle/**/*.deb
             src-tauri/target/release/bundle/**/*.deb.sig
           if-no-files-found: error
