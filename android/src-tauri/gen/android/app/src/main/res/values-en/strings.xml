@@ -1,0 +1,6 @@
+<!-- 桌面图标下面的名字:英文系统显示 Zhujian,和应用里英文界面的叫法一致。
+     ⛔ 默认那份(values/)留着「朱简」:国内商店拿它和应用备案的名字比。 -->
+<resources>
+    <string name="app_name">"Zhujian"</string>
+    <string name="main_activity_title">"Zhujian"</string>
+</resources>

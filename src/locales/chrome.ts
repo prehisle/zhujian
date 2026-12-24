@@ -85,13 +85,13 @@ export const chrome = defineMessages({
   // W3 159 / A2(WD-01):说清为什么挪不动、怎么办 —— 那张图已彻底删掉,而正文(含标题那行)里随手写的「图N」也算引用。
   "space.danglingRefs": { zh: "挪不动:正文里写着「{refs}」,可那张图已经彻底删掉了 —— 正文或标题里随手写的「图N」也算引用。把正文里的「{refs}」改个写法,再移动。", en: "Can’t move this: the text mentions {refs}, but that image has been deleted for good — any image mention written in the text or title counts as a reference. Reword {refs} in the text, then move it." },
   "space.mainSuffix": { zh: "(默认空间)", en: " (default space)" },
-  "space.defaultName": { zh: "默认空间", en: "Default space" },
+  "space.defaultName": { zh: "默认空间", en: "Default" },
   "space.unnamedName": { zh: "未命名空间 · {id}", en: "Unnamed space · {id}" },
   // 161 / W4 Q12 ★①:已不在账户里的那一本,空间菜单那一行与侧栏「同步」后面标这一句(键名与值同手机,登记 CROSS_END_KEYS)。
   "main.tagUnsynced": { zh: "已不再同步", en: "No longer syncing" },
   // 161 / W4 Q13 ★① = A44(WP-07 / X-01):主空间从没起过名时屏上叫「默认空间」,可这个名字不跟着走 —— 别的设备加入后叫「未命名空间 · XXXX」。空间菜单里标出来;⛔ 不落名字(space-entry-plan §3.6)。
   "notebook.unnamedMark": { zh: "(未起名)", en: " (no name yet)" },
-  "notebook.unnamedMarkTitle": { zh: "这一本从没起过名:「默认空间」只是这台上的叫法,别的设备加入后它叫「未命名空间 · 四位码」。想到哪儿都叫同一个名,点「重命名当前空间」起一个。", en: "This notebook has never been named: “Default space” is only what this computer calls it; on a device that joins it, it shows as “Unnamed space · code”. To have one name everywhere, use “Rename current space”." },
+  "notebook.unnamedMarkTitle": { zh: "这一本从没起过名:「默认空间」只是这台上的叫法,别的设备加入后它叫「未命名空间 · 四位码」。想到哪儿都叫同一个名,点「重命名当前空间」起一个。", en: "This notebook has never been named: “Default” is only what this computer calls it; on a device that joins it, it shows as “Unnamed space · code”. To have one name everywhere, use “Rename current space”." },
   "hotkeyMenu.actionsTitle": { zh: "操作(点开,或悬停卡片按 / 键)", en: "Actions (click to open, or hover the card and press /)" },
   "zoom.badge": { zh: "界面字号 {percent}%{limit}", en: "Text size {percent}%{limit}" },
   // 621:半角括号是本仓家风(zh 值里紧贴汉字的括号 171 处半角、全角只有这两条),收齐。

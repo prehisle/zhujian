@@ -105,9 +105,9 @@
     // 158 G3 / Q10 起正文是汇总钮的整句:有「3 天内」就接在后面(响不响仍只看逾期 + 今天,见 ⑨)。
     const head =
       late > 0
-        ? [`逾期 ${late} · 今天 ${now}`, `${late} overdue · ${now} today`]
+        ? [`逾期 ${late} · 今天 ${now}`, `${late} late · ${now} today`]
         : [`今天到期 ${now}`, `${now} due today`];
-    const forms = soon === 0 ? head : [`${head[0]} · 3 天内 ${soon}`, `${head[1]} · ${soon} within 3d`];
+    const forms = soon === 0 ? head : [`${head[0]} · 3 天内 ${soon}`, `${head[1]} · ${soon} in 3d`];
     // 905:这台有不止一个空间时,正文前面点了空间名(`reminder.spaceLine`:「名」句 / name: 句)⇒ 两形都认,尾巴必须逐字是那把尺。
     const hit = (body) => typeof body === "string" && forms.some((f, i) => body === f || (MULTI && (i === 0 ? /^「.+」$/.test(body.slice(0, body.length - f.length)) && body.endsWith(f) : body.endsWith(": " + f))));
     return { late, now, forms, hit };

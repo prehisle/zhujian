@@ -45,7 +45,7 @@ The handful of things worth understanding before you rely on them — where the 
 - Four columns by default: **To do / In progress / To confirm / Done**. Drag to change state, or drag within a column to reorder.
 - **To confirm** is for "I am done, I am waiting to hear back". If you have no use for it, rename it or delete it.
 - **The columns are yours to change**: add, rename, reorder and delete them on the desktop, and they sync to your other devices.
-- Cards carry a due date, a priority and tags; overdue and due-today are highlighted. A summary button at the top reads "M overdue · N today · K within 3 days" and collapses the board to just those cards. On the desktop the app can also post one system notification a day with those numbers.
+- Cards carry a due date, a priority and tags; overdue and due-today are highlighted. A summary button at the top reads "M late · N today · K in 3d" and collapses the board to just those cards. On the desktop the app can also post one system notification a day with those numbers.
 - Done cards show **when** they were finished; sending one back or archiving it preserves that moment.
 - Finished tasks go to the **Archive**, grouped into a timeline by the day the work was done. They can be read but not deleted (to delete, un-archive back to the board first — one extra step, on purpose). Archiving is not deleting; the two have separate doors.
 - On the desktop, hovering a card pops a ⋯ cheat sheet with one key per action: Edit `E` / Copy `C` / Tags `L` / Due `S` / Priority `P` / Send back `B` / Delete `D` / `]` next column / `[` previous column. Double-click = edit. Note cards use the same scheme.

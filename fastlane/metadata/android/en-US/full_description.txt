@@ -1,0 +1,22 @@
+Zhujian is a notebook for thoughts and tasks. Jot something down; when it becomes something to do, turn it into a task and see it through. Everything is stored on your own phone, and it works without a connection.
+
+JOT IT DOWN
+Tap the round button, write, and you are back at your list. Add pictures from the gallery or take one on the spot; one note can hold several. Start a line with "- [ ]" for a box you can tick. You can also share text to Zhujian from other apps.
+
+GET IT DONE
+Turn a note into a task in one step and it moves to the board: To do, In progress, To confirm, Done. Drag a card to another column, or up and down within one. Cards take a due date, a priority and tags, and a button at the top counts what is overdue and what is due today. Finished tasks go to the archive.
+
+WRITE SOMETHING LONGER
+Long-form notes have their own page and use Markdown, with pictures. Every save keeps a version, and you can compare it with the current text, down to the character.
+
+NOTHING GETS LOST BY ACCIDENT
+The version before each edit is kept automatically. Deleted notes wait in the trash until you say otherwise. You can keep encrypted backups in a folder you choose; restoring one is done in the computer version.
+
+THE SAME NOTES ON EVERY DEVICE
+Sync is optional. Turn it on to see the same notes on your phone and computer: content is encrypted on your device before it leaves, and the server cannot read it. Scan a code to add a device. No email address, no phone number. You can run your own server, too. The computer version is at zhujian.app.
+
+GOOD TO KNOW
+- The daily due-date reminder only fires while Zhujian is on screen; otherwise it catches up the next time you open the app.
+- Uninstalling deletes the notes stored on this phone. Turn on sync or make a backup first.
+
+No ads, no tracking, no AI features. Open source under the MIT license: github.com/prehisle/zhujian

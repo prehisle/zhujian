@@ -122,11 +122,11 @@ export const board = defineMessages({
   "board.moveToMenu": { zh: "移到", en: "Move to" },
   "board.backToCol": { zh: "打回「{col}」", en: "Back to “{col}”" },
   "board.dueSoonToday": { zh: "今天到期 {now}", en: "{now} due today" },
-  "board.dueSoonLate": { zh: "逾期 {late} · 今天 {now}", en: "{late} overdue · {now} today" },
+  "board.dueSoonLate": { zh: "逾期 {late} · 今天 {now}", en: "{late} late · {now} today" },
   // 「快到期」那一段(用户面 60-A)。158 G3 / Q10 起每日提醒通知也带这一段(与钮逐字一致;
   // 响不响仍只看逾期 + 今天,见 tasktime.dueSummaryFullLabel)。{days} 由
-  // DUE_SOON_DAYS 注入,⛔ 别在这儿写死天数。
-  "board.dueSoonNext": { zh: "{days} 天内 {n}", en: "{n} within {days}d" },
+  // DUE_SOON_DAYS 注入,⛔ 别在这儿写死天数。英文取短的理由在手机那份字典(main.dueSoonLate),两端逐字同形。
+  "board.dueSoonNext": { zh: "{days} 天内 {n}", en: "{n} in {days}d" },
   "board.dueSoonNextOnly": { zh: "{days} 天内到期 {n}", en: "{n} due within {days}d" },
   "board.dueSoonTitle": { zh: "点击只看逾期、今天到期与 {days} 天内到期的卡片;再点一次回到全部", en: "Click to show only cards overdue, due today, or due within {days}d; click again for all" },
   "board.noDueMatch": { zh: "到期与快到期的卡片不在当前筛选里", en: "No due or upcoming card matches the current filter" },

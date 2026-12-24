@@ -4,7 +4,7 @@
 //   T3  筛选条吸顶后药丸顶离顶栏底线仍有缝(静止 10、吸顶 6–10)。
 //   T4  覆盖面 / 卡内输入框聚焦是应用自己的样子(没有引擎那圈框、边框朱砂)。
 //   T5  带清单的卡:普通正文行与没清单的卡同一行距;清单行仍是 2.2、勾选触区不变小;方框与那一行字的中线对齐。
-//   T6  英文档:选中的那一列整枚露在「列」那一排清楚的那一段里(不被挤出屏、不压在淡出里),「Column」也在。
+//   T6  英文档:选中的那一列整枚露在「列」那一排清楚的那一段里(不被挤出屏、不压在淡出里),「Column」也在;到期汇总钮自己也整枚露着。
 //   T7  操作面第二排「列 / 截止 / 优先级」排进一行(字号 ≥ 12、触区没变小)。
 //   T8  子面的「返回」是这一排最前面一枚画出来的小「‹」(读屏名「返回」、触区 44 × 44、不单占一行);真点 / 返回键都回主面。
 //   T9  面板里的钮是全圆药丸;单字钮不是正圆小球。
@@ -260,7 +260,7 @@ const main = async () => {
     const propId = await inv("create_task", { title: `${M}-属性待办`, dueOn: ymd(new Date(today.getTime() + 40 * 864e5)), priority: 3, topicId: null });
     const ckId = await inv("create_task", { title: `${M}-清单卡\n第二行普通字\n- [ ] 没勾的\n- [x] 勾了的\n尾巴一行`, dueOn: null, priority: null, topicId: null });
     const lateId = await inv("create_task", { title: `${M}-逾期的`, dueOn: ymd(new Date(today.getTime() - 864e5)), priority: null, topicId: null });
-    // 今天到期 + 两天后到期各一张:到期汇总钮写满三段(英文档「1 overdue · 1 today · 1 within 3d」),T6 那一排才放不下
+    // 今天到期 + 两天后到期各一张:到期汇总钮写满三段(英文档「1 late · 1 today · 1 in 3d」),T6 量的是它最长的那一形
     made.push(await inv("create_task", { title: `${M}-今天到期`, dueOn: ymd(today), priority: null, topicId: null }));
     made.push(await inv("create_task", { title: `${M}-后天到期`, dueOn: ymd(new Date(today.getTime() + 2 * 864e5)), priority: null, topicId: null }));
     const plainId = await inv("capture_idea", { content: `${M}-两行随记\n第二行` });
@@ -692,25 +692,24 @@ const main = async () => {
           axis:ax.textContent,axisIn:x.l>=r.l-1&&x.r<=r.r+1,due:due?due.textContent:null,dueW:due?R(due).w:0,rowW:r.w,p,r}`;
       const a = await P(ROW);
       step("T6 前置:英文档、看板页、选中的是「All」、到期汇总钮在", !!a && a.lang === "en" && a.active === "All" && !!a.due, a);
-      if (a && a.sl === 0) step("T6 自证:这台上那一排不滚也放得下(到期钮不够长)⇒ 下一格不是在验「滚进来」", "skip", { dueW: a.dueW, rowW: a.rowW });
-      else step("T6 自证:那一排放不下、确实滚过(scrollLeft > 0)", !!a && a.sl > 0, a && { sl: a.sl, dueW: a.dueW, rowW: a.rowW });
       step("T6 选中的「All」整枚在屏内、且在淡出那一截之外;「Column」也在这一排里", !!a && a.clear && a.inScreen && a.axisIn && a.axis === "Column", a);
+      step("T6 到期汇总钮自己也整枚露着(三段各一位数时那一排放得下,不用滚)", !!a && a.sl === 0, a && { sl: a.sl, dueW: a.dueW, rowW: a.rowW });
       await snap("T6-en-board");
-      if (a && a.sl > 0) {
-        // 反证:手动滚回开头 ⇒ 判据不成立;重画(点一下别的列再点回 All)⇒ 又成立
-        await evalJs(`(()=>{document.getElementById("filter-stages").scrollLeft=0;return 1})()`);
-        await sleep(200);
-        const b = await P(ROW);
-        step("T6 反证:把那一排手动滚回开头 ⇒ 「All」不在清楚的那一段里(判据吃得到)", !!b && !b.clear, b && { sl: b.sl, clear: b.clear });
-        await evalJs(`(()=>{const row=document.getElementById("filter-stages");const o=[...row.querySelectorAll(".fpill[data-stage]")].find(p=>p.dataset.stage!=="all");o.click();return 1})()`);
-        await sleep(400);
-        const c1 = await P(ROW);
-        step("T6 选另一列 ⇒ 那一枚也整枚露在清楚的那一段里", !!c1 && c1.active !== "All" && c1.clear && c1.inScreen, c1);
-        await evalJs(`(()=>{document.querySelector('#filter-stages .fpill[data-stage="all"]').click();return 1})()`);
-        await sleep(400);
-        const c2 = await P(ROW);
-        step("T6 选回「All」⇒ 重画后又露出来了", !!c2 && c2.active === "All" && c2.clear, c2);
-      }
+      // 「滚进来」拿最后一列验:它离得最远,这一排在哪台手机上都放不下
+      const pick = (last) => evalJs(`(()=>{const ps=[...document.querySelectorAll("#filter-stages .fpill[data-stage]")];(${last}?ps[ps.length-1]:ps.find(p=>p.dataset.stage==="all")).click();return 1})()`);
+      await pick(true);
+      await sleep(400);
+      const b = await P(ROW);
+      step("T6 选最后一列 ⇒ 那一排滚过去了(自证:scrollLeft > 0),那一枚整枚露着", !!b && b.sl > 0 && b.active !== "All" && b.clear && b.inScreen, b);
+      // 反证:手动滚回开头 ⇒ 判据不成立;重画(再点一次)⇒ 又成立
+      await evalJs(`(()=>{document.getElementById("filter-stages").scrollLeft=0;return 1})()`);
+      await sleep(200);
+      const c1 = await P(ROW);
+      step("T6 反证:把那一排手动滚回开头 ⇒ 选中的那一枚不在清楚的那一段里(判据吃得到)", !!c1 && !c1.clear, c1 && { sl: c1.sl, clear: c1.clear });
+      await pick(false);
+      await sleep(400);
+      const c2 = await P(ROW);
+      step("T6 选回「All」⇒ 它又整枚露着", !!c2 && c2.active === "All" && c2.clear && c2.inScreen, c2);
       // 英文档的属性排:放不下时整枚换行、不截字
       if (await openPanel(propId)) {
         const e = await P(`const p=${card(propId)}.querySelector(".panel");const bs=[...p.querySelectorAll(".props button.prop")];

@@ -75,6 +75,9 @@ const ALLOW = [
   // 联系邮箱早已在 readme / user-guide / site/index.html 里公开,红线扫描过零命中。
   // ⛔ 境内那份 `site-cool/` 照旧不导出(国内渠道包只在本机 `--channel-cn` 打,不走 CI)。
   "site-app/",
+  // #142:海外安卓商店的店面文字与图。F-Droid 自己来源码仓根的这个目录取(只认发版那棵树)⇒ 得跟着快照出去;
+  // 里头全是要贴到商店页上的公开内容。原图与排图脚本(`store-assets/`)照旧不导出。
+  "fastlane/",
   "index.html", "notebook.html", "lightbox.html", "package.json", "package-lock.json",
   "tsconfig.json", "vite.config.ts", "readme.md", "readme.en.md", "LICENSE",
   // 713:安全政策。GitHub 只在**仓库根**认它(公开仓那棵树的根就是这儿),不导出 =

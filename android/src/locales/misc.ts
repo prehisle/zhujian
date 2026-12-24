@@ -5,7 +5,7 @@
 import { defineMessages } from "./entry";
 
 export const misc = defineMessages({
-  "api.defaultSpace": { zh: "默认空间", en: "Default space" },
+  "api.defaultSpace": { zh: "默认空间", en: "Default" },
   "api.unnamedSpace": { zh: "未命名空间 · {id}", en: "Unnamed space · {id}" },
   "api.mainSuffix": { zh: "(默认空间)", en: " (default space)" },
   "identity.authorUnknown": { zh: "作者未知", en: "Author unknown" },

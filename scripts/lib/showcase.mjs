@@ -17,7 +17,7 @@
 //   featured 最后写的那条带清单的随记 ⇒ 时间轴与「未归类」里都排在最上(手机配图的第一张卡)
 //   tasks    [标题, 列, 截止(距今天几天 / null), 优先级, 标签下标];带清单的那张标题里含换行
 //   story    只给商店图用的几样(官网配图不写它们):featured 的第一版(再改成 featured ⇒ 留一条历史)、
-//            挂在带清单那张任务上的两句留言、三条做完归档了的任务(归档册里有得看)。只有中文:商店图只出中文。
+//            挂在带清单那张任务上的两句留言、三条做完归档了的任务(归档册里有得看)。
 //   docs     [第一版, 最终版 | null, 标签下标] 长文(longform 第 3 格):只在 `docs: true` 时写(桌面截图基线),
 //            官网 / 手机配图不写它们 —— 手机那棵还没有长文面。有最终版的那篇改过一次 ⇒ 历史与比对有得看。
 export const SHOWCASE = {
@@ -59,6 +59,11 @@ export const SHOWCASE = {
     inbox: ["Call Mum, ask how the check-up went", "The pothos on the balcony needs repotting", "Write a short piece about paper notebooks"],
     filed: [["Tidy the second bookshelf this weekend", 0], ["Finished The Remains of the Day, want to jot a few lines", 2], ["Check-up results are out next Wednesday, pick them up", 3]],
     featured: "Weekend camping list\n- [x] Tent\n- [x] Sleeping bag\n- [ ] Head torch\n- [ ] Bug spray",
+    story: {
+      featuredFirst: "Weekend camping list\n- [x] Tent\n- [x] Sleeping bag\n- [ ] Head torch",
+      comments: ["The meeting is on Thursday morning, so printing on Wednesday night is early enough", "Bring the stomach tablets too"],
+      sealed: ["Pay this month's service charge", "Fix the bike brakes", "Put the winter clothes away"],
+    },
     tasks: [
       ["Reinstall the old computer in the study", "todo", -2, 1, 0],
       ["Send the quarterly report", "todo", 0, null, 1],
@@ -89,7 +94,6 @@ export const SHOWCASE = {
 export function seedScript(lang, { spaceId, captureCmd, story = false, docs = false }) {
   const D = SHOWCASE[lang];
   if (!D) throw new Error(`展示库只有 zh / en:${lang}`);
-  if (story && !D.story) throw new Error(`展示库的 story 只有中文那份:${lang}`);
   return `(async () => {
   const D = ${JSON.stringify(D)};
   const inv = (c, a) => window.__TAURI__.core.invoke(c, Object.assign({ spaceId: ${JSON.stringify(spaceId)} }, a));

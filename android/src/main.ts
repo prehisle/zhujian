@@ -1648,11 +1648,11 @@ function renderStagePills(bar: HTMLElement, modeItems: TimelineItem[], view: Boa
   revealActiveStage();
 }
 
-/** 选中的那一列整枚露在这一排里(907 T6):英文档 360 宽上,到期汇总钮一长(「1 overdue · 1 today · 1 within 3d」),
+/** 选中的那一列整枚露在这一排里(907 T6):英文档 360 宽上,到期汇总钮一长(「12 late · 10 today · 11 in 3d」),
  *  排在它后面的「Column」与选中的「All」就被挤出右缘 —— 一进看板,看不出现在筛的是哪一列。⇒ 重画完把选中那枚滚进来。
  *  「露着」按淡出那一截之外算:这一排哪头还有没露出来的,那头的 32 是淡的(`.fade-l` / `.fade-r`),选中那枚压在里面等于半截看不清
  *  ⇒ 它后面 / 前面还有钮时多让出那 32。本来就整枚露在清楚的那一段里时一动不动;用户自己横划不重画,不受打扰。
- *  做法取「滚进视野」而不是把汇总钮的字收短:那句话与桌面逐字同形,两位数时怎么收都还会挤。 */
+ *  做法取「滚进视野」:汇总钮的英文后来也收短了(一位数时整排放得下、不用滚),两位数时照旧要靠它。 */
 const STAGE_FADE = 32; // = index.html `.fade-l` / `.fade-r` 淡出那一截的宽
 function revealActiveStage(): void {
   const row = $("filter-stages");
@@ -4323,7 +4323,7 @@ cardPanel.initCardPanel({
   dueLabel: (due, done) => dueLabel(due, localToday(), done),
 });
 /** core / coord 原话里的空间名 → 屏上的叫法(161 / W4 A41):coord 给的是名字、「默认空间」(main 没起名时,core 不翻)
- *  或空间 id(非 main 没起名时)。认得出就按这一端的 spaceLabel 说(「未命名空间 · XXXX」、英文档的 Default space),
+ *  或空间 id(非 main 没起名时)。认得出就按这一端的 spaceLabel 说(「未命名空间 · XXXX」、英文档的 Default),
  *  认不出照原样。 */
 function spaceLabelFromCore(raw: string): string {
   const byId = spacesCache.find((s) => s.id === raw);

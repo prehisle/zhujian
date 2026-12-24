@@ -21,7 +21,7 @@ export const shell = defineMessages({
   "shell.updateGo": { zh: "下载", en: "Download" },
   "shell.updateLater": { zh: "稍后", en: "Later" },
   "shell.spacesTitle": { zh: "空间", en: "Spaces" },
-  "shell.newSpacePh": { zh: "新空间的名字(比如「家庭」)", en: "Name for the new space (e.g. “Family”)" },
+  "shell.newSpacePh": { zh: "新空间的名字(比如「家庭」)", en: "Name, e.g. “Family”" },
   "shell.spaceCreate": { zh: "新建", en: "Create" },
   "shell.joinScan": { zh: "加入空间(扫电脑二维码)", en: "Join a space (scan the computer's QR code)" },
   // 161 / W4 Q15 / Q1:两端一个叫法 —— 另加一本 =「加入空间(输入配对码)」(= 桌面空间菜单那一项),把这台接进同一本 =「用配对码加入」。
@@ -37,7 +37,7 @@ export const shell = defineMessages({
   "shell.codePh": { zh: "形如 123456789-XXXX-XXXX", en: "like 123456789-XXXX-XXXX" },
   "shell.joinCancel": { zh: "取消加入", en: "Cancel joining" },
   // 161 / W4 A33 / Q11(WM-33):「逐空间追赶一次」改大白话;降成白钮(index.html)。
-  "shell.syncAll": { zh: "全部同步(开了同步的每一本各连一次)", en: "Sync all (connects each synced notebook once)" },
+  "shell.syncAll": { zh: "全部同步(开了同步的每一本各连一次)", en: "Sync all (each synced notebook once)" },
   // 「并进当前空间 vs 另开一个空间」要讲清(用户面 121):旧句「要把别处的账户带到手机,用
   // 「加入空间」」把**全新手机**也往另开空间引 —— 它该走「同步」里的扫码,让主空间并进电脑的账户。
   "shell.spacesNote": { zh: "每个空间是一本独立的本子,记录落在当前空间。要让某一本在几台设备上同步,到那一本的「同步」里创建账户。", en: "Each space is a separate notebook; new entries land in the current space. To sync a notebook across devices, create an account under that notebook's Sync." },

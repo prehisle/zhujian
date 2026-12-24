@@ -68,11 +68,12 @@ export const main = defineMessages({
   // 到期汇总钮那一句(用户面 60-D):与桌面 board.dueSoonToday / board.dueSoonLate **逐字
   // 同形** —— 两端与每日提醒说的是同一件事,措辞不该因端而异(键名照本文件的 main.* 前缀,
   // 两份字典键空间独立)。筛空那句则随本文件既有空态的句读(带句号)。
+  // 英文取短(late / in 3d,不写 overdue / within 3d):360 宽上长的那句比那一排宽,会被「选中那一列滚进来」推出左边一截。
   "main.dueSoonToday": { zh: "今天到期 {now}", en: "{now} due today" },
-  "main.dueSoonLate": { zh: "逾期 {late} · 今天 {now}", en: "{late} overdue · {now} today" },
+  "main.dueSoonLate": { zh: "逾期 {late} · 今天 {now}", en: "{late} late · {now} today" },
   // 「快到期」那一段(用户面 60-A):与桌面 board.dueSoonNext / board.dueSoonNextOnly
   // 逐字同形。{days} 由 DUE_SOON_DAYS 注入,⛔ 别在这儿写死天数。
-  "main.dueSoonNext": { zh: "{days} 天内 {n}", en: "{n} within {days}d" },
+  "main.dueSoonNext": { zh: "{days} 天内 {n}", en: "{n} in {days}d" },
   "main.dueSoonNextOnly": { zh: "{days} 天内到期 {n}", en: "{n} due within {days}d" },
   "main.noneDue": { zh: "到期与快到期的卡片不在当前筛选里。", en: "No due or upcoming card matches the current filter." },
   "main.timelineLoadFailed": { zh: "时间轴读取失败:{error}", en: "Could not load the timeline: {error}" },

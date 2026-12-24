@@ -640,8 +640,9 @@
       /* 只读标签行(674 起就有,随编辑面一起搬过来):编辑正文时一眼看到这条挂了哪些标签。
          纯展示、复用卡上 `.chip`;改标签仍走操作面的「标签」。无标签整行不渲染。 */
       .editsheet .edit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-      /* 钮排右端成组:「保存」落在与捕获层「记下」一模一样的位置(最右),「取消」贴它左边。 */
-      .editsheet .compose-row .cancel { margin-left: auto; }
+      /* 钮排右端成组:「保存」落在与捕获层「记下」一模一样的位置(最右),「取消」贴它左边。
+         包成一个盒子 = 要折行就两枚一起折、照样靠右(英文档 360 宽放不下五枚:散着的时候「Save」会独自掉到第二行最左边)。 */
+      .editsheet .compose-row .row-end { display: flex; align-items: center; margin-left: auto; }
       .editsheet .compose-row .primary { margin-left: 10px; }
 
       /* 选日期的层(datepick.ts;用户 2026-11-13 拍:选截止日期别再弹系统那张蓝色对话框)。与捕获 / 编辑层同一座底部层
@@ -3068,8 +3069,10 @@
         <button id="edit-addimg" class="ghost cimg" type="button" data-i18n="shell.addImage">＋ 加图</button>
         <button id="edit-photo" class="ghost cimg" type="button" data-i18n="shell.takePhoto">＋ 拍照</button>
         <button id="edit-todo" class="ghost cimg" type="button" data-i18n="shell.insertTodo">＋ 清单</button>
-        <button id="edit-cancel" class="ghost cancel" type="button" data-i18n="cardpanel.cancel">取消</button>
-        <button id="edit-save" class="primary" type="button" data-i18n="cardpanel.save">保存</button>
+        <div class="row-end">
+          <button id="edit-cancel" class="ghost cancel" type="button" data-i18n="cardpanel.cancel">取消</button>
+          <button id="edit-save" class="primary" type="button" data-i18n="cardpanel.save">保存</button>
+        </div>
       </div>
     </section>
 

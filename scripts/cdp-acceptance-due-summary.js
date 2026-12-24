@@ -199,8 +199,8 @@
   // ---- 验 ①-⑨ + 摆好 ⑪ 的局(第二趟)------------------------------------
   const stageBtns = () => [...document.querySelectorAll("#filter-stages .fpill:not(.fdue)")];
   const emptyText = () => ($("timeline").querySelector(".empty") || {}).textContent || "";
-  // 「逾期 2 · 今天 1 · 3 天内 1」/「2 overdue · 1 today · 1 within 3d」—— 两语通吃。
-  const EXPECT_LATE = ["逾期 2 · 今天 1 · 3 天内 1", "2 overdue · 1 today · 1 within 3d"];
+  // 「逾期 2 · 今天 1 · 3 天内 1」/「2 late · 1 today · 1 in 3d」—— 两语通吃。
+  const EXPECT_LATE = ["逾期 2 · 今天 1 · 3 天内 1", "2 late · 1 today · 1 in 3d"];
 
   try {
     // 落到任务面(底栏钮),等投影把我的种子卡都渲出来。

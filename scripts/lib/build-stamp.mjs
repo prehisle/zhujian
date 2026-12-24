@@ -55,6 +55,17 @@ function git(args) {
 }
 
 /**
+ * 编译时刻(毫秒)。平时就是当下;设了 `SOURCE_DATE_EPOCH`(秒,[可复现构建](https://reproducible-builds.org/specs/source-date-epoch/)的
+ * 通行约定)就用它 —— F-Droid 自己编一遍、和我们签名的那只逐字节比,时刻不钉死就恒差这一处(#142)。
+ */
+function builtAt() {
+  const epoch = process.env.SOURCE_DATE_EPOCH;
+  if (epoch === undefined) return Date.now();
+  if (!/^\d+$/.test(epoch)) throw new Error(`SOURCE_DATE_EPOCH 要是整数秒,现在是 ${JSON.stringify(epoch)}`);
+  return Number(epoch) * 1000;
+}
+
+/**
  * 取当前工作树的构建身份。git 不可用 / 答得不合形 → 抛,拒绝构建(见顶注)。
  * @returns {{ commit: string, dirty: boolean, at: number }}
  */
@@ -71,7 +82,7 @@ export function buildStamp() {
   if (!/^[0-9a-f]{12}$/.test(commit)) {
     throw new Error(`git 回的 commit 不合形:${JSON.stringify(commit)}(期望 12 位十六进制)`);
   }
-  return { commit, dirty: git(["status", "--porcelain", "--", ".", ...EXCLUDE]) !== "", at: Date.now() };
+  return { commit, dirty: git(["status", "--porcelain", "--", ".", ...EXCLUDE]) !== "", at: builtAt() };
 }
 
 /**

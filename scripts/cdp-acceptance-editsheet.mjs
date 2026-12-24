@@ -169,10 +169,11 @@ const main = async () => {
     step("前置-背景可滚且已推到 scrollTop=300(否则「不滚」是假绿)", scrollTop === 300, `scrollTop=${scrollTop}${added ? "(台架撑高)" : "(用户真库自带)"}`);
 
     // 挑一张**整个落在可见区内**的卡:要真 tap 它的编辑钮,半张在屏外的坐标点不准。
+    // 上沿还得真露着:压在吸顶的筛选条 / 日期头底下的那张,编辑钮也在底下,真点落在条上、层开不起来(两格假红)。
     const picked = JSON.parse(
       await evalJs(`(()=>{const vh=visualViewport.height;
         const c=[...document.querySelectorAll("#timeline [data-id]")].find(x=>{
-          const r=x.getBoundingClientRect();return r.top>8&&r.bottom<vh-72&&r.height>40;});
+          const r=x.getBoundingClientRect();return r.top>8&&r.bottom<vh-72&&r.height>40&&x.contains(document.elementFromPoint(r.left+r.width/2,r.top+4));});
         if(!c)return "null";
         return JSON.stringify({id:c.dataset.id,text:(c.querySelector(".content")?.textContent??"").slice(0,80)})})()`),
     );
