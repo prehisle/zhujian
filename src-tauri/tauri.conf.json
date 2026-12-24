@@ -98,7 +98,11 @@
     },
     "windows": {
       "nsis": {
-        "template": "installer.nsi"
+        "template": "installer.nsi",
+        "languages": ["English", "SimpChinese"],
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "sidebarImage": "icons/installer-sidebar.bmp"
       }
     }
   }

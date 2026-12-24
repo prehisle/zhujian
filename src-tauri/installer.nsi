@@ -75,8 +75,77 @@ Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
 
+; zhujian:装 / 更新 / 卸载前要先关掉正开着的朱简,只认从 $INSTDIR(或上次装的那个位置)跑起来的那一只。
+; ⛔ 别换回 Tauri 的 CheckIfAppIsRunning:它按文件名找、按文件名杀,而 app.exe 这名字别家也在用 ——
+; 从没装过朱简的电脑上也会弹「朱简正在运行」,点了确定,关掉的是别人的程序。
+!macro DefineOwnApp un
+  ; 入 $R1 = 1 就关掉;出 $R0 = 找到几只
+  Function ${un}OwnApp
+    StrCpy $R0 0
+    ReadRegStr $R9 SHCTX "${MANUPRODUCTKEY}" ""
+    System::Call 'kernel32::CreateToolhelp32Snapshot(i 2, i 0) p .R2'
+    System::Call '*(i 556, i, i, p, i, i, i, i, i, &w260) p .R3' ; PROCESSENTRY32W;安装器是 32 位的 ⇒ 556 字节
+    System::Call 'kernel32::Process32FirstW(p R2, p R3) i .R4'
+    ${While} $R4 <> 0
+      System::Call '*$R3(i, i, i .R5, p, i, i, i, i, i, &w260 .R6)'
+      ${If} $R6 == "${MAINBINARYNAME}.exe"
+        System::Call 'kernel32::OpenProcess(i 0x1000, i 0, i R5) p .R7' ; 只够问路径
+        ${If} $R7 P<> 0
+          StrCpy $R8 ""
+          System::Call 'kernel32::QueryFullProcessImageNameW(p R7, i 0, w .R8, *i ${NSIS_MAX_STRLEN})'
+          ${If} $R8 == "$INSTDIR\${MAINBINARYNAME}.exe"
+          ${OrIf} $R8 == "$R9\${MAINBINARYNAME}.exe"
+            IntOp $R0 $R0 + 1
+            ${If} $R1 = 1
+              ; 朱简若是「以管理员身份运行」的,这里拿不到权 ⇒ 关不掉 ⇒ 再数还在 ⇒ 下面说清楚并停手
+              System::Call 'kernel32::OpenProcess(i 0x100001, i 0, i R5) p .R8' ; 等它退 | 关掉
+              System::Call 'kernel32::TerminateProcess(p R8, i 0)'
+              System::Call 'kernel32::WaitForSingleObject(p R8, i 5000)'
+              System::Call 'kernel32::CloseHandle(p R8)'
+            ${EndIf}
+          ${EndIf}
+          System::Call 'kernel32::CloseHandle(p R7)'
+        ${EndIf}
+      ${EndIf}
+      System::Call 'kernel32::Process32NextW(p R2, p R3) i .R4'
+    ${EndWhile}
+    System::Free $R3
+    System::Call 'kernel32::CloseHandle(p R2)'
+  FunctionEnd
+!macroend
+!insertmacro DefineOwnApp ""
+!insertmacro DefineOwnApp "un."
+
+; 双击安装 / 卸载时先问一句再关;应用内更新(/P)和静默安装(/S)不问,同 Tauri 原来那句。
+!macro CloseOwnApp un
+  !define UniqueID ${__LINE__}
+  StrCpy $R1 0
+  Call ${un}OwnApp
+  ${If} $R0 > 0
+    ${IfNot} ${Silent}
+    ${AndIf} $PassiveMode <> 1
+      nsis_tauri_utils::StrReplace "$(appRunningOkKill)" "\{{product_name}}" "${SHORTCUTNAME}"
+      Pop $R2
+      MessageBox MB_OKCANCEL "$R2" IDOK own_app_kill_${UniqueID}
+      Abort
+      own_app_kill_${UniqueID}:
+    ${EndIf}
+    StrCpy $R1 1
+    Call ${un}OwnApp
+    Sleep 500
+    StrCpy $R1 0
+    Call ${un}OwnApp
+    ${If} $R0 > 0
+      nsis_tauri_utils::StrReplace "$(failedToKillApp)" "\{{product_name}}" "${SHORTCUTNAME}"
+      Pop $R2
+      Abort "$R2"
+    ${EndIf}
+  ${EndIf}
+  !undef UniqueID
+!macroend
+
 Name "${SHORTCUTNAME}"
-BrandingText "${COPYRIGHT}"
+BrandingText "${SHORTCUTNAME} ${VERSION}" ; zhujian:左下角那行小字,原来空着就显成「Nullsoft Install System」
 OutFile "${OUTFILE}"
 
 ; We don't actually use this value as default install path,
@@ -616,7 +685,7 @@ Section Install
     !insertmacro NSIS_HOOK_PREINSTALL
   !endif
 
-  !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${SHORTCUTNAME}"
+  !insertmacro CloseOwnApp ""
 
   ; Copy main executable
   File "${MAINBINARYSRCPATH}"
@@ -678,6 +747,8 @@ Section Install
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
   WriteRegStr SHCTX "${UNINSTKEY}" "InstallLocation" "$\"$INSTDIR$\""
   WriteRegStr SHCTX "${UNINSTKEY}" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
+  ; zhujian:给 winget 这类工具看的。没有这一格,「winget uninstall」只是弹出卸载窗口、没人点就什么都没卸,它却报「卸载成功」
+  WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoModify" "1"
   WriteRegDWORD SHCTX "${UNINSTKEY}" "NoRepair" "1"
 
@@ -734,7 +805,10 @@ Function un.onInit
     !insertmacro MULTIUSER_UNINIT
   !endif
 
-  !insertmacro MUI_UNGETLANGUAGE
+  ; zhujian:没开语言选择框就跟着系统走。原来那句会去取「上次选的语言」,静默装的那台没记过,卸载时就先弹一个选语言的框
+  !if "${DISPLAYLANGUAGESELECTOR}" == "true"
+    !insertmacro MUI_UNGETLANGUAGE
+  !endif
 
   ${GetOptions} $CMDLINE "/P" $PassiveMode
   ${IfNot} ${Errors}
@@ -753,7 +827,7 @@ Section Uninstall
     !insertmacro NSIS_HOOK_PREUNINSTALL
   !endif
 
-  !insertmacro CheckIfAppIsRunning "${MAINBINARYNAME}.exe" "${SHORTCUTNAME}"
+  !insertmacro CloseOwnApp "un."
 
   ; Delete the app directory and its content from disk
   ; Copy main executable

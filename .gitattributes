@@ -6,3 +6,4 @@
 *.ico binary
 *.icns binary
 *.sqlite3 binary
+*.bmp binary
