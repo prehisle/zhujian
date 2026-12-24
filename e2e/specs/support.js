@@ -135,6 +135,19 @@ export async function goShow(path) {
   });
 }
 
+/** 把驱动切到**应用自己那只随记窗**上再开工(每支 spec 是新会话,开头叫一次就够)。
+ *  驱动附着在哪只窗不一定(见 goNotebook 里 606 那段),常常是捕获窗 ⇒ goNotebook 把捕获窗也开成随记页,于是**两张随记页同时活着**:
+ *  听同一批事件、共用一份 localStorage。凡是「先记进 localStorage、账变了才重画」的格子,后到的那张看见账上已经有了就不画了 ——
+ *  sync-walk161-d3 随记页顶那条在 Linux CI 上就这样红过(run 51400178254;隔离实例两张页并开,12 趟里自然撞出 1 趟,形一样)。
+ *  ⛔ 那不是等久一点能等来的,别拿 waitUntil 去治。正式应用里随记页恒只有一张,产品侧没有这条缝。 */
+export async function driveNotebookWindow() {
+  for (const h of await browser.getWindowHandles()) {
+    await browser.switchToWindow(h);
+    if (new URL(await browser.getUrl()).pathname === "/notebook.html") return;
+  }
+  throw new Error("没找到应用自己那只随记窗(/notebook.html)—— 它由 lib.rs 的 setup 在启动时建好,句柄本该恒在");
+}
+
 // Navigate to the single notebook window and switch to a view. Since 57 the
 // landing view follows localStorage (last-view restore) — never assume we start
 // on inbox; always click the target view's sidebar button. DOM ids inside each

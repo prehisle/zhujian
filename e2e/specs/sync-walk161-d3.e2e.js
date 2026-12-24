@@ -1,5 +1,5 @@
 import { $, $$, expect, browser } from "@wdio/globals";
-import { clearInbox, goNotebook, invoke } from "./support.js";
+import { clearInbox, driveNotebookWindow, goNotebook, invoke } from "./support.js";
 
 // W4 走查修复(backlog 用户面 161)桌面 D3 组「同步 / 设备 / 配对 / 被移除 / 断网」—— e2e 证得了的那几格(处理器面):
 //   A8   连不上:按原话分(服务器没开 = 拒绝那一句)、带「!」、原文降一档、不带「出错:」;创建钮报错不挪位(A19)
@@ -130,6 +130,11 @@ const pair = (phase, detail) =>
   browser.execute((p, d) => window.__TAURI__.event.emit("sync-pair", { space: "main", phase: p, detail: d }), phase, detail);
 
 describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
+  // Q12 那几格的账住 localStorage:随记页只许有一张活着(为什么 = driveNotebookWindow 头注)。
+  before(async () => {
+    await driveNotebookWindow();
+  });
+
   afterEach(async () => {
     await restore();
   });
