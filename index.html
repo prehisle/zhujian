@@ -40,8 +40,8 @@
         /* top-align so the slip keeps its NATURAL height (the window grows to fit it via
            main.ts) instead of stretching to fill a fixed window. */
         align-items: flex-start;
-        /* generous, bottom-weighted margin so our own drop shadow isn't clipped
-           (the OS shadow is off — see tauri.conf.json shadow:false) */
+        /* bottom-weighted margin so our own drop shadow isn't clipped (the OS shadow is off —
+           see tauri.conf.json shadow:false). --slip-shadow is sized to fit it, see theme.css. */
         padding: 16px 22px 26px;
       }
       /* 没有合成器的桌面上,上面那个 transparent 没人往桌面上混,在屏幕上就是一块黑。
@@ -64,7 +64,7 @@
         flex-direction: column; /* textarea on top, pasted-image preview strip below */
         border-radius: var(--radius-lg);
         background: linear-gradient(180deg, var(--raised), var(--raised-edge));
-        box-shadow: var(--float-shadow);
+        box-shadow: var(--slip-shadow);
         overflow: hidden;
         outline: 1px solid var(--line);
         outline-offset: -1px;

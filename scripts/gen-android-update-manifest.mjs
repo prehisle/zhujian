@@ -110,12 +110,11 @@ if (prof.versionCode !== versionCode) {
 }
 
 // ── 3.65 渠道护栏(668):这条流水线只认**境外渠道**产物 —— 它生成的 android.json
-//        是给 zhujian.app 那条应用内自升级链路用的,国内商店渠道包(--channel-cn 出、
-//        不带自升级)绝不能被它捡走。旧标记没有 `channel` 字段,`undefined !== "cn"`
-//        自然放行,不影响存量产物。 ──
-if (prof.channel === "cn") {
-  console.error("这是国内渠道包(build-profile.json 的 channel=\"cn\"),不发这条清单。");
-  console.error("国内商店审核规范禁应用内自升级,这份产物本来就不该进 android.json / latest.json。");
+//        是给 zhujian.app 那条应用内自升级链路用的,商店渠道包(--channel-cn / --channel-play 出、
+//        不带自升级)绝不能被它捡走。旧标记没有 `channel` 字段 ⇒ 放行,不影响存量产物。 ──
+if (prof.channel !== undefined && prof.channel !== "overseas") {
+  console.error(`这是商店渠道包(build-profile.json 的 channel="${prof.channel}"),不发这条清单。`);
+  console.error("商店禁应用内自升级,这份产物本来就不该进 android.json / latest.json。");
   console.error("上架走对应商店各自的提交流程,不走这支脚本。");
   process.exit(1);
 }

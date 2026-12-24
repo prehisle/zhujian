@@ -228,7 +228,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       on: "应用商店版",
       value: "wss://sync.zhujian.cool",
       boxShown: false,
-      hint: "从手机应用商店装的朱简(如鸿蒙版)默认连这台:sync.zhujian.cool",
+      hint: "从国内手机应用商店装的朱简(如鸿蒙版)默认连这台:sync.zhujian.cool",
     });
     await browser.execute(() => (document.querySelectorAll(".sync-panel .sync-input")[1].value = "123456789-ABCD-EFGH"));
     await clickIn(".sync-panel .sync-actions button", "加入");

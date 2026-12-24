@@ -13,11 +13,14 @@
 // (国内商店审核规范禁自升级)、产物落**另一个目录** `android/apk-out-cn/`,绝不会被
 // 境外渠道那条 `gen-android-update-manifest.mjs` 流水线误捡到。⚠ 它与 devtools
 // 是两根独立的轴,能叠加(`--channel-cn --devtools` = 国内渠道的真机验收包)。
+// `--channel-play`(#123)同理:Google Play 那只(android/src/channel.play.ts,只差不查更新)。
+// 谷歌收的是 AAB ⇒ 这条渠道同一趟连 APK 一起编:下面几道核对看 APK,交上去的是 AAB。
 //
 // 用法:
 //   node scripts/build-android.mjs               # 干净发版包(默认,境外渠道,不带 devtools)
 //   node scripts/build-android.mjs --devtools     # 验收调试包(WebView 远程可调试)
 //   node scripts/build-android.mjs --channel-cn   # 国内商店渠道包(干净、不带自升级)
+//   node scripts/build-android.mjs --channel-play # Google Play 的 AAB(干净、不带自升级)
 import {
   readFileSync,
   writeFileSync,
@@ -38,7 +41,13 @@ const devtools = process.argv.includes("--devtools");
 // ⚠ 与 devtools 是独立轴,只影响**哪份 channel.ts 被编进去**与**产物落哪儿**,
 // 不影响「干不干净」的判据 —— 这仍是一份完整的发版质量产物,只是给另一条流水线用。
 const channelCn = process.argv.includes("--channel-cn");
+const channelPlay = process.argv.includes("--channel-play");
+if (channelCn && channelPlay) {
+  console.error("--channel-cn 与 --channel-play 是两家商店的包,一趟只能编一种。");
+  process.exit(1);
+}
 if (channelCn) process.env.ZJ_ANDROID_CHANNEL = "cn";
+if (channelPlay) process.env.ZJ_ANDROID_CHANNEL = "play";
 
 // ── 1. 三处版本号一致(与 gen-android-update-manifest.mjs 同锚,构建前先拦) ──
 const pkg = JSON.parse(readFileSync(join(root, "android/package.json"), "utf8")).version;
@@ -63,10 +72,10 @@ const versionCode = parts[0] * 1_000_000 + parts[1] * 1_000 + parts[2];
 
 // ── 2. 构建 ──
 console.log(
-  `构建安卓${devtools ? "验收调试包(devtools)" : channelCn ? "国内渠道发版包" : "发版干净包"}` +
+  `构建安卓${devtools ? "验收调试包(devtools)" : channelCn ? "国内渠道发版包" : channelPlay ? "Google Play 发版包" : "发版干净包"}` +
     ` v${version} / versionCode ${versionCode}…`,
 );
-const args = ["tauri", "android", "build", "--apk", "--target", "aarch64"];
+const args = ["tauri", "android", "build", "--apk", ...(channelPlay && !devtools ? ["--aab"] : []), "--target", "aarch64"];
 const feats = [];
 if (devtools) feats.push("devtools");
 if (feats.length) args.push("--features", feats.join(","));
@@ -117,8 +126,8 @@ const profile = {
   clean: !tainted,
   devtools,
   // 独立于 clean:哪个渠道编的(见上面 668 那段)。gen-android-update-manifest.mjs
-  // 拿它挡「国内渠道包被误传进境外那条自升级流水线」,与 clean 答的不是同一个问题。
-  channel: channelCn ? "cn" : "overseas",
+  // 拿它挡「商店渠道包被误传进境外那条自升级流水线」,与 clean 答的不是同一个问题。
+  channel: channelCn ? "cn" : channelPlay ? "play" : "overseas",
   version,
   versionCode,
 };
@@ -128,12 +137,16 @@ writeFileSync(join(apkDir, "build-profile.json"), JSON.stringify(profile, null, 
 if (!tainted) {
   // 国内渠道包落**另一个目录**(gitignore 同款),文件名也带 `_cn` 后缀 —— 双重保险,
   // 绝不会被境外渠道发版那条 `rm -f zhujian_*_aarch64.apk` 式的 glob 扫进去(deploy §7.2)。
-  const outDir = join(root, channelCn ? "android/apk-out-cn" : "android/apk-out");
+  const outDir = join(root, channelCn ? "android/apk-out-cn" : channelPlay ? "android/apk-out-play" : "android/apk-out");
   if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
-  const outApk = join(outDir, `zhujian_${version}_aarch64${channelCn ? "_cn" : ""}.apk`);
-  copyFileSync(apkPath, outApk);
+  const outApk = join(outDir, channelPlay ? `zhujian_${version}_play.aab` : `zhujian_${version}_aarch64${channelCn ? "_cn" : ""}.apk`);
+  copyFileSync(channelPlay ? join(root, "android/src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab") : apkPath, outApk);
   writeFileSync(join(outDir, "build-profile.json"), JSON.stringify(profile, null, 2) + "\n");
-  if (channelCn) {
+  if (channelPlay) {
+    console.log(`\n✔ Google Play 的 AAB 已就位(不带自升级):`);
+    console.log(`  ${outApk}`);
+    console.log(`  它自己装不了;要在手机上看,走手册第三章「先在自己手上试装一遍」。`);
+  } else if (channelCn) {
     console.log(`\n✔ 国内渠道发版包已就位(不带自升级、连境内服务器):`);
     console.log(`  产物 ${apkPath}`);
     console.log(`  副本 ${outApk}`);
@@ -146,7 +159,7 @@ if (!tainted) {
     console.log(`  下一步:node scripts/gen-android-update-manifest.mjs "更新说明"`);
   }
 } else {
-  console.log(`\n✔ 验收包已就位(${profile.profile}${channelCn ? " · 国内渠道" : ""}):`);
+  console.log(`\n✔ 验收包已就位(${profile.profile}${channelCn ? " · 国内渠道" : channelPlay ? " · Google Play" : ""}):`);
   console.log(`  ${apkPath}`);
   console.log(`  装机后:adb install -r <apk> → node scripts/android-cdp.mjs forward`);
   console.log(`  ⚠ 此包带台架 feature,gen-android-update-manifest.mjs 会拒绝用它发版。`);

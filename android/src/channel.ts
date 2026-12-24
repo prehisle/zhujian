@@ -7,13 +7,14 @@
 // 判据:安卓将来是**同一个平台、两个渠道**(国内商店 / zhujian.app 官网),
 // 平台接缝表达不了它 —— 那正是 651 另开一根轴而不是往 platform.ts 里塞的理由。
 //
-// 换法与平台接缝**同形**,但这根轴上挂了三份文件:
+// 换法与平台接缝**同形**,但这根轴上挂了四份文件:
 // · `ohos/vite.config.ts` 的 seam 插件把共用树发出的 `./channel` 改指到
 //   `ohos/src/channel.ts`(鸿蒙,恒国内渠道);
 // · `android/vite.config.ts` 自己的 seam(668 立)在设了 `ZJ_ANDROID_CHANNEL=cn`
-//   时把它改指到 `./channel.cn.ts`(安卓的国内商店渠道包);
+//   时把它改指到 `./channel.cn.ts`(安卓的国内商店渠道包),设 `=play` 时改指到
+//   `./channel.play.ts`(Google Play,#123);
 // · 不设该变量时安卓就用**这份文件本身**(境外渠道,今天在用的默认路径,零改动)。
-// 三份的导出名必须逐个对得上,少一个当场构建期红 —— 否则运行期 `undefined`,
+// 四份的导出名必须逐个对得上,少一个当场构建期红 —— 否则运行期 `undefined`,
 // `vite build` 一声不吭。
 //
 // 本文件 = **境外渠道**(`zhujian.app` 官网下载的安卓包)。存量用户都在这条渠道上,
@@ -24,7 +25,7 @@
 // 禁自升级,而鸿蒙那端本来就靠 `checkUpdate()` 恒 `null` 让更新条不出现;若再给渠道接缝
 // 加一枚 `HAS_SELF_UPDATE` 布尔位,就是同一件事两个开关(「停止扩张线」要防的)。挪过来后
 // **一根轴管到底**:哪个渠道禁自升级,让那个渠道自己的 `checkUpdate` 返回 null 即可
-// (`channel.cn.ts` 正是这么做的)。
+// (`channel.cn.ts` / `channel.play.ts` 正是这么做的)。
 import { invoke } from "@tauri-apps/api/core";
 
 /** 安卓更新清单里的一条(`android.json` 与 `tauri.conf.json` 同源)。 */

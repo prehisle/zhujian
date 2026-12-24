@@ -123,6 +123,12 @@ const TOKENS = [
     why: "同 --card-shadow:安卓的浮层贴边或全屏,不做悬浮投影",
   },
   {
+    name: "--slip-shadow",
+    in: ["桌面"],
+    dark: true,
+    why: "快捷记一笔那只小窗的投影,照它的窗口留边算的;别的端没有这只窗",
+  },
+  {
     name: "--grain",
     in: ["桌面", "官网"],
     dark: false,

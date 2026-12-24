@@ -7,23 +7,29 @@ import { buildStampDefine } from "../scripts/lib/build-stamp.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-// 668 起安卓自己也有渠道分叉(见 src/channel.ts 头注):默认(不设下面这个变量)
-// 编译出的仍是今天在用的境外渠道,零风险;真要出国内商店渠道包才显式置
-// `ZJ_ANDROID_CHANNEL=cn`(`node scripts/build-android.mjs --channel-cn` 帮你置)。
-const channelCn = process.env.ZJ_ANDROID_CHANNEL === "cn";
+// 668 起安卓自己也有渠道分叉(见 src/channel.ts 头注):默认(不设 `ZJ_ANDROID_CHANNEL`)
+// 编译出的仍是今天在用的官网下载版;要出商店包才显式置(`node scripts/build-android.mjs --channel-cn` /
+// `--channel-play` 帮你置)。每家换哪一份接缝、烤哪一站的隐私政策:
+const STORE_CHANNELS: Record<string, { file: string; site: string }> = {
+  cn: { file: "src/channel.cn.ts", site: "site-cool" }, // 国内商店
+  play: { file: "src/channel.play.ts", site: "site-app" }, // Google Play(#123)
+};
+const channelName = process.env.ZJ_ANDROID_CHANNEL;
+const store = channelName ? STORE_CHANNELS[channelName] : undefined;
+if (channelName && !store) throw new Error(`ZJ_ANDROID_CHANNEL=${channelName} 不认得,只有 ${Object.keys(STORE_CHANNELS).join(" / ")}`);
 
 /**
- * 国内渠道 seam:把 `./channel` 改指到 `src/channel.cn.ts`。⛔ fail-closed,与
+ * 商店渠道 seam:把 `./channel` 改指到那一家的那份(上表 file)。⛔ fail-closed,与
  * `ohos/vite.config.ts` 里那个 `seam()` 同一份纪律(源码见那份文件头注)——
  * 两份导出名对不上就构建期报错,别等运行期在设备上炸出一个 `undefined` 当地址用。
  */
-function channelSeamCn(): Plugin {
-  const target = resolve(here, "src/channel.cn.ts");
+function channelSeam(file: string): Plugin {
+  const target = resolve(here, file);
   const source = resolve(here, "src/channel.ts");
   const seamDir = resolve(here, "src");
   const norm = (p: string) => p.replace(/\\/g, "/");
   return {
-    name: "zhujian-channel-cn-seam",
+    name: "zhujian-channel-seam",
     enforce: "pre",
     buildStart() {
       const names = (file: string) =>
@@ -32,13 +38,13 @@ function channelSeamCn(): Plugin {
           .sort();
       const want = names(source);
       const got = names(target);
-      if (want.length === 0) this.error(`国内渠道接缝 ${source} 一个导出都没解析到 —— 提取器失灵或文件变了形。`);
+      if (want.length === 0) this.error(`渠道接缝 ${source} 一个导出都没解析到 —— 提取器失灵或文件变了形。`);
       if (want.join(",") !== got.join(",")) {
         const missing = want.filter((n) => !got.includes(n));
         const extra = got.filter((n) => !want.includes(n));
         this.error(
-          `国内渠道接缝两份对不上 —— 少了 [${missing}] / 多了 [${extra}]。\n` +
-            `  境外那份(真相源) ${source}\n  国内那份 ${target}`,
+          `渠道接缝两份对不上 —— 少了 [${missing}] / 多了 [${extra}]。\n` +
+            `  官网那份(真相源) ${source}\n  商店那份 ${target}`,
         );
       }
     },
@@ -57,11 +63,11 @@ export default defineConfig({
   // 用户那台 vivo 从此跑的是没发版的包,versionName 分不出轮次(与桌面同病)。
   define: buildStampDefine(),
   // 651:把**这条渠道**的隐私政策页烤进产物 —— 境外渠道连境外服务器、政策正文也是
-  // 境外那一版;国内渠道包(channelCn)连境内服务器,必须换成 site-cool/ 那份,否则
+  // 境外那一版;国内渠道包连境内服务器,必须换成 site-cool/ 那份,否则
   // 包里装的是一份对这只包不成立的政策(两份正文关于「数据在哪儿」刻意不同)。
   plugins: [
-    policyAsset(resolve(here, channelCn ? "../site-cool/privacy.html" : "../site-app/privacy.html")),
-    ...(channelCn ? [channelSeamCn()] : []),
+    policyAsset(resolve(here, `../${store?.site ?? "site-app"}/privacy.html`)),
+    ...(store ? [channelSeam(store.file)] : []),
   ],
   server: {
     port: 1420,

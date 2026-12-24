@@ -22,7 +22,7 @@ export const sync = defineMessages({
   "sync.serverStore": { zh: "应用商店版", en: "App store" },
   "sync.serverOther": { zh: "其他", en: "Other" },
   "sync.serverSiteHint": { zh: "从官网或微软商店装的朱简默认连这台:{host}", en: "Zhujian from the website or the Microsoft Store uses this one by default: {host}" },
-  "sync.serverStoreHint": { zh: "从手机应用商店装的朱简(如鸿蒙版)默认连这台:{host}", en: "Zhujian installed from a phone’s app store (such as the HarmonyOS version) uses this one by default: {host}" },
+  "sync.serverStoreHint": { zh: "从国内手机应用商店装的朱简(如鸿蒙版)默认连这台:{host}", en: "Zhujian from a phone app store in mainland China (such as the HarmonyOS version) uses this one by default: {host}" },
   "sync.serverOtherHint": { zh: "自己搭的服务器,或老设备上显示的是别的地址,填在这里。每台服务器上的账户各是一套,互不相通。", en: "For a server you run yourself, or when your existing device shows another address. Each server has its own separate accounts." },
   // 出码页上写服务器:带上对面表单里的叫法,那边照着点。
   "sync.serverNamed": { zh: "{name}({url})", en: "{name} ({url})" },
