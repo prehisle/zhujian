@@ -52,3 +52,7 @@ export const PRIVACY_URL = "https://zhujian.app/privacy.html";
 /** 官网根(不带尾斜杠)。设置「关于」里「官网」「更新日志」两行从它拼 ——
  *  ⛔ 别在业务模块里写死域名:国内渠道那两份是 `zhujian.cool`。 */
 export const SITE_URL = "https://zhujian.app";
+
+/** 应用备案号,显示在设置「关于」里、点它去工信部的查询网站。只有国内渠道那两份有:监管要求在应用里标明并能点到查询网站
+ *  (工信部信管〔2023〕105 号第八条),国内商店上架也查这一条。官网下载版不显示 ⇒ `null`,那一行整个不出现。 */
+export const ICP_FILING: string | null = null;

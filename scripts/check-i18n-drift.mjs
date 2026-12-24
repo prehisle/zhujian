@@ -79,6 +79,7 @@ const STRING_REGISTRY = [
   { file: "android/src/main.ts", value: "安卓版", why: "同上" },
   { file: "src/sync.ts", value: "同步席位已满", why: "后端 err_code::SEAT_LIMIT 那句人话的判别片段(Rust 诊断不翻),用来把「请先移除一台不用的设备」接进设备名单入口(identity-plan §5.8);匹配字面量不是显示文案,翻了会破坏判据" },
   { file: "android/src/sync.ts", value: "同步席位已满", why: "同桌面 sync.ts:安卓侧同一条判别片段" },
+  { file: "android/src/channel.cn.ts", value: "湘ICP备2026039137号-2A", why: "应用备案号:监管发的编号,不是文案,哪门语言都照原样显示" },
 ];
 
 /** ③:t() 后面不是字符串字面量的调用点,按文件恰等计数。 */

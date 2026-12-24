@@ -22,6 +22,9 @@ export const PRIVACY_URL = "https://zhujian.cool/privacy.html";
 /** 官网根(不带尾斜杠),设置「关于」里「官网」「更新日志」两行从它拼 —— 备案站。 */
 export const SITE_URL = "https://zhujian.cool";
 
+/** 应用备案号(为什么要显示见 `android/src/channel.ts`)。⚠ 是**应用**那条 `-2A`,不是网站那条;与 `channel.cn.ts` 逐字同值。 */
+export const ICP_FILING: string | null = "湘ICP备2026039137号-2A";
+
 /** 与安卓那份同名同形(那边是 `android.json` 里的一条)。 */
 export type MobileUpdate = { version: string; versionCode: number; notes: string; url: string };
 

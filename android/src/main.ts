@@ -96,7 +96,7 @@ import { INPUT_DEBOUNCE_MS } from "./timing";
 // **平台接缝**(OH-d/D3):只在安卓壳里存在的那三条命令。鸿蒙那端由 vite 换成另一份实现。
 import { HAS_BROWSER, HAS_NOTIFICATION, HAS_SAF_BRIDGE, HAS_TEXT_ZOOM, notifyPermissionGranted, notifyPermissionOk, takeDeepLink, takeSharedText, writeClipboard } from "./platform";
 // **渠道接缝**(651):这份包发给谁 —— 鸿蒙那端同样由 vite 换成国内渠道那份。
-import { checkUpdate, PRIVACY_URL, SITE_URL, SYNC_DEFAULT_URL, type MobileUpdate } from "./channel";
+import { checkUpdate, ICP_FILING, PRIVACY_URL, SITE_URL, SYNC_DEFAULT_URL, type MobileUpdate } from "./channel";
 import { initDueReminder, reminderCfg, saveReminderCfg, sendTestNotification } from "./reminder";
 import * as backup from "./backup";
 import * as cardPanel from "./cardpanel";
@@ -4092,8 +4092,10 @@ $("diag-copy").addEventListener("click", () => {
 // —— 交不出浏览器的端(`HAS_BROWSER=false`;今天没有这样的端,鸿蒙 W5 A54 起经壳桥也交得出)上它就是纯文字,用户照抄也能到。
 // ⛔ 别把构建身份戳链到 GitHub 提交:那串 sha 是私有工作仓的,公开仓是白名单导出快照、sha 不同,链过去 404。
 const SOURCE_URL = "https://github.com/prehisle/zhujian";
-function aboutLinkRow(label: string, url: string): string {
-  const shown = esc(url.replace(/^https:\/\//, ""));
+/** 工信部的备案查询网站。到首页就行,不必落到那一条的结果上。 */
+const FILING_LOOKUP_URL = "https://beian.miit.gov.cn/";
+function aboutLinkRow(label: string, url: string, text = url.replace(/^https:\/\//, "")): string {
+  const shown = esc(text);
   const v = HAS_BROWSER ? `<a class="v about-link" href="${esc(url)}">${shown}</a>` : `<span class="v">${shown}</span>`;
   return `<span class="k">${label}</span>${v}`;
 }
@@ -4113,7 +4115,9 @@ async function loadAbout() {
       aboutLinkRow(t("main.aboutChangelog"), `${SITE_URL}/changelog.html`) +
       // 900(应用评审二轮 M11):用户指南(文档中心 `/docs/`,两个站都有)。同桌面 about.ts `GUIDE_URL` 的做法:
       // 从渠道接缝的 `SITE_URL` 拼,国内包去 zhujian.cool、境外包去 zhujian.app,⛔ 别写死域名。
-      aboutLinkRow(t("main.aboutGuide"), `${SITE_URL}/docs/`);
+      aboutLinkRow(t("main.aboutGuide"), `${SITE_URL}/docs/`) +
+      // 备案号那一行只有国内渠道有(channel.ts 的 ICP_FILING);值格摆的是号,不是网址。
+      (ICP_FILING === null ? "" : aboutLinkRow(t("main.aboutFiling"), FILING_LOOKUP_URL, ICP_FILING));
     // 裸 href 会把 WebView 自己导走 —— 一律交给系统浏览器(同更新条「下载」那条路)。
     box.querySelectorAll<HTMLAnchorElement>("a.about-link").forEach((a) =>
       a.addEventListener("click", (e) => {
