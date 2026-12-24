@@ -107,6 +107,7 @@ import { closeDocs, docsAtLanding, docsBack, focusDoc, initDocs, openDocs, reloa
 import { initCardSwipe } from "./swipe";
 import { skewAsk } from "./skewask";
 import { initCardDrag, isDragging } from "./carddrag";
+import { initCkDrag, isCkDragging } from "./ckdrag";
 import { loadIdentity, signatureFor } from "./identity";
 import { createKbSheet, type KbSheet } from "./kbsheet";
 import {
@@ -477,7 +478,7 @@ function renderCard(it: TimelineItem, hideTopic: string | null, underDayHead = f
   const clamp = " clamped";
   const tint = cardTint(it.color);
   return `<article class="card${done ? " done" : ""}${tint.cls}"${tint.attr} data-id="${esc(it.id)}" data-stage="${esc(it.stage)}"><div class="body">
-    <p class="content${clamp}">${contentHtml(it.content, true)}</p>${thumbs}
+    <p class="content${clamp}">${contentHtml(shownContent(it.id) ?? it.content, true)}</p>${thumbs}
     <footer><time>${esc(underDayHead ? fmtTimeOfDay(it.created_at) : fmtWhen(it.created_at))}</time>${sig}${
       // 161 / W4 Q16(WP-24):来源挨着时间、「改过」放在它后面 —— 此前「06:00 改过 · zjd2」,「改过」紧挨着别人的名字,
       // 容易读成那台改的(其实名字是谁建的;谁改的不存,不做)。
@@ -950,55 +951,77 @@ function openCommentsFor(itemId: string): void {
 }
 
 // ---- 正文里的待办方框(checklist.ts)-----------------------------------------------
-// 点一下翻那一行的标记、把**整条正文**写回。⚠ 单飞 + 尾随:在飞的那一发回来之前只把
-// 最新文本记在 ckLatest,回来再补发 —— ⛔ 别改成并发直发:每一发都是整条正文,乱序落地
-// 会让先发的那份盖掉后发的(丢掉一勾)。屏上那份是**乐观**的,故与 lastItems 分开记。
-const ckLatest = new Map<string, string>(); // itemId → 屏上这份(乐观)正文
+// 点一下翻那一行的标记(长按拖着换位置同理,ckdrag.ts)、把**整条正文**写回。⚠ 单飞 + 尾随:在飞的那一发
+// 回来之前只记下还欠一发,回来再补 —— ⛔ 别改成并发直发:每一发都是整条正文,乱序落地会让先发的那份盖掉
+// 后发的(丢掉一勾)。屏上那份是**乐观**的,故与 lastItems 分开记。
+// ⛔ 那份要留到**写成、且写成之后的那次重画也落了地**才摘,下一勾才有新正文可依。此前写之前就摘掉了,
+// 写库和重画的那一百来毫秒里再勾一枚,拿的是旧快照 ⇒ 前一勾被盖掉(#139,V1986A 上隔 40–80 毫秒 6 次丢 5 次)。
+const ckShown = new Map<string, string>(); // itemId → 屏上这份(乐观)正文
+const ckDirty = new Set<string>(); // 其中还没写的
 let ckFlushing = false;
+
+/** 这一条此刻在屏上的正文:有还没落定的勾 / 挪动就是乐观那份,否则是快照。 */
+const shownContent = (id: string): string | undefined => ckShown.get(id) ?? lastItems.get(id)?.content;
 
 async function flushChecklist(space: string): Promise<void> {
   if (ckFlushing) return;
   ckFlushing = true;
   try {
     try {
-      for (;;) {
-        const first = ckLatest.entries().next();
-        if (first.done === true) break;
-        const [id, send] = first.value;
-        ckLatest.delete(id);
-        if (getCurrentSpace() !== space) break; // 期间切了空间:这几笔作废(同别处的编排闸)
+      for (const id of ckDirty) { // 写着的时候又勾了:它重新进这只 Set,这一圈会再走到
+        if (getCurrentSpace() !== space) break; // 期间切了空间:剩下的交给末尾那一发,旧空间的在下面作废
+        ckDirty.delete(id);
         const it = lastItems.get(id);
-        if (it === undefined) continue; // 卡已不在屏上(远端删了):放弃这一笔
+        if (it === undefined) continue; // 卡已不在屏上(远端删了 / 切了空间):放弃这一笔
+        const send = ckShown.get(id)!;
         // 编辑走哪条命令按 stage 分,同卡片操作面板那处:任务 rename_task / 灵感 edit_note。
         if (isTaskStage(it.stage)) await renameTask(space, id, send);
         else await editNote(space, id, send);
+        // 写成了 = 库里就是这份,记回快照。⛔ 别指望下面那次重画:别处开着没写完的草稿时它一直延后,
+        // 那时每一勾都拿旧正文算,只剩最后一勾(#139)。
+        const now = lastItems.get(id);
+        if (now !== undefined) now.content = send;
       }
     } catch (err) {
       showErr(err);
-      ckLatest.clear();
+      ckDirty.clear();
+      ckShown.clear();
     }
     await refresh(); // 后端是真相源:成败都照它重画,⛔ 不猜该回滚到哪一版
+    for (const id of ckShown.keys()) if (!ckDirty.has(id)) ckShown.delete(id);
   } finally {
     ckFlushing = false;
   }
-  if (ckLatest.size > 0) void flushChecklist(space); // 重画那几毫秒里又点了:补发
+  if (ckDirty.size > 0) void flushChecklist(getCurrentSpace()); // 重画那几毫秒里又点了:补发
+}
+
+function putChecklist(id: string, next: string): void {
+  ckShown.set(id, next);
+  ckDirty.add(id);
+  void flushChecklist(getCurrentSpace());
 }
 
 function onChecklistTap(box: HTMLElement): void {
   const card = box.closest<HTMLElement>("article.card[data-id]");
   if (card === null) return;
   const id = card.dataset.id!;
-  const base = ckLatest.get(id) ?? lastItems.get(id)?.content;
+  const base = shownContent(id);
   if (base === undefined) return;
   const next = toggleChecklistLine(base, Number(box.dataset.ck));
   if (next === null) return; // 那一行已不是待办项(远端刚改过):放弃这一下,⛔ 别猜别的行
-  ckLatest.set(id, next);
   // 乐观呈现:先把这一行翻面,不等 IPC(随后的 refresh 会整份重画)。勾没勾挂在外层
   // `.ckline` 上 —— 一处翻,方框与文字压淡同时跟着走。
   const row = box.closest<HTMLElement>(".ckline");
   const on = row === null ? false : row.classList.toggle("on");
   box.setAttribute("aria-label", on ? t("checklist.uncheck") : t("checklist.check"));
-  void flushChecklist(getCurrentSpace());
+  putChecklist(id, next);
+}
+
+/** 长按拖着换过位置(ckdrag.ts):行号都变了 ⇒ 这张卡的正文整段重画,写库同一条路。 */
+function onChecklistMoved(id: string, next: string): void {
+  const body = document.querySelector<HTMLElement>(`#timeline article.card[data-id="${CSS.escape(id)}"] .content`);
+  if (body !== null) body.innerHTML = contentHtml(next, true);
+  putChecklist(id, next);
 }
 
 $("timeline").addEventListener("click", (e) => {
@@ -1858,8 +1881,9 @@ function settleFilterAfterSave(mode: ViewMode, tagged: number): void {
 }
 
 async function refreshOnce(): Promise<void> {
-  // 长按拖着一张卡时也延后(158 G3 / Q7):重画会把手里那张卡换掉;放下时由 onDone 补上。
-  if (cardPanel.hasDirtyDraft() || isDragging()) {
+  // 长按拖着一张卡(158 G3 / Q7)、拖着清单里的一项(#27)时也延后:重画会把手里那张卡换掉;放下时由 onDone 补上。
+  const mustDefer = (): boolean => cardPanel.hasDirtyDraft() || isDragging() || isCkDragging();
+  if (mustDefer()) {
     refreshDeferred = true;
     return;
   }
@@ -1887,7 +1911,7 @@ async function refreshOnce(): Promise<void> {
     if (space !== getCurrentSpace()) return;
     // 161 / W4 A14(WM-03 / WP-12):设备名字刚随这一轮重读过 —— 开着的设备名单跟着换(此前卡上的来源十几秒就换了,名单还是编号)。
     repaintDevices();
-    if (cardPanel.hasDirtyDraft() || isDragging()) {
+    if (mustDefer()) {
       refreshDeferred = true;
       return;
     }
@@ -4398,6 +4422,13 @@ initCardSwipe({
 });
 initBoardScroll(() => shownBoardKey); // 横滚位置按「空间 + 看板」各记(mbopt M4)
 initChromeHide();
+/** 手里那张卡 / 那一项放下了:补上拖着期间被延后的刷新。 */
+function afterDrag(): void {
+  if (refreshDeferred && !cardPanel.hasDirtyDraft()) {
+    refreshDeferred = false;
+    void refresh();
+  }
+}
 initCardDrag({
   getItem: (id) => lastItems.get(id),
   getCurrentSpace,
@@ -4406,13 +4437,9 @@ initCardDrag({
   dueSorted: () => dueOnly,
   order: () => boardOrder,
   refresh,
-  onDone: () => {
-    if (refreshDeferred && !cardPanel.hasDirtyDraft()) {
-      refreshDeferred = false;
-      void refresh();
-    }
-  },
+  onDone: afterDrag,
 });
+initCkDrag({ isSwitching: () => switching, contentOf: shownContent, onMoved: onChecklistMoved, onDone: afterDrag });
 initTaskMove({
   order: () => boardOrder,
   refresh,

@@ -36,9 +36,9 @@ import { isHeldStage, isTaskStage, liveColumnsOf, stageLabel } from "./columns";
 import { moveReceipt, spotOf } from "./taskmove";
 import { columnView, onBoard, type Box } from "./boardscroll";
 
-const LONG_PRESS_MS = 380; // 抢在 WebView 自己的长按(选字 / 菜单,~500ms)之前
-const SLOP = 8; // 拿起之前手指挪出这么远 = 不是长按
-const EDGE = 72; // 离可视区上 / 下沿这么近开始自动滚
+export const LONG_PRESS_MS = 380; // 抢在 WebView 自己的长按(选字 / 菜单,~500ms)之前
+export const SLOP = 8; // 拿起之前手指挪出这么远 = 不是长按
+export const EDGE = 72; // 离可视区上 / 下沿这么近开始自动滚
 const MAX_SPEED = 16; // 每帧最多滚这么多 px
 
 type Deps = {
@@ -77,6 +77,11 @@ let drag: {
 } | null = null;
 let swallowClick = false;
 
+/** 拿起那一下的短震(头注③;鸿蒙壳没有这只桥)。 */
+export function haptic(): void {
+  (window as unknown as { __zhujianHaptic?: { longPress(): void } }).__zhujianHaptic?.longPress();
+}
+
 /** 长按拖拿起着吗(swipe.ts 据此让手;main.ts 的刷新据此延后)。 */
 export const isDragging = (): boolean => drag !== null;
 
@@ -87,7 +92,7 @@ function cancelPending(): void {
 }
 
 /** 可视区的上下沿(顶栏 + 吸顶筛选条之下、底栏之上)。 */
-function band(): { top: number; bottom: number } {
+export function band(): { top: number; bottom: number } {
   const cs = getComputedStyle(document.documentElement);
   const top = (parseFloat(cs.getPropertyValue("--head-h")) || 0) + (parseFloat(cs.getPropertyValue("--fbar-h")) || 0);
   const nav = document.getElementById("bottombar");
@@ -130,12 +135,12 @@ function lift(): void {
   drag = { card, id, from: item.stage, pointerId, startX: x, startY: y, startScroll: window.scrollY, x, y, line, ghost, raf: 0, target: null };
   document.body.classList.add("card-dragging");
   swallowClick = true;
-  (window as unknown as { __zhujianHaptic?: { longPress(): void } }).__zhujianHaptic?.longPress();
+  haptic();
   frame();
 }
 
 /** 屏边自动滚的速度:离边 edge 以内按深入多少线性加速,封顶 MAX_SPEED;不在边上 = 0。负 = 往回(上 / 左)。 */
-function edgeSpeed(p: number, lo: number, hi: number, edge: number): number {
+export function edgeSpeed(p: number, lo: number, hi: number, edge: number): number {
   if (p < lo + edge) return -MAX_SPEED * Math.min(1, (lo + edge - p) / edge);
   if (p > hi - edge) return MAX_SPEED * Math.min(1, (p - (hi - edge)) / edge);
   return 0;

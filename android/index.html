@@ -1100,6 +1100,7 @@
         width: 1.15em; height: 1.15em; padding: 0; margin-top: 0.525em; /* = (行高 2.2 − 框 1.15) / 2:框与这一行第一行字的中线对齐(907 T5;此前 0.25em 偏上 4px) */
         border: 1.6px solid var(--line-strong); border-radius: var(--radius-xs);
         background: transparent; font: inherit; line-height: 1; text-align: center;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; /* 长按它 = 拿起这一项(ckdrag.ts),别弹选字 */
       }
       /* 触区扩展:方框自身只有 ~18px。⚠ §2.3 那条 44px 底线在**行内**目标上够不着——
          热区一长过行高,相邻两行就重叠、点边缘会命中错行(WCAG 2.5.8 的 inline 豁免说的
@@ -1170,6 +1171,14 @@
          按 id 找卡的那些路找不到它(carddrag.ts)。 */
       .card.lifted.drag-ghost { position: fixed; margin: 0; z-index: 6; pointer-events: none; }
       .card.drag-src { opacity: 0.4; }
+      /* 长按拖清单里的一项(ckdrag.ts):拿着的那一行浮一份替身(折行的收成一行),要走的几行淡在原位。底色跟着这张卡(染了色的卡也是)。 */
+      .ck-ghost {
+        position: fixed; z-index: 6; pointer-events: none;
+        font: var(--fs-16)/1.6 var(--font-serif); white-space: pre;
+        background: inherit; border-radius: var(--radius-sm); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+      }
+      .ck-ghost .cktext { overflow: hidden; text-overflow: ellipsis; }
+      .ckline.ck-src { opacity: 0.4; }
       .drag-line {
         position: fixed; height: 3px; z-index: 6; pointer-events: none;
         background: var(--seal); border-radius: var(--radius-pill);
