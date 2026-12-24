@@ -1397,12 +1397,13 @@
           <span class="eyebrow" data-i18n="faq.eyebrow">FAQ</span>
           <h2 class="section-title" data-i18n="faq.title">Check here first</h2>
           <div class="faq-list">
-            <!-- 按钮名照 2026-12 的 Edge / macOS 26 真走一遍抄的(#133)。⛔ id 要挂在 <details> 里面那一段上:浏览器跳到它时才会自己展开。 -->
+            <!-- 按钮名照 2026-12 的 Edge / macOS 26 / Ubuntu 22.04、24.04、26.04 真走一遍抄的(#133、#135)。⛔ id 要挂在 <details> 里面那一段上:浏览器跳到它时才会自己展开。 -->
             <details>
               <summary data-i18n="faq.blockedQ">Blocked while installing? How to let it through</summary>
               <p id="blocked" data-i18n="faq.blockedA1">Windows stops you twice, because the installer is not code-signed. When you download with Edge, it says the file “isn't commonly downloaded”: hover over the file, click “…”, then “Keep”, then the small arrow next to “Delete”, then “Keep anyway”. When you install, it says “Windows protected your PC”: click “More info”, then “Run anyway”.</p>
               <p data-i18n="faq.blockedA2">The macOS build is not notarized by Apple, so the first launch says it could not be verified. Click “Done”, not the highlighted “Move to Trash”. Then go to System Settings → Privacy &amp; Security, scroll to the bottom and click “Open Anyway”. It asks once more: click “Open Anyway” again and enter your Mac password. That button is only there for an hour after you try to open the app.</p>
               <p data-i18n="faq.blockedA3">On Android, allow “unknown sources” first. Some phones sold in mainland China also say the app is not registered or not verified: tick the line saying you understand, tap to continue, and you may have to enter the password of your phone account once.</p>
+              <p data-i18n="faq.blockedA4">On Linux, double-clicking the AppImage you just downloaded says there is no app installed for it, because the system hasn't allowed it to run yet. Right-click it → Properties, turn on “Executable as Program” at the bottom, then double-click again. On Ubuntu 22.04 that switch is on the Permissions tab instead. The .deb doesn't need this.</p>
             </details>
             <details>
               <summary data-i18n="faq.syncQ">Sync seems to have stopped?</summary>

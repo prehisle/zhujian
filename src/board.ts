@@ -843,7 +843,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         if (!dragging || taskHasTopic(dragging.id, topicId)) return;
         e.preventDefault();
         clearTagHovers();
-        detachDropLine(); // 卡片拖出列区,别让列里的插入线残留
         pill.classList.add("tag-drop-hover");
       });
       pill.addEventListener("drop", (e) => {
@@ -963,6 +962,15 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   function stopAutoScroll(): void {
     if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
     scrollRaf = null;
+    scrollBody = null;
+  }
+
+  // 拖着卡片出了列区(页头的标签条、侧栏的看板名):刚经过那一列的高亮、插入线、上下自动滚都收掉 —— 松手不会落进它。
+  // 只管列区外面:列与列之间那道缝照旧不闪;左右自动滚留着(拖过了头还在往那边滚)。
+  function leaveColumns(e: DragEvent): void {
+    if (!dragging || board.contains(e.target as Node)) return;
+    clearDropHovers();
+    detachDropLine();
     scrollBody = null;
   }
 
@@ -3570,6 +3578,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // 侧栏在本视图挂着时不自己取,等这一发经 BOARD_DATA 交过去(D10)。
   const onBoardsChanged = (): void => queueLoad();
   document.addEventListener(BOARDS_CHANGED, onBoardsChanged);
+  document.addEventListener("dragover", leaveColumns);
   setBoardViewLive(true);
   void load();
 
@@ -3595,6 +3604,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       unmounted = true;
       filterPop.close(); // 开着的话 document 上还挂着它的按键 / 点击监听,不随视图根节点走
       document.removeEventListener(BOARDS_CHANGED, onBoardsChanged);
+      document.removeEventListener("dragover", leaveColumns);
       setBoardViewLive(false);
       markActiveBoard(null); // 侧栏上「正在看哪块」的标随视图走
       setDraggingCard(null);

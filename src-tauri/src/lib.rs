@@ -14,6 +14,9 @@ mod dock_menu;
 // 微软商店版(#128):同一只 exe 从商店的包里跑起来时,更新 / 开机启动 / 系统通知三样走包自己的路。
 #[cfg(windows)]
 mod ms_store;
+// Linux 上剪贴板里的图(#138):走 GTK 自己的剪贴板,不走插件(大图复制一次要十几秒,别的程序还拿不到)。
+#[cfg(target_os = "linux")]
+mod linux_clip;
 
 use spaces::Spaces;
 use zhujian_core::sync::supervisor::{ActivateSpec, ActiveRuntime as SpaceRuntime, SpaceSupervisor};
@@ -4935,6 +4938,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             from_ms_store,
+            #[cfg(target_os = "linux")]
+            linux_clip::clipboard_png,
+            #[cfg(target_os = "linux")]
+            linux_clip::copy_rgba,
             get_autostart,
             set_autostart,
             send_notice,

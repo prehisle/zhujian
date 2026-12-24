@@ -8,7 +8,7 @@
 // 却是唯一没有网的那条**。
 //
 // ⭐ 与 Windows 那支的关系:**同一套判别式,期望值恰好相反**。401 在 Windows 量到
-// `items:1 / prevented:true`(①支);这里要量到 `items:0 / prevented:false / types:[]`
+// `items:1 / prevented:true`(①支);这里要量到 `items:0 / prevented:true / types:[]`
 // **而图照样收上了** —— 三格加上那个结果只有③支能解释(逐条推理见那支用例里的注释)。
 // ⇒ 两台的读数合起来才是「395 三支」的完整字据。
 //
@@ -125,7 +125,7 @@ describe("395 · 真剪贴板 Ctrl+V(Linux / X11 / WebKitGTK)", () => {
     await clearInbox();
   });
 
-  it("③支的判别式:那次 paste **没**被拦下(items:0 / prevented:false),图却还是收上了", async () => {
+  it("③支的判别式:那次 paste 里一个 item 都没有,图却还是收上了,而且被拦下了", async () => {
     await goShow("/index.html");
     await clearInbox();
     console.log("clipboard:", setClipboardImage(await makePngFile(W, H)));
@@ -140,13 +140,11 @@ describe("395 · 真剪贴板 Ctrl+V(Linux / X11 / WebKitGTK)", () => {
     const paste = await readProbe();
     console.log("PROBE:", JSON.stringify(paste));
     expect(paste).toHaveLength(1);
-    // ⭐ **这三格加上「缩略图还是出来了」,唯一地指向③支**,不需要再去钩 IPC:
-    //   走①的话 `prevented` 必为 true(①支同步 preventDefault);
-    //   走②的话根本不会收图(直接 return,让默认粘贴插字);
-    //   ⇒ 既没拦下、事件里又一个 item 都没有、图却真的挂上了 —— 只有③支能解释。
-    // Windows 上这三格恰好全反过来(401 的读数:items:1 / prevented:true)。
-    expect(paste[0].items).toBe(0); // ① Windows 是 1
-    expect(paste[0].prevented).toBe(false); // ① Windows 是 true
+    // ⭐ **items 这一格加上「缩略图还是出来了」,唯一地指向③支**,不需要再去钩 IPC:
+    //   走①的话事件里必有一个 image item(Windows 上是 1,401 的读数);
+    //   走②的话根本不会收图(直接 return,让默认粘贴插字)。
+    expect(paste[0].items).toBe(0);
+    expect(paste[0].prevented).toBe(true); // Linux 上③支要拦下,否则与内核自己要文字那次撞车(#138)
     expect(paste[0].types).toEqual([]); // WebKitGTK 的 paste 事件里 types 也是空的(394 的根因)
 
     // 收干净:不提交的话这张暂存图会留在草稿里被下一支 goShow 回填(396 那族的病)。
@@ -205,7 +203,7 @@ describe("395 · 真剪贴板 Ctrl+V(Linux / X11 / WebKitGTK)", () => {
     expect(await $$(".toast")).toHaveLength(0);
     const paste = await readProbe();
     console.log("PROBE:", JSON.stringify(paste));
-    expect(paste[0].prevented).toBe(false); // ③支刻意不拦(拦与不拦同果,那就别拦)
+    expect(paste[0].prevented).toBe(true); // Linux 上③支恒拦下:本来就没东西可插
   });
 });
 

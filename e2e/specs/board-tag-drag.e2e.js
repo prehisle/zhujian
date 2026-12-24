@@ -88,6 +88,28 @@ describe("任务看板 · 拖拽打标签(卡 ↔ 标签 pill 双向)", () => {
     await expect($("#op-err")).not.toBeDisplayed(); // 没走后端 → 没有报错横幅
   });
 
+  it("拖着卡片出了列区(页头的标签、侧栏):刚经过那一列的高亮与插入线收掉,回到列上再亮", async () => {
+    const seen = await browser.execute(
+      (title, tid) => {
+        const card = [...document.querySelectorAll(".tcard")].find((c) => c.textContent.includes(title));
+        const col = card.closest(".col").nextElementSibling;
+        const dt = new DataTransfer();
+        const over = (el) => {
+          el.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: dt }));
+          return [document.querySelectorAll(".col-body.drop-hover").length, document.querySelectorAll(".drop-line").length];
+        };
+        card.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: dt }));
+        const pill = document.querySelector(`.tf-pill[data-topic-id="${tid}"]`);
+        const out = [over(col), over(pill), over(col), over(document.querySelector(".sidebar"))];
+        card.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: dt }));
+        return out;
+      },
+      TASK,
+      idB,
+    );
+    expect(seen).toEqual([[1, 1], [0, 0], [1, 1], [0, 0]]);
+  });
+
   it("按在 ⋯ 钮 / 标签 chip 上那一按不拖卡(松开即恢复),按在标题上照拖(用户面 99)", async () => {
     // 静态事实:卡片 draggable=true(手动序下的拖源)。动态事实:mousedown 落在 ⋯ 钮 / 标签 chip
     // 上 ⇒ draggable 临时关掉(这一按归控件自己,手抖挪几像素也不会起拖吞掉点击),mouseup 恢复;

@@ -111,6 +111,8 @@ objc2-foundation = { version = "0.3", default-features = false, features = [
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 gdkx11 = "0.18"
+# 看大图时复制整张图:像素转成 PNG 再放上剪贴板(src/linux_clip.rs,#138)。锁文件里本就有它(arboard 底下那只),不多一个 crate。
+png = "0.18"
 
 # Windows 主窗几何的「还原矩形」直接问系统(lib.rs `win_placement`,667):window-state 插件
 # 记的 prev_x/prev_y 每一次 Moved 都会滚一格,经历过一次「最大化态重启」就必错,而

@@ -288,7 +288,13 @@ describe("909 电脑版观感补看", () => {
           const m = more && !more.hidden ? more.getBoundingClientRect() : null;
           return { lines, more: m ? { dx: Math.round((m.left - last.right - gap) * 10) / 10, sameLine: Math.abs(m.bottom - last.bottom) < last.height } : null };
         });
-      await browser.waitUntil(async () => (await read()).lines.length >= 2, { timeout: 5000 }).catch(() => {});
+      // 折叠钮要等页面量完行数才现身,比折行晚一拍 ⇒ 两样一起等
+      await browser
+        .waitUntil(async () => {
+          const now = await read();
+          return now.lines.length >= 2 && now.more !== null;
+        }, { timeout: 5000 })
+        .catch(() => {});
       const r = await read();
       expect(r.lines.length).toBeGreaterThanOrEqual(2); // 前置:真折了行(否则「同列」恒真)
       for (const dx of r.lines) expect(Math.abs(dx)).toBeLessThanOrEqual(0.5);

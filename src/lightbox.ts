@@ -19,7 +19,8 @@ import { t, initLang, applyStaticI18n } from "./i18n";
 import { flashToast } from "./toast";
 import { copyFailText } from "./clipboard";
 import { TOAST_ERROR_MS } from "./timing";
-import { isTabKey } from "./keys";
+import { IS_LINUX, isTabKey } from "./keys";
+import { invoke as shellInvoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
 import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";
@@ -63,16 +64,21 @@ async function copyImageToClipboard(img: HTMLImageElement): Promise<void> {
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("canvas 2d 上下文不可用");
   ctx.drawImage(img, 0, 0);
+  if (IS_LINUX) {
+    // Linux 直接交给系统剪贴板(#138,为什么见 src-tauri/src/linux_clip.rs)。像素走裸字节,宽高放请求头。
+    // ⛔ 别换回插件的 `writeImage`:它把每个字节写成一个十进制数,手机原图要 13–20 秒、多吃 3 GB 多内存。
+    const { data, width, height } = ctx.getImageData(0, 0, c.width, c.height);
+    await shellInvoke("copy_rgba", new Uint8Array(data.buffer), { headers: { width: `${width}`, height: `${height}` } });
+    return;
+  }
   const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
   if (!blob) throw new Error("图片编码失败");
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
   } catch (webErr) {
-    // Linux 真机(progress-log 394):WebKitGTK 的异步剪贴板**只认文本**,写图恒
-    // `NotAllowedError`(真按键、有用户手势也一样)——那条路上用户拿到的是「复制失败」。
-    // 退到壳的剪贴板插件(Rust 侧 arboard)把同一张图交给系统剪贴板。不是兜底默认值:
+    // 网页那条被拒时,退到壳的剪贴板插件(Rust 侧 arboard)把同一张图交给系统剪贴板。不是兜底默认值:
     // 它是另一条真机制,两条都不成才失败,而失败照旧响亮(调用方的 copyFail 回执)。
-    // Windows/mac 上第一条本就成功,永远走不到这里(生产端行为一字不变)。
+    // Windows 上第一条恒成(411 量过),走不到这里。
     // 交的是**canvas 的原始 RGBA**,不是上面那份 PNG 字节:插件的 writeImage 只认 RGBA
     // (喂 PNG 字节报「expected RGBA image data」),而由 PNG 字节造 Image 的
     // `Image.fromBytes` 要 tauri 的 `image-png` feature —— 用 RGBA 两样都不欠。

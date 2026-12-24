@@ -11,6 +11,7 @@ import { checklistSiblings, parseChecklistLine } from "../shared/checklist";
 import { saveImageDraft, loadImageDraft, newDraftImageId, type DraftImage } from "./compose-draft";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { copyFailText, copyText } from "./clipboard";
+import { invoke as shellInvoke } from "@tauri-apps/api/core";
 import { readImage } from "@tauri-apps/plugin-clipboard-manager";
 import type { Image as ShellImage } from "@tauri-apps/api/image";
 import { flashToast, toastAction, toastError } from "./toast";
@@ -28,6 +29,7 @@ import {
 } from "./lightbox-msg";
 import "./item-images.css";
 import { el } from "./dom";
+import { IS_LINUX } from "./keys";
 
 // `ImageMeta` 的**唯一定义**住在 lightbox-msg.ts(开图那条跨窗消息也要用它);这里原样再导出,
 // 视图侧照旧 `import { ImageMeta } from "./item-images"`。⛔ 别在这儿再写一份形状。
@@ -374,10 +376,16 @@ export function imageFromPaste(e: ClipboardEvent): Blob | null {
   return null;
 }
 
-/** 退路:直接问壳的剪贴板要图(Rust 侧 arboard 交回原始 RGBA),重绘成一张 PNG blob。
+/** 退路:直接问壳的剪贴板要图。Linux 拿到的就是 PNG;别的系统由 Rust 侧 arboard 交回原始 RGBA,重绘成一张 PNG blob。
  *  剪贴板里根本没有图是**常态**(用户按了 Ctrl+V 但复制的是别的东西)⇒ 那一路 resolve
  *  null,不是失败;真失败(尺寸对不上像素数、canvas 不可用)照旧 throw,由调用方响亮报。 */
 async function imageFromShellClipboard(): Promise<Blob | null> {
+  if (IS_LINUX) {
+    // Linux 直接要系统剪贴板里的 PNG 原字节(#138,为什么见 src-tauri/src/linux_clip.rs),一个字节不动。
+    // ⛔ 别换回插件的 `readImage`:一张 4K 截屏要忙七八秒、多吃 1 GB 多内存。
+    const png = await shellInvoke<ArrayBuffer>("clipboard_png");
+    return png.byteLength > 0 ? new Blob([png], { type: "image/png" }) : null;
+  }
   let shot: ShellImage;
   try {
     shot = await readImage();
@@ -405,10 +413,12 @@ async function imageFromShellClipboard(): Promise<Blob | null> {
  *  「要不要拦下这次粘贴」必须**同步**决定完(preventDefault 不能等 await),故分三支:
  *  ①标准 DataTransfer 给了图 ⇒ 当场拦下收图。Windows/mac 恒走这条,行为一字不变。
  *  ②没图但有文字 ⇒ 这就是一次文字粘贴,放行,**不去问壳**(不给每次贴字都加一趟 IPC)。
- *  ③既无图也无文字 ⇒ 默认粘贴本来就什么都插不进去(拦与不拦同果),故**不 preventDefault**、
- *    异步问一次壳。Linux(WebKitGTK)恒落这条:它 paste 事件里的 clipboardData 的
- *    `types`/`items`/`files` 全是空的、只有 `getData` 拿得到文字 ⇒ 贴文字一直正常,断的
- *    只有图这条(progress-log 394 锁死的根因)。
+ *  ③既无图也无文字 ⇒ 默认粘贴本来就什么都插不进去,异步问一次壳。Linux(WebKitGTK)恒落这条:
+ *    它 paste 事件里的 clipboardData 的 `types`/`items`/`files` 全是空的、只有 `getData`
+ *    拿得到文字 ⇒ 贴文字一直正常,断的只有图这条(progress-log 394 锁死的根因)。
+ *    ⭐ Linux 上这一支**要拦下**(#138):不拦,内核紧接着自己再去要一次文字,与我们要图撞在一起 ——
+ *    剪贴板在 `xclip` 手里时(`maim | xclip` 那种截图法)它答不过来:2 MB 的图恒贴不进,页面还可能
+ *    卡半分钟(219 KB 的没事)。别的系统没有这一撞,照旧不拦。
  *
  *  ⚠ 诚实边界:图与文字**同时**在剪贴板上时,两条路会给出不同结果 —— 标准路认图(①),
  *  WebKitGTK 那条只看得见文字、按②放行贴字。这是平台差异,不在本轮射程内。 */
@@ -420,6 +430,7 @@ export function pasteImage(e: ClipboardEvent, onBlob: (b: Blob) => void, onError
     return;
   }
   if (e.clipboardData?.getData("text/plain")) return; // 文字粘贴:放行
+  if (IS_LINUX) e.preventDefault();
   imageFromShellClipboard()
     .then((blob) => {
       if (blob) onBlob(blob);

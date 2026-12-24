@@ -215,6 +215,16 @@ export const config = {
   // 目录可换)。可接受 —— 草稿的定位本就是「还没记下的临时暂存」(393 拍板同一取舍),
   // 而文档早已要求跑 e2e 前先退出生产朱简。
   before: async () => {
+    // 读字之前先等它看得见(至多 2 秒):列表项、浮条进场是从 opacity:0 浮起来的,正好在头一帧去读,驱动答空串。各支 spec 里
+    // 逐处绕过五回,Linux 换了画图路(#135)又红两例 ⇒ 收在这一处。真不可见的,等满了照旧读,该红还红。
+    browser.overwriteCommand(
+      "getText",
+      async function (read) {
+        await this.waitForDisplayed({ timeout: 2000 }).catch(() => {});
+        return read();
+      },
+      true,
+    );
     // 115:394 那条「语言钉死在中文」的 Windows 半边。WebView2 的「自动」档跟 Windows **显示语言**走,上面 env 里那两个变量它不看
     // ⇒ 英文 Windows 上 app 渲染英文,中文断言一条都对不上(整套稳定红三十几支,此前只能整格跳过)。
     // 各窗记下「中文」再重载一次(= 设置里改语言那条路)。系统本来就是中文的机器一步不走。
@@ -251,6 +261,7 @@ export const config = {
         "zhujian.inbox-draft",
         "zhujian.board-draft",
         "zhujian.capture-mods",
+        "zhujian.last-server", // 喂过「已连上」假状态的那几支(looks-909 E10 等)会让程序记住那台假服务器,下一趟创建账户页就多露一格地址
       ])
         localStorage.removeItem(k);
       // 截止提醒(39)预置「今天已处理」水位:profile 每支 spec 都是新的,不预置的话
