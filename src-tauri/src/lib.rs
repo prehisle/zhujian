@@ -2781,16 +2781,34 @@ fn raise_and_focus<R: Runtime>(window: &tauri::WebviewWindow<R>) {
     }
 }
 
-/// 共享内存交帧那条画图路(`run()` 开头挑的),在 2.54 之前的 WebKitGTK 上**只补画一块时会补错位置**(上下颠倒,WebKit bug
-/// 326202):没开合成器的 X11 桌面上,别的窗口盖过再移开,露出来那块留一片白,等页面下次有变化才好(#135 实量)。
+/// 网页那层每次重画之前补两手(两件都是 WebKitGTK / GTK 的毛病,只 Linux)。
+///
+/// **补画错位**:共享内存交帧那条画图路(`run()` 开头挑的),在 2.54 之前的 WebKitGTK 上**只补画一块时会补错位置**(上下颠倒,
+/// WebKit bug 326202):没开合成器的 X11 桌面上,别的窗口盖过再移开,露出来那块留一片白,等页面下次有变化才好(#135 实量)。
 /// 凡是只补画了一块的,跟着整扇再画一遍就对。有合成器的桌面和 Wayland 上没有这种补画,等于没挂。
 /// `chased` 防空转:追的那一遍万一还是不满,不再追。
+///
+/// **透明窗越画越深**:tao 每画一帧先把整扇窗擦成全透明,可中文(日文、韩文)的 X11 桌面上没装输入法模块时,GTK 走 XIM,
+/// 点进输入框就把网页那层变成一扇独立的 X 子窗,那一擦够不着它 ⇒ 小纸条的投影每重画一次叠深一层,打几十个字糊成一圈黑
+/// (Ubuntu / Debian 实量,英文系统上没有)。所以网页那层自己也先擦。⛔ 关掉 DMABUF 的那条路不擦:那条路上轮到重画时内核
+/// 手里不一定有整张可画,擦了就是空的。
 #[cfg(target_os = "linux")]
-fn redraw_whole_after_partial<R: Runtime>(window: &tauri::WebviewWindow<R>) -> tauri::Result<()> {
-    window.with_webview(|webview| {
+fn before_web_redraw<R: Runtime>(
+    window: &tauri::WebviewWindow<R>,
+    transparent: bool,
+) -> tauri::Result<()> {
+    let wipe = transparent && std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none();
+    window.with_webview(move |webview| {
+        use gtk::cairo::Operator;
         use gtk::prelude::WidgetExt;
         let chased = std::cell::Cell::new(false);
         webview.inner().connect_draw(move |view, cr| {
+            if wipe {
+                cr.set_operator(Operator::Source);
+                cr.set_source_rgba(0.0, 0.0, 0.0, 0.0);
+                let _ = cr.paint();
+                cr.set_operator(Operator::Over);
+            }
             if let Ok((_, top, _, bottom)) = cr.clip_extents() {
                 let partial = bottom - top < f64::from(view.allocated_height());
                 chased.set(partial && !chased.get());
@@ -4741,8 +4759,9 @@ pub fn run() {
                     .build()?;
             }
             #[cfg(target_os = "linux")]
-            for window in app.webview_windows().values() {
-                redraw_whole_after_partial(window)?;
+            for win in &app.config().app.windows {
+                let window = app.get_webview_window(&win.label).expect("上面刚建好");
+                before_web_redraw(&window, win.transparent)?;
             }
 
             // 合成器探测(Linux,见 `wm_composited`):setup 跑在主线程、且窗口都已建好
