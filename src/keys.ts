@@ -22,8 +22,31 @@ export function isTabKey(e: KeyboardEvent): boolean {
   return e.key === "Tab" || e.code === "Tab";
 }
 
-/** Linux(WebKitGTK)。⚠ 只许用在「这个系统的惯例 / 引擎缺的那一格」上,别拿它分功能。 */
+/** 输入法接走的按键(选字 / 上屏 / 取消组字)不是给我们的:在最外层截住,底下的处理器一只都收不到。每扇有输入框的窗
+ *  一载入就接一次;⛔ 管回车 / Esc 的地方别再各写一句 `isComposing` —— 那样写漏过十来处,写了的在 Mac 上也不够。
+ *  ⚠ 判据要两半:苹果的网页内核上屏那一记回车是**先** `compositionend`、**后** `keydown`,到手时 `isComposing` 已经是
+ *  false,只剩 `keyCode === 229`(各家引擎给「输入法处理过的键」的同一个记号)。只看前一半 ⇒ Mac 上打着拼音按回车,
+ *  半截字母当场存成一条(macOS 15 / 26 实录)。只拦、不取消(不 preventDefault):字照常上屏。 */
+export function armImeGuard(): void {
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.isComposing || e.keyCode === 229) e.stopImmediatePropagation();
+    },
+    true,
+  );
+}
+
+/** Linux(WebKitGTK)/ mac(WKWebView)。⚠ 只许用在「这个系统的惯例 / 引擎缺的那一格」上,别拿它分功能。 */
 export const IS_LINUX = navigator.userAgent.includes("Linux");
+export const IS_MAC = navigator.userAgent.includes("Macintosh");
+
+/** 主修饰键在屏上怎么写。判按键用下面的 `modDown`,⛔ 别自己写:只认 ctrl,mac 上写着 Cmd+B 按了没反应;
+ *  两枚随便哪枚都认,又把 mac 自己的键抢走 —— Ctrl+Cmd+F 是全屏,Ctrl+F / Ctrl+B 是光标挪一格。 */
+export const MOD = IS_MAC ? "Cmd" : "Ctrl";
+export function modDown(e: KeyboardEvent | MouseEvent): boolean {
+  return IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+}
 
 /** Linux 上打字的框里按 Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y 要有反应(#33)。WebKitGTK 存着撤销历史,只是没人把这几枚键接上去
  *  (tauri#16299;修法 wry#1912 还没并)⇒ 每扇有输入框的窗启动时接一次。⛔ 别去掉 Linux 那道判断:Windows / mac 的引擎
@@ -33,7 +56,7 @@ export function armLinuxUndo(): void {
   document.addEventListener(
     "keydown",
     (e) => {
-      if (!e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      if (!e.ctrlKey || e.altKey || e.metaKey) return;
       const k = e.key.toLowerCase();
       const cmd = k === "z" ? (e.shiftKey ? "redo" : "undo") : k === "y" && !e.shiftKey ? "redo" : null;
       const at = document.activeElement;

@@ -11,7 +11,7 @@
 // 改那些监听时回来对一眼。
 import { t } from "./i18n";
 import { CARD_COLORS } from "./card-color";
-import { IS_LINUX } from "./keys";
+import { IS_LINUX, MOD } from "./keys";
 import {
   BOARD_CARD_KEYS,
   BOARD_TRASH_KEYS,
@@ -29,8 +29,8 @@ function rowsOf<K extends string>(keys: Record<K, string>, labels: Record<K, str
   return (Object.keys(keys) as K[]).map((k) => [keys[k], labels[k]]);
 }
 
-export function buildKeySheet(isMac: boolean): HTMLElement {
-  const mod = isMac ? "Cmd+" : "Ctrl+";
+export function buildKeySheet(): HTMLElement {
+  const mod = `${MOD}+`;
 
   const ideaCard = rowsOf(IDEA_CARD_KEYS, {
     edit: t("inbox.actEdit"),

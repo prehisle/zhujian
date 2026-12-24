@@ -134,7 +134,6 @@ export function renderTagPicker(container: HTMLElement, opts: TagPickerOpts): vo
 
   search.addEventListener("input", renderChoices);
   search.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // IME 组合期不劫持(ui-audit P0 #1)
     if (e.key !== "Enter") return; // Esc 由调用方的 armDismiss 文档级监听处理
     e.preventDefault();
     const q = search.value.trim();

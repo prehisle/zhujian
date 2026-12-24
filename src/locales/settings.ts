@@ -41,7 +41,7 @@ export const settings = defineMessages({
   "settings.langZh": { zh: "中文", en: "中文" },
   "settings.langEn": { zh: "English", en: "English" },
   "settings.textSize": { zh: "界面字号", en: "Text size" },
-  "settings.textSizeSub": { zh: "也可用 Ctrl + / Ctrl - 调节,Ctrl 0 复位。只影响这台电脑,不会同步。", en: "Ctrl + / Ctrl - also adjust; Ctrl 0 resets. This computer only; it doesn’t sync." },
+  "settings.textSizeSub": { zh: "也可用 {mod} + / {mod} - 调节,{mod} 0 复位。只影响这台电脑,不会同步。", en: "{mod} + / {mod} - also adjust; {mod} 0 resets. This computer only; it doesn’t sync." },
   "settings.zoomReset": { zh: "复位", en: "Reset" },
   // W4 A21(WD-12 / WD-29):那一行下面常在一句 —— 平时写范围,到头写「已到最大 / 最小」(两头一样),钮同时变灰。
   "settings.zoomRange": { zh: "可调 {min}% 到 {max}%", en: "From {min}% to {max}%" },

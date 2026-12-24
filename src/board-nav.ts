@@ -342,7 +342,6 @@ function startRename(row: HTMLElement, b: Board): void {
     boardsChanged();
   };
   input.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       void commit(false);

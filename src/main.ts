@@ -8,11 +8,11 @@ import { REPASTE_HINT, openLightboxBlob, pendingImages } from "./item-images";
 import { saveTextDraft, loadTextDraft, clearTextDraft } from "./compose-draft";
 import { createCaptureCommands } from "./capture-commands";
 import { initTheme } from "./theme-mode";
-import { t, initLang, applyStaticI18n } from "./i18n";
+import { t, currentLang, initLang, applyStaticI18n } from "./i18n";
 import { armAppContextMenu } from "./context-menu";
 import { dropEmptyChecklistLines, enterContinuesChecklist, wireChecklistInput } from "./checklist-input";
 import { errDetail, errText } from "./err";
-import { armLinuxUndo } from "./keys";
+import { armImeGuard, armLinuxUndo, IS_MAC } from "./keys";
 import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
 const input = document.getElementById("capture") as HTMLTextAreaElement;
@@ -471,6 +471,7 @@ applyStaticI18n();
 // 托盘菜单由壳画、字归字典(Rust 侧不翻)⇒ 由本窗交过去(三只窗开机都会载入,交一次就够);改语言时本窗重载,自然再交一次。
 void rawInvoke("set_tray_words", {
   words: { capture: t("shell.trayCapture"), notebook: t("shell.trayNotebook"), quit: t("shell.trayQuit") },
+  zh: currentLang() === "zh", // mac 屏幕顶上那条菜单也跟着换
 });
 
 // 界面字号(909 E2):跟主窗同一档(捕获窗自己没有字号开关,只跟);落下去之后按新倍数重新量窗。
@@ -481,6 +482,7 @@ followZoom(() => void fitWindow());
 // 在让位名单里 ⇒ **粘贴照常**,而「凡是能输入条目正文的地方都能 Ctrl+V 配图」那条
 // 规则正靠它。
 armAppContextMenu();
+armImeGuard();
 armLinuxUndo();
 
 // Capture-first: Enter saves, Shift+Enter is a newline, Esc hides but KEEPS the draft.
@@ -488,9 +490,6 @@ armLinuxUndo();
 // 一条重复灵感——保存中直接让位(同编辑态的 saving 闸)。
 let capSaving = false;
 input.addEventListener("keydown", async (e) => {
-  // IME 组合期的按键是给输入法的(选字/上屏),不是给我们的——放行会把半打的拼音
-  // 当正文存库、或把上屏那记 Enter 当保存(ui-audit P0 #1)。
-  if (e.isComposing) return;
   // 斜杠命令面板开着时先吃键(↑↓ 选、Enter/Tab 执行、Esc 关面板)——绝不让 Enter 直接
   // 保存、Esc 直接收窗。面板没开返回 false,照旧走下面的保存/收窗。
   if (cmd.handleKey(e)) {
@@ -511,7 +510,7 @@ input.addEventListener("keydown", async (e) => {
     // 念头不因随手一按而丢(「数据永不丢」的体感延伸)。清空只发生在存完(dismiss);
     // 真不要这段草稿,删掉字再关就是。错误行不属于稿,过时了,收窗顺手清。
     errLine.textContent = "";
-    await appWindow.hide();
+    await putAway();
     return;
   }
   // 待办项上的裸回车归后面那条 wireChecklistInput 续下一项(157 G4 / P6);本条挂在它之前,只能先问。
@@ -635,6 +634,12 @@ async function dismiss(): Promise<void> {
   clearTextDraft(CAPTURE_DRAFT_KEY); // 稿了结:清磁盘(pend.clear() 自会清图存)
   pend.clear();
   resetMods(); // 修饰(模式/标签)随稿了结一并清
+  await putAway();
+}
+
+/** 收起纸条、手回到原来那个软件。Windows / Linux 藏掉窗系统自己就还了;mac 不还(src-tauri/src/mac_focus.rs),得先还、再藏。 */
+async function putAway(): Promise<void> {
+  if (IS_MAC) await rawInvoke("hand_back");
   await appWindow.hide();
 }
 

@@ -153,7 +153,7 @@
 
 ### 3.3 提交型输入(所有 Enter 提交点)
 
-- 第一行永远是 `if (e.isComposing) return`——中文 IME 组合期的 Enter 是选词,不是提交。适用:捕获浮窗、灵感「记下」、看板新建、行内编辑、topics 表单、安卓 compose。【违例:全仓无一处 isComposing,审计 #1】
+- 输入法接走的回车 / Esc(选字、上屏、取消组字)不是提交也不是取消。**桌面收成一处**:`src/keys.ts` 的 `armImeGuard` 在最外层截住,每扇有输入框的窗一载入就接一次,各处理器不用也别再自己判;新开一扇带输入框的窗要接上它。⚠ 判据是 `isComposing` **或** `keyCode === 229`:苹果的网页内核上屏那一记到手时前者已经是 false(#28)。手机端仍各处一句 `if (e.isComposing) return`(安卓软键盘平时的键也常报 229,照搬会吃掉正常按键;iPhone 要用时另看,#141)。
 - 每个提交点配 in-flight 闸(照抄 openEdit 的 `saving` 模式):提交中忽略再次触发,防 IPC 往返窗口内双 Enter 重复入库。【违例:main.ts 捕获 / inbox.ts save / board.ts submitNewTask,审计 #2】
 - 成功后的反馈契约:清空输入框;**安卓额外 blur 收键盘** + 新卡 `.flash` 高亮入场(连记场景给「继续记」显式入口,而不是永不收键盘)。【违例:save() finally 无条件 ta.focus(),审计 #7】
 

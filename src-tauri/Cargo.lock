@@ -91,6 +91,8 @@ version = "0.2.50"
 dependencies = [
  "arboard",
  "base64 0.22.1",
+ "block2",
+ "dispatch2",
  "gdkx11",
  "gtk",
  "log",

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 名字跟系统语言走:各语言的叫法在旁边的 *.lproj。有了它们,右键菜单、选文件的框这些系统给的字也才会说中文
+	     (苹果按「软件自己带了哪几种语言」挑,一种都没带就一律英文)。 -->
+	<key>LSHasLocalizedDisplayName</key>
+	<true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+</dict>
+</plist>

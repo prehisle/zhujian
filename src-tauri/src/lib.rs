@@ -11,6 +11,10 @@ mod test_temp;
 // applicationDockMenu:,整块 objc 关在这个平台专属模块里。
 #[cfg(target_os = "macos")]
 mod dock_menu;
+#[cfg(target_os = "macos")]
+mod mac_focus;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 // 微软商店版(#128):同一只 exe 从商店的包里跑起来时,更新 / 开机启动 / 系统通知三样走包自己的路。
 #[cfg(windows)]
 mod ms_store;
@@ -2828,6 +2832,10 @@ fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) {
     let window = app
         .get_webview_window(label)
         .unwrap_or_else(|| panic!("window '{label}' must exist"));
+    #[cfg(target_os = "macos")]
+    if label == "capture" {
+        mac_focus::remember(window.is_visible().unwrap_or(false));
+    }
 
     // 57 的几何恢复:插件在窗口还隐藏时就把尺寸/位置摆好了——非最大化场景足够。但
     // 「上次是最大化」不行:maximize() 在隐藏窗上不生效、show() 之后才认,若等 show
@@ -3336,10 +3344,15 @@ fn refresh_tray(app: &AppHandle) {
 }
 
 /// 捕获窗把托盘上的字交来,按它此刻的界面语言。先记下、再画:托盘还没建好也不会丢。
+/// `zh` = 界面此刻是不是中文:mac 屏幕顶上那条菜单照它重建(`mac_menu.rs`),别的系统没有这条菜单。
 #[tauri::command]
-fn set_tray_words(app: AppHandle, words: TrayWords) {
+fn set_tray_words(app: AppHandle, words: TrayWords, #[cfg_attr(not(target_os = "macos"), allow(unused_variables))] zh: bool) {
     *app.state::<TrayMenu>().words.lock().expect("tray words") = words;
     refresh_tray(&app);
+    #[cfg(target_os = "macos")]
+    if let Err(e) = mac_menu::build(&app, zh).and_then(|m| app.set_menu(m)) {
+        log::error!("屏幕顶上那条菜单没换成:{e}"); // Tauri 自带的英文那份还在,各项照样能用
+    }
 }
 
 #[derive(Serialize)]
@@ -4807,6 +4820,8 @@ pub fn run() {
             // (mac 上前端自绘的方形外框线 body::after 已隐,见 notebook.html)。
             #[cfg(target_os = "macos")]
             let _ = notebook.set_shadow(true);
+            #[cfg(target_os = "macos")]
+            mac_focus::after_fullscreen(&notebook);
             let notebook_for_close = notebook.clone();
             // 几何防抖落盘:拖动/缩放是高频事件,不能每次写盘。事件送进 channel,一个
             // 长驻后台线程吸收连续事件、静默 600ms 后落一次盘。为什么需要它:插件只在
@@ -4961,6 +4976,8 @@ pub fn run() {
             linux_clip::clipboard_png,
             #[cfg(target_os = "linux")]
             linux_clip::copy_rgba,
+            #[cfg(target_os = "macos")]
+            mac_focus::hand_back,
             get_autostart,
             set_autostart,
             send_notice,

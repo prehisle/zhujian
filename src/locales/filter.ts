@@ -16,10 +16,9 @@ export const filter = defineMessages({
   "filter.count": { zh: "筛出 {n} 条", en: "{n} {n|match|matches}" },
   "filter.topicAxis": { zh: "标签", en: "Tags" },
   "filter.allKinds": { zh: "全部类型", en: "All kinds" },
-  "filter.pillTitle": { zh: "单击只筛此标签 · 按住 Ctrl 多选", en: "Click to filter by this tag only · Ctrl-click to multi-select" },
+  "filter.pillTitle": { zh: "单击只筛此标签 · 按住 {mod} 多选", en: "Click to filter by this tag only · {mod}-click to multi-select" },
   // 49:pill 行尾那枚说明位的两态(桌面独有——安卓点按即切换,天然多选、无此手势)。
-  // ⚠ 只写 Ctrl 不写 ⌘,与上面 pillTitle 同口径(mac 桌面未正式对外发)。
-  "filter.multiHint": { zh: "按住 Ctrl 点另一枚可多选", en: "Ctrl-click another tag to add it" },
+  "filter.multiHint": { zh: "按住 {mod} 点另一枚可多选", en: "{mod}-click another tag to add it" },
   "filter.unionHint": { zh: "{n} 个标签 · 挂任一个都算", en: "{n} tags · any one counts" },
   // 902 F5:标签行两行折叠的那枚钮(桌面独有;箭头 ▾ / ▴ 由 filter-bar.ts 另挂、不进文案)。
   "filter.more": { zh: "更多 {n}", en: "{n} more" },

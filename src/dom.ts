@@ -2,7 +2,7 @@
 // 逐字相同、3 份 `el(tag, cls, text)` + `btn` 逐字相同),改一次签名要改 14 处;安卓端早收在
 // `android/src/ui.ts` 一处。这里只是去重,不是抽象层(why-no-framework:拼 DOM 是一次性消耗品,
 // 别把它做"可移植");⛔ 别往这里长出第三种形 —— 两种够用,新模块挑一种 import。
-import { isTabKey } from "./keys";
+import { isTabKey, modDown } from "./keys";
 
 /** 建节点:`props` 直接 `Object.assign` 到元素上,`children` 逐个 `append`。 */
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -102,7 +102,7 @@ export function holdKeyboard(
       opts.onEscape(e);
       return;
     }
-    if (e.ctrlKey && !e.altKey && !e.metaKey && ZOOM_CODES.has(e.code)) return;
+    if (modDown(e) && !e.altKey && ZOOM_CODES.has(e.code)) return;
     e.stopPropagation();
   };
   document.addEventListener("keydown", onTab, true);

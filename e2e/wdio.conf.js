@@ -174,6 +174,11 @@ export const config = {
     // ⚠ 这里改的是 worker 自己那份 `caps`,`_initSession` 就在本钩子之后用它。
     const profile = sessionProfile(cid);
     if (profile) capabilities["tauri:options"].webviewOptions = { userDataFolder: profile };
+    // Linux:上一支的 app 偶尔退得慢(CI 上撞过一次 3 秒多还没走)⇒ 新的这只拿不到库的写者锁、当场退出,会话起不来。先等它走干净;
+    // 等满还在,就让它照旧响亮地红。Windows 没撞过,不等。
+    for (let i = 0; i < 60 && !isWin && spawnSync("pgrep", ["-f", appBinary]).status === 0; i++) await new Promise((r) => setTimeout(r, 500));
+    // 会话没起来时 wdio 不调 afterSession,驱动就一直占着口,往后每一支都连不上、各耗两分钟(2026-12-24 一趟 CI 因此跑满 90 分钟)。
+    process.once("exit", () => tauriDriver?.kill());
     tauriDriver = spawn(tauriDriverBin, ["--port", String(driverPort), "--native-port", String(driverPort + 1), "--native-driver", nativeDriver], {
       // 394:整套 spec 的断言都是**中文串**(⋯ 菜单项、筛选 pill、空态文案),而 358 起
       // 语言「自动」档跟 `navigator.language` 走 —— Linux 上那是**进程 locale**。英文

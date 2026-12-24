@@ -583,6 +583,21 @@ export async function typeText(text) {
   await chain.perform();
 }
 
+/** 往 `sel` 上合成一记回车,`keyCode` 由调用方给:13 = 真回车;229 = 输入法处理过的那一记。苹果的网页内核把上屏那一记排在
+ *  `compositionend` 之后,到手时 `isComposing` 已经是 false、只剩 229(`src/keys.ts` 的 `armImeGuard`)—— 别的系统照着它的样子合成。
+ *  回 `eaten` = 我们有没有把它的默认动作拦掉(拦了,字就上不了屏)。 */
+export function enterAs(sel, keyCode) {
+  return browser.execute(
+    (s, c) => {
+      const e = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: c, bubbles: true, cancelable: true });
+      document.querySelector(s).dispatchEvent(e);
+      return { keyCode: e.keyCode, isComposing: e.isComposing, eaten: e.defaultPrevented };
+    },
+    sel,
+    keyCode,
+  );
+}
+
 // 灵感侧「记下」一条:灌正文 + 真点那颗钮 + **当场自证这一记到底有没有进 onclick**。
 // ⛔ 别再各 spec 抄那两句(`execute` 灌值 → `$(".v-inbox .compose-add").click()`)。
 //

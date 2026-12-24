@@ -97,7 +97,7 @@ export const board = defineMessages({
   "board.edit": { zh: "编辑", en: "Edit" },
   "board.zoomEdit": { zh: "放大编辑", en: "Expand editor" },
   // 158 G3 / Q12(WD-15):放大框底下那行小字。
-  "board.zoomHint": { zh: "Ctrl+Enter 保存 · Esc 不要了", en: "Ctrl+Enter to save · Esc to discard" },
+  "board.zoomHint": { zh: "{mod}+Enter 保存 · Esc 不要了", en: "{mod}+Enter to save · Esc to discard" },
   "board.unfold": { zh: "展开", en: "Expand" },
   "board.fold": { zh: "收起", en: "Collapse" },
   "board.copy": { zh: "复制", en: "Copy" },

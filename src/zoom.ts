@@ -7,6 +7,7 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { emit } from "@tauri-apps/api/event";
 import { t } from "./i18n";
+import { modDown } from "./keys";
 import { ZOOM_DEFAULT, ZOOM_EVENT, ZOOM_KEY, ZOOM_MAX, ZOOM_MIN, clampZoom, savedZoom } from "./zoom-follow";
 import "./zoom.css";
 
@@ -84,9 +85,9 @@ export function onZoomChange(cb: ((percent: number) => void) | null): void {
 export function initZoom(): void {
   void apply(savedZoom(), false);
 
-  // Ctrl +/-/0(含小键盘);用 e.code 认键,不受布局 / shift 影响(= 与 + 同键)。
+  // Ctrl(mac 是 Cmd)+/-/0(含小键盘);用 e.code 认键,不受布局 / shift 影响(= 与 + 同键)。
   document.addEventListener("keydown", (e) => {
-    if (!e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!modDown(e) || e.altKey) return;
     switch (e.code) {
       case "Equal":
       case "NumpadAdd":

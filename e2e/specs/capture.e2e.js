@@ -1,5 +1,5 @@
 import { browser, $, expect } from "@wdio/globals";
-import { invoke, goShow, clearInbox, waitItemImages, typeText } from "./support.js";
+import { invoke, goShow, clearInbox, waitItemImages, typeText, enterAs } from "./support.js";
 
 describe("捕获 · 打字回车入 Inbox", () => {
   before(async () => {
@@ -38,6 +38,26 @@ describe("捕获 · 打字回车入 Inbox", () => {
 
     await browser.pause(500);
     expect(await invoke("list_inbox")).toHaveLength(0);
+  });
+
+  it("输入法上屏的那一记回车不存(Mac 上它到得晚,只剩 keyCode 229);再按一次才存", async () => {
+    await goShow("/index.html");
+    await clearInbox();
+    const ta = await $("#capture");
+    await ta.waitForExist({ timeout: 10000 });
+    await ta.click();
+    await ta.setValue("E2E-组字-小纸条");
+
+    expect(await enterAs("#capture", 229)).toEqual({ keyCode: 229, isComposing: false, eaten: false });
+    await browser.pause(500);
+    expect(await invoke("list_inbox")).toHaveLength(0);
+    expect(await ta.getValue()).toBe("E2E-组字-小纸条");
+
+    await enterAs("#capture", 13); // 同一枚键、真回车:存下(没有这一步,上面那格可能是空的)
+    await browser.waitUntil(async () => (await invoke("list_inbox")).some((n) => n.content === "E2E-组字-小纸条"), {
+      timeout: 6000,
+      timeoutMsg: "真回车没存下",
+    });
   });
 
   it("Esc 收窗保稿:草稿留在框里,下次唤起接着写;存完才清", async () => {

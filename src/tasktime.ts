@@ -341,7 +341,6 @@ export function metaRow(
     // 键盘改段那几下发的 change 不算「选定」:按键那一拍之内到的 change 一律只记在框里。
     let typing = false;
     input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
       if (e.key === "Enter") {
         e.preventDefault();
         // A11:没填完的日期回车 ⇒ 不收、不存,框旁说怎么填(再回车同样;改对了回车才存)。

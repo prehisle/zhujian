@@ -25,6 +25,7 @@ import "./settings.css";
 import { errText } from "./err";
 import { toastError } from "./toast";
 import { holdKeyboard, segOn, type KeyboardHold } from "./dom";
+import { IS_MAC, MOD } from "./keys";
 import { closeSyncPanel, rosterIds } from "./sync";
 import { shortIds } from "./devices";
 import { loadHotkeys, setHotkeys, type Hotkeys } from "./hotkey-state";
@@ -47,8 +48,6 @@ const ROWS: { which: Which; name: string; desc: string }[] = [
   { which: "notebook", name: t("settings.notebookWin"), desc: t("settings.notebookWinDesc") },
 ];
 
-// mac 上 metaKey = Cmd(显示与解析都用 Cmd);其它平台 metaKey = Win 键 → Super。
-const IS_MAC = navigator.userAgent.includes("Mac");
 
 let overlay: HTMLDivElement | null = null;
 let hold: KeyboardHold | null = null;
@@ -309,7 +308,7 @@ function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null,
     } else {
       for (const row of ROWS) pane.appendChild(buildCommandRow(row, row.which === "capture" ? `${cmd} --capture` : cmd));
     }
-    pane.appendChild(buildKeySheet(IS_MAC)); // 123:应用里的单键速查(只读;键位读 keymap.ts)
+    pane.appendChild(buildKeySheet()); // 123:应用里的单键速查(只读;键位读 keymap.ts)
     return;
   }
 
@@ -324,7 +323,7 @@ function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null,
       generalSect(t("settings.autostartTitle"), t("settings.autostartSub"), buildAutostartRow()),
       generalSect(t("settings.appearance"), t("settings.appearanceSub"), buildThemeRow()),
       generalSect(t("settings.langTitle"), t("settings.langSub"), buildLangRow(), { more: t("settings.langMore") }),
-      generalSect(t("settings.textSize"), t("settings.textSizeSub"), buildZoomRow()),
+      generalSect(t("settings.textSize"), t("settings.textSizeSub", { mod: MOD }), buildZoomRow()),
       generalSect(t("settings.compressTitle"), t("settings.compressSub"), buildCompressRow(), { more: t("settings.compressMore") }),
       generalSect(t("settings.aliasTitle"), t("settings.aliasSub"), buildAliasRow(), { more: t("settings.aliasMore") }),
       generalSect(t("reminder.title"), t("reminder.sub"), buildReminderRow(), { more: t("reminder.more", { days: DUE_SOON_DAYS }) }),
@@ -581,7 +580,7 @@ function buildAliasRow(): HTMLDivElement {
     // W5 A14(WD-14):Esc 与这一层别处一个规矩 —— 框里有没存的改动时,第一下只放弃那改动(框回到存着的名字);
     // 没改动(或已放弃)时 Esc 就是关设置。此前这里一律吞掉:框里有字时第一下清字、之后怎么按都关不掉,
     // 而隔壁「提醒时刻」框里一按就关 —— 同一层两种规矩。
-    if (e.key === "Escape" && !e.isComposing && input.value !== saved) {
+    if (e.key === "Escape" && input.value !== saved) {
       e.stopPropagation();
       input.value = saved;
       setMsg(msg, "", "");
@@ -1040,7 +1039,7 @@ function isModifierKey(code: string): boolean {
 function modTokens(e: KeyboardEvent): string[] {
   const m: string[] = [];
   if (e.ctrlKey) m.push("Ctrl");
-  if (e.metaKey) m.push(IS_MAC ? "Cmd" : "Super");
+  if (e.metaKey) m.push(IS_MAC ? "Cmd" : "Super"); // 别的系统那枚是 Win 键
   if (e.altKey) m.push("Alt");
   if (e.shiftKey) m.push("Shift");
   return m;

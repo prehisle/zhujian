@@ -33,7 +33,7 @@ import {
   toggleChecklistMarker,
   type ChecklistEdit,
 } from "../shared/checklist";
-import { isTabKey } from "./keys";
+import { isTabKey, modDown } from "./keys";
 
 /** 把纯逻辑算出的整份新正文落到框里,只改真正变了的那一段(撤销栈得以保留)。 */
 export function applyEdit(ta: HTMLTextAreaElement, edit: ChecklistEdit): void {
@@ -91,7 +91,6 @@ export function enterContinuesChecklist(ta: HTMLTextAreaElement, e: KeyboardEven
  *  inbox / board 编辑态那两处**文档级** Enter 监听跑到(它们看见 shiftKey 本就让位)。 */
 export function wireChecklistInput(ta: HTMLTextAreaElement): void {
   ta.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // IME 组合期的回车是上屏,不是换行
     if (e.defaultPrevented) return; // 同一个框上先跑的那条监听已经吃了这一记(见文件头)
     if (isTabKey(e) && !e.ctrlKey && !e.altKey && !e.metaKey) {
       const edit = indentChecklistLines(ta.value, ta.selectionStart, ta.selectionEnd, !e.shiftKey);
@@ -110,7 +109,7 @@ export function wireChecklistInput(ta: HTMLTextAreaElement): void {
       applyEdit(ta, collapseMidListExit(ta.value, ta.selectionStart, edit));
       return;
     }
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "l" || e.key === "L")) {
+    if (modDown(e) && !e.altKey && !e.shiftKey && (e.key === "l" || e.key === "L")) {
       e.preventDefault();
       applyEdit(ta, toggleChecklistMarker(ta.value, ta.selectionStart, ta.selectionEnd));
     }

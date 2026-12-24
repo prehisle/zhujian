@@ -597,7 +597,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       composeCtl.persistText(input.value, mountSpace); // 断电恢复:输入即写
     });
     input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return; // IME 组合期的 Enter 是上屏,不是保存(ui-audit P0 #1)
       if (e.defaultPrevented) return; // 待办项上的回车已被拿去续下一项(157 G4 / P6,wireChecklistInput)
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -933,7 +932,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
           histEscOff = null;
           return;
         }
-        if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+        if (e.key !== "Escape" || e.defaultPrevented) return;
         const a = document.activeElement;
         if (!(a === null || a === document.body || note.contains(a))) return;
         e.preventDefault();
@@ -1280,7 +1279,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       // Esc 取消 / Enter 提交 监听在文档级,而非输入框上 —— 焦点离开框(点了缩略图 /
       // 卡片空白)时也生效。Shift+Enter 仍在框内换行。别的输入框(如 compose 记灵感)保留自己的键。
       const onKey = (e: KeyboardEvent) => {
-        if (e.isComposing) return; // IME 组合期的 Enter/Esc 属于输入法,不是提交/取消(ui-audit P0 #1)
         const t = e.target;
         if ((t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && t !== area) return;
         // 焦点在一枚钮上(删图的 × / ↺、历史里的版本头…)时回车归那枚钮(157 G2①,W1 走查 WD-03):

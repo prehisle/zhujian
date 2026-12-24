@@ -1,6 +1,6 @@
 import { $, $$, expect } from "@wdio/globals";
 import { browser } from "@wdio/globals";
-import { invoke, goNotebook, clearInbox, shownText, inboxCompose, typeText } from "./support.js";
+import { invoke, goNotebook, clearInbox, shownText, inboxCompose, typeText, enterAs } from "./support.js";
 
 // ㊳ 两个交互需求的 e2e 覆盖(㊷ 已补 viewkeys,这里补剩下两个):
 //   ③ 双击卡片 = 编辑(和单键 E 同一入口,回收站卡冻结不响应);
@@ -140,6 +140,29 @@ describe("灵感 · 点「记下」钮后焦点回输入框(157 G2②)", () => {
       const inp = document.querySelector(".v-inbox .compose-input");
       inp.value = "";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  });
+});
+
+// 主窗那一扇的闸(小纸条那一扇在 capture.e2e.js)。截在最外层,底下每个框都一样,这里只拿「记一笔」当代表。
+describe("主窗 · 输入法上屏的那一记回车不是提交", () => {
+  it("只剩 keyCode 229 的那一记不存、字还在框里;真回车才存", async () => {
+    await goNotebook("inbox");
+    await clearInbox();
+    await goNotebook("inbox");
+    const box = ".v-inbox .compose-input";
+    await $(box).waitForExist({ timeout: 10000 });
+    await setField(await $(box), "E2E-组字-主窗");
+
+    expect(await enterAs(box, 229)).toEqual({ keyCode: 229, isComposing: false, eaten: false });
+    await browser.pause(500);
+    expect(await invoke("list_inbox")).toHaveLength(0);
+    expect(await $(box).getValue()).toBe("E2E-组字-主窗");
+
+    await enterAs(box, 13); // 没有这一步,上面那格可能是空的
+    await browser.waitUntil(async () => (await invoke("list_inbox")).some((n) => n.content === "E2E-组字-主窗"), {
+      timeout: 6000,
+      timeoutMsg: "真回车没存下",
     });
   });
 });

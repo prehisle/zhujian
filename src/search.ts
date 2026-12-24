@@ -321,7 +321,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
   input.addEventListener("input", onInput);
   input.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // IME 组合期的 Enter 是上屏,不是立即搜索(ui-audit P0 #1)
     if (e.key === "ArrowDown") {
       // ↓ 进第一条结果(Q12,WD-29:此前 ↓ 不动、Tab 先落 ✕)。没有结果时什么也不做。
       const first = list.querySelector<HTMLElement>(".hit");

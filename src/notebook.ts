@@ -43,7 +43,7 @@ import { clearSearchBack, goSearchBack, searchBackArmed } from "./locate";
 import { closeToTray } from "./tray-hint";
 import { loadHotkeys } from "./hotkey-state";
 import { holdKeyboard, type KeyboardHold } from "./dom";
-import { armLinuxUndo, IS_LINUX } from "./keys";
+import { armImeGuard, armLinuxUndo, IS_LINUX, MOD, modDown } from "./keys";
 import { initBoardNav, refreshBoardNav } from "./board-nav";
 import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
@@ -81,14 +81,8 @@ const registry: Record<ViewName, MountFn> = {
 };
 
 // ---- shell ----------------------------------------------------------------
+armImeGuard(); // 要早于这一页别的键盘监听:它在最外层把输入法接走的键截住
 const win = getCurrentWindow();
-
-// mac 用系统原生红绿灯(壳层给 notebook 窗开了 titleBarStyle Overlay):打个 body
-// 标记,让 CSS 隐藏自绘窗口按钮、并给左上角红绿灯让出侧栏顶部空间。WKWebView 的
-// userAgent 在 macOS 上含「Macintosh」;Windows(WebView2)/Linux 不含,保持自绘按钮。
-if (navigator.userAgent.includes("Macintosh")) {
-  document.body.classList.add("is-macos");
-}
 
 const viewRoot = document.getElementById("view") as HTMLElement;
 const navButtons = Array.from(
@@ -206,7 +200,7 @@ function applySidebar(collapsed: boolean): void {
   document.body.classList.toggle("sb-collapsed", collapsed);
   if (sidebarToggle) {
     sidebarToggle.textContent = collapsed ? "»" : "«";
-    sidebarToggle.title = collapsed ? t("notebook.expandSidebar") : t("notebook.collapseSidebar");
+    sidebarToggle.title = collapsed ? t("notebook.expandSidebar", { mod: MOD }) : t("notebook.collapseSidebar", { mod: MOD });
   }
 }
 function toggleSidebar(): void {
@@ -220,7 +214,7 @@ sidebarToggle?.addEventListener("click", toggleSidebar);
 // registerViewKeys 开头就 `if (ctrlKey||metaKey||altKey) return`),故与看板的 B(撤回)
 // 不冲突;纯文本框里 Ctrl+B 本无默认动作,preventDefault 无害。
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === "b" || e.key === "B")) {
+  if (modDown(e) && !e.altKey && !e.shiftKey && (e.key === "b" || e.key === "B")) {
     e.preventDefault();
     toggleSidebar();
   }
@@ -239,7 +233,7 @@ function ctrlFMayLeave(a: Element | null): boolean {
   return true;
 }
 document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== "f" && e.key !== "F")) return;
+  if (!modDown(e) || e.altKey || e.shiftKey || (e.key !== "f" && e.key !== "F")) return;
   e.preventDefault();
   if (!ctrlFMayLeave(document.activeElement)) return;
   if (currentName === "search") {
@@ -256,7 +250,7 @@ document.addEventListener("keydown", (e) => {
 // 让位同 Ctrl+F:正在改东西的框里不跳(ctrlFMayLeave),键照样吞掉;浮层开着时按键到不了这儿(holdKeyboard)。
 const viewNavButtons = navButtons.filter((b) => b.dataset.view !== undefined);
 document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
+  if (!modDown(e) || e.altKey || e.shiftKey || !/^[1-9]$/.test(e.key)) return;
   const target = viewNavButtons[Number(e.key) - 1];
   if (target === undefined) return;
   e.preventDefault();
@@ -265,9 +259,8 @@ document.addEventListener("keydown", (e) => {
 });
 /** 侧栏五项的悬停提示带上键(启动序里 applyStaticI18n 之后调:那一趟会把 title 写回页名)。 */
 function paintNavKeyTitles(): void {
-  const mod = navigator.userAgent.includes("Macintosh") ? "Cmd+" : "Ctrl+";
   viewNavButtons.forEach((b, i) => {
-    b.title = `${b.title} (${mod}${i + 1})`;
+    b.title = `${b.title} (${MOD}+${i + 1})`;
   });
 }
 
@@ -277,7 +270,7 @@ function inField(a: Element | null): boolean {
   return a instanceof HTMLElement && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable);
 }
 document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  if (!modDown(e) || e.altKey || e.shiftKey) return;
   // Ctrl+,(mac Cmd+,)开设置(Q15,WD-28:此前没反应,从第 10 张卡 Shift+Tab 到「设置」要 34 下)。已开着 = 不动。
   if (e.key === ",") {
     e.preventDefault();
@@ -307,7 +300,7 @@ if (IS_LINUX) {
 // 落点上按 Esc 回搜索(Q11 ★①,WD-24)。挂在 **window 冒泡相**:document 上各层(⋯ 菜单 / 选择器 / 编辑框 / 确认 /
 // 摊开的历史…)的 Esc 都先跑,接了就 preventDefault 或截住 —— 这里只收「没人要的那一记 Esc」。
 window.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || !searchBackArmed()) return;
+  if (e.key !== "Escape" || e.defaultPrevented || !searchBackArmed()) return;
   if (inField(document.activeElement)) return;
   if (document.querySelector('[aria-modal="true"], .hk-menu, .space-menu')) return;
   e.preventDefault();
@@ -703,7 +696,6 @@ function spaceActionRow(
     let busy = false;
     inp.addEventListener("keydown", (ke) => {
       ke.stopPropagation(); // 视图级单键(N/R/M…)别被输入截走
-      if (ke.isComposing) return; // IME 组合期的 Enter/Esc 属于输入法(ui-audit P0 #1)
       if (ke.key === "Escape") escapeSpaceMenu();
       if (ke.key !== "Enter" || busy) return;
       if (initial !== "" && inp.value.trim() === initial.trim()) {
@@ -881,7 +873,6 @@ function spaceJoinRow(canMerge: boolean): HTMLElement {
     for (const inp of [server, code]) {
       inp.addEventListener("keydown", (ke) => {
         ke.stopPropagation();
-        if (ke.isComposing) return;
         if (ke.key === "Escape" && joinAttempt === null) escapeSpaceMenu();
         if (ke.key === "Enter") go.click();
       });

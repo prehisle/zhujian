@@ -22,6 +22,7 @@
 // 新增 portal 层也须进那份名单,否则点它会误触发别卡编辑态的默认保存。⚠ `.cm-panel` 也在
 // 那份名单里,但它**不是** portal 层(inline 那形长在卡片内)—— 登记它是为了另一件事:
 // 那张卡上若同时开着标签 / 截止选择器,点留言框不该把选择器收掉。
+import { autoGrow } from "./autogrow";
 import { invoke, invokeInSpace } from "./space";
 import { authorLabel } from "./identity";
 import { t } from "./i18n";
@@ -307,17 +308,14 @@ function openPanel(
       if (live()) showErr(e);
     }
   }
-  // 随字数长高(909):先归 auto 再量 scrollHeight(否则只长不缩);封顶交给 CSS max-height,超了框内滚。
-  // ⚠ 全局 border-box ⇒ 高 = scrollHeight + 上下边。
+  // 随字数长高(909),封顶交给 CSS max-height,超了框内滚。
   const grow = (): void => {
     if (!area.isConnected || area.offsetParent === null) return; // 没排版(藏着)就不量,否则量出 0 把框压扁
-    area.style.height = "auto";
-    area.style.height = `${area.scrollHeight + area.offsetHeight - area.clientHeight}px`;
+    autoGrow(area);
   };
   area.addEventListener("input", grow);
   send.addEventListener("click", () => void submit());
   area.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // IME 组合期的 Enter 属于输入法(ui-audit P0 #1)
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void submit();

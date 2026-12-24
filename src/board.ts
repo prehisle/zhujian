@@ -83,7 +83,7 @@ import { FOLD_SLACK_PX, hasBoxBelowFold } from "./fold";
 import { dropEmptyChecklistLines, wireChecklistInput } from "./checklist-input";
 import "./board.css";
 import { arrowWalk, el, holdKeyboard, onDragTarget, trapTab } from "./dom";
-import { isTabKey } from "./keys";
+import { isTabKey, MOD } from "./keys";
 import { errDetail, errText } from "./err";
 
 // 跨视图「跳到这张任务卡」通道(搜索命中任务 → 跳看板并高亮)。模块级——
@@ -504,7 +504,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   function holdTypeAhead(): void {
     if (typeAhead) return;
     const onKey = (e: KeyboardEvent): void => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Escape") {
         pendingEditId = null;
         release();
@@ -1380,7 +1380,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     composeCtl.persistText(composeInput.value, mountSpace); // 断电恢复:输入即写
   });
   composeInput.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // IME 组合期的 Enter 是上屏,不是提交(ui-audit P0 #1)
     if (e.defaultPrevented) return; // 待办项上的回车已被拿去续下一项(157 G4 / P6,wireChecklistInput)
     // Enter submits; Shift+Enter inserts a newline (let the default through).
     if (e.key === "Enter" && !e.shiftKey) {
@@ -2382,7 +2381,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       // 卡片空白)时也生效。Shift+Enter 仍在框内换行(shiftKey 让位)。别的输入框(如 compose
       // 新任务)保留自己的键:目标是另一个 input/textarea 时不劫持。load() 会拆掉这些监听。
       const onKey = (e: KeyboardEvent) => {
-        if (e.isComposing) return; // IME 组合期的 Enter/Esc 属于输入法,不是提交/取消(ui-audit P0 #1)
         const t = e.target;
         if ((t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) && t !== input) return;
         // W5 A10(WD-09):焦点在一枚钮上(⤢ 放大编辑 / 删图的 ×)时回车归那枚钮 —— 此前 ⤢ 上按回车不放大,
@@ -2499,7 +2497,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         const scope = el("div", { className: "v-board ze-scope" }, [form]);
         // 158 G3 / Q12(WD-15):放大框里没有保存 / 取消钮,怎么存怎么退全靠猜 ⇒ 底下一行小字说清。
         // ⛔ 不加钮(用户拍的是小字那档):出口仍只有保存 / 不要两条。
-        const panel = el("div", { className: "ze-panel" }, [scope, el("p", { className: "ze-hint", textContent: t("board.zoomHint") })]);
+        const panel = el("div", { className: "ze-panel" }, [scope, el("p", { className: "ze-hint", textContent: t("board.zoomHint", { mod: MOD }) })]);
         panel.setAttribute("role", "dialog");
         panel.setAttribute("aria-modal", "true");
         panel.setAttribute("aria-label", t("board.zoomEdit"));

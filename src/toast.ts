@@ -7,6 +7,7 @@
 import "./toast.css";
 import { TOAST_ERROR_MS, UNDO_WINDOW_MS, toastSuccessMs } from "./timing";
 import { t } from "./i18n";
+import { MOD } from "./keys";
 
 const HOLD_MS = 1000; // 跟随光标那种(复制链接/复制图片):瞥一眼就够
 
@@ -54,8 +55,8 @@ let undoEl: HTMLElement | null = null;
 let undoTimer: ReturnType<typeof setTimeout> | undefined;
 // 在场那条的「撤销」(没有撤销钮的那种 = null)—— Ctrl+Z 按的就是它(W5 A1)。
 let undoRun: (() => void) | null = null;
-/** 撤销钮上印的那枚键(W5 A1:此前屏上没有任何提示这条路)。mac 是 Cmd(同快捷键表 keysheet.ts 的写法)。 */
-const UNDO_KEY = `${navigator.userAgent.includes("Macintosh") ? "Cmd" : "Ctrl"}+Z`;
+/** 撤销钮上印的那枚键(W5 A1:此前屏上没有任何提示这条路)。 */
+const UNDO_KEY = `${MOD}+Z`;
 
 /** `extra` = 撤销旁边再挂一枚去处钮(「展开成长文」后的「打开」,同安卓 cardpanel 那条回执;153 走查 D-M15)。 */
 export function toastUndo(text: string, undoLabel: string, onUndo: () => void, extra?: { label: string; run: () => void }): void {

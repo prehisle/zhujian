@@ -6,7 +6,7 @@
 /** Mirror of lib.rs `ImageMeta` (no bytes): an image's id, 「图N」编号, and MIME. */
 export type ImageMeta = { id: string; seq: number; mime: string };
 
-/** 显示器的物理矩形。**由开图那个窗量**(它调 `currentMonitor()`),遮罩窗照着摆 ——
+/** 显示器的物理矩形(mac 上是让开程序坞与菜单栏之后的那块)。**由开图那个窗量**(它调 `currentMonitor()`),遮罩窗照着摆 ——
  *  遮罩窗自己去量会落到「它上次在的那块屏」,双屏下就摆错屏。 */
 export type MonitorRect = { x: number; y: number; w: number; h: number };
 

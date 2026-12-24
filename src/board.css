@@ -220,7 +220,7 @@
   outline: none;
   resize: none; /* height is auto-grown in JS to fit the content */
   max-height: 160px;
-  overflow-y: auto;
+  overflow: hidden; /* 同 inbox.css 那条:长过封顶才由 autogrow.ts 改成可滚 */
   transition: border-color 0.14s;
 }
 .v-board .compose-input:focus { border-color: var(--seal-line); }

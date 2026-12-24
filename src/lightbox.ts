@@ -19,7 +19,7 @@ import { t, initLang, applyStaticI18n } from "./i18n";
 import { flashToast } from "./toast";
 import { copyFailText } from "./clipboard";
 import { TOAST_ERROR_MS } from "./timing";
-import { IS_LINUX, isTabKey } from "./keys";
+import { IS_LINUX, isTabKey, modDown } from "./keys";
 import { invoke as shellInvoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
@@ -153,7 +153,7 @@ function mountLightbox(
       return;
     }
     // Ctrl/Cmd+C:把眼前这张图复制到剪贴板。遮罩内没有可选文本,这个键位空着。
-    if ((e.ctrlKey || e.metaKey) && (e.key === "c" || e.key === "C")) {
+    if (modDown(e) && (e.key === "c" || e.key === "C")) {
       e.preventDefault();
       if (e.repeat) return; // 按住不放不重复编码整张图
       const shown = overlay.querySelector<HTMLImageElement>("img.img-lightbox-img");

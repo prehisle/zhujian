@@ -86,10 +86,12 @@ arboard = "3"
 #  上抬进 zhujian-core::spaces,壳不再直接依赖 ulid / same-file。)
 
 # macOS Dock 右键菜单(macos-port-plan §2,src/dock_menu.rs):往 tao 的
-# NSApplicationDelegate 类补 applicationDockMenu:。三个 crate 本就在依赖树里
+# NSApplicationDelegate 类补 applicationDockMenu:;键盘归谁(src/mac_focus.rs)。这几个 crate 本就在依赖树里
 # (tao/wry 传递引入),这里只是把它们提成直接依赖;**只挂 macOS target 段**,
 # Windows/Linux 构建拉都不拉。特性按需勾,不吃 objc2-app-kit 的全量默认集。
 [target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+dispatch2 = "0.3"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
     "std",
@@ -97,10 +99,16 @@ objc2-app-kit = { version = "0.3", default-features = false, features = [
     "NSMenu",
     "NSMenuItem",
     "NSResponder",
+    "NSRunningApplication",
+    "NSWindow",
+    "NSWorkspace",
 ] }
 objc2-foundation = { version = "0.3", default-features = false, features = [
     "std",
+    "NSNotification",
+    "NSOperation",
     "NSString",
+    "block2",
 ] }
 
 # GNOME/X11 唤起主窗/浮窗时把窗口抬到最前并拿到键盘焦点(progress-log 216):tao 的

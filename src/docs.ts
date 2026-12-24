@@ -44,6 +44,7 @@ import { when } from "./tasktime";
 import type { TrashCounts } from "./trash-images";
 import { applyEdit, wireChecklistInput } from "./checklist-input";
 import { el } from "./dom";
+import { modDown } from "./keys";
 import { errDetail, errText } from "./err";
 import { askDocSkew } from "./doc-skew-ask";
 import "./docs.css";
@@ -858,7 +859,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     wireChecklistInput(area);
     // 列表项上回车续一项(154 G8;长文里裸回车本来就是换行,不是提交):纯逻辑在 shared/markdown.ts,落笔同快速输入走 execCommand(撤销栈留着)
     area.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.defaultPrevented) return;
+      if (e.defaultPrevented) return;
       if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
       const edit = continueListOnNewline(area.value, area.selectionStart, area.selectionEnd);
       if (edit === null) return;
@@ -1303,8 +1304,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     };
 
     const onKey = (e: KeyboardEvent): void => {
-      if (e.isComposing) return;
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
+      if (modDown(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void attaching.then(() => commit()).then((r) => {
           if (r === "wrote" && !unmounted) status.textContent = t("docs.savedVersion");
@@ -1742,7 +1742,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // ⚠ 挂捕获阶段:⋯ 菜单那条 Esc 监听挂在冒泡阶段、先注册,它先跑就会先把菜单收掉,这里
   // 再看「有没有菜单开着」就看不到了 —— 一记 Esc 既关菜单又回列表。
   const onEsc = (e: KeyboardEvent): void => {
-    if (e.key !== "Escape" || e.isComposing || e.defaultPrevented || leaveEditor !== null || page.kind !== "doc") return;
+    if (e.key !== "Escape" || e.defaultPrevented || leaveEditor !== null || page.kind !== "doc") return;
     if (searchBackArmed()) return; // 从搜索跳来的这一篇:Esc 回搜索(W5 Q11,notebook.ts 那只 window 级监听接)
     const tgt = e.target as HTMLElement | null;
     if (tgt && (tgt.tagName === "INPUT" || tgt.tagName === "TEXTAREA")) return;

@@ -60,11 +60,14 @@ function tPreamble(messages, dictEntry) {
   );
 }
 
-async function loadEnd({ entry, fns, consts, dict }) {
-  const r = await build({ entryPoints: [entry], bundle: false, write: false, format: "esm" });
-  const text = r.outputFiles[0].text;
+async function loadEnd({ entry, fns, consts, dict, keys }) {
+  const cut = async (file) => (await build({ entryPoints: [file], bundle: false, write: false, format: "esm" })).outputFiles[0].text;
+  const text = await cut(entry);
+  const keysText = keys && (await cut(keys));
   const pieces = [
     ...(dict ? [tPreamble(await loadDict(dict), dict)] : []),
+    // 「按住 Ctrl 多选」问的是 src/keys.ts 的真函数,这里只替它答一句「不是 mac」。
+    ...(keys ? ["const IS_MAC = false;", cutConst(keysText, keys, "MOD"), cutFn(keysText, keys, "modDown")] : []),
     ...consts.map((n) => cutConst(text, entry, n)),
     ...fns.map((n) => cutFn(text, entry, n)),
   ];
@@ -76,6 +79,7 @@ const DESKTOP = {
   label: "桌面",
   entry: "src/filter-bar.ts",
   dict: "src/locales/index.ts",
+  keys: "src/keys.ts",
   consts: ["expandedParents"],
   fns: [
     "filterActive", "soleTopicFilter", "autoTagTopicIds", "selectedTopicLabels", "idsOfKind", "groupPills",

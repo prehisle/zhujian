@@ -407,7 +407,6 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
         placeholder: t("topics.kindPlaceholder"),
       }) as HTMLInputElement;
       input.addEventListener("keydown", (e) => {
-        if (e.isComposing) return; // IME 组合期的 Enter 是上屏(ui-audit P0 #1)
         if (e.key === "Enter") {
           e.preventDefault();
           void saveKind(input.value);
@@ -555,7 +554,6 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
         if (after !== undefined && after !== before) toastAction(t("topics.renamed", { name: after }));
       };
       titleInput.addEventListener("keydown", (e) => {
-        if (e.isComposing) return; // IME 组合期的 Enter 是上屏,不是保存(ui-audit P0 #1)
         if (e.key === "Enter") {
           e.preventDefault();
           void save();
@@ -879,7 +877,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
   }
   // W5 A8:合并态里 Esc = 退出合并(此前要再按 M)。确认那一拍开着时 Esc 先退回挑选(armDismiss 在捕获相先接了)。
   function onMergeEsc(e: KeyboardEvent): void {
-    if (!merging || e.key !== "Escape" || e.defaultPrevented || e.isComposing) return;
+    if (!merging || e.key !== "Escape" || e.defaultPrevented) return;
     e.preventDefault();
     setMerging(false);
   }
@@ -1092,7 +1090,6 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
   ntCreate.addEventListener("click", () => void doCreate());
   ntCancel.addEventListener("click", () => setCreating(false));
   ntTitle.addEventListener("keydown", (e) => {
-    if (e.isComposing) return; // IME 组合期不劫持(ui-audit P0 #1)
     if (e.key === "Enter") {
       e.preventDefault();
       void doCreate();

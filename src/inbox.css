@@ -135,7 +135,7 @@
   resize: none; /* auto-grown to fit (shared autogrow.ts) */
   min-height: 42px;
   max-height: 160px; /* same cap as the board compose */
-  overflow-y: auto;
+  overflow: hidden; /* 长过封顶才由 autogrow.ts 改成可滚。写成 auto 的话,Mac 上把字号调大,空框里也会冒出两条粗滚动条 */
   transition: border-color 0.14s;
 }
 .v-inbox .compose-input:focus { border-color: var(--seal-line); }

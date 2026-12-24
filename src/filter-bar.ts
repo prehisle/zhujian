@@ -3,6 +3,7 @@
 // 两维正交。筛选状态由各视图自己以模块态持有(「跨视图切换保留」的语义属于视图,
 // 见 board.ts topicFilter 的注释),本件只提供纯函数应用 + pills/输入框的 DOM 行为。
 import { t } from "./i18n";
+import { MOD, modDown } from "./keys";
 import { INPUT_DEBOUNCE_MS } from "./timing";
 import "./filter-bar.css";
 
@@ -186,7 +187,7 @@ export function renderFilterPills(
     l.textContent = label;
     b.append(l, nEl);
     b.addEventListener("mouseenter", () => {
-      const hint = b.dataset.topicId ? t("filter.pillTitle") : "";
+      const hint = b.dataset.topicId ? t("filter.pillTitle", { mod: MOD }) : "";
       b.title = l.scrollWidth > l.clientWidth ? (hint ? `${label}
 ${hint}` : label) : hint;
     });
@@ -196,7 +197,7 @@ ${hint}` : label) : hint;
       // 不筛)。「无标签」与具体标签**互斥**——一个条目不可能既无标签又挂着某标签,把两者
       // OR 到一起是无意义的并集,故它只单击切换、不参与 Ctrl 多选。(安卓触屏无 Ctrl,其
       // 独立件 android/src/filter.ts 保持点按切换的多选,不受此桌面单选惯例影响。)
-      const multi = e.ctrlKey || e.metaKey;
+      const multi = modDown(e);
       if (key === "all") {
         f.topics = [];
       } else if (key === "none") {
@@ -233,7 +234,7 @@ ${hint}` : label) : hint;
   const pushTopic = (tp: FilterTopic, label: string, child: boolean, parentId?: string): HTMLElement => {
     const p = pill(tp.id, label, counts.get(tp.id) ?? 0, tp.color);
     p.dataset.topicId = tp.id;
-    p.title = t("filter.pillTitle"); // 多选是隐藏能力,靠 hover 提示补可发现性
+    p.title = t("filter.pillTitle", { mod: MOD }); // 多选是隐藏能力,靠 hover 提示补可发现性
     // 计数为 0 = 这一族里的空位(499 起画得出来了,见下),弱化一档但仍可点(点了走
     // 「筛空」空态,那是有效回答)。
     if ((counts.get(tp.id) ?? 0) === 0) p.classList.add("empty");
@@ -310,7 +311,7 @@ ${hint}` : label) : hint;
   if (picked > 0) {
     const hint = document.createElement("span");
     hint.className = "tf-hint";
-    hint.textContent = picked === 1 ? t("filter.multiHint") : t("filter.unionHint", { n: picked });
+    hint.textContent = picked === 1 ? t("filter.multiHint", { mod: MOD }) : t("filter.unionHint", { n: picked });
     pills.push(hint);
   }
   bar.replaceChildren(...pills);

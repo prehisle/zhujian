@@ -29,7 +29,7 @@ import {
 } from "./lightbox-msg";
 import "./item-images.css";
 import { el } from "./dom";
-import { IS_LINUX } from "./keys";
+import { IS_LINUX, IS_MAC } from "./keys";
 
 // `ImageMeta` 的**唯一定义**住在 lightbox-msg.ts(开图那条跨窗消息也要用它);这里原样再导出,
 // 视图侧照旧 `import { ImageMeta } from "./item-images"`。⛔ 别在这儿再写一份形状。
@@ -477,7 +477,9 @@ async function openOverlay(body: LightboxBody): Promise<void> {
   let monitor: MonitorRect | null = null;
   try {
     const mon = await currentMonitor();
-    if (mon) monitor = { x: mon.position.x, y: mon.position.y, w: mon.size.width, h: mon.size.height };
+    // mac 的程序坞与菜单栏画在置顶窗上面:照整块屏铺,图的下沿正好压在坞底下 ⇒ 只铺它们让出来的那块。
+    const area = mon && (IS_MAC ? mon.workArea : mon);
+    if (area) monitor = { x: area.position.x, y: area.position.y, w: area.size.width, h: area.size.height };
   } catch {
     /* 量不到显示器:遮罩窗保持自己当前几何 */
   }
