@@ -15,14 +15,14 @@
 //   ⚠ 前提是这台显示缩放 100%(`Page.captureScreenshot` 的 clip.scale 乘的是 CSS 像素),
 //   换一台 150% 的机器出来是别的尺寸 ⇒ 下面的尺寸闸会拒,别去改闸,改 `--scale`。
 //
-// ## 手机那半(要 MuMu + x86_64 devtools 包;平时是关着的,开法在 skill zhujian-android-verify)
+// ## 手机那半(一台竖屏安卓机 + devtools 包;多台同连时用 ANDROID_SERIAL 点名。装法在 skill zhujian-android-verify)
 // 在设备上**临时建一个空间**(「生活」/「Life」)写展示库的随记,只截 WebView(天然没有系统状态栏与
 // 手势条,不用裁白边),截完删掉那个空间、语言与上次所在空间还原 —— ⛔ 一个字都不往 main 里写。
 // ⛔ 设备上的 main 可能是谁的真数据(vivo 那台就是用户日常那本);这里只在自己建的空间里写,
 //   收尾回读 `list_spaces` 与进场时逐个相同才算清场完。
 // ⚠ 视口覆盖只许**不超出真屏**(780 实撞:撑得比真屏高 ⇒ 固定在底部的底栏被画成了第二个顶栏)。
 //   MuMu 竖屏 1440×2560:取 CSS 375×750 @ dpr 1280/375 ⇒ 1280×2560(1:2,比 9:16 更像手机),
-//   再缩成 630×1260。
+//   再缩成 630×1260;vivo V1986A(1080×2408)同样按 1:2 取满宽。
 //
 // 转码:PNG → WebP 走 Pillow(`python -c`,本机与 site-font 的 fonttools 同一个 python)。
 import { execFileSync, spawnSync } from "node:child_process";
@@ -181,6 +181,9 @@ async function phone() {
         `(() => { const t = document.querySelector("#timeline")?.innerText ?? ""; return t.includes(${JSON.stringify(head)}) && t.includes(${JSON.stringify(SHOWCASE[lang].inbox[0])}); })()`,
         `${lang} 时间轴上出现展示库的随记`,
       );
+      // 页面铺到状态栏底下的机器(vivo)顶上留着一条给系统状态栏的空白;截 WebView 时没有状态栏 ⇒ 归零(重载即还原)。
+      // ⛔ 要在改视口之前(吸顶那条的位置是页面在 resize 时按顶栏高度量的),也要带 !important(resize 时页面会再向系统取一次高度写回来)
+      await s.evaluate(`(() => { const e = document.createElement("style"); e.textContent = ":root { --sat: 0px !important }"; document.head.append(e); return true; })()`);
       await s.send("Emulation.setDeviceMetricsOverride", {
         width: PHONE.cssW,
         height: PHONE.cssH,
@@ -189,6 +192,8 @@ async function phone() {
       });
       await waitFor(`window.innerWidth === ${PHONE.cssW}`, "视口覆盖生效");
       await sleep(600);
+      await s.evaluate(`(() => { window.scrollTo(0, 0); return true; })()`); // 顶栏变矮会把列表带着滚一截
+      await waitFor(`window.scrollY === 0`, "列表在最顶上");
       await waitFor(`document.fonts.status === "loaded"`, "字体加载完成");
       const shot = await s.send("Page.captureScreenshot", { format: "png" });
       await s.send("Emulation.clearDeviceMetricsOverride");

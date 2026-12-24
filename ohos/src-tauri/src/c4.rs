@@ -579,7 +579,7 @@ pub struct JoinOut {
 ///
 /// 参数来路见 [`JOIN_PARAM_ADDR`]。
 #[tauri::command]
-pub async fn c4_join_space(shell: State<'_, Shell>) -> Result<JoinOut, String> {
+pub async fn c4_join_space(shell: State<'_, Shell>, coord: State<'_, zhujian_mobile::coord::Coord>) -> Result<JoinOut, String> {
     let dir = shell.data_dir.clone();
     let (server_url, code) = fetch_join_params()?;
     // 槽号可以进日志(9 位数字,服务器侧的公开路由标识);**共享秘密那部分不行**。
@@ -774,7 +774,7 @@ pub async fn c4_join_space(shell: State<'_, Shell>) -> Result<JoinOut, String> {
         let rows = zhujian_core::repo::inbox_items(&conn).map_err(|e| e.to_string())?;
         (rows.len(), rows.first().map(|r| r.content.clone()))
     };
-    *shell.catalog.lock().expect("catalog mutex poisoned") = Some(catalog);
+    coord.refresh_catalog()?; // 468 起空间目录住在共用的协调器里:让它按盘上重扫,前端才看得见新空间
     note(&mut phases, "integrated");
 
     let entries_after = list_dir(&dir);
