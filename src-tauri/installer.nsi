@@ -33,11 +33,12 @@ ${StrLoc}
 
 !define MANUFACTURER "{{manufacturer}}"
 !define PRODUCTNAME "{{product_name}}"
-; zhujian: 快捷方式 / Add-Remove 的面向用户显示名走中文,与稳定的安装身份(PRODUCTNAME=
-; zhujian:安装目录 / 注册表键 / 二进制名)刻意分离。只影响 .lnk 文件名与 DisplayName,
-; 不碰目录 / 注册表键 / updater 匹配。改此名后,存量安装需重装一次才换成中文快捷方式
-; (Tauri 默认「更新不重建快捷方式」,故 updater 升级不会自动改名——仅 2 用户,重装即可)。
-!define SHORTCUTNAME "朱简"
+; zhujian: 给人看的名字(快捷方式、「添加或删除程序」、安装界面)与稳定的安装身份(PRODUCTNAME =
+; zhujian:安装目录 / 注册表键 / 自启项)刻意分开,跟着系统语言走:中文系统叫 朱简,其余叫 Zhujian
+; —— 和应用里、安卓上一致;英文系统上只写中文名的话,在开始菜单里打 zhujian 是找不到它的。
+; 用的时候写 $(appName)(定义在下面 MUI_LANGUAGE 之后)。应用内更新不重建快捷方式,存量安装要重装一次才换名。
+!define NAME_ZH "朱简"
+!define NAME_EN "Zhujian"
 !define VERSION "{{version}}"
 !define VERSIONWITHBUILD "{{version_with_build}}"
 !define HOMEPAGE "{{homepage}}"
@@ -124,7 +125,7 @@ Var OldMainBinaryName
   ${If} $R0 > 0
     ${IfNot} ${Silent}
     ${AndIf} $PassiveMode <> 1
-      nsis_tauri_utils::StrReplace "$(appRunningOkKill)" "\{{product_name}}" "${SHORTCUTNAME}"
+      nsis_tauri_utils::StrReplace "$(appRunningOkKill)" "\{{product_name}}" "$(appName)"
       Pop $R2
       MessageBox MB_OKCANCEL "$R2" IDOK own_app_kill_${UniqueID}
       Abort
@@ -136,7 +137,7 @@ Var OldMainBinaryName
     StrCpy $R1 0
     Call ${un}OwnApp
     ${If} $R0 > 0
-      nsis_tauri_utils::StrReplace "$(failedToKillApp)" "\{{product_name}}" "${SHORTCUTNAME}"
+      nsis_tauri_utils::StrReplace "$(failedToKillApp)" "\{{product_name}}" "$(appName)"
       Pop $R2
       Abort "$R2"
     ${EndIf}
@@ -144,8 +145,8 @@ Var OldMainBinaryName
   !undef UniqueID
 !macroend
 
-Name "${SHORTCUTNAME}"
-BrandingText "${SHORTCUTNAME} ${VERSION}" ; zhujian:左下角那行小字,原来空着就显成「Nullsoft Install System」
+Name "$(appName)"
+BrandingText "$(appName) ${VERSION}" ; zhujian:左下角那行小字,原来空着就显成「Nullsoft Install System」
 OutFile "${OUTFILE}"
 
 ; We don't actually use this value as default install path,
@@ -308,6 +309,9 @@ Function PageReinstall
     !insertmacro MUI_HEADER_TEXT "$(alreadyInstalled)" "$(chooseMaintenanceOption)"
   ; Upgrading
   ${ElseIf} $R0 = 1
+    ; zhujian: 另外下了新版双击装,就直接盖着装,和应用内更新一样,不问这一页。原来默认先跑一遍旧卸载器:
+    ; 「推荐先卸载」叫人担心随记没了,0.2.50 那只卸载器还会把别家的 app.exe 一起关掉。
+    ${IfThen} $WixMode <> 1 ${|} Abort ${|}
     StrCpy $R1 "$(olderOrUnknownVersionInstalled)"
     StrCpy $R2 "$(uninstallBeforeInstalling)"
     StrCpy $R3 "$(dontUninstall)"
@@ -512,10 +516,18 @@ FunctionEnd
 {{#each languages}}
 !insertmacro MUI_LANGUAGE "{{this}}"
 {{/each}}
+; zhujian: 两种界面语言各叫什么(为什么分两个名字见头上 NAME_ZH 那段)
+LangString appName ${LANG_ENGLISH} "${NAME_EN}"
+LangString appName ${LANG_SIMPCHINESE} "${NAME_ZH}"
 !insertmacro MUI_RESERVEFILE_LANGDLL
+; zhujian: 安装界面那些句子里写死的是 ${PRODUCTNAME},借它一会儿,让句子里也用给人看的名字
+!undef PRODUCTNAME
+!define PRODUCTNAME "$(appName)"
 {{#each language_files}}
   !include "{{this}}"
 {{/each}}
+!undef PRODUCTNAME
+!define PRODUCTNAME "{{product_name}}"
 
 Function .onInit
   ${GetOptions} $CMDLINE "/P" $PassiveMode
@@ -741,7 +753,7 @@ Section Install
   WriteRegStr SHCTX "${UNINSTKEY}" "MainBinaryName" "${MAINBINARYNAME}.exe"
 
   ; Registry information for add/remove programs
-  WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "${SHORTCUTNAME}"
+  WriteRegStr SHCTX "${UNINSTKEY}" "DisplayName" "$(appName)"
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayIcon" "$\"$INSTDIR\${MAINBINARYNAME}.exe$\""
   WriteRegStr SHCTX "${UNINSTKEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr SHCTX "${UNINSTKEY}" "Publisher" "${MANUFACTURER}"
@@ -872,13 +884,13 @@ Section Uninstall
     !insertmacro DeleteAppUserModelId
 
     ; Remove start menu shortcut
-    ; zhujian: 中文显示名(SHORTCUTNAME)+ 残留英文名(PRODUCTNAME)两者都清。
+    ; zhujian: 两个名字都清。${PRODUCTNAME}.lnk 和 Zhujian.lnk 只差大小写,是同一个文件。
     !insertmacro MUI_STARTMENU_GETFOLDER Application $AppStartMenuFolder
-    !insertmacro IsShortcutTarget "$SMPROGRAMS\$AppStartMenuFolder\${SHORTCUTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro IsShortcutTarget "$SMPROGRAMS\$AppStartMenuFolder\${NAME_ZH}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
     ${If} $0 = 1
-      !insertmacro UnpinShortcut "$SMPROGRAMS\$AppStartMenuFolder\${SHORTCUTNAME}.lnk"
-      Delete "$SMPROGRAMS\$AppStartMenuFolder\${SHORTCUTNAME}.lnk"
+      !insertmacro UnpinShortcut "$SMPROGRAMS\$AppStartMenuFolder\${NAME_ZH}.lnk"
+      Delete "$SMPROGRAMS\$AppStartMenuFolder\${NAME_ZH}.lnk"
     ${EndIf}
     !insertmacro IsShortcutTarget "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
@@ -887,11 +899,11 @@ Section Uninstall
       Delete "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk"
     ${EndIf}
     RMDir "$SMPROGRAMS\$AppStartMenuFolder"
-    !insertmacro IsShortcutTarget "$SMPROGRAMS\${SHORTCUTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro IsShortcutTarget "$SMPROGRAMS\${NAME_ZH}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
     ${If} $0 = 1
-      !insertmacro UnpinShortcut "$SMPROGRAMS\${SHORTCUTNAME}.lnk"
-      Delete "$SMPROGRAMS\${SHORTCUTNAME}.lnk"
+      !insertmacro UnpinShortcut "$SMPROGRAMS\${NAME_ZH}.lnk"
+      Delete "$SMPROGRAMS\${NAME_ZH}.lnk"
     ${EndIf}
     !insertmacro IsShortcutTarget "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
@@ -900,12 +912,12 @@ Section Uninstall
       Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
     ${EndIf}
 
-    ; Remove desktop shortcuts (中文名 + 残留英文名)
-    !insertmacro IsShortcutTarget "$DESKTOP\${SHORTCUTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    ; Remove desktop shortcuts (两个名字都清)
+    !insertmacro IsShortcutTarget "$DESKTOP\${NAME_ZH}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
     ${If} $0 = 1
-      !insertmacro UnpinShortcut "$DESKTOP\${SHORTCUTNAME}.lnk"
-      Delete "$DESKTOP\${SHORTCUTNAME}.lnk"
+      !insertmacro UnpinShortcut "$DESKTOP\${NAME_ZH}.lnk"
+      Delete "$DESKTOP\${NAME_ZH}.lnk"
     ${EndIf}
     !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
     Pop $0
@@ -978,6 +990,23 @@ Function un.SkipIfPassive
   ${IfThen} $PassiveMode = 1  ${|} Abort ${|}
 FunctionEnd
 
+; zhujian: 收走另一个名字的快捷方式(改名前装的、或者系统换过语言的),只动指向本程序的那枚。
+; 自己这个名字的不收:收了再建会把用户钉在任务栏上的那枚也取下来。!= 不分大小写,zhujian 与 Zhujian 算同一个。
+!macro DropOtherName dir
+  !insertmacro DropShortcutNamed "${dir}" "${NAME_ZH}"
+  !insertmacro DropShortcutNamed "${dir}" "${NAME_EN}"
+!macroend
+!macro DropShortcutNamed dir name
+  ${If} "${name}" != "$(appName)"
+    !insertmacro IsShortcutTarget "${dir}\${name}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    Pop $0
+    ${If} $0 = 1
+      !insertmacro UnpinShortcut "${dir}\${name}.lnk"
+      Delete "${dir}\${name}.lnk"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 Function CreateOrUpdateStartMenuShortcut
   ; Skip creating shortcut if in update mode or no shortcut mode
   ; but always create if migrating from wix
@@ -988,30 +1017,18 @@ Function CreateOrUpdateStartMenuShortcut
     ${EndIf}
   ${EndIf}
 
-  ; zhujian: 面向用户的显示名走中文(SHORTCUTNAME)。先清掉早先按 PRODUCTNAME 建的英文
-  ; zhujian.lnk(文件夹 + root 两处,仅当它指向本程序时),再建 朱简.lnk。二进制名稳定
-  ; (app.exe),故不再走 Tauri 原「旧二进制名迁移」分支——那分支会命中存量 zhujian.lnk
-  ; 并早退,导致中文名永远建不出来。
-  !insertmacro IsShortcutTarget "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-  Pop $0
-  ${If} $0 = 1
-    !insertmacro UnpinShortcut "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk"
-    Delete "$SMPROGRAMS\$AppStartMenuFolder\${PRODUCTNAME}.lnk"
-  ${EndIf}
-  !insertmacro IsShortcutTarget "$SMPROGRAMS\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-  Pop $0
-  ${If} $0 = 1
-    !insertmacro UnpinShortcut "$SMPROGRAMS\${PRODUCTNAME}.lnk"
-    Delete "$SMPROGRAMS\${PRODUCTNAME}.lnk"
-  ${EndIf}
+  ; zhujian: 二进制名稳定(app.exe),不走 Tauri 原「旧二进制名迁移」分支 —— 那分支会命中存量 zhujian.lnk 并早退,
+  ; 新名字永远建不出来。改成:先收走另一个名字的那枚(见 DropOtherName),再建自己的。
+  !insertmacro DropOtherName "$SMPROGRAMS\$AppStartMenuFolder"
+  !insertmacro DropOtherName "$SMPROGRAMS"
 
   !if "${STARTMENUFOLDER}" != ""
     CreateDirectory "$SMPROGRAMS\$AppStartMenuFolder"
-    CreateShortcut "$SMPROGRAMS\$AppStartMenuFolder\${SHORTCUTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\$AppStartMenuFolder\${SHORTCUTNAME}.lnk"
+    CreateShortcut "$SMPROGRAMS\$AppStartMenuFolder\$(appName).lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\$AppStartMenuFolder\$(appName).lnk"
   !else
-    CreateShortcut "$SMPROGRAMS\${SHORTCUTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\${SHORTCUTNAME}.lnk"
+    CreateShortcut "$SMPROGRAMS\$(appName).lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+    !insertmacro SetLnkAppUserModelId "$SMPROGRAMS\$(appName).lnk"
   !endif
 FunctionEnd
 
@@ -1025,15 +1042,8 @@ Function CreateOrUpdateDesktopShortcut
     ${EndIf}
   ${EndIf}
 
-  ; zhujian: 显示名走中文。先清掉早先按 PRODUCTNAME 建的英文 zhujian.lnk(仅当指向本程序),
-  ; 再建 朱简.lnk(见 CreateOrUpdateStartMenuShortcut 注:不再走旧二进制名迁移分支)。
-  !insertmacro IsShortcutTarget "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-  Pop $0
-  ${If} $0 = 1
-    !insertmacro UnpinShortcut "$DESKTOP\${PRODUCTNAME}.lnk"
-    Delete "$DESKTOP\${PRODUCTNAME}.lnk"
-  ${EndIf}
+  !insertmacro DropOtherName "$DESKTOP"
 
-  CreateShortcut "$DESKTOP\${SHORTCUTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
-  !insertmacro SetLnkAppUserModelId "$DESKTOP\${SHORTCUTNAME}.lnk"
+  CreateShortcut "$DESKTOP\$(appName).lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+  !insertmacro SetLnkAppUserModelId "$DESKTOP\$(appName).lnk"
 FunctionEnd
