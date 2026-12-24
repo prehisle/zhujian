@@ -82,6 +82,11 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // 打包插件默认往 APK 的签名块里塞一份依赖清单,用谷歌的公钥加密、只有谷歌打得开 —— 官网包和国内商店包不带它。
+    // (Google Play 收的是 AAB,那份不动。)
+    dependenciesInfo {
+        includeInApk = false
+    }
 }
 
 rust {
