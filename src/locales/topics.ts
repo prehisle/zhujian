@@ -31,7 +31,7 @@ export const topics = defineMessages({
   "topics.delete": { zh: "删除", en: "Delete" },
   "topics.opFailed": { zh: "操作失败:{msg}", en: "Operation failed: {msg}" },
   "topics.gotIt": { zh: "知道了", en: "OK" },
-  "topics.kindPlaceholder": { zh: "类型(如 人名),留空=无类型", en: "Kind (e.g. Person); empty = none" },
+  "topics.kindPlaceholder": { zh: "类型(如 人名),留空=无类型", en: "Kind (e.g. Person)" },
   "topics.save": { zh: "保存", en: "Save" },
   "topics.clear": { zh: "清除", en: "Clear" },
   "topics.noColor": { zh: "无色", en: "No color" },

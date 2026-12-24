@@ -84,7 +84,7 @@ export const docs = defineMessages({
   "docs.histOldText": { zh: "旧版", en: "Older" },
   "docs.histNewText": { zh: "新版", en: "Newer" },
   // 898 B4:历史页每一版一枚(句子用户拍过;只复制、不恢复)。
-  "docs.histCopy": { zh: "复制这一版", en: "Copy this version" },
+  "docs.histCopy": { zh: "复制这一版", en: "Copy" },
   "docs.histCopied": { zh: "已复制这一版的原文", en: "Copied this version’s text" },
   "docs.histLoading": { zh: "读取中…", en: "Loading…" },
   // 878 混版提醒(doc-skew-ask.ts):第一次往已配同步的空间发长文标记前问一次。两端逐字同、键名同。
