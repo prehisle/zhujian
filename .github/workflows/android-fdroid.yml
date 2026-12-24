@@ -1,0 +1,137 @@
+name: android-fdroid
+
+# 给 F-Droid(海外开源安卓商店)的那只包(#142)。它会自己从源码再编一遍、和我们签好的这只逐字节比,
+# 一样才放行并沿用我们的签名(用户以后能和官网版互相盖)⇒ 得在它家的编译机镜像里、照它的路径和步骤编。
+#
+# 只手动起,⛔ 别挂到 tag 上:还没交过,发布页上多一只包只会让人拿错。交之前 / 每发一版:
+#   gh workflow run android-fdroid.yml --repo prehisle/zhujian -f ref=android-v0.3.47 -f publish=true
+# publish=false = 只编、签、比,不碰发布页。
+# 交给 F-Droid 的配方 = `.github/fdroid/recipe.yml` 填上三格。
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 编哪棵树(发版 tag;试跑可以写 main)
+        required: true
+      publish:
+        description: 签好后挂到这个 tag 的发布页
+        type: boolean
+        default: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      code: ${{ steps.v.outputs.code }}
+      commit: ${{ steps.v.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - id: v
+        env:
+          REF: ${{ inputs.ref }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          ver=$(node -p "require('./android/package.json').version")
+          if [ "$PUBLISH" = true ] && [ "$REF" != "android-v$ver" ]; then
+            echo "::error::要挂发布页就得是发版 tag:android-v$ver,现在是 $REF"; exit 1
+          fi
+          {
+            echo "version=$ver"
+            echo "code=$(node -p "const [a,b,c]='$ver'.split('.').map(Number);a*1e6+b*1e3+c")"
+            echo "commit=$(git rev-parse HEAD)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    name: 照 F-Droid 的步骤编(第 ${{ matrix.n }} 台)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        n: [1, 2]
+    container:
+      image: registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie
+      options: --user root
+    steps:
+      - uses: actions/checkout@v7
+      - shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          CODE: ${{ needs.version.outputs.code }}
+          COMMIT: ${{ needs.version.outputs.commit }}
+        run: bash .github/fdroid/build.sh /out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-${{ matrix.n }}
+          path: /out/unsigned.apk
+          if-no-files-found: error
+
+  sign:
+    needs: [version, build]
+    name: 两台比过 → 签名 → 照 F-Droid 的验法验
+    runs-on: ubuntu-latest
+    env:
+      APK: zhujian_${{ needs.version.outputs.version }}_fdroid_aarch64.apk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: unsigned-*
+          path: in
+      - name: 两台机器编出来的一个字节不差
+        run: |
+          sha256sum in/*/unsigned.apk
+          cmp in/unsigned-1/unsigned.apk in/unsigned-2/unsigned.apk
+      # 两个参数一个都不能少(12-24 试过):旧式 v1 签名要重新压缩签名清单,换个压缩库就抄不过去;
+      # 不带 --alignment-preserved 会重排文件位置,F-Droid 把签名抄到它编的那只上就验不过。
+      - name: 签名
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          jks="$RUNNER_TEMP/release.jks"; trap 'rm -f "$jks"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$jks"
+          mkdir out && cp in/unsigned-1/unsigned.apk "out/$APK"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); echo "$tools" >> "$GITHUB_PATH"
+          "$tools/apksigner" sign --ks "$jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --v1-signing-enabled false --v4-signing-enabled false --alignment-preserved true "out/$APK"
+      - name: 签名的是不是那把钥匙(和配方里登记的同一串)
+        run: |
+          key=$(sed -n 's/^AllowedAPKSigningKeys: //p' .github/fdroid/recipe.yml); test ${#key} = 64
+          apksigner verify --min-sdk-version 30 --print-certs "out/$APK" | tee certs.txt
+          grep -q "certificate SHA-256 digest: $key" certs.txt
+      - name: 把签名抄到第二台编的那只上,验得过才算数(F-Droid 就这么验)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq apksigcopier
+          apksigcopier compare "out/$APK" --unsigned in/unsigned-2/unsigned.apk && echo "抄过去验签通过"
+          sha256sum "out/$APK"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fdroid-apk
+          path: out/
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: fdroid-apk
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: gh release upload "$REF" out/*.apk --repo "$GITHUB_REPOSITORY" --clobber

@@ -1,0 +1,47 @@
+Categories:
+  - Note
+  - Task
+License: MIT
+AuthorName: prehisle
+WebSite: https://zhujian.app/
+SourceCode: https://github.com/prehisle/zhujian
+IssueTracker: https://github.com/prehisle/zhujian/issues
+Changelog: https://github.com/prehisle/zhujian/releases
+
+AutoName: 朱简
+
+RepoType: git
+Repo: https://github.com/prehisle/zhujian.git
+Binaries: https://github.com/prehisle/zhujian/releases/download/android-v%v/zhujian_%v_fdroid_aarch64.apk
+
+Builds:
+  - versionName: __VERSION__
+    versionCode: __CODE__
+    commit: __COMMIT__
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential nodejs npm rustup
+    output: android/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+    prebuild:
+      - sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
+      - sed -i -e 's#^distributionUrl=.*#distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.3-bin.zip#'
+        android/src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties
+    build:
+      - rustup set profile minimal
+      - rustup default 1.98.0
+      - rustup target add aarch64-linux-android
+      - export PATH="$HOME/.cargo/bin:$PATH"
+      - export NDK_HOME=$$NDK$$
+      - export ZJ_ANDROID_CHANNEL=play
+      - export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+      - cd android
+      - npm ci --no-audit --no-fund
+      - npx tauri android build --apk --target aarch64 --ci -- --locked
+    ndk: 27.3.13750724
+
+AllowedAPKSigningKeys: b2d0614ae8ea67643afdea2d61c06d6b1090ccb6463310c0944c22191f6552f7
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^android-v[0-9.]+$
+CurrentVersion: __VERSION__
+CurrentVersionCode: __CODE__
