@@ -1202,6 +1202,8 @@
       .faq-list summary:hover { color: var(--seal); }
       .faq-list details p { color: var(--ink-soft); font-size: var(--fs-15); margin: 0 0 12px 19px; }
       .faq-list details p:last-child { margin-bottom: 20px; }
+      /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
+      .faq-list p[id] { scroll-margin-top: 140px; }
 
       /* ── 理念 + 开源 ───────────────────────────────────────── */
       .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }
@@ -1605,7 +1607,7 @@
               <div class="os">Windows</div>
               <div class="meta"><span data-i18n="dl.winMeta">10 / 11 · 64 位</span> · v0.2.50</div>
               <span class="btn btn-primary" data-i18n="dl.winBtn">下载安装包</span>
-              <div class="dl-hint" data-i18n="dl.winHint">首次安装会提示「未知发布者」,点「更多信息 → 仍要运行」。装好后在系统托盘里,热键唤出。</div>
+              <div class="dl-hint" data-i18n="dl.winHint">没买签名证书,下载和安装时会各拦一下。装好后在系统托盘里,热键唤出。</div>
             </a>
             <a class="dl-card" href="https://zhujian.app/updates/zhujian_0.3.46_aarch64.apk">
               <div class="os">Android</div>
@@ -1626,11 +1628,12 @@
                卡降成一行,链接一个没少,发版全文替换那一步该数到的处数不变。 -->
           <p class="dl-trial">
             <span class="trial-tag" data-i18n="dl.trialTag">尝鲜版</span>
-            <span data-i18n="dl.trialLine">macOS(Apple 芯片)与 Linux(x86_64):没签名,首次打开要在系统里手动放行;Linux 上热键与托盘在部分桌面环境可能不全。</span>
+            <span data-i18n="dl.trialLine">macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)上热键与托盘在部分桌面环境可能不全。</span>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_aarch64.dmg" data-i18n="dl.macBtn">下载 dmg</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_amd64.AppImage">AppImage</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_amd64.deb">.deb</a>
           </p>
+          <p class="dl-log"><a href="/help.html#blocked" data-i18n="dl.blocked">被拦下来了?怎么放行</a></p>
           <p class="dl-log"><a href="/changelog.html" data-i18n="dl.changelog">看看最近更新了什么</a></p>
           <!-- 两份校验文件是**固定名**(CI 每次发版与包同批换掉),⇒ 这两个 href 刻意不带版本号,
                bump-version 不用管它们;它们与下载按钮对不对得上,由 check-deployed-drift ①e 核。 -->
@@ -1898,7 +1901,8 @@
           "dl.trialTag": { zh: "尝鲜版", en: "Early build" },
           /* 更新日志页只有中文(同三份协议页),英文档把这一点说在链接上。 */
           "dl.changelog": { zh: "看看最近更新了什么", en: "What's new (changelog, in Chinese)" },
-          "dl.trialLine": { zh: "macOS(Apple 芯片)与 Linux(x86_64):没签名,首次打开要在系统里手动放行;Linux 上热键与托盘在部分桌面环境可能不全。", en: "macOS (Apple silicon) and Linux (x86_64): unsigned, so allow them by hand on first launch; on Linux the hotkey and tray may be incomplete on some desktops." },
+          "dl.trialLine": { zh: "macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)上热键与托盘在部分桌面环境可能不全。", en: "macOS (Apple silicon) is not notarized by Apple, so allow it in System Settings on first launch; on Linux (x86_64) the hotkey and tray may be incomplete on some desktops." },
+          "dl.blocked": { zh: "被拦下来了?怎么放行", en: "Blocked? How to let it through" },
           "dl.macBtn": { zh: "下载 dmg", en: "Download dmg" },
           "dl.verifyLead": { zh: "核对安装包(SHA-256):", en: "Check your download (SHA-256):" },
           "dl.sumsDesktop": { zh: "电脑版", en: "Desktop" },
@@ -1907,12 +1911,16 @@
           "dl.verifyHow": { zh: "怎么核", en: "How (in Chinese)" },
           "dl.foot": { zh: "桌面更新包有开发者签名,装前会核对;Windows 安装包没做系统签名。", en: "Desktop updates are signed by the developer and checked before installing; the Windows installer is not code-signed." },
           "dl.mail": { zh: "有问题发邮件到 3069848@qq.com", en: "Questions? Email 3069848@qq.com" },
-          "dl.winHint": { zh: "首次安装会提示「未知发布者」,点「更多信息 → 仍要运行」。装好后在系统托盘里,热键唤出。", en: "The first install warns about an “unknown publisher” — choose “More info → Run anyway”. It then lives in the tray; bring it up with the hotkey." },
+          "dl.winHint": { zh: "没买签名证书,下载和安装时会各拦一下。装好后在系统托盘里,热键唤出。", en: "Not code-signed, so you'll be stopped once on download and once on install. It then lives in the tray; bring it up with the hotkey." },
           "dl.apkHint": { zh: "首次安装要允许「未知来源」,更新也要你点一下装。", en: "Allow “unknown sources” on first install; updates also take a tap to install." },
 
           /* — 常见问题(F3)— */
           "faq.eyebrow": { zh: "常见问题", en: "FAQ" },
           "faq.title": { zh: "遇到了先看这里", en: "Check here first" },
+          "faq.blockedQ": { zh: "装的时候被拦下来,怎么放行?", en: "Blocked while installing? How to let it through" },
+          "faq.blockedA1": { zh: "Windows 会拦两次,因为安装包没买签名证书。用 Edge 下载时它说「很少有人下载」:把鼠标移到那个文件上,点「…」→「保留」,再点「删除」旁边的小箭头 →「仍然保留」。安装时它说「Windows 已保护你的电脑」:点「更多信息」→「仍要运行」。", en: "Windows stops you twice, because the installer is not code-signed. When you download with Edge, it says the file “isn't commonly downloaded”: hover over the file, click “…”, then “Keep”, then the small arrow next to “Delete”, then “Keep anyway”. When you install, it says “Windows protected your PC”: click “More info”, then “Run anyway”." },
+          "faq.blockedA2": { zh: "macOS 版没做苹果公证,第一次打开会说无法验证。点「完成」,别点醒目的「移到废纸篓」。再到「系统设置 → 隐私与安全性」拉到最下面,点「仍要打开」;它会再问一次,还是点「仍要打开」,然后输一次电脑的密码。这枚钮只在你试着打开之后的一小时里有。", en: "The macOS build is not notarized by Apple, so the first launch says it could not be verified. Click “Done”, not the highlighted “Move to Trash”. Then go to System Settings → Privacy & Security, scroll to the bottom and click “Open Anyway”. It asks once more: click “Open Anyway” again and enter your Mac password. That button is only there for an hour after you try to open the app." },
+          "faq.blockedA3": { zh: "安卓要先允许「未知来源」。有些国产手机还会说没备案或没验证:勾上「已了解」那一行,点「继续安装」,可能还要输一次手机账号的密码。", en: "On Android, allow “unknown sources” first. Some phones sold in mainland China also say the app is not registered or not verified: tick the line saying you understand, tap to continue, and you may have to enter the password of your phone account once." },
           "faq.syncQ": { zh: "同步好像不动了?", en: "Sync seems to have stopped?" },
           "faq.syncA1": { zh: "先看两头是不是都开着、连着网。手机上的朱简要在前台才会追赶,放到后台不保证实时。新设备刚加入的那一会儿,老设备也要开着,才拉得到全部数据。", en: "First check that both devices are open and online. On a phone, Zhujian catches up only while it is in the foreground; in the background it is not guaranteed to be live. When a new device has just joined, the old one must be open too, or the new one cannot fetch all the data." },
           "faq.syncA2": { zh: "都开着还是不动,就跑一遍网络自检:电脑在「设置 → 关于 → 诊断」,手机在「设置 → 诊断」。它会一步步检查,告诉你卡在哪一步。还不行就发邮件给我。电脑上那一页最下面一行能把诊断结果复制成一段文字,贴进邮件就行;手机上截个图也可以。", en: "If both are open and it still doesn't move, run the network check: on a computer it is under Settings → About → Diagnostics, on a phone under Settings → Diagnostics. It goes step by step and tells you where it gets stuck. If that doesn't help, email me. On a computer, the last row of that page copies the results as one block of text to paste into the email; on a phone, a screenshot is fine." },

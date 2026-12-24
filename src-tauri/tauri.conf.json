@@ -38,6 +38,7 @@
         "minWidth": 900,
         "minHeight": 600,
         "center": true,
+        "preventOverflow": true,
         "resizable": true,
         "decorations": false,
         "shadow": false,
@@ -90,6 +91,9 @@
     "resources": ["licenses/NotoSerifSC-OFL.txt"],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    },
+    "macOS": {
+      "signingIdentity": "-"
     },
     "windows": {
       "nsis": {

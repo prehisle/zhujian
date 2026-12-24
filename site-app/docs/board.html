@@ -1187,6 +1187,8 @@
       .faq-list summary:hover { color: var(--seal); }
       .faq-list details p { color: var(--ink-soft); font-size: var(--fs-15); margin: 0 0 12px 19px; }
       .faq-list details p:last-child { margin-bottom: 20px; }
+      /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
+      .faq-list p[id] { scroll-margin-top: 140px; }
 
       /* ── 理念 + 开源 ───────────────────────────────────────── */
       .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }

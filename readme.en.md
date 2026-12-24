@@ -97,7 +97,7 @@ Said plainly, so you do not find out after installing:
 - No third-party analytics, no user profiling, no personalised recommendations.
 - Encrypted backups: the desktop has all three — manual, scheduled, and restore-from-backup. On the phone you can create backups but **cannot restore from them there**; take the file to a computer to restore. The HarmonyOS build has no backup yet.
 - On the desktop, updates are checked for and offered automatically; on the phone, installing the update takes a tap from you. Update packages are signed by the developer and verified before installing.
-- **The Windows installer is not code-signed**: the first install shows a warning that the publisher is unknown — choose “More info → Run anyway”. The macOS and Linux preview builds are unsigned too, so the first launch needs a manual override in the system.
+- **The desktop packages are not code-signed**, so the system will stop you. Windows: when you download with Edge, hover over the file and choose “… → Keep”, then the small arrow next to “Delete” → “Keep anyway”; when you install, choose “More info → Run anyway”. macOS: the first launch says the app could not be verified — click “Done”, then go to System Settings → Privacy & Security, scroll to the bottom, click “Open Anyway” (it asks once more) and enter your Mac password.
 
 ### Price
 

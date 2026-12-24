@@ -1194,6 +1194,8 @@
       .faq-list summary:hover { color: var(--seal); }
       .faq-list details p { color: var(--ink-soft); font-size: var(--fs-15); margin: 0 0 12px 19px; }
       .faq-list details p:last-child { margin-bottom: 20px; }
+      /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
+      .faq-list p[id] { scroll-margin-top: 140px; }
 
       /* ── 理念 + 开源 ───────────────────────────────────────── */
       .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }
@@ -1597,7 +1599,7 @@
               <div class="os">Windows</div>
               <div class="meta"><span data-i18n="dl.winMeta">10 / 11 · 64-bit</span> · v0.2.50</div>
               <span class="btn btn-primary" data-i18n="dl.winBtn">Download .exe</span>
-              <div class="dl-hint" data-i18n="dl.winHint">The first install warns about an “unknown publisher” — choose “More info → Run anyway”. It then lives in the tray; bring it up with the hotkey.</div>
+              <div class="dl-hint" data-i18n="dl.winHint">Not code-signed, so you'll be stopped once on download and once on install. It then lives in the tray; bring it up with the hotkey.</div>
             </a>
             <a class="dl-card" href="https://zhujian.app/updates/zhujian_0.3.46_aarch64.apk">
               <div class="os">Android</div>
@@ -1618,11 +1620,12 @@
                卡降成一行,链接一个没少,发版全文替换那一步该数到的处数不变。 -->
           <p class="dl-trial">
             <span class="trial-tag" data-i18n="dl.trialTag">Early build</span>
-            <span data-i18n="dl.trialLine">macOS (Apple silicon) and Linux (x86_64): unsigned, so allow them by hand on first launch; on Linux the hotkey and tray may be incomplete on some desktops.</span>
+            <span data-i18n="dl.trialLine">macOS (Apple silicon) is not notarized by Apple, so allow it in System Settings on first launch; on Linux (x86_64) the hotkey and tray may be incomplete on some desktops.</span>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_aarch64.dmg" data-i18n="dl.macBtn">Download dmg</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_amd64.AppImage">AppImage</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.50_amd64.deb">.deb</a>
           </p>
+          <p class="dl-log"><a href="/en/help.html#blocked" data-i18n="dl.blocked">Blocked? How to let it through</a></p>
           <p class="dl-log"><a href="/changelog.html" data-i18n="dl.changelog">What's new (changelog, in Chinese)</a></p>
           <!-- 两份校验文件是**固定名**(CI 每次发版与包同批换掉),⇒ 这两个 href 刻意不带版本号,
                bump-version 不用管它们;它们与下载按钮对不对得上,由 check-deployed-drift ①e 核。 -->

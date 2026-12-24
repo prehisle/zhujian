@@ -1190,6 +1190,8 @@
       .faq-list summary:hover { color: var(--seal); }
       .faq-list details p { color: var(--ink-soft); font-size: var(--fs-15); margin: 0 0 12px 19px; }
       .faq-list details p:last-child { margin-bottom: 20px; }
+      /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
+      .faq-list p[id] { scroll-margin-top: 140px; }
 
       /* ── 理念 + 开源 ───────────────────────────────────────── */
       .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }
@@ -1395,6 +1397,13 @@
           <span class="eyebrow" data-i18n="faq.eyebrow">常见问题</span>
           <h2 class="section-title" data-i18n="faq.title">遇到了先看这里</h2>
           <div class="faq-list">
+            <!-- 按钮名照 2026-12 的 Edge / macOS 26 真走一遍抄的(#133)。⛔ id 要挂在 <details> 里面那一段上:浏览器跳到它时才会自己展开。 -->
+            <details>
+              <summary data-i18n="faq.blockedQ">装的时候被拦下来,怎么放行?</summary>
+              <p id="blocked" data-i18n="faq.blockedA1">Windows 会拦两次,因为安装包没买签名证书。用 Edge 下载时它说「很少有人下载」:把鼠标移到那个文件上,点「…」→「保留」,再点「删除」旁边的小箭头 →「仍然保留」。安装时它说「Windows 已保护你的电脑」:点「更多信息」→「仍要运行」。</p>
+              <p data-i18n="faq.blockedA2">macOS 版没做苹果公证,第一次打开会说无法验证。点「完成」,别点醒目的「移到废纸篓」。再到「系统设置 → 隐私与安全性」拉到最下面,点「仍要打开」;它会再问一次,还是点「仍要打开」,然后输一次电脑的密码。这枚钮只在你试着打开之后的一小时里有。</p>
+              <p data-i18n="faq.blockedA3">安卓要先允许「未知来源」。有些国产手机还会说没备案或没验证:勾上「已了解」那一行,点「继续安装」,可能还要输一次手机账号的密码。</p>
+            </details>
             <details>
               <summary data-i18n="faq.syncQ">同步好像不动了?</summary>
               <p data-i18n="faq.syncA1">先看两头是不是都开着、连着网。手机上的朱简要在前台才会追赶,放到后台不保证实时。新设备刚加入的那一会儿,老设备也要开着,才拉得到全部数据。</p>
