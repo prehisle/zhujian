@@ -11,6 +11,8 @@ async fn main() {
     let mut admin_token: Option<String> = None;
     let mut data_dir = PathBuf::from("./data");
     let mut free_seat_quota: Option<u32> = None;
+    let mut early_before: Option<u64> = None;
+    let mut early_seat_quota: Option<u32> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -46,6 +48,27 @@ async fn main() {
                     die("--free-seat-quota 须 ≥1(0 席=免费账户全瘫)");
                 }
                 free_seat_quota = Some(q);
+            }
+            // 开卖前就有的账户免费多几台:账户号里的时间早于 --early-before 的,免费档席位取
+            // max(免费档, --early-seat-quota)。两个必须同给。时刻从 --validate-registry 那份报告里取。
+            "--early-before" => {
+                let v = args.next().unwrap_or_else(|| die("--early-before 缺参数"));
+                let ms = time::OffsetDateTime::parse(&v, &time::format_description::well_known::Rfc3339)
+                    .ok()
+                    .and_then(|t| u64::try_from(t.unix_timestamp_nanos() / 1_000_000).ok())
+                    .unwrap_or_else(|| {
+                        die(&format!("--early-before 不是合法时刻(如 2027-01-12T08:00:00.000Z):{v}"))
+                    });
+                early_before = Some(ms);
+            }
+            "--early-seat-quota" => {
+                let v = args.next().unwrap_or_else(|| die("--early-seat-quota 缺参数"));
+                early_seat_quota = Some(
+                    v.parse()
+                        .ok()
+                        .filter(|q| *q >= 1)
+                        .unwrap_or_else(|| die(&format!("--early-seat-quota 须是 ≥1 的整数:{v}"))),
+                );
             }
             // 封禁表离线校验(open-signup §1.6 运维纪律:先校验、原子替换、再 reload
             // ——直写活文件留坏内容会让下次重启 fail-fast 拒启)。与运行期同一解析器,
@@ -83,7 +106,7 @@ async fn main() {
                 }
             }
             other => die(&format!(
-                "未知参数 {other}\n用法:zhujian-syncd [--listen 127.0.0.1:8787] [--admin-listen 127.0.0.1:8788 --admin-token-file ./data/admin-token] [--data-dir ./data] [--free-seat-quota 4] | zhujian-syncd --validate-banlist <file> | zhujian-syncd --validate-registry <registry.json> <banlist.txt>\n  data-dir 下须有 banlist.txt(封禁表:一行一个被封禁的 account_id,须为合法 26 位 ULID,# 整行注释;空文件=零封禁;准入开放,fresh 账户直接 TOFU;改动先 --validate-banlist 校验再原子替换)\n  admin 面(运营侧设备吊销)只许回环地址、别进反代;token 文件 openssl rand -hex 32 生成、chmod 600,两参数必须同给\n  free-seat-quota 免费档席位数(默认 2;推广期设 4,收费期改回不重编;≥1)"
+                "未知参数 {other}\n用法:zhujian-syncd [--listen 127.0.0.1:8787] [--admin-listen 127.0.0.1:8788 --admin-token-file ./data/admin-token] [--data-dir ./data] [--free-seat-quota 4] [--early-before <时刻> --early-seat-quota 4] | zhujian-syncd --validate-banlist <file> | zhujian-syncd --validate-registry <registry.json> <banlist.txt>\n  data-dir 下须有 banlist.txt(封禁表:一行一个被封禁的 account_id,须为合法 26 位 ULID,# 整行注释;空文件=零封禁;准入开放,fresh 账户直接 TOFU;改动先 --validate-banlist 校验再原子替换)\n  admin 面(运营侧设备吊销)只许回环地址、别进反代;token 文件 openssl rand -hex 32 生成、chmod 600,两参数必须同给\n  free-seat-quota 免费档席位数(默认 2;推广期设 4,收费期改回不重编;≥1)\n  early-before + early-seat-quota 开卖前就有的账户免费多几台(按账户号里的时间认;两参数必须同给;时刻比 --validate-registry 报的「账户号里最晚的时间」晚 1 毫秒)"
             )),
         }
     }
@@ -100,6 +123,13 @@ async fn main() {
     if let Some(q) = free_seat_quota {
         cfg.free_seat_quota = q;
     }
+    cfg.early_accounts = match (early_before, early_seat_quota) {
+        (Some(before_ms), Some(seat_quota)) => {
+            Some(zhujian_syncd::registry::EarlyAccounts { before_ms, seat_quota })
+        }
+        (None, None) => None,
+        _ => die("--early-before 与 --early-seat-quota 必须同给"),
+    };
     let handle = match (admin_listen, admin_token) {
         (Some(admin), Some(token)) => {
             match zhujian_syncd::serve_with_admin(listen, admin, token, cfg).await {

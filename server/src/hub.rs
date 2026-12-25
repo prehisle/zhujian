@@ -108,12 +108,22 @@ pub(crate) fn device_admin_authorized(
 /// 的 blob 字节——两类带无界内容体的帧都走**连接实际账本**(hub 入队加、conn.rs 写
 /// 任务出队减);槽累计值只负责单槽配额,不兼任内存账本(否则烧槽即释放预算、而
 /// 帧还躺在接收方 mpsc 里,循环烧槽可绕过硬顶)。控制帧由 channel 帧数上限约束。
-pub fn deliver_cost(msg: &ServerMsg) -> Option<usize> {
+///
+/// `overhead` = [`Config::frame_overhead_bytes`]:一枚帧在内存里不止是它的 blob。
+pub fn deliver_cost(msg: &ServerMsg, overhead: usize) -> Option<usize> {
     match msg {
-        ServerMsg::Deliver { blob, .. } | ServerMsg::PairMsg { blob, .. } => Some(blob.len()),
+        ServerMsg::Deliver { blob, .. } | ServerMsg::PairMsg { blob, .. } => {
+            Some(blob.len() + overhead)
+        }
         _ => None,
     }
 }
+
+/// 一枚带内容的帧除 blob 以外占多少内存:信箱里的一格 [`MailFrame`](`VecDeque` 翻倍扩容,最坏
+/// 有一半空着,按两格算)+ `from` / `to` 两枚 26 字节账户内短串各一次小分配。
+/// **只算 blob 会把小帧的账低估一倍以上**(随手打的一行字,密文也就两三百字节)⇒ 预算那道硬顶
+/// 名义上是 224 MiB、实际能涨到四五百。与真实尺寸的对账在 `frame_overhead_covers_the_real_layout`。
+pub(crate) const FRAME_OVERHEAD_BYTES: usize = 576;
 
 /// 实时帧在「信箱整箱搬入之外」的队深余量。
 pub(crate) const REALTIME_HEADROOM: usize = 1024;
@@ -127,8 +137,8 @@ pub type RosterInflight = Arc<AtomicUsize>;
 /// ⛔ **这道闸是实现期算出来的,设计 §5.13 那张表把这一格记成「过」——按实测不成立。**
 /// 既有连接内存包络按 `size_of::<ServerMsg>() × 槽数` 算(216 B × 9216 ≈ 1.9 MiB),
 /// **不含每枚 roster 克隆的 `Vec`/`String` 堆内存**。满额 roster 的堆是 1,856 B,槽若
-/// 占满就是 **16.3 MiB/连接**;32 条连接合计 **647 MiB**,而包络上限是 448 MiB
-/// (`MEMORY_ENVELOPE_BYTES`)⇒ 慢速填队能把进程推过 `MemoryMax=512M`。
+/// 占满就是 **16.3 MiB/连接**,几十条就越过包络上限 448 MiB(`MEMORY_ENVELOPE_BYTES`)
+/// ⇒ 慢速填队能把进程推过 `MemoryMax=512M`。
 ///
 /// 触及上界时**跳过这一枚推送**,而不是排队等着 —— 名册推送本来就允许丢(服务端
 /// `push` 就是 `try_send().is_ok()`),客户端的周期拉取是恒在轴、丢了会自己补回来
@@ -192,6 +202,17 @@ impl DeviceAdminError {
     }
 }
 
+/// 注销账户的失败面(→ 回执见 `delete_account.rs`)。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeleteAccountError {
+    /// 验签之后、动手之前这台已被吊销 / 换了钥。
+    Unauthorized,
+    /// 不是管理设备(含「这个账户一台管理设备都没有」)。
+    NotAdmin,
+    /// 登记表落盘失败:没生效,可以重试。
+    Persist,
+}
+
 pub struct Hub {
     pub cfg: Config,
     pub registry: Mutex<Registry>,
@@ -220,12 +241,50 @@ pub struct Hub {
     roster_revision: AtomicU64,
     /// 全局连接 permit(2026-07-31 评审:连接耗尽 DoS 闸,容量 = cfg.max_conns)。
     /// upgrade 前 try_acquire,连接任务 RAII 持有到死;停机关栅时 close(拒新=503)。
-    conn_permits: std::sync::Arc<tokio::sync::Semaphore>,
+    conn_permits: Arc<tokio::sync::Semaphore>,
+    /// 还没登录的连接另占一格小池(#143,容量 = cfg.max_preauth_conns)⇒ 没账户的人再怎么连,
+    /// 也占不满给登录过的设备留的位子。
+    preauth_permits: Arc<tokio::sync::Semaphore>,
+    /// 满员的记录:聚合落日志 + `/healthz` 改口([`Hub::is_full`])。
+    full: Mutex<FullLog>,
     /// 创号闸拒绝日志聚合(2026-07-31 codex M3:逐条打日志=journal 放大器)。
     /// (上次落线, 上次 ERROR 落线, 窗口内限流数, 窗口内目录满数)——ERROR 有独立
     /// 时间戳:目录满要能**跳过** INFO 窗口立即出线(二轮 M1),但自己也 60s 限一次。
     signup_log: Mutex<(Option<Instant>, Option<Instant>, u64, u64)>,
 }
+
+/// 一条连接占着的位子(Drop 即还;abort / panic 都不漏)。
+pub struct ConnPermit {
+    _total: tokio::sync::OwnedSemaphorePermit,
+    /// 登录成功即还([`ConnPermit::authed`])。入了配对槽的那台没登录,一直占着。
+    preauth: Option<tokio::sync::OwnedSemaphorePermit>,
+}
+
+impl ConnPermit {
+    /// 登录成功:把「没登录」那格小池的位子还回去,总位子留着。
+    pub fn authed(&mut self) {
+        self.preauth = None;
+    }
+}
+
+/// 满员的聚合记录。
+#[derive(Default)]
+struct FullLog {
+    /// 最近一次因满员拒掉连接。
+    last_full: Option<Instant>,
+    /// 最近一次落线。
+    last_line: Option<Instant>,
+    /// 上次落线以来拒了几条。
+    rejected: u64,
+}
+
+/// 拒过连接之后 `/healthz` 改口多久。外部探针隔几分钟才来一次,满员往往只有几秒 ⇒
+/// 只在「此刻正满着」时改口等于谁也看不见。
+const FULL_STICKY: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// 信箱那行日志:同一只至多隔这么久记一次,而且只在数目变了的时候。
+/// 境外那台 14 天的日志 23 万行,有 22.9 万行是同几只信箱每分钟原样报一遍。
+const MAILBOX_LOG_GAP: std::time::Duration = std::time::Duration::from_secs(3600);
 
 #[derive(Default)]
 struct HubState {
@@ -261,6 +320,27 @@ struct Mailbox {
     bytes: usize,
     /// 溢出 + TTL 丢弃累计(只记计数,永不记内容;sweep 时打日志)。
     dropped: u64,
+    /// 上次落日志的时刻与当时的 (帧数, 字节, 丢弃数),见 [`MAILBOX_LOG_GAP`]。
+    logged: Option<(Instant, (usize, usize, u64))>,
+}
+
+impl Mailbox {
+    /// 这一趟清扫要不要给它落一行(落 = 顺手记下来)。空箱且从没丢过的不值得说;清空了、
+    /// 正要被收走的那只一定说 —— 它的丢弃数再没有下一次机会。
+    fn log_due(&mut self, now: Instant) -> bool {
+        let state = (self.frames.len(), self.bytes, self.dropped);
+        if state.0 == 0 && state.2 == 0 {
+            return false;
+        }
+        let due = state.0 == 0
+            || self
+                .logged
+                .is_none_or(|(at, was)| was != state && now.duration_since(at) >= MAILBOX_LOG_GAP);
+        if due {
+            self.logged = Some((now, state));
+        }
+        due
+    }
 }
 
 struct MailFrame {
@@ -295,9 +375,12 @@ impl Hub {
         registry.set_free_fastlane(cfg.free_fastlane_bytes_per_month);
         // 免费档席位数从 Config 注入(推广期生产 4,测试默认 2)。
         registry.set_free_seat(cfg.free_seat_quota);
+        // 开卖前就有的账户免费多几台(#2;默认没有这回事)。
+        registry.set_early(cfg.early_accounts);
         // 创号闸参数从 Config 注入(2026-07-31 评审;测试注小值烤洪泛路径)。
         registry.set_signup_limits(cfg.signup_burst, cfg.signup_refill, cfg.max_accounts);
-        let conn_permits = std::sync::Arc::new(tokio::sync::Semaphore::new(cfg.max_conns));
+        let conn_permits = Arc::new(tokio::sync::Semaphore::new(cfg.max_conns));
+        let preauth_permits = Arc::new(tokio::sync::Semaphore::new(cfg.max_preauth_conns));
         Hub {
             cfg,
             registry: Mutex::new(registry),
@@ -311,6 +394,8 @@ impl Hub {
             status_revision: AtomicU64::new(1),
             roster_revision: AtomicU64::new(1),
             conn_permits,
+            preauth_permits,
+            full: Mutex::new(FullLog::default()),
             signup_log: Mutex::new((None, None, 0, 0)),
         }
     }
@@ -358,17 +443,71 @@ impl Hub {
         Some(out)
     }
 
-    /// 收一条新连接的许可(全局并发硬上界;2026-07-31 评审)。None = 满,**或停机
-    /// 关栅已 close 信号量**(shutdown_admissions;两者对 upgrade 都是 503)。
-    pub fn try_admit_conn(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
-        self.conn_permits.clone().try_acquire_owned().ok()
+    /// 收一条新连接的许可:总位子 + 「没登录」那格小池的位子,两样都要。None = 满,
+    /// **或停机关栅已 close 信号量**(shutdown_admissions;两者对 upgrade 都是 503)。
+    /// 满员在这里记账(日志聚合、`/healthz` 改口),停机不算满。
+    pub fn try_admit_conn(&self) -> Option<ConnPermit> {
+        let total = self.conn_permits.clone().try_acquire_owned();
+        let permit = total.ok().and_then(|total| {
+            let preauth = self.preauth_permits.clone().try_acquire_owned().ok()?;
+            Some(ConnPermit { _total: total, preauth: Some(preauth) })
+        });
+        if permit.is_none() && !self.is_shutting_down() {
+            if let Some(line) = self.full_line(Instant::now()) {
+                logln(line);
+            }
+        }
+        permit
+    }
+
+    /// 记一次「满员拒连」,该落线就返回那一行(60 秒至多一行、带这段时间拒了几条;洪泛时逐条打
+    /// = 把日志打成放大器)。落线在锁外。
+    fn full_line(&self, now: Instant) -> Option<String> {
+        const WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+        let mut g = self.full.lock().unwrap();
+        g.last_full = Some(now);
+        g.rejected += 1;
+        if g.last_line.is_some_and(|t| now.duration_since(t) < WINDOW) {
+            return None;
+        }
+        g.last_line = Some(now);
+        let n = std::mem::take(&mut g.rejected);
+        drop(g);
+        let used = |s: &tokio::sync::Semaphore, cap: usize| cap - s.available_permits();
+        Some(format!(
+            "WARN 连接满员:总 {}/{}、没登录的 {}/{},上次记录以来拒了 {n} 条",
+            used(&self.conn_permits, self.cfg.max_conns),
+            self.cfg.max_conns,
+            used(&self.preauth_permits, self.cfg.max_preauth_conns),
+            self.cfg.max_preauth_conns,
+        ))
+    }
+
+    /// 最近一小时里拒过连接(`/healthz` 据此从 `ok` 改口成 `full`)。
+    pub fn is_full(&self, now: Instant) -> bool {
+        let last = self.full.lock().unwrap().last_full;
+        last.is_some_and(|t| now.duration_since(t) < FULL_STICKY)
     }
 
     /// 启动时从 sidecar 恢复计量记录(serve_inner 调用;`now` 给新建 meter 的
     /// committed_until 基点)。有序月份在 admission 时按墙钟再滚。
+    ///
+    /// 登记表里已经没有设备的账户不留:注销先落登记表,计量那份文件要到下一次 checkpoint 才重写
+    /// (恰好有一次正在写,写下去的还是注销前的快照)。服务器死在这中间,那笔账就在这儿了断 ——
+    /// 否则它会跟着以后每次 checkpoint 一直写下去。
     pub fn restore_meters(&self, records: Vec<(String, crate::throttle::MeterRecord)>) {
         let now = std::time::Instant::now();
-        self.meters.lock().unwrap().load_records(records, now);
+        let reg = self.registry.lock().unwrap();
+        let gone: Vec<String> = records
+            .iter()
+            .filter(|(account, _)| reg.devices_of(account).is_empty())
+            .map(|(account, _)| account.clone())
+            .collect();
+        let mut meters = self.meters.lock().unwrap();
+        meters.load_records(records, now);
+        for account in &gone {
+            meters.forget(account);
+        }
     }
 
     pub fn next_conn_id(&self) -> u64 {
@@ -726,6 +865,11 @@ impl Hub {
         let grant = reg.effective_grant_quota(account, now_wall);
         let device_set: std::collections::HashSet<String> =
             reg.devices_of(account).into_iter().collect();
+        // 账户刚注销(或最后一台刚被吊销),这条连接还没轮到处理那枚 kick:别给它重新建一份计量
+        // —— 那会把一个已经删掉的账户又写回盘上。
+        if device_set.is_empty() {
+            return (AdmitDecision::Kicked, false);
+        }
         let device_cap = self.cfg.device_cap;
         let rate = self.cfg.throttle_rate_bps;
         let (decision, newly_restricted, dirty) = {
@@ -948,12 +1092,12 @@ impl Hub {
         // mailbox 最老,再摘占用最大的在线连接),仍不够整帧拒(发送端按既有重试
         // 语义处理,已收端 op_id 幂等吸收)。持 registry+state 双锁,判与投之间
         // 无人插队。
-        self.admit(&mut st, account, from, blob.len() * targets.len())?;
+        let cost = blob.len() + self.cfg.frame_overhead_bytes;
+        self.admit(&mut st, account, from, cost * targets.len())?;
         let now = Instant::now();
         for target in targets {
             let addr: Addr = (account.to_owned(), target);
             let msg = ServerMsg::Deliver { from: from.to_owned(), to: to.to_owned(), blob: blob.clone() };
-            let cost = blob.len();
             // 在线投递;队满/超单连字节闸 = 慢客户端:摘下线 + kick 断连 + 广播
             // offline,走离线逻辑(codex P2-e H2;字节闸 §5.2 #4)。
             let mut offline = true;
@@ -1282,8 +1426,9 @@ impl Hub {
                 .filter(|(acc, _)| *acc == slot_account)
                 .map(|(_, q)| q.load(Ordering::Relaxed))
                 .sum::<usize>();
-        if global_used + blob.len() > self.cfg.budget_global_bytes
-            || account_used + blob.len() > self.cfg.budget_account_bytes
+        let cost = blob.len() + self.cfg.frame_overhead_bytes;
+        if global_used + cost > self.cfg.budget_global_bytes
+            || account_used + cost > self.cfg.budget_account_bytes
         {
             logln(format!("WARN 配对槽 {slot} 触及统一预算(宁拒不 OOM),烧毁"));
             burn_slot_notify_both(&mut st, slot);
@@ -1293,7 +1438,6 @@ impl Hub {
         // 槽累计只管单槽配额;否则烧槽即释放预算而帧还躺在接收方 mpsc 里,循环
         // 「填满→烧槽→重开」可绕过硬顶。owner 账本经 online 现查(不在线 = 已被
         // 摘,槽烧掉);joiner 账本随入槽登记在槽里。
-        let cost = blob.len();
         let (to, ledger) = {
             let sl = st.slots.get(&slot).expect("上方 get_mut 已证存在");
             if to_owner {
@@ -1399,6 +1543,42 @@ impl Hub {
         // 用户面都免费拿到,不会有人「忘了推」。
         self.push_roster_locked(reg, account);
         Ok(outcome)
+    }
+
+    /// 用户自己注销账户(#140;验签在调用方 `delete_account.rs`,锁外)。同一把 registry 锁里
+    /// 复核「此刻还是验签的那把公钥、还是管理设备」再动手:登记表一次落盘删光 → 清信箱、断开
+    /// 它的每一台 → 丢掉计量。返回删掉了几台。
+    ///
+    /// 与上线 / 投递 / 背书注册走同一把锁、全序 ⇒ 不存在「删完还能上线、还能再入箱、还能
+    /// 再配对进来」的间隙(同 [`Self::revoke_device`])。落盘失败 = 什么也没发生,谁也不断开。
+    pub fn delete_account(
+        &self,
+        account: &str,
+        device: &str,
+        pubkey: [u8; 32],
+    ) -> Result<usize, DeleteAccountError> {
+        let mut reg = self.registry.lock().unwrap();
+        if reg.pubkey_of(account, device) != Some(pubkey) {
+            return Err(DeleteAccountError::Unauthorized);
+        }
+        if !reg.is_admin(account, device) {
+            return Err(DeleteAccountError::NotAdmin);
+        }
+        // 上面刚证过它在册 ⇒ 只剩「落盘失败」这一种错。
+        let devices = reg.seal_account(account).map_err(|_| DeleteAccountError::Persist)?;
+        {
+            let mut st = self.state.lock().unwrap();
+            for dev in &devices {
+                let addr: Addr = (account.to_owned(), dev.clone());
+                st.mailboxes.remove(&addr);
+                if let Some(dead) = st.online.remove(&addr) {
+                    kick_and_burn(&mut st, account, dead);
+                }
+            }
+        }
+        self.meters.lock().unwrap().forget(account);
+        logln(format!("INFO 注销 account={account} 由 device={device} 发起,删掉 {} 台", devices.len()));
+        Ok(devices.len())
     }
 
     /// 用户面设备管理(367,identity-plan §5.3/§5.5;conn.rs 的 `DeviceAdmin` 臂调)。
@@ -1658,7 +1838,7 @@ impl Hub {
                 mb.bytes -= f.cost;
                 mb.dropped += 1;
             }
-            if !mb.frames.is_empty() || mb.dropped > 0 {
+            if mb.log_due(now) {
                 logln(format!(
                     "INFO mailbox account={account} device={device} frames={} bytes={} dropped={}",
                     mb.frames.len(),
@@ -1808,6 +1988,8 @@ mod tests {
         };
         reg.set_entitlement(ACCT, wide, time::OffsetDateTime::now_utc()).unwrap();
         let mut cfg = Config::new(banlist.clone(), dir.join("registry.json"));
+        // 预算那几只测拿几十字节的帧数格子 ⇒ 每帧的固定开销归零;它自己有专测。
+        cfg.frame_overhead_bytes = 0;
         tweak(&mut cfg);
         (Hub::new(cfg, reg), banlist)
     }
@@ -1907,6 +2089,268 @@ mod tests {
             matches!(rx2.try_recv(), Ok(ServerMsg::Err { code, .. }) if code == err_code::ACCOUNT_THROTTLED),
             "旧连接当前受限收 account_throttled"
         );
+    }
+
+    // ---- 连接位子(#143) ----
+
+    /// 两格位子:没登录的至多占 `max_preauth_conns`,登录即让出那一格、总位子留着;断开全还。
+    #[tokio::test]
+    async fn conn_seats_are_split_between_strangers_and_members() {
+        let h = hub(|c| {
+            c.max_conns = 3;
+            c.max_preauth_conns = 2;
+        });
+        let mut a = h.try_admit_conn().expect("第一条");
+        let b = h.try_admit_conn().expect("第二条");
+        assert!(h.try_admit_conn().is_none(), "没登录的满了 2 条,总位子还有 1 个也不给");
+        a.authed();
+        let mut c = h.try_admit_conn().expect("a 登录让出一格");
+        c.authed();
+        assert!(h.try_admit_conn().is_none(), "没登录那格空着一个,可总位子 3 个都占了");
+        drop(b);
+        let d = h.try_admit_conn().expect("b 断开,两格都还");
+        drop((a, c, d));
+        assert_eq!(h.conn_permits.available_permits(), 3);
+        assert_eq!(h.preauth_permits.available_permits(), 2);
+    }
+
+    /// 满员:头一条当场落一行,60 秒内只计数、下一行带总数;`/healthz` 改口一小时。停机拒连不算满员。
+    #[tokio::test]
+    async fn full_house_logs_once_a_minute_and_sticks_for_an_hour() {
+        let h = hub(|c| {
+            c.max_conns = 1;
+            c.max_preauth_conns = 1;
+        });
+        let t0 = Instant::now();
+        let sec = std::time::Duration::from_secs;
+        assert!(!h.is_full(t0));
+        let _held = h.try_admit_conn().unwrap();
+        assert_eq!(
+            h.full_line(t0).as_deref(),
+            Some("WARN 连接满员:总 1/1、没登录的 1/1,上次记录以来拒了 1 条")
+        );
+        assert_eq!(h.full_line(t0 + sec(1)), None);
+        assert_eq!(h.full_line(t0 + sec(59)), None);
+        assert_eq!(
+            h.full_line(t0 + sec(60)).as_deref(),
+            Some("WARN 连接满员:总 1/1、没登录的 1/1,上次记录以来拒了 3 条")
+        );
+        assert!(h.is_full(t0 + sec(60 + 3599)));
+        assert!(!h.is_full(t0 + sec(60 + 3600)));
+
+        let quiet = hub(|_| {});
+        assert!(quiet.shutdown_admissions().await);
+        assert!(quiet.try_admit_conn().is_none(), "停机:一条也不收");
+        assert!(!quiet.is_full(Instant::now()), "停机不是满员");
+    }
+
+    /// 真走一遍准入口:被拒那一次就记上了(上一只测的是记账本身,这只钉「谁去记」)。
+    #[tokio::test]
+    async fn a_refused_connection_marks_the_house_full() {
+        let h = hub(|c| {
+            c.max_conns = 2;
+            c.max_preauth_conns = 1;
+        });
+        let _held = h.try_admit_conn().unwrap();
+        assert!(!h.is_full(Instant::now()));
+        assert!(h.try_admit_conn().is_none());
+        assert!(h.is_full(Instant::now()), "没登录那一格满了也算满员");
+    }
+
+    /// 信箱那行日志:头一次说一句;数目没变不说;变了也至多一小时一句;清空被收走的那只一定说。
+    #[test]
+    fn mailbox_line_only_when_changed_and_at_most_hourly() {
+        let t0 = Instant::now();
+        let min = |n: u64| std::time::Duration::from_secs(n * 60);
+        let frame = || MailFrame { at: t0, cost: 10, msg: deliver(D1, D2, b"x") };
+        let mut mb = Mailbox::default();
+        assert!(!mb.log_due(t0), "空箱、没丢过:不值得说");
+        mb.frames.push_back(frame());
+        mb.bytes = 10;
+        assert!(mb.log_due(t0));
+        assert!(!mb.log_due(t0 + min(1)), "没变");
+        assert!(!mb.log_due(t0 + min(600)), "没变,过多久都不说");
+        mb.frames.push_back(frame());
+        mb.bytes = 20;
+        assert!(mb.log_due(t0 + min(601)), "变了,上一句早过一小时");
+        mb.dropped = 1;
+        assert!(!mb.log_due(t0 + min(602)), "又变了,可才过一分钟");
+        assert!(mb.log_due(t0 + min(661)));
+        mb.frames.clear();
+        mb.bytes = 0;
+        assert!(mb.log_due(t0 + min(662)), "清空了,这是最后一次机会说丢了几枚");
+    }
+
+    // ---- 每枚帧的固定开销(#143) ----
+
+    /// 那个常量得盖得住真实布局,又不能虚高到把信箱白白算小。
+    #[test]
+    fn frame_overhead_covers_the_real_layout() {
+        // `VecDeque` 翻倍扩容,最坏一半空着 ⇒ 两格;两枚 26 字节的短串各一次小分配(连分配器的头)。
+        let real = 2 * std::mem::size_of::<MailFrame>() + 2 * 48;
+        assert!(
+            (real..=real * 2).contains(&FRAME_OVERHEAD_BYTES),
+            "真实 {real},常量 {FRAME_OVERHEAD_BYTES}"
+        );
+    }
+
+    /// 四条入账路径 + 一条退账路径,用的是同一个数:在线投递、入箱、搬信箱、配对桥 / 写任务出队。
+    #[tokio::test]
+    async fn frame_overhead_is_counted_everywhere_and_released_alike() {
+        let h = hub(|c| c.frame_overhead_bytes = 100);
+        let (tx1, _rx1, kick1, _k1) = chan(64);
+        assert!(attach_dev(&h, D1, [1; 32], 1, tx1.clone(), kick1));
+        // 离线 → 入箱。
+        assert_eq!(h.route_send(ACCT, D1, 1, D2, Lane::Mail, vec![b'a'; 10]), Ok(()));
+        let boxed = |h: &Hub| -> usize {
+            h.state.lock().unwrap().mailboxes.values().map(|m| m.bytes).sum()
+        };
+        assert_eq!(boxed(&h), 110);
+        // 上线 → 从信箱搬进下行队,账跟着走。
+        let (tx2, mut rx2, kick2, _k2) = chan(64);
+        let q2 = attach_with_ledger(&h, D2, [2; 32], 2, tx2, kick2);
+        assert_eq!((boxed(&h), q2.load(Ordering::Relaxed)), (0, 110));
+        // 在线投递。
+        assert_eq!(h.route_send(ACCT, D1, 1, D2, Lane::Mail, vec![b'b'; 20]), Ok(()));
+        assert_eq!(q2.load(Ordering::Relaxed), 230);
+        // 配对桥。
+        let slot = h.pair_open(ACCT, D1, 1, tx1).unwrap();
+        let (jtx, mut jrx, _jk, _jkr) = chan(64);
+        let jq = QueuedBytes::default();
+        h.pair_join(9, jtx, test_kick(), jq.clone(), slot).unwrap();
+        assert_eq!(h.pair_relay(1, slot, vec![0; 30]), Ok(()));
+        assert_eq!(jq.load(Ordering::Relaxed), 130);
+        // 写任务退账用 `deliver_cost`:每条队里的帧退完,账正好归零。
+        let drain = |rx: &mut mpsc::Receiver<ServerMsg>| -> usize {
+            std::iter::from_fn(|| rx.try_recv().ok())
+                .filter_map(|m| deliver_cost(&m, h.cfg.frame_overhead_bytes))
+                .sum()
+        };
+        assert_eq!(drain(&mut rx2), 230);
+        assert_eq!(drain(&mut jrx), 130);
+    }
+
+    /// 预算那几道闸也得把它算进去:内容只有 10 字节的帧,按 110 算着往上堆。
+    #[tokio::test]
+    async fn frame_overhead_counts_against_the_budgets() {
+        let h = hub(|c| {
+            c.frame_overhead_bytes = 100;
+            c.budget_account_bytes = 1000;
+            c.budget_global_bytes = 250;
+        });
+        let (tx1, _rx1, kick1, _k1) = chan(64);
+        assert!(attach_dev(&h, D1, [1; 32], 1, tx1.clone(), kick1));
+        for _ in 0..2 {
+            assert_eq!(h.route_send(ACCT, D1, 1, D2, Lane::Mail, vec![b'a'; 10]), Ok(()));
+        }
+        assert_eq!(
+            h.route_send(ACCT, D1, 1, D2, Lane::Mail, vec![b'a'; 10]),
+            Err(err_code::BUSY),
+            "220 + 110 > 250"
+        );
+        let slot = h.pair_open(ACCT, D1, 1, tx1).unwrap();
+        let (jtx, _jrx, _jk, _jkr) = chan(64);
+        h.pair_join(9, jtx, test_kick(), QueuedBytes::default(), slot).unwrap();
+        assert_eq!(h.pair_relay(1, slot, vec![0; 10]), Err(err_code::BAD_SLOT), "配对桥同一本账");
+    }
+
+    // ---- 注销账户(#140) ----
+
+    /// 两台都在线、还有信箱、配对槽、排队的帧:注销一下全没了,而且之后哪条路都进不来。
+    #[tokio::test]
+    async fn delete_account_wipes_every_layer() {
+        let h = hub(|c| c.free_fastlane_bytes_per_month = 0);
+        {
+            let mut reg = h.registry.lock().unwrap();
+            reg.register_device(ACCT, "DEV_3", [3; 32], 8, now()).unwrap();
+            reg.register_first(ACCT_B, "DEV_9", [9; 32]).unwrap();
+        }
+        let (tx1, mut rx1, kick1, mut kicked1) = chan(64);
+        let (tx2, _rx2, kick2, mut kicked2) = chan(64);
+        let g1 = h
+            .attach_authenticated(ACCT, D1, [1; 32], 1, tx1.clone(), kick1, QueuedBytes::default(), false, false, RosterInflight::default())
+            .unwrap();
+        assert!(attach_dev(&h, D2, [2; 32], 2, tx2, kick2));
+        assert_eq!(h.route_send(ACCT, D1, 1, "DEV_3", Lane::Mail, b"mail".to_vec()), Ok(()));
+        let slot = h.pair_open(ACCT, D1, 1, tx1).unwrap();
+        let grant = h.registry.lock().unwrap().effective_grant_quota(ACCT, now());
+        let (d, _) = h.throttle_admission(ACCT, D1, g1, 1, grant + 1);
+        let AdmitDecision::Wait(waiting) = d else { panic!("越额该排队") };
+
+        // 不是管理设备、钥不对:什么也没动。
+        assert_eq!(h.delete_account(ACCT, D2, [2; 32]), Err(DeleteAccountError::NotAdmin));
+        assert_eq!(h.delete_account(ACCT, D1, [7; 32]), Err(DeleteAccountError::Unauthorized));
+        assert!(kicked1.try_recv().is_err() && kicked2.try_recv().is_err());
+
+        assert_eq!(h.delete_account(ACCT, D1, [1; 32]), Ok(3));
+
+        assert_eq!((kicked1.try_recv(), kicked2.try_recv()), (Ok(()), Ok(())), "两台都断");
+        assert!(matches!(
+            h.throttle_poll(&waiting, std::time::Instant::now()),
+            PollOutcome::Kicked
+        ));
+        {
+            let st = h.state.lock().unwrap();
+            assert!(st.online.is_empty() && st.mailboxes.is_empty() && st.slots.is_empty());
+        }
+        let meters = |h: &Hub| h.meters.lock().unwrap().checkpoint_snapshot().0;
+        assert!(meters(&h).is_empty(), "计量也不留");
+        // 已经读进来的尾帧:不准入,也不许替它把计量建回来。
+        let (d, _) = h.throttle_admission(ACCT, D1, g1, 1, 10);
+        assert!(matches!(d, AdmitDecision::Kicked));
+        assert!(meters(&h).is_empty());
+        // 之后哪条路都不通。
+        while rx1.try_recv().is_ok() {}
+        let (tx, _rx, kick, _k) = chan(64);
+        assert!(!attach_dev(&h, D1, [1; 32], 3, tx.clone(), kick), "上不了线");
+        assert_eq!(
+            h.route_send(ACCT, D1, 1, BROADCAST, Lane::Mail, b"x".to_vec()),
+            Err(err_code::UNKNOWN_DEVICE)
+        );
+        assert_eq!(h.pair_open(ACCT, D1, 1, tx), Err(err_code::AUTH_FAILED), "开不了配对");
+        let (jtx, _jrx, _jk, _jkr) = chan(64);
+        assert_eq!(
+            h.pair_join(9, jtx, test_kick(), QueuedBytes::default(), slot),
+            Err(err_code::BAD_SLOT),
+            "之前开着的那枚配对码也废了"
+        );
+        assert!(h.register_endorsed(ACCT, D1, [1; 32], 1, "DEV_4", [4; 32]).is_none());
+        assert_eq!(h.delete_account(ACCT, D1, [1; 32]), Err(DeleteAccountError::Unauthorized));
+        // 别的账户一点没动。
+        assert_eq!(h.registry.lock().unwrap().devices_of(ACCT_B), ["DEV_9"]);
+    }
+
+    /// 注销落了登记表、计量那份文件还没重写,服务器就死了:重启后不接着养那笔账,盘上那份也得再写一遍。
+    #[test]
+    fn restart_drops_the_meter_of_an_account_without_devices() {
+        let rec = |used| crate::throttle::MeterRecord { period: (2026, 12), fastlane_used: used };
+        let restored = |records| {
+            let h = hub(|_| {});
+            h.restore_meters(records);
+            let m = h.meters.lock().unwrap();
+            let left: Vec<_> = m.checkpoint_snapshot().0.into_iter().map(|(a, r)| (a, r.fastlane_used)).collect();
+            (left, m.dirty_bytes() > 0)
+        };
+        let kept = (ACCT.to_string(), rec(7));
+        let still_there = vec![(ACCT.to_string(), 7)];
+        assert_eq!(restored(vec![kept.clone()]), (still_there.clone(), false), "都还在:不白写一遍盘");
+        assert_eq!(restored(vec![kept, (ACCT_B.to_string(), rec(9))]), (still_there, true));
+    }
+
+    /// 登记表写不进盘:账户原样、谁也没断开、信箱还在。
+    #[tokio::test]
+    async fn delete_account_persist_failure_touches_nothing() {
+        let h = hub(|_| {});
+        let (tx1, _rx1, kick1, mut kicked1) = chan(64);
+        assert!(attach_dev(&h, D1, [1; 32], 1, tx1, kick1));
+        assert_eq!(h.route_send(ACCT, D1, 1, D2, Lane::Mail, b"mail".to_vec()), Ok(()));
+        h.registry.lock().unwrap().break_disk_for_tests();
+        assert_eq!(h.delete_account(ACCT, D1, [1; 32]), Err(DeleteAccountError::Persist));
+        assert!(kicked1.try_recv().is_err());
+        let st = h.state.lock().unwrap();
+        assert_eq!((st.online.len(), st.mailboxes.len()), (1, 1));
+        drop(st);
+        assert_eq!(h.registry.lock().unwrap().devices_of(ACCT).len(), 2);
     }
 
     fn deliver(from: &str, to: &str, blob: &[u8]) -> ServerMsg {

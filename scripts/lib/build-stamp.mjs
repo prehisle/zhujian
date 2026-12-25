@@ -1,7 +1,7 @@
 // 构建身份戳(701)——把「这只客户端是从哪棵树出来的」焊进前端产物。
 //
 // # 为什么非有它不可
-// 用户日常那两台(桌面 + 那台 vivo)从 701 起常年跑**未发版的测试构建**,而界面上显示的
+// 开发机与测试手机上跑的多是**未发版的测试构建**,而界面上显示的
 // 版本号取自 `tauri.conf.json` ⇒ **测试构建与正式版报的是同一个数字**。此前的对号办法是
 // 每次交付把 exe 的 sha1 记进 progress-log,用户报 bug 时翻日志比对(memory
 // `zhujian-rebuild-release-for-user-testing` 那条「版本号骗人」)。一台机器、几天一轮还撑得住;
@@ -27,7 +27,7 @@
 //
 // # ⚠ 一条诚实边界:CI 发出去的包,戳上的 commit 是**公开仓**的
 // 发版走公开仓的 tag(deploy §7.3a / §7.4a),CI 在公开仓检出构建 ⇒ 那只包自报的 commit
-// 在工作仓里查不到,要去 `../zhujian-public` 查。dogfood 那两只是本机从工作仓构建的,
+// 在工作仓里查不到,要去 `../zhujian-public` 查。本机从工作仓构建的那些,
 // 戳就是工作仓的 commit —— 而那正是这件工装要服务的场景。
 import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";

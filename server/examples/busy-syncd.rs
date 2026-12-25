@@ -15,7 +15,7 @@
 //! cargo run --release --example busy-syncd -- \
 //!     --listen 0.0.0.0:8787 --data-dir ./busy-data --budget-global-bytes 1
 //! ```
-//! 预算给足(如 268435456)即是一台正常服务器,用来跑「无 LAN 时中转恢复」那一段。
+//! 不给 `--budget-global-bytes` 即是一台正常服务器,用来跑「无 LAN 时中转恢复」那一段。
 
 use std::net::SocketAddr;
 use std::path::PathBuf;

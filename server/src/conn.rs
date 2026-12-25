@@ -98,15 +98,11 @@ enum Step {
 /// 余地;一处一数)。
 const PAIR_JOINED_GRACE: Duration = Duration::from_secs(30);
 
-pub(crate) async fn handle(
-    hub: Arc<Hub>,
-    ws: WebSocket,
-    conn_permit: tokio::sync::OwnedSemaphorePermit,
-) {
+pub(crate) async fn handle(hub: Arc<Hub>, ws: WebSocket, conn_permit: crate::hub::ConnPermit) {
     // 全局连接闸的 permit(2026-07-31 评审):绑读任务(连接准入的主体)生命期,
     // 一切出口含 panic 展开 Drop 即还。写任务是独立 spawn、可能短暂多活一拍
     // (排空/关帧),但它不收新帧、随通道关闭收尾,不占准入名额。
-    let _conn_permit = conn_permit;
+    let mut conn_permit = conn_permit;
     let conn_id = hub.next_conn_id();
     let (mut sink, mut stream) = ws.split();
     let (tx, mut rx) = tokio::sync::mpsc::channel::<ServerMsg>(hub.channel_cap());
@@ -116,15 +112,16 @@ pub(crate) async fn handle(
     let queued = crate::hub::QueuedBytes::default();
     // 本连接下行队里未写出的 Roster 枚数(367):hub 推时加、写任务出队减,与
     // `queued` 同形。它挡的是「名册帧的堆内存不在既有内存包络里」那一格
-    // (见 `hub::MAX_ROSTER_INFLIGHT` 的头注:满槽 16.3 MiB/连接 × 32 = 647 MiB)。
+    // (见 `hub::MAX_ROSTER_INFLIGHT` 的头注:满槽 16.3 MiB/连接)。
     let roster_inflight = crate::hub::RosterInflight::default();
 
     // 写任务:mpsc → sink。通道全端 drop(读循环退出后)即清空余帧、发 WS Close。
     let queued_w = queued.clone();
     let roster_w = roster_inflight.clone();
+    let frame_overhead = hub.cfg.frame_overhead_bytes;
     let mut writer = tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
-            let cost = crate::hub::deliver_cost(&msg);
+            let cost = crate::hub::deliver_cost(&msg, frame_overhead);
             // 出队一枚 Roster 就还一枚在途额度(加的那一侧是 hub::push_roster 单点)。
             // saturating:并发过冲下计数可能已被别处减到 0,绝不回绕成天文数字。
             let was_roster = matches!(msg, ServerMsg::Roster { .. });
@@ -275,7 +272,10 @@ pub(crate) async fn handle(
             }
             Step::Become(next) => {
                 preauth_deadline = match &next {
-                    ConnState::Authed { .. } => None,
+                    ConnState::Authed { .. } => {
+                        conn_permit.authed();
+                        None
+                    }
                     ConnState::PairJoined { .. } => Some(
                         tokio::time::Instant::now() + hub.cfg.pair_slot_ttl + PAIR_JOINED_GRACE,
                     ),
@@ -353,7 +353,7 @@ fn revoked(tx: &Tx) -> Step {
     Step::Abort
 }
 
-fn verify(pubkey: &[u8], payload: &[u8], sig: &[u8]) -> bool {
+pub(crate) fn verify(pubkey: &[u8], payload: &[u8], sig: &[u8]) -> bool {
     let Ok(pk) = <[u8; 32]>::try_from(pubkey) else { return false };
     let Ok(vk) = VerifyingKey::from_bytes(&pk) else { return false };
     let Ok(sig) = Signature::from_slice(sig) else { return false };

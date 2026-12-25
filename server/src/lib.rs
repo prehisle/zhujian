@@ -8,6 +8,7 @@
 //! 库面暴露 [`serve`] 供集成测在随机端口起真服务;`main.rs` 是薄壳。
 
 mod conn;
+mod delete_account;
 pub mod hub;
 pub mod registry;
 // 测试容器目录(per-pid)。刻意不带 cfg(test):tests/integration.rs 是独立二进制,
@@ -29,7 +30,25 @@ use axum::Router;
 use tokio::task::JoinHandle;
 
 use hub::Hub;
-use registry::{Entitlement, Registry, RevokeError, RevokeOutcome, SetEntitlementError};
+use registry::{
+    EarlyAccounts, Entitlement, Registry, RevokeError, RevokeOutcome, SetEntitlementError,
+};
+
+/// WS 层的读写缓冲起步大小(库默认 128 KiB,一条连接上来就先占住)。朱简的帧平时几百字节;
+/// 来大帧时缓冲自己会长。
+const WS_BUFFER_BYTES: usize = 8 * 1024;
+
+/// 每条连接在内存里预留多少(启动时的内存包络拿它算,见 [`serve_inner`])。
+///
+/// 大头是 WS 层的一收一发两块缓冲:它们只长不缩,一条连接只要收过、发过一枚最大的帧
+/// (客户端切图 / 切操作都按 256 KiB),就各占着二百多 KiB 直到断开。读数由
+/// `tests/real_binary.rs` 每次在 Linux 上现量,量出来比它大就红。
+pub const CONN_RESERVE_BYTES: usize = 576 * 1024;
+
+/// 单条连接的下行队列,槽位本身(不含内容)至多占多少:对端不读、又一直招来控制帧时的最坏值。
+/// 它**不在**上面那个预留里 —— 造得出这种连接的得先登录,一个账户至多几十 MiB,要攒上百条才
+/// 顶得穿内存,后果是进程重启几秒、不丢数据。知情。
+const CONN_QUEUE_SLOTS_MAX_BYTES: usize = 2 * 1024 * 1024;
 
 /// 服务配置。容量/超时是规格常量的可注入形态(sync-protocol §3/§4)——`main`
 /// 恒用规格默认([`Config::new`]),集成测注入小值/短时把「溢出丢最老 / TTL /
@@ -52,9 +71,11 @@ pub struct Config {
     /// 纪元席位租约 TTL(billing-plan §5:未消费到点即失效;正常流程同一条短连接
     /// 内秒级消费,长 TTL 只是仪式重试余量)。
     pub seat_lease_ttl: Duration,
-    /// 全局统一内存预算(§5.2 #2:信箱 + 在线下行队 + 配对桥一个体系;
-    /// 对 systemd `MemoryMax=512M` 留半)。用量派生不存(hub 现算),宁拒不 OOM。
+    /// 全局统一内存预算(§5.2 #2:信箱 + 在线下行队 + 配对桥一个体系)。用量派生不存
+    /// (hub 现算),宁拒不 OOM。与连接数一起受内存包络约束(见 [`serve_inner`])。
     pub budget_global_bytes: usize,
+    /// 上面那本账里,每枚带内容的帧除 blob 以外另计多少(见 `hub::FRAME_OVERHEAD_BYTES`)。
+    pub frame_overhead_bytes: usize,
     /// 每账户预算份额(超则先驱逐该账户 mailbox 最老,再摘占用最大的在线连接)。
     pub budget_account_bytes: usize,
     /// 单连接下行字节闸(§5.2 #4;帧数闸 = channel 容量既有,双闸齐拦慢客户端)。
@@ -81,6 +102,8 @@ pub struct Config {
     /// 改回默认即可、不重编。**测试恒用默认 2**(registry/hub 单元测有 free=2 假设,
     /// 别改常量)。硬帽 `device_cap` 是另一层、两层取 min,故此值 ≤ device_cap 才有意义。
     pub free_seat_quota: u32,
+    /// 开卖前就有的账户免费多几台(生产走 `--early-before` + `--early-seat-quota`;默认没有)。
+    pub early_accounts: Option<EarlyAccounts>,
     /// 停机 drain 超时(169;默认 5s)。SIGTERM 关栅后等 in-flight 计数归零的上限;
     /// 超时 = best-effort checkpoint + 非零退出(不称最终快照)。测试注入短值烤超时路径。
     pub shutdown_drain_timeout: Duration,
@@ -91,15 +114,12 @@ pub struct Config {
     pub handshake_timeout: Duration,
     /// 全局并发连接硬上界(同上评审:连接耗尽 DoS 的进程自身闸)。超限的 WS
     /// upgrade 直接 503,permit 由连接任务 RAII 持有到死(abort/panic 不漏)。
-    /// 默认 32;组合包络**由 serve_inner 用真实尺寸校验**而非注释拍数(codex 三轮
-    /// H1:每连接未计账 = 下行 channel 槽位 `channel_cap × size_of::<ServerMsg>()`
-    /// + 1MiB 在途帧 + 1MiB CBOR 解码副本,对抗性可近 4MiB/连接):
-    /// `budget_global + max_conns × 每连接包络 ≤ MEMORY_ENVELOPE(448MiB
-    /// = MemoryMax 512M − 进程基线/allocator 预留 64MiB)`,超即拒启。
-    /// 两人自用+朋友尺度几十台设备,32 仍宽裕;要抬先抬 MemoryMax 再改
-    /// `MEMORY_ENVELOPE_BYTES`。生产单元另须 `LimitNOFILE > max_conns + 预留`
-    /// (deploy §1)。
+    /// 一台设备**每本空间**占一条。要再抬,先看 [`serve_inner`] 那道内存包络。
+    /// 生产单元另须 `LimitNOFILE > max_conns + 预留`(deploy §1)。
     pub max_conns: usize,
+    /// 其中还没登录的至多几条(#143)⇒ 没账户的人再怎么连,也占不满给登录过的设备留的位子。
+    /// 平常一条连接只在握手那一下没登录;入了配对槽、等着被放行的那台一直算没登录。
+    pub max_preauth_conns: usize,
     /// 创号令牌桶:桶深 / 每枚补墨间隔(只对「真要新建账户」花令牌;默认
     /// `registry::SIGNUP_BURST` / `SIGNUP_REFILL_SECS`,测试注小值烤洪泛路径)。
     pub signup_burst: u32,
@@ -125,7 +145,8 @@ impl Config {
             sweep_interval: Duration::from_secs(60),
             device_cap: 8,
             seat_lease_ttl: Duration::from_secs(sync_proto::SEAT_LEASE_TTL_SECS),
-            budget_global_bytes: 256 * 1024 * 1024,
+            budget_global_bytes: 224 * 1024 * 1024,
+            frame_overhead_bytes: hub::FRAME_OVERHEAD_BYTES,
             budget_account_bytes: 96 * 1024 * 1024,
             conn_max_bytes: 32 * 1024 * 1024,
             pair_slot_max_frames: 256,
@@ -136,9 +157,11 @@ impl Config {
             checkpoint_dirty_bytes: 16 * 1024 * 1024,
             free_fastlane_bytes_per_month: registry::FREE_FASTLANE_BYTES_PER_MONTH,
             free_seat_quota: registry::FREE_SEAT_QUOTA,
+            early_accounts: None,
             shutdown_drain_timeout: Duration::from_secs(5),
             handshake_timeout: Duration::from_secs(15),
-            max_conns: 32,
+            max_conns: 256,
+            max_preauth_conns: 64,
             signup_burst: registry::SIGNUP_BURST,
             signup_refill: Duration::from_secs(registry::SIGNUP_REFILL_SECS),
             max_accounts: registry::MAX_ACCOUNTS,
@@ -248,6 +271,15 @@ async fn serve_inner(
             "max_conns 须 ≥1(0=任何连接都进不来,配置错误)",
         ));
     }
+    if cfg.max_preauth_conns == 0 || cfg.max_preauth_conns > cfg.max_conns {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!(
+                "max_preauth_conns({}) 须在 1..=max_conns({}) 之内(每条连接都要先经过「没登录」那一格)",
+                cfg.max_preauth_conns, cfg.max_conns
+            ),
+        ));
+    }
     if cfg.handshake_timeout.is_zero() {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
@@ -266,21 +298,20 @@ async fn serve_inner(
             "max_accounts 须 ≥1(0=永远建不了新账户,配置错误)",
         ));
     }
-    // 组合内存包络(codex 三轮 H1,用真实尺寸不拍脑袋):hub 统一预算之外,每条
-    // 连接还有三块不计账内存——下行 channel 的内联槽位(容量 × ServerMsg 枚举
-    // 尺寸)、~1MiB WS 在途帧、~1MiB CBOR 解码副本(blob 在解码期双份)。总和必须
-    // 压在 `MemoryMax − 进程基线预留` 之内,超即拒启(配置组合错误,不静默上线
-    // 等 OOM)。要抬连接数:先抬 systemd MemoryMax,再改这里的包络常量。
+    // 组合内存包络(codex 三轮 H1;#143 重算):三块加起来必须压在 `MemoryMax − 进程基线预留`
+    // 之内,超即拒启(配置组合错误,不静默上线等 OOM):
+    //   ① hub 的统一预算(信箱 + 在线下行队 + 配对桥);
+    //   ② 每条连接的预留(缓冲等,见 [`CONN_RESERVE_BYTES`]);
+    //   ③ 每条没登录的连接另加一枚最大的半帧 —— 它不用有账户就造得出来,得当真算。
+    // **不在账里的**:登录过的连接各卡一枚 1 MiB 半帧、或让控制帧塞满自己的下行队(每条至多
+    // `CONN_QUEUE_SLOTS_MAX_BYTES`)。要先攒几十个账户才顶得穿,后果是进程重启几秒、不丢数据。
     const MEMORY_ENVELOPE_BYTES: usize = 448 * 1024 * 1024; // 512M MemoryMax − 64MiB 基线
     // 全程 checked 算术(codex 四轮 M1:release 下 usize 回绕会让超大配置算出小
     // envelope 混过校验);任一步溢出 = 配置荒谬,与超限同款拒启。
     let envelope = (|| {
-        let per_conn = cfg
-            .mailbox_max_frames
-            .checked_add(hub::REALTIME_HEADROOM)?
-            .checked_mul(std::mem::size_of::<sync_proto::ServerMsg>())?
-            .checked_add(2 * sync_proto::MAX_FRAME_BYTES)?;
-        cfg.budget_global_bytes.checked_add(cfg.max_conns.checked_mul(per_conn)?)
+        let conns = cfg.max_conns.checked_mul(CONN_RESERVE_BYTES)?;
+        let preauth = cfg.max_preauth_conns.checked_mul(sync_proto::MAX_FRAME_BYTES)?;
+        cfg.budget_global_bytes.checked_add(conns)?.checked_add(preauth)
     })();
     match envelope {
         Some(envelope) if envelope <= MEMORY_ENVELOPE_BYTES => {}
@@ -288,11 +319,28 @@ async fn serve_inner(
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 format!(
-                    "内存包络超限或溢出:budget_global({}) + max_conns({}) × 每连接包络 = {:?}B,上限 {MEMORY_ENVELOPE_BYTES}B——降 max_conns/budget 或抬 MemoryMax 后改包络常量",
-                    cfg.budget_global_bytes, cfg.max_conns, envelope
+                    "内存包络超限或溢出:budget_global({}) + max_conns({}) × {CONN_RESERVE_BYTES} + max_preauth_conns({}) × {} = {:?}B,上限 {MEMORY_ENVELOPE_BYTES}B——降 max_conns/budget 或抬 MemoryMax 后改包络常量",
+                    cfg.budget_global_bytes,
+                    cfg.max_conns,
+                    cfg.max_preauth_conns,
+                    sync_proto::MAX_FRAME_BYTES,
+                    envelope
                 ),
             ));
         }
+    }
+    let slots = cfg
+        .mailbox_max_frames
+        .checked_add(hub::REALTIME_HEADROOM)
+        .and_then(|n| n.checked_mul(std::mem::size_of::<sync_proto::ServerMsg>()));
+    if slots.is_none_or(|b| b > CONN_QUEUE_SLOTS_MAX_BYTES) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!(
+                "mailbox_max_frames({}) 太大:单条连接的下行队光槽位就要 {slots:?}B,上限 {CONN_QUEUE_SLOTS_MAX_BYTES}B",
+                cfg.mailbox_max_frames
+            ),
+        ));
     }
     // 达量限速上界校验(169,工序 3;codex C/G,§4 不变量②③):单帧最大限速等待
     // = device_cap·MAX_FRAME/rate ≤ silence/3(留 2/3 给路由/调度/心跳)。注入的 rate
@@ -338,7 +386,8 @@ async fn serve_inner(
     hub.restore_meters(throttle::load_sidecar(&meters_path));
     let app = Router::new()
         .route("/ws", get(ws_upgrade))
-        .route("/healthz", get(|| async { "ok" }))
+        .route(sync_proto::DELETE_ACCOUNT_PATH, get(delete_account::upgrade))
+        .route("/healthz", get(healthz))
         .with_state(hub.clone());
     let listener = tokio::net::TcpListener::bind(listen).await?;
     let addr = listener.local_addr()?;
@@ -593,8 +642,8 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 /// 等于白送一条「这台跑的是哪一版」的公开情报。门禁在本机 ssh 过去问一句就够,
 /// 不值得为省这一跳新开一个对外面。
 ///
-/// `/healthz` 刻意仍只回字面量 `ok`——它是 Caddy→syncd 的传输链探针,deploy §3
-/// 与外部监控都按那个字面量判,别在它身上加字段。
+/// `/healthz` 刻意只回一个词(见 [`healthz`])——它是 Caddy→syncd 的传输链探针,别在它
+/// 身上加字段。
 async fn admin_version() -> (StatusCode, String) {
     let epoch: i64 = env!("ZJ_BUILD_EPOCH")
         .parse()
@@ -748,8 +797,10 @@ fn entitlement_json(e: &Entitlement) -> serde_json::Value {
 /// GET /admin/entitlement?account=… → `{account, server_now, configured, effective}`
 /// (billing-plan §3 工序 1)。configured=显式设置过的记录(null=从未设置),
 /// effective=**server_now 时刻**的执行口径(显式记录未到期原样;到期/无记录=免费档
-/// 默认,fail-closed——与工序 2/3 执行闸同一原语)。未知/封存账户 = 404(admin 已
-/// 鉴权,不需要防探测;200+免费档会掩盖账号 typo,159 codex L1)。
+/// 默认,fail-closed——与工序 2/3 执行闸同一原语)。admin 已鉴权,不需要防探测
+/// (200+免费档会掩盖账号 typo,159 codex L1),所以没有的就明说,而且分两种:
+/// * **410** = 账户号在、但已注销 / 封存。付款小服务只认它来清自己的账(pay-plan §7);
+/// * **404** = 登记表里根本没这个号。可能是账号打错,也可能是登记表出了问题 ⇒ 绝不当成注销。
 async fn admin_entitlement_get(
     State(st): State<AdminState>,
     Query(q): Query<AdminQuery>,
@@ -759,10 +810,13 @@ async fn admin_entitlement_get(
     };
     let now = time::OffsetDateTime::now_utc();
     let reg = st.hub.registry.lock().unwrap();
+    if reg.is_sealed(account) {
+        return (StatusCode::GONE, "账户已注销或已封存\n".into());
+    }
     if !reg.account_exists(account) {
         return (
             StatusCode::NOT_FOUND,
-            "账户不在 registry 或已封存(先 GET /admin/devices 核对)\n".into(),
+            "账户不在 registry(先 GET /admin/devices 核对)\n".into(),
         );
     }
     let body = serde_json::json!({
@@ -854,20 +908,39 @@ async fn admin_entitlement_set(
     }
 }
 
-async fn ws_upgrade(State(hub): State<Arc<Hub>>, ws: WebSocketUpgrade) -> Response {
+/// `/healthz`:正常回 `ok`;最近一小时里因为满员拒过连接就回 `full`。**状态码恒 200** ——
+/// k8s 的探针只看它,满员时把进程杀掉重启只会更糟;要人看见的是正文(`uptime.yml` 与外部
+/// 监控都按「正文里有没有 ok」判,`full` 里没有)。
+async fn healthz(State(hub): State<Arc<Hub>>) -> &'static str {
+    if hub.is_full(tokio::time::Instant::now()) {
+        "full"
+    } else {
+        "ok"
+    }
+}
+
+/// 收一条新连接(`/ws` 与注销共用):停机中、满员都在握手这一层回 503。
+fn admit(hub: &Hub) -> Result<hub::ConnPermit, Response> {
+    let refuse = |why: &'static str| (StatusCode::SERVICE_UNAVAILABLE, why).into_response();
     // 停机中拒新 WS upgrade(169,codex 实现审 M:graceful 序列「停收新连接」)——
     // 计量准入栅栏已关,新连接进来也只会在发数据时被拒,提前在握手层挡掉更干净。
     if hub.is_shutting_down() {
-        return (axum::http::StatusCode::SERVICE_UNAVAILABLE, "服务停机中").into_response();
+        return Err(refuse("服务停机中"));
     }
-    // 全局连接闸(2026-07-31 评审):upgrade 前取 permit,满 = 503。permit 随连接
-    // 任务活到死,Drop 即还(RAII;abort/panic 不漏)。刻意不逐条打日志——洪泛时
-    // 每拒一条一行会把 journal 打成放大器,拒是常态化闸不是异常。
-    let Some(permit) = hub.try_admit_conn() else {
-        return (axum::http::StatusCode::SERVICE_UNAVAILABLE, "连接数已满").into_response();
+    // 全局连接闸(2026-07-31 评审):upgrade 前取 permit,随连接任务活到死,Drop 即还
+    // (RAII;abort/panic 不漏)。拒了几条由 hub 聚合记一行。
+    hub.try_admit_conn().ok_or_else(|| refuse("连接数已满"))
+}
+
+async fn ws_upgrade(State(hub): State<Arc<Hub>>, ws: WebSocketUpgrade) -> Response {
+    let permit = match admit(&hub) {
+        Ok(p) => p,
+        Err(resp) => return resp,
     };
     // 帧上限在 WS 消息层强制(§3:服务器拒超;超限 = 连接错误断开)。
-    ws.max_message_size(sync_proto::MAX_FRAME_BYTES)
+    ws.read_buffer_size(WS_BUFFER_BYTES)
+        .write_buffer_size(WS_BUFFER_BYTES)
+        .max_message_size(sync_proto::MAX_FRAME_BYTES)
         .max_frame_size(sync_proto::MAX_FRAME_BYTES)
         .on_upgrade(move |socket| conn::handle(hub, socket, permit))
 }

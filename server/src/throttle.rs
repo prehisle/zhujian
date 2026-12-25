@@ -446,6 +446,18 @@ impl Meters {
         m.bump();
     }
 
+    /// 账户注销(#140):计量、会话、排队的帧一并丢掉。排着队的按取消收场(它们的连接也正被断开)。
+    /// 顺带记一笔脏账 ⇒ 下一次 checkpoint 会把那份文件重写,盘上也不再有这个账户(恰好有一次正在写也一样:
+    /// 它写完只扣自己快照时刻的量,扣不掉这一笔)。
+    pub fn forget(&mut self, account: &str) {
+        let Some(m) = self.map.remove(account) else { return };
+        for t in &m.pending {
+            set_disp(&t.disp, DISP_CANCELLED);
+        }
+        // `gen_tx` 随 `m` 落地 ⇒ 等着的那头 `changed()` 回错,照 kicked 收尾(conn.rs `throttle_wait`)。
+        self.dirty_bytes = self.dirty_bytes.saturating_add(1);
+    }
+
     // ---- checkpoint(计量态)----
 
     /// 快照(account, {period, fastlane_used})+ 快照时刻的 dirty 量。**不清 dirty**
@@ -572,6 +584,32 @@ pub fn load_sidecar(path: &std::path::Path) -> Vec<(String, MeterRecord)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 注销:计量记录没了、排队的那枚被取消、脏账留着一笔(好让盘上那份也重写一遍)。
+    #[test]
+    fn forget_drops_the_meter_cancels_waiters_and_marks_dirty() {
+        let (mut m, now) = (Meters::new(), Instant::now());
+        let month = (2026, 12);
+        let gen = m.begin_session("A", "D1", month, now);
+        m.begin_session("B", "D9", month, now);
+        let (d, _) = m.admission("A", "D1", gen, 1, 100, month, now, 10, &dset(&["D1"]), 8, 1000);
+        let AdmitDecision::Wait(h) = d else { panic!("越额该排队") };
+        // checkpoint 拍完快照、正在写盘的当口注销:写下去的还是有 A 的那份。
+        let (in_flight, dirty_at) = m.checkpoint_snapshot();
+        assert_eq!(in_flight.len(), 2);
+
+        m.forget("A");
+        m.checkpoint_ack(dirty_at);
+
+        assert_eq!(disp_of(&h), DISP_CANCELLED);
+        assert!(matches!(m.poll(&h, now, 10), PollOutcome::Kicked));
+        let (records, _) = m.checkpoint_snapshot();
+        assert_eq!(records.iter().map(|(a, _)| a.as_str()).collect::<Vec<_>>(), ["B"]);
+        assert!(m.dirty_bytes() > 0, "盘上那份还有它,得再写一遍");
+        m.checkpoint_ack(m.dirty_bytes());
+        m.forget("A");
+        assert_eq!(m.dirty_bytes(), 0, "本来就没有的,不白写一遍盘");
+    }
 
     const CAP: usize = 8;
     const RATE: u64 = 1024 * 1024; // 1 MiB/s

@@ -63,6 +63,32 @@ pub const FREE_TIER: &str = "free";
 pub const FREE_SEAT_QUOTA: u32 = 2;
 pub const FREE_FASTLANE_BYTES_PER_MONTH: u64 = 300 * 1024 * 1024;
 
+/// 开卖前就有的账户,免费档永久多给几台(`--early-before` + `--early-seat-quota`)。
+///
+/// 按**账户号里的时间**认,不写授权、不存名单 ⇒ 买过又到期、退了款都自动回到这个数,
+/// 没有「底座要记着还回去」这回事。
+/// ⚠ 那个时间是建账户的那台设备自己的钟:改过的客户端能把它写早,多得几台免费的 —— 知情,不防
+/// (自己搭服务器本来就不要钱)。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EarlyAccounts {
+    /// 账户号里的时间**早于**它的算老账户(毫秒)。
+    pub before_ms: u64,
+    pub seat_quota: u32,
+}
+
+/// 账户号(ULID)里的建号时刻,毫秒:前 10 个字符 = 48 位时间,大写 Crockford base32。
+/// 形态不对 = `None`(当不了老账户)。
+fn ulid_ms(id: &str) -> Option<u64> {
+    const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    if !sync_proto::is_ulid(id) {
+        return None;
+    }
+    id.bytes().take(10).try_fold(0u64, |acc, c| {
+        let v = ALPHABET.iter().position(|&a| a == c)?;
+        Some((acc << 5) | v as u64)
+    })
+}
+
 /// 创号闸默认值(2026-07-31 防御评审:开放创号下 register_first 可被脚本无限刷——
 /// 账户条目永不回收 + 每次创号全量重写 registry.json,进程自身必须有硬闸,不再只靠
 /// 反代/系统层兜)。令牌桶**只对「真要新建账户」花令牌**:幂等重试 / NotFirst /
@@ -384,6 +410,8 @@ pub struct Registry {
     /// 生产设 4[`--free-seat-quota`],收费期改回默认不重编;测试恒用常量默认 2)。
     /// 只影响无显式 entitlement 账户的 effective seat_quota;硬帽 device_cap 仍两层取 min。
     free_seat: u32,
+    /// 老账户的免费席位(见 [`EarlyAccounts`];`None` = 没有这回事)。
+    early: Option<EarlyAccounts>,
     /// 封禁表文件路径(SIGHUP 热重载重读它;`path` 是 registry.json)。
     banlist_path: PathBuf,
     path: PathBuf,
@@ -549,8 +577,17 @@ pub fn validate_registry(banlist_path: &Path, registry_path: PathBuf) -> io::Res
         .filter(|(a, devs)| !devs.is_empty() && !reg.admins.contains_key(*a))
         .map(|(a, _)| a.as_str())
         .collect();
+    // 开卖那一刻登记表里的全是老账户 ⇒ `--early-before` 要比这里最晚的那个还晚 1 毫秒
+    // (账户号里的时间是建账户那台设备自己的钟,钟快了会落到「现在」之后)。
+    let latest = reg
+        .accounts
+        .iter()
+        .filter(|(_, devs)| !devs.is_empty())
+        .filter_map(|(a, _)| ulid_ms(a))
+        .max()
+        .map_or_else(|| "(没有)".to_owned(), rfc3339_ms);
     Ok(format!(
-        "ok:{display} 合法。账户 {accounts} 个 / 设备 {devices} 台 / 单账户最多 {max_devices} 台(上限 {})。\n未设管理设备的账户 {} 个{}",
+        "ok:{display} 合法。账户 {accounts} 个 / 设备 {devices} 台 / 单账户最多 {max_devices} 台(上限 {})。\n账户号里最晚的时间 {latest}\n未设管理设备的账户 {} 个{}",
         sync_proto::MAX_ROSTER_DEVICES,
         without_admins.len(),
         if without_admins.is_empty() {
@@ -562,6 +599,15 @@ pub fn validate_registry(banlist_path: &Path, registry_path: PathBuf) -> io::Res
             )
         }
     ))
+}
+
+/// 毫秒时刻 → RFC3339(带毫秒,能原样贴给 `--early-before`)。48 位毫秒最远到公元一万年后,
+/// RFC3339 写不出五位年份 ⇒ 那种坏账户号照实写成毫秒数。
+fn rfc3339_ms(ms: u64) -> String {
+    time::OffsetDateTime::from_unix_timestamp_nanos(i128::from(ms) * 1_000_000)
+        .ok()
+        .and_then(|t| t.format(&time::format_description::well_known::Rfc3339).ok())
+        .unwrap_or_else(|| format!("{ms} 毫秒"))
 }
 
 impl Registry {
@@ -740,6 +786,7 @@ impl Registry {
             grants,
             free_fastlane: FREE_FASTLANE_BYTES_PER_MONTH,
             free_seat: FREE_SEAT_QUOTA,
+            early: None,
             banlist_path: banlist_path.to_owned(),
             path: registry_path,
             max_accounts: MAX_ACCOUNTS,
@@ -854,9 +901,52 @@ impl Registry {
         Ok(first)
     }
 
+    /// 测试用:把落盘目标挪到一个不存在的目录 ⇒ 下一次写盘必败。
+    #[cfg(test)]
+    pub(crate) fn break_disk_for_tests(&mut self) {
+        self.path = self.path.with_file_name("no-such-dir").join("registry.json");
+    }
+
     /// 账户在 registry 且未封存(admin 面存在性判断;空墓碑不算——它挡一切自助路)。
     pub fn account_exists(&self, account: &str) -> bool {
         self.accounts.get(account).is_some_and(|devs| !devs.is_empty())
+    }
+
+    /// 账户只剩一块空墓碑(注销过,或最后一台被吊销)。与「登记表里没这个账户」是两回事:
+    /// 付款小服务靠它分清「用户自己删的」和「登记表出了问题」(lib.rs `admin_entitlement_get`)。
+    pub fn is_sealed(&self, account: &str) -> bool {
+        self.accounts.get(account).is_some_and(|devs| devs.is_empty())
+    }
+
+    /// 注销账户(#140):设备、管理位、授权、当月额度**一次落盘**删光,账户号留作空墓碑
+    /// (同一个号从此开不回来)。落盘失败 = 全部原样放回、什么也没发生。返回删掉的设备号
+    /// (hub 拿去清信箱、断连接)。封禁与否不看:注销不给任何权限,被封的账户也有权删掉自己。
+    pub fn seal_account(&mut self, account: &str) -> Result<Vec<String>, RevokeError> {
+        let Some(devs) = self.accounts.get_mut(account).filter(|d| !d.is_empty()) else {
+            return Err(RevokeError::NotFound);
+        };
+        let devices = std::mem::take(devs);
+        let admins = self.admins.remove(account);
+        let entitlement = self.entitlements.remove(account);
+        let grant = self.grants.remove(account);
+        if let Err(e) = self.save() {
+            crate::logln(format!("ERROR registry 落盘失败,已回滚注销 {account}:{e}"));
+            self.accounts.insert(account.to_owned(), devices);
+            if let Some(v) = admins {
+                self.admins.insert(account.to_owned(), v);
+            }
+            if let Some(v) = entitlement {
+                self.entitlements.insert(account.to_owned(), v);
+            }
+            if let Some(v) = grant {
+                self.grants.insert(account.to_owned(), v);
+            }
+            return Err(RevokeError::Persist);
+        }
+        // 只在内存里的两样:落盘成了才丢。
+        self.seat_leases.remove(account);
+        self.admin_buckets.remove(account);
+        Ok(devices.into_keys().collect())
     }
 
     /// 设置账户授权参数(billing-plan §3 工序 1,admin 面唯一写入口)。
@@ -938,15 +1028,20 @@ impl Registry {
     pub fn effective_entitlement(&self, account: &str, now: time::OffsetDateTime) -> Entitlement {
         match self.entitlements.get(account) {
             Some(e) if e.expires_at.is_none_or(|t| t > now) => e.clone(),
-            _ => self.free_entitlement(),
+            _ => self.free_entitlement(account),
         }
     }
 
     /// 免费档 effective(fastlane 走 Config 注入的 [`Self::free_fastlane`]、seat_quota 走
-    /// 注入的 [`Self::free_seat`],其余走 [`Entitlement::free_default`] 常量)。
-    fn free_entitlement(&self) -> Entitlement {
+    /// 注入的 [`Self::free_seat`],其余走 [`Entitlement::free_default`] 常量)。老账户的
+    /// 席位取两者里大的那个(见 [`EarlyAccounts`])。
+    fn free_entitlement(&self, account: &str) -> Entitlement {
+        let early = self
+            .early
+            .filter(|e| ulid_ms(account).is_some_and(|ms| ms < e.before_ms))
+            .map_or(0, |e| e.seat_quota);
         Entitlement {
-            seat_quota: self.free_seat,
+            seat_quota: self.free_seat.max(early),
             fastlane_bytes_per_month: self.free_fastlane,
             ..Entitlement::free_default()
         }
@@ -962,6 +1057,11 @@ impl Registry {
     /// ——CLI `--free-seat-quota` 解析处已拒 0)。
     pub fn set_free_seat(&mut self, quota: u32) {
         self.free_seat = quota;
+    }
+
+    /// Config 注入「老账户多给几台」(Hub::new 调;见 [`EarlyAccounts`])。
+    pub fn set_early(&mut self, early: Option<EarlyAccounts>) {
+        self.early = early;
     }
 
     /// Config 注入创号闸参数(Hub::new 调;测试注小值烤洪泛路径)。桶重置为满、
@@ -1479,6 +1579,121 @@ mod tests {
             "2026-12 的 period_end = 2027-01 月初"
         );
     }
+
+    /// 账户号里的时间:与 ULID 规格的例子对拍(01ARZ3NDEK = 1469922850259),再各验一头。
+    #[test]
+    fn ulid_time_decodes_and_rejects_malformed() {
+        assert_eq!(ulid_ms("01ARZ3NDEKTSV4RRFFQ69G5FAV"), Some(1_469_922_850_259));
+        assert_eq!(ulid_ms("00000000000000000000000000"), Some(0));
+        assert_eq!(ulid_ms("7ZZZZZZZZZZZZZZZZZZZZZZZZZ"), Some((1 << 48) - 1));
+        assert_eq!(ulid_ms("8ZZZZZZZZZZZZZZZZZZZZZZZZZ"), None, "超 128 位的不是 ULID");
+        assert_eq!(ulid_ms("DEV_1"), None);
+        assert_eq!(rfc3339_ms(1_469_922_850_259), "2016-07-30T23:54:10.259Z");
+        assert_eq!(rfc3339_ms((1 << 48) - 1), "281474976710655 毫秒", "五位年份写不出来,照实给数");
+    }
+
+    /// 老账户多给的台数:只看账户号里的时间,**早于**才算;买了加量档就按买的;到期、退款回到老账户的数,
+    /// 新账户回到免费档;免费档本来就更宽时不许往下拉。
+    #[test]
+    fn early_accounts_keep_their_seats() {
+        let dir = tmpdir("early");
+        let mut reg = fresh(&dir);
+        const OLD: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV"; // 1469922850259
+        const NEW: &str = "01ARZ3NDEMTSV4RRFFQ69G5FAV"; // 晚 1 毫秒
+        reg.register_first(OLD, "D1", [1; 32]).unwrap();
+        reg.register_first(NEW, "D2", [2; 32]).unwrap();
+        let seats = |reg: &Registry, a: &str, now| reg.effective_entitlement(a, now).seat_quota;
+        assert_eq!((seats(&reg, OLD, t0()), seats(&reg, NEW, t0())), (2, 2), "没给参数 = 没这回事");
+
+        reg.set_early(Some(EarlyAccounts { before_ms: 1_469_922_850_260, seat_quota: 4 }));
+        assert_eq!((seats(&reg, OLD, t0()), seats(&reg, NEW, t0())), (4, 2), "恰好等于那一刻的不算老");
+        assert_eq!(
+            reg.effective_entitlement(OLD, t0()).fastlane_bytes_per_month,
+            FREE_FASTLANE_BYTES_PER_MONTH,
+            "只多台数,流量照免费档"
+        );
+
+        // 买了一年:按买的;到期那一刻起回到 4 台 / 2 台。
+        let plus = |until: &str| Entitlement {
+            tier: "plus".into(),
+            expires_at: Some(t(until)),
+            seat_quota: 8,
+            fastlane_bytes_per_month: 2 << 30,
+        };
+        for a in [OLD, NEW] {
+            reg.set_entitlement(a, plus("2027-07-19T00:00:00Z"), t0()).unwrap();
+        }
+        assert_eq!((seats(&reg, OLD, t0()), seats(&reg, NEW, t0())), (8, 8));
+        let after = t("2027-07-19T00:00:00Z");
+        assert_eq!((seats(&reg, OLD, after), seats(&reg, NEW, after)), (4, 2));
+
+        // 免费档比它宽:取宽的,不往下拉。
+        reg.set_free_seat(6);
+        assert_eq!((seats(&reg, OLD, after), seats(&reg, NEW, after)), (6, 6));
+    }
+
+    /// 注销:盘上那个账户只剩一个空墓碑,授权 / 额度 / 管理位一样不留;重开、再配对都不行;重新读盘还是这样。
+    #[test]
+    fn seal_account_wipes_everything_and_leaves_a_tombstone() {
+        let dir = tmpdir("seal-account");
+        let mut reg = fresh(&dir);
+        reg.register_first(SEAL_A, "D1", [1; 32]).unwrap();
+        reg.register_first(SEAL_B, "D9", [9; 32]).unwrap();
+        reg.set_entitlement(SEAL_A, paid_ent(5000, None), t0()).unwrap();
+        reg.register_device(SEAL_A, "D2", [2; 32], 8, t0()).unwrap();
+        reg.grant_seat_lease(SEAL_A, "D1", "D3", [3; 32], 8, t0(), LEASE_TTL).unwrap();
+        assert!(reg.device_admin_take(SEAL_A, std::time::Instant::now()));
+        assert!(!reg.is_sealed(SEAL_A));
+
+        assert_eq!(reg.seal_account(SEAL_A), Ok(vec!["D1".to_owned(), "D2".to_owned()]));
+
+        assert!(reg.is_sealed(SEAL_A) && !reg.account_exists(SEAL_A));
+        assert!(reg.seat_leases.is_empty() && reg.admin_buckets.is_empty());
+        assert_eq!(reg.register_first(SEAL_A, "D1", [1; 32]), Err(RegisterError::AccountSealed));
+        assert_eq!(
+            reg.register_device(SEAL_A, "D3", [3; 32], 8, t0()),
+            Err(RegisterError::AccountSealed)
+        );
+        assert_eq!(reg.seal_account(SEAL_A), Err(RevokeError::NotFound), "第二次没东西可删");
+        // 盘上:那个账户号只出现一次(空墓碑那一处),别的账户一根手指都没动。
+        let raw = fs::read_to_string(dir.join("registry.json")).unwrap();
+        assert_eq!(raw.matches(SEAL_A).count(), 1, "{raw}");
+        assert!(raw.contains(&format!("\"{SEAL_A}\": {{}}")), "{raw}");
+        assert!(reg.account_exists(SEAL_B) && reg.is_admin(SEAL_B, "D9"));
+        // 重新读盘:起得来,而且还是墓碑。
+        let mut again = Registry::load(&dir.join("banlist.txt"), dir.join("registry.json")).unwrap();
+        assert!(again.is_sealed(SEAL_A));
+        assert_eq!(again.register_first(SEAL_A, "D1", [1; 32]), Err(RegisterError::AccountSealed));
+        // 滚月也不给墓碑建额度(建了,上面那个「只出现一次」下个月就不成立了)。
+        again.roll_grants_to_current_month(t("2026-08-01T00:00:00Z")).unwrap();
+        assert!(!again.grants.contains_key(SEAL_A));
+    }
+
+    /// 注销落盘失败:一样不少地放回去,还能照常用。
+    #[test]
+    fn seal_account_persist_failure_restores_everything() {
+        let dir = tmpdir("seal-fail");
+        let mut reg = fresh(&dir);
+        reg.register_first(SEAL_A, "D1", [1; 32]).unwrap();
+        reg.set_entitlement(SEAL_A, paid_ent(5000, None), t0()).unwrap();
+        reg.register_device(SEAL_A, "D2", [2; 32], 8, t0()).unwrap();
+        reg.grant_seat_lease(SEAL_A, "D1", "D3", [3; 32], 8, t0(), LEASE_TTL).unwrap();
+        let (accounts, admins) = (reg.accounts.clone(), reg.admins.clone());
+        let (ents, grants, leases) =
+            (reg.entitlements.clone(), reg.grants.clone(), reg.seat_leases.clone());
+
+        // 落盘目标挪到一个不存在的目录 ⇒ 写临时文件那一步必败。
+        let good = std::mem::replace(&mut reg.path, dir.join("no-such-dir").join("registry.json"));
+        assert_eq!(reg.seal_account(SEAL_A), Err(RevokeError::Persist));
+        assert_eq!((&reg.accounts, &reg.admins), (&accounts, &admins));
+        assert_eq!((&reg.entitlements, &reg.grants), (&ents, &grants));
+        assert_eq!(reg.seat_leases, leases, "租约只在落盘成了才丢");
+        reg.path = good;
+        assert_eq!(reg.seal_account(SEAL_A).map(|d| d.len()), Ok(2), "磁盘好了,再来一次就成");
+    }
+
+    const SEAL_A: &str = "01SEAAAAAAAAAAAAAAAAAAAAAA";
+    const SEAL_B: &str = "01SEBBBBBBBBBBBBBBBBBBBBBB";
 
     /// 封禁夹具账号(合法 26 位 ULID 形态——parse_banlist 逐行严格校验)。
     const BANNED_A: &str = "01BANNEDBANNEDBANNEDBANNED";

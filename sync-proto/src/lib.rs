@@ -44,7 +44,7 @@ pub const BROADCAST: &str = "*";
 /// 有多大」由数据说了算,这一格没有上界(设计审一轮 H6)。
 ///
 /// **32 的依据**:覆盖今天 8 席 + 未来 16 席档 + 纪元切换临时的第 17 席,留一倍余量。
-/// 最大 roster ≈ 1.4 KiB;32 条连接全 fan-out ≈ 45 KiB wire(见 `golden_max_roster_frame`)。
+/// 最大 roster ≈ 1.4 KiB;一个账户 32 台全在线时 fan-out ≈ 45 KiB wire(见 `golden_max_roster_frame`)。
 /// 服务端**三处同源引用它**:`device_cap` 启动校验 / `load` 存量校验 / `build_roster`;
 /// 要超过 32 得连同设备硬帽与那张资源表一起改。
 pub const MAX_ROSTER_DEVICES: usize = 32;
@@ -79,6 +79,9 @@ pub const SIG_SEAT_LEASE_V1: &str = "zhujian-sync-seat-lease-v1";
 /// (一枚签名在别的连接上重放可能命中一台同 id 被重新注册的设备)。nonce 本来就是
 /// `dispatch` 的入参,代价为零的封闭窗口就该封。payload 见 [`device_admin_sig_payload`]。
 pub const SIG_DEVICE_ADMIN_V1: &str = "zhujian-sync-device-admin-v1";
+/// 注销账户签名前缀(#140;走单独的 [`DELETE_ACCOUNT_PATH`],payload 见
+/// [`delete_account_sig_payload`])。
+pub const SIG_DELETE_ACCOUNT_V1: &str = "zhujian-sync-delete-account-v1";
 
 /// `Err.code` 的机器可判值(msg 是人读中文,细节进服务器日志)。
 pub mod err_code {
@@ -481,6 +484,35 @@ pub enum PairEvent {
     Closed,
 }
 
+// ---- 注销账户(#140) ----
+
+/// 注销账户的路径。**单独一条连接只办这一件事**:服务器先发一枚
+/// [`ServerMsg::Challenge`] → 客户端回一枚 [`DeleteAccount`] → 服务器回一枚
+/// [`DeleteAccountReply`] 就关。⛔ 不进 [`ClientMsg`] / [`ServerMsg`]:信封的变体增删要
+/// 两端同轮升级,而这件事旧端根本用不着看见 —— 旧服务器对这条路径答 404,客户端就说
+/// 「这台服务器还不支持」。
+pub const DELETE_ACCOUNT_PATH: &str = "/account/delete";
+
+/// 注销请求(CBOR,一条 WS 二进制消息)。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeleteAccount {
+    pub account: String,
+    /// 发起的那台:须是这个账户的管理设备。
+    pub device: String,
+    #[serde(with = "serde_bytes")]
+    pub sig: Vec<u8>,
+}
+
+/// 注销的回执。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DeleteAccountReply {
+    Deleted,
+    /// 早就注销过了(多半是上一次的回执没收到、又来一次)⇒ 当办成了。
+    Gone,
+    /// `code` 用 [`err_code`] 里现成的那几个。
+    Err { code: String, msg: String },
+}
+
 // ---- 编解码(CBOR 线上格式) ----
 
 /// 解码失败:不是本协议的帧(或双端版本漂移)。调用方拒收/断开,fail-fast。
@@ -585,6 +617,25 @@ pub fn device_admin_sig_payload(
         caller.as_bytes(),
         target.as_bytes(),
         &[action.sig_byte()],
+    ]
+    .concat()
+}
+
+/// delete_account:`"zhujian-sync-delete-account-v1" ‖ nonce(32B) ‖ account(26B) ‖
+/// device(26B) ‖ host(到末尾)`(#140)。
+///
+/// `host` = 客户端拨号时写进 HTTP `Host` 头的那一串,服务器拿自己收到的 `Host` 头来验。
+/// **为什么要绑它**:challenge 只证明「签名是为这条连接新签的」,证明不了「是为哪台服务器签的」
+/// —— 用户若连着一台居心不良的服务器点了注销,那台可以把真服务器的 challenge 转手递过来,拿签名
+/// 去真服务器上把账户删掉。绑了 host,那枚签名在真服务器上就验不过。
+/// 它是唯一的变长字段,排在最后,拼接仍无歧义。
+pub fn delete_account_sig_payload(nonce: &[u8], account: &str, device: &str, host: &str) -> Vec<u8> {
+    [
+        SIG_DELETE_ACCOUNT_V1.as_bytes(),
+        nonce,
+        account.as_bytes(),
+        device.as_bytes(),
+        host.as_bytes(),
     ]
     .concat()
 }
@@ -930,6 +981,35 @@ mod tests {
         assert_eq!(sl.len(), SIG_SEAT_LEASE_V1.len() + 26 + 26 + 32);
         // 域前缀隔离:同字段的 register_device 与 seat_lease payload 绝不同字节。
         assert_ne!(sl, rd);
+
+        let del = delete_account_sig_payload(&nonce, ACCT, DEV_A, "sync.zhujian.app");
+        let mut want = b"zhujian-sync-delete-account-v1".to_vec();
+        want.extend([0x11; 32]);
+        want.extend(b"01JZFAKEACCT0000000000AAAA01JZFAKEDEVA0000000000AAAAsync.zhujian.app");
+        assert_eq!(del, want);
+        // 绑 nonce(别的连接上重放不了)、绑 host(签给别家服务器的,转手过来验不过)。
+        assert_ne!(del, delete_account_sig_payload(&[0x99; 32], ACCT, DEV_A, "sync.zhujian.app"));
+        assert_ne!(del, delete_account_sig_payload(&nonce, ACCT, DEV_A, "sync.zhujian.cool"));
+    }
+
+    /// 注销那条路上的两枚信封(不在 [`ClientMsg`] / [`ServerMsg`] 里,同样是协议,别改断言)。
+    #[test]
+    fn golden_delete_account() {
+        assert_eq!(DELETE_ACCOUNT_PATH, "/account/delete");
+        let request = DeleteAccount { account: "A".into(), device: "D".into(), sig: vec![1, 2] };
+        assert_eq!(hex(&encode(&request)), "a3676163636f756e74614166646576696365614463736967420102");
+        assert_eq!(decode::<DeleteAccount>(&encode(&request)).unwrap(), request);
+        for (reply, want) in [
+            (DeleteAccountReply::Deleted, "6744656c65746564"),
+            (DeleteAccountReply::Gone, "64476f6e65"),
+            (
+                DeleteAccountReply::Err { code: "c".into(), msg: "m".into() },
+                "a163457272a264636f64656163636d7367616d",
+            ),
+        ] {
+            assert_eq!(hex(&encode(&reply)), want, "{reply:?}");
+            assert_eq!(decode::<DeleteAccountReply>(&encode(&reply)).unwrap(), reply);
+        }
     }
 
     /// **签名域里 action 那一字节是另一份协议**(identity-plan §5.5 M2):线上走 CBOR
@@ -982,7 +1062,7 @@ mod tests {
     /// ⚠ 单看「不超 1 MiB」没有意义——那只保证「实现者最后挑的那个值不超上限」,
     /// 替代不了设计阶段的资源判断(理论 wire 极限约 24,384 台)。真正有牙齿的是
     /// 下面那条 ≈1.4 KiB 的紧边界:它同时锚住 §5.13 那张表里的 fan-out 估算
-    /// (32 条连接全 fan-out ≈ 45 KiB wire),形状一变就红。
+    /// (一个账户 32 台全在线 ≈ 45 KiB wire),形状一变就红。
     #[test]
     fn golden_max_roster_frame() {
         let devices: Vec<RosterEntry> = (0..MAX_ROSTER_DEVICES)

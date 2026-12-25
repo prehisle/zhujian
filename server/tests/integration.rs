@@ -11,7 +11,8 @@ use std::time::Duration;
 use ed25519_dalek::{Signer, SigningKey};
 use futures_util::{SinkExt, StreamExt};
 use sync_proto::{
-    auth_sig_payload, device_admin_sig_payload, err_code, register_device_sig_payload,
+    auth_sig_payload, delete_account_sig_payload, device_admin_sig_payload, err_code,
+    register_device_sig_payload, DeleteAccount, DeleteAccountReply,
     register_first_sig_payload, seat_lease_sig_payload, ClientMsg, DataPlane, DeviceAction, Lane,
     PairEvent, Restriction, RosterEntry, ServerMsg, CAP_ACCOUNT_STATUS_V1, CAP_DEVICE_ROSTER_V1,
     BROADCAST,
@@ -535,7 +536,11 @@ async fn mailbox_overflow_drops_oldest_by_frames() {
 
 #[tokio::test]
 async fn mailbox_overflow_drops_oldest_by_bytes() {
-    let (addr, admin) = start_with_admin_cfg(&[], |c| c.mailbox_max_bytes = 100).await;
+    let (addr, admin) = start_with_admin_cfg(&[], |c| {
+        c.mailbox_max_bytes = 100;
+        c.frame_overhead_bytes = 0; // 只数内容,60 字节一枚好算
+    })
+    .await;
     let (sk1, sk2, _) = three_devices(addr, admin).await;
     let mut c1 = authed(addr, ACCT, D1, &sk1).await;
     // 三帧各 60B:每次超 100B 丢最老,只剩最后一帧。
@@ -1899,18 +1904,29 @@ async fn handshake_deadline_spares_authed_and_pair_joined() {
     }
 }
 
+/// 新来一条 `/ws`,是不是在握手那一层就被 503 挡了。
+async fn refused(addr: SocketAddr) -> bool {
+    match tokio_tungstenite::connect_async(format!("ws://{addr}/ws")).await {
+        Ok(_) => false,
+        Err(tokio_tungstenite::tungstenite::Error::Http(r)) => {
+            assert_eq!(r.status(), 503);
+            true
+        }
+        Err(e) => panic!("期待 503,得到 {e:?}"),
+    }
+}
+
 /// 全局连接闸:超限的 upgrade 直接拒(503),腾位后放行。
 #[tokio::test]
 async fn conn_cap_rejects_then_recovers() {
-    let addr = start(&[], |c| c.max_conns = 2).await;
+    let addr = start(&[], |c| {
+        c.max_conns = 2;
+        c.max_preauth_conns = 2;
+    })
+    .await;
     let _c1 = connect(addr).await;
     let c2 = connect(addr).await;
-    match tokio_tungstenite::connect_async(format!("ws://{addr}/ws")).await {
-        Err(tokio_tungstenite::tungstenite::Error::Http(resp)) => {
-            assert_eq!(resp.status(), 503, "满员应是 503");
-        }
-        other => panic!("第三条连接应被 HTTP 503 拒,得到 {other:?}"),
-    }
+    assert!(refused(addr).await, "第三条连接应被拒");
     // 腾一位:permit 随连接任务收尾归还(服务端察觉断连有微小滞后,轮询等)。
     drop(c2);
     for _ in 0..40 {
@@ -1920,6 +1936,154 @@ async fn conn_cap_rejects_then_recovers() {
         }
     }
     panic!("腾位后仍连不上");
+}
+
+/// 没登录的只占得了小池(#143):陌生连接把那格占满时,登录着的照常收发;谁登录成功谁就让出一格;
+/// 等着配对的那台没登录,一直占着。拒过一次,`/healthz` 就改口 `full`(状态码仍是 200)。
+#[tokio::test]
+async fn strangers_cannot_take_the_members_seats() {
+    let addr = start(&[], |c| {
+        c.max_conns = 8;
+        c.max_preauth_conns = 1;
+    })
+    .await;
+    let sk = key();
+    let mut member = first_authed(addr, ACCT, D1, &sk).await;
+    assert_eq!(http(addr, "GET", "/healthz", None).await, (200, "ok".into()));
+
+    let mut stranger = connect(addr).await;
+    assert!(refused(addr).await, "小池只有一格,第二个陌生人进不来");
+    assert_eq!(http(addr, "GET", "/healthz", None).await, (200, "full".into()));
+    member.send(&ClientMsg::Ping).await;
+    assert_eq!(member.recv().await, ServerMsg::Pong, "登录着的不受影响");
+
+    // 陌生人登录了(另一个新账户)⇒ 那一格空出来,轮到要配对的那台。
+    stranger.register_first(ACCT2, D2, &key()).await;
+    assert_eq!(stranger.recv().await, ServerMsg::Authed);
+    member.send(&ClientMsg::PairOpen).await;
+    let ServerMsg::PairSlot { slot } = member.recv_skip_peer().await else { panic!("该给槽号") };
+    let mut joiner = connect(addr).await;
+    joiner.send(&ClientMsg::PairJoin { slot }).await;
+    assert_eq!(member.recv().await, ServerMsg::PairPeer { event: PairEvent::Joined });
+    assert!(refused(addr).await, "等着配对的那台还没登录,占着那一格");
+}
+
+// ---- 注销账户(#140) ----
+
+/// 走一趟 `/account/delete`:收 challenge → 发请求 → 收回执 → 对端关连接。`host` 是写进签名里的那个
+/// (`Host` 头恒由库按地址填)。
+async fn delete_account(
+    addr: SocketAddr,
+    account: &str,
+    device: &str,
+    sk: &SigningKey,
+    host: &str,
+) -> DeleteAccountReply {
+    let url = format!("ws://{addr}{}", sync_proto::DELETE_ACCOUNT_PATH);
+    let (mut ws, _) = tokio_tungstenite::connect_async(url).await.expect("连接失败");
+    let Some(ServerMsg::Challenge { nonce }) = raw_recv(&mut ws).await else {
+        panic!("首条不是 challenge")
+    };
+    let sig = sk.sign(&delete_account_sig_payload(&nonce, account, device, host)).to_bytes().to_vec();
+    let req = DeleteAccount { account: account.into(), device: device.into(), sig };
+    ws.send(WsMsg::Binary(sync_proto::encode(&req).into())).await.unwrap();
+    let Some(Ok(WsMsg::Binary(b))) = ws.next().await else { panic!("没等到回执") };
+    let reply = sync_proto::decode(&b).expect("回执解不开");
+    assert!(raw_recv(&mut ws).await.is_none(), "回执之后就该关");
+    reply
+}
+
+fn delete_refused(r: DeleteAccountReply, code: &str) {
+    match r {
+        DeleteAccountReply::Err { code: c, .. } => assert_eq!(c, code),
+        other => panic!("期待拒 {code},得到 {other:?}"),
+    }
+}
+
+/// 端到端:谁不能删、删了以后两台都掉线、同一个号开不回来、管理口从 200 变 410、再来一次当办成。
+#[tokio::test]
+async fn delete_account_end_to_end() {
+    let (addr, admin) = start_with_admin(&[]).await;
+    let host = addr.to_string();
+    let (sk1, sk2) = (key(), key());
+    let mut c1 = first_authed(addr, ACCT, D1, &sk1).await;
+    let pub2 = sk2.verifying_key().to_bytes().to_vec();
+    let sig = sk1.sign(&register_device_sig_payload(ACCT, D2, &pub2)).to_bytes().to_vec();
+    c1.send(&ClientMsg::RegisterDevice {
+        account: ACCT.into(),
+        new_device: D2.into(),
+        new_pubkey: pub2,
+        sig_by_old: sig,
+    })
+    .await;
+    assert_eq!(c1.recv().await, ServerMsg::Registered { device: D2.into() });
+    let mut c2 = authed(addr, ACCT, D2, &sk2).await;
+    let entitlement = format!("/admin/entitlement?account={ACCT}");
+    let status = |path: String| async move { http(admin, "GET", &path, Some(TOKEN)).await.0 };
+    assert_eq!(status(entitlement.clone()).await, 200);
+
+    // 不是管理设备 / 拿别人的钥 / 没注册过的设备 / 没这个账户 / 签给另一台服务器的:都不动。
+    delete_refused(delete_account(addr, ACCT, D2, &sk2, &host).await, err_code::BAD_REQUEST);
+    delete_refused(delete_account(addr, ACCT, D1, &sk2, &host).await, err_code::AUTH_FAILED);
+    delete_refused(delete_account(addr, ACCT, D3, &key(), &host).await, err_code::AUTH_FAILED);
+    delete_refused(delete_account(addr, ACCT2, D1, &sk1, &host).await, err_code::AUTH_FAILED);
+    delete_refused(
+        delete_account(addr, ACCT, D1, &sk1, "sync.example.com").await,
+        err_code::AUTH_FAILED,
+    );
+    delete_refused(delete_account(addr, "nope", D1, &sk1, &host).await, err_code::BAD_REQUEST);
+    c1.send(&ClientMsg::Ping).await;
+    assert_eq!(c1.recv_skip_peer().await, ServerMsg::Pong, "拒了那么多次,谁也没掉线");
+
+    assert_eq!(delete_account(addr, ACCT, D1, &sk1, &host).await, DeleteAccountReply::Deleted);
+
+    c1.expect_close().await;
+    c2.expect_close().await;
+    let mut back = connect(addr).await;
+    back.auth(ACCT, D2, &sk2).await;
+    expect_err(back.recv().await, err_code::AUTH_FAILED);
+    let mut again = connect(addr).await;
+    again.register_first(ACCT, D1, &sk1).await;
+    expect_err(again.recv().await, err_code::AUTH_FAILED);
+    // 管理口分得清「注销了」与「没这个号」。
+    assert_eq!(status(entitlement).await, 410);
+    assert_eq!(status(format!("/admin/entitlement?account={ACCT2}")).await, 404);
+    // 回执丢了再来一次。
+    assert_eq!(delete_account(addr, ACCT, D1, &sk1, &host).await, DeleteAccountReply::Gone);
+}
+
+/// 注销那条路上的连接也算没登录,占同一格小池。
+#[tokio::test]
+async fn deleting_takes_a_strangers_seat() {
+    let addr = start(&[], |c| c.max_preauth_conns = 1).await;
+    let url = format!("ws://{addr}{}", sync_proto::DELETE_ACCOUNT_PATH);
+    let (_leaving, _) = tokio_tungstenite::connect_async(url).await.expect("连接失败");
+    assert!(refused(addr).await);
+}
+
+/// 签名绑着那一条连接的 challenge:换一条连接重放就不认;连上不说话的到点就断。
+#[tokio::test]
+async fn delete_account_rejects_replay_and_hangs_up_on_silence() {
+    let addr = start(&[], |c| c.handshake_timeout = Duration::from_millis(400)).await;
+    let sk = key();
+    let _c1 = first_authed(addr, ACCT, D1, &sk).await;
+    let url = format!("ws://{addr}{}", sync_proto::DELETE_ACCOUNT_PATH);
+    let (mut old, _) = tokio_tungstenite::connect_async(url.clone()).await.unwrap();
+    let Some(ServerMsg::Challenge { nonce }) = raw_recv(&mut old).await else { panic!() };
+    let payload = delete_account_sig_payload(&nonce, ACCT, D1, &addr.to_string());
+    let sig = sk.sign(&payload).to_bytes().to_vec();
+    // 那条连接什么也不发 ⇒ 到点断开。
+    let t0 = std::time::Instant::now();
+    assert!(raw_recv(&mut old).await.is_none());
+    assert!(t0.elapsed() < Duration::from_secs(4), "该在握手截止那一刻断");
+    // 拿给它签的那枚去新连接上用。
+    let (mut fresh, _) = tokio_tungstenite::connect_async(url).await.unwrap();
+    let Some(ServerMsg::Challenge { .. }) = raw_recv(&mut fresh).await else { panic!() };
+    let req = DeleteAccount { account: ACCT.into(), device: D1.into(), sig };
+    fresh.send(WsMsg::Binary(sync_proto::encode(&req).into())).await.unwrap();
+    let Some(Ok(WsMsg::Binary(b))) = fresh.next().await else { panic!("没等到回执") };
+    delete_refused(sync_proto::decode(&b).unwrap(), err_code::AUTH_FAILED);
+    let _still = authed(addr, ACCT, D1, &sk).await;
 }
 
 /// 创号令牌桶:桶空拒新账户(busy 断开);幂等重试不花令牌、老账户挑战应答不受影响。
@@ -1991,6 +2155,8 @@ async fn joiner_conn_closes_when_slot_dies() {
 async fn flood_gate_zero_configs_rejected() {
     for tweak in [
         (|c: &mut Config| c.max_conns = 0) as fn(&mut Config),
+        |c| c.max_preauth_conns = 0,
+        |c| (c.max_conns, c.max_preauth_conns) = (1, 2),
         |c| c.handshake_timeout = Duration::ZERO,
         |c| c.signup_burst = 0,
         |c| c.signup_refill = Duration::ZERO,
@@ -2032,9 +2198,12 @@ async fn flood_gate_zero_configs_rejected() {
         (|c: &mut Config| c.max_conns = usize::MAX) as fn(&mut Config),
         |c| c.mailbox_max_frames = usize::MAX,
         |c| c.budget_global_bytes = usize::MAX,
+        // 不溢出、只是太大的也拒:没登录的多放一倍、单条连接的队列槽位翻倍。
+        |c| c.max_preauth_conns = 128,
+        |c| c.mailbox_max_frames *= 2,
     ] {
         let mut cfg = cfg.clone();
-        cfg.max_conns = 32;
+        cfg.max_conns = 256;
         tweak(&mut cfg);
         assert!(
             serve("127.0.0.1:0".parse().unwrap(), cfg).await.is_err(),

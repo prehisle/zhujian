@@ -248,7 +248,7 @@ sync.example.com {
 }
 ```
 
-- 把域名解析到这台机器、放行 80 与 443,重载 Caddy,app 里填 `wss://sync.example.com`。WebSocket 不需要额外配置,上面这三行就够了。
+- 把域名解析到这台机器、放行 80 与 443,重载 Caddy,app 里填 `wss://sync.example.com`。WebSocket 不需要额外配置,上面这三行就够了。换成别的反向代理时,`Host` 头要原样转过去(nginx 写 `proxy_set_header Host $http_host;`),服务器靠它核对注销账户的请求。
 - ⚠ **证书必须是公开 CA 签的**(Caddy 默认用的 Let's Encrypt 就是)。app 只认内置的那份公共根证书列表,不读系统的证书库,所以**自签证书连不上**。
 - `zhujian-syncd` 继续只监听 `127.0.0.1`,别直接暴露到公网。要它常驻,交给 systemd 之类的进程托管,挂了自动重启即可(`Restart=always`)。
 
