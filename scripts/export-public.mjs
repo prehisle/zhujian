@@ -127,8 +127,9 @@ const DENY = [
   // 但它们跑的是这个项目自己的 e2e,对着公开仓那棵树是成立的,故照旧公开。
   "scripts/session-start.mjs",
   "scripts/migrate-backlog-to-issues.mjs",
-  // 同一类"公开了也没法用":只跑私有仓那份 `mcp/`(不在 ALLOW 里),job 上还有 `if: github.repository == 'prehisle/zhujian-dev'`。
+  // 同一类"公开了也没法用":只跑私有仓那份 `mcp/` 与 `pay/`(不在 ALLOW 里),job 上还有 `if: github.repository == 'prehisle/zhujian-dev'`。
   ".github/workflows/mcp.yml",
+  ".github/workflows/pay.yml",
   // 576:`zhujian.cool` 境内备案站那两支。理由是**第一类**(不该公开,不是"没法用"):
   // 生成器里写着备案主体的**实名与联系邮箱**(`FILL`),发布脚本里写着**境内服务器的
   // root 地址与站根路径**。⚠ 那些值最终会印在公开网页上,但「印在自己网站的页脚」与
