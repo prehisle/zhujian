@@ -382,7 +382,7 @@ export function renderSync(s: SyncStatus) {
   $("sync-devices-row").hidden = gone !== null;
   $("sync-bg-note").hidden = gone !== null; // 「回到前台会继续追赶」:已不在账户里时不会再追赶了
   if (gone !== null) {
-    $("sync-pair-out").hidden = true;
+    paintPair("none");
     closeDevicesPanel();
   }
   // 名册的唯一出处是状态面(§5.7-6):每份新快照都喂给设备面,开着就当场重画。
@@ -452,8 +452,7 @@ function clearFormErr(): void {
 export function resetSyncTransient() {
   // 名册是「设备 × 空间」粒度的服务器事实:旧空间那份一个字都不许留到新空间上。
   resetDevices();
-  $("sync-pair-out").hidden = true;
-  ($("sync-invite-btn") as HTMLButtonElement).textContent = t("sync.addDevice");
+  paintPair("none");
   $("sync-info").hidden = true;
   resetSecondary();
   clearJoinErr(); // 164:加入失败那句说的是换空间 / 重置之前的事
@@ -718,15 +717,31 @@ async function doCreateAccount() {
 
 // ---- 邀请设备(老设备侧出码;phone-space-plan §2.2/§3) -------------------------
 
+// 出码区走到哪一步(#146,同桌面 renderPair)。码活着(live)= 只有码、没有钮:那一场配对在 core 里,再点只会被拒「已有配对在进行中」。
+// 配成了 / 没成 = 这串码用掉了 / 作废了 ⇒ 码收起、只留那句话,钮回来(没成叫「重新出码」:另一台的报错就让人来找它,A42)。
+// ⚠ asking(要码那一问还在路上)也要记:码刚交出来连接就断的话,「没成」的事件可能比码先到这一页 —— 那时的码到手就是死的,不许再画。
+type PairStage = "none" | "asking" | "live" | "failed" | "done";
+let pairStage: PairStage = "none";
+
+function paintPair(stage: PairStage, note = "") {
+  pairStage = stage;
+  const btn = $("sync-invite-btn") as HTMLButtonElement;
+  btn.hidden = stage === "live";
+  btn.disabled = stage === "asking";
+  btn.textContent = stage === "asking" ? t("sync.requestingCode") : stage === "failed" ? t("sync.pairAgain") : t("sync.addDevice");
+  $("sync-pair-out").hidden = stage === "none" || stage === "asking";
+  $("sync-pair-live").hidden = stage !== "live";
+  $("sync-pair-note").textContent = note;
+}
+
 async function doInviteDevice() {
   const target = getCurrentSpace();
-  const btn = $("sync-invite-btn") as HTMLButtonElement;
-  btn.disabled = true;
-  btn.textContent = t("sync.requestingCode");
+  paintPair("asking");
   try {
     // 码与服务器地址由后端同 runtime 原子取(实现审 M3),不从状态缓存拼。
     const { code, server_url: server } = await syncPairStart(target);
-    if (target !== getCurrentSpace()) return; // 出码页属于该空间,已切走就不画
+    // 出码页属于该空间,已切走就不画;这一场已经先报了没成,也不画。
+    if (target !== getCurrentSpace() || pairStage !== "asking") return;
     // 161 / W4 Q16(WP-25):写几点失效,不只写「10 分钟内有效」。从回执到手这一刻起算(服务器开槽比这一刻早一点 ⇒
     // 时刻只到分钟、秒数舍掉,宁早不晚)。⛔ 不另加「复制配对码」那类钮(码加地址就能进账户,别鼓励往聊天里贴)。
     const until = fmtTimeOfDay(new Date(Date.now() + PAIR_TTL_MS).toISOString());
@@ -742,18 +757,14 @@ async function doInviteDevice() {
       )
       .join("");
     $("sync-pair-copy").dataset.copy = t("sync.pairCopyText", { server, code });
-    $("sync-pair-note").textContent = t("sync.pairNote", { until });
-    $("sync-pair-out").hidden = false;
+    paintPair("live", t("sync.pairNote", { until }));
   } catch (err) {
     showErr(err);
+    paintPair("none");
     // 「席位已满:请先移除一台不用的设备」那句话得点得到能移除设备的地方(§5.8 末)。
     // 桌面在失败页上多给一枚入口按钮;手机这一格是折叠区,直接把它展开——同一件事,
     // 形态随端(端间差异见 devices.ts 头注)。
     if (String(err).includes(SEAT_LIMIT_MARK)) openDevicesPanel();
-  } finally {
-    btn.disabled = false;
-    // 码在屏上(或刚失败)时这枚钮就是「重新出码」(A42:另一台照报错里那句来找它)。
-    btn.textContent = $("sync-pair-out").hidden ? t("sync.addDevice") : t("sync.pairAgain");
   }
 }
 
@@ -885,12 +896,10 @@ export function initSync(d: Deps): void {
   // 读起来像本机在跟进度,对方早完了它还挂着)。⛔ done 不用后端的 detail:那是没翻译的中文。
   void listen<Spaced<{ phase: string; detail: string }>>("sync-pair", (e) => {
     if (!deps.acceptSpaced(e.payload)) return;
+    if (pairStage !== "asking" && pairStage !== "live") return; // 没有在跑的那一场
     const { phase, detail } = e.payload.payload;
-    $("sync-pair-note").textContent =
-      phase === "done"
-        ? t("sync.pairDone")
-        : phase === "failed"
-          ? t("sync.pairFailed", { detail })
-          : detail;
+    if (phase === "done") paintPair("done", t("sync.pairDone"));
+    else if (phase === "failed") paintPair("failed", t("sync.pairFailed", { detail: errDetail(detail) }));
+    else $("sync-pair-note").textContent = detail;
   });
 }

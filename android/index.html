@@ -2929,9 +2929,12 @@
         <!-- 出码区(phone-space-plan §3):码不含服务器地址,两项都给、都可复制;
              done=注册完成≠对方引导完成,绝不自动关(codex r2 N4)。 -->
         <div id="sync-pair-out" hidden>
-          <div id="sync-pair-kv" class="kv"></div>
-          <div class="row">
-            <button id="sync-pair-copy" class="ghost" data-i18n="shell.copyPair">复制服务器地址和配对码</button>
+          <!-- 码只在它还活着时显(#146);配成了 / 没成,这一块收起、只留下面那句。 -->
+          <div id="sync-pair-live">
+            <div id="sync-pair-kv" class="kv"></div>
+            <div class="row">
+              <button id="sync-pair-copy" class="ghost" data-i18n="shell.copyPair">复制服务器地址和配对码</button>
+            </div>
           </div>
           <div id="sync-pair-note" class="fine"></div>
         </div>

@@ -1199,18 +1199,23 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    /// 配对失败收口:烧槽(PairClose,`close_slot`——对端已关时槽已死,别再关)
-    /// + 回执/事件。任何一步失败后配对码即作废(服务器 MITM 恒只有一次在线猜测,§4)。
-    pub(super) async fn fail_pair(&mut self, ws: &mut Ws, why: String, close_slot: bool) {
-        let Some(mut p) = self.pair.take() else { return };
+    /// 配对**没成**的唯一结账出口,一场只说一遍:码还没交出去 ⇒ 回给等着的那一问;已经交出去(屏上挂着它)⇒ 一枚
+    /// `failed` 事件。交回那枚槽号(槽还没开出来 / 没有配对在跑 = `None`)。同步、无 await —— `Ctx::Drop` 里也调得动。
+    pub(super) fn settle_pair_failed(&mut self, why: &str) -> Option<u64> {
+        let mut p = self.pair.take()?;
         if let Some(r) = p.reply.take() {
-            let _ = r.send(Err(why.clone()));
+            let _ = r.send(Err(why.into()));
+        } else {
+            let _ = self.events.send(SyncEvent::Pair { phase: "failed", detail: why.into() });
         }
-        if close_slot {
-            if let Some(slot) = p.slot {
-                let _ = send_client(ws, &ClientMsg::PairClose { slot }).await;
-            }
+        p.slot
+    }
+
+    /// 配对失败收口:结账 + 烧槽(PairClose,`close_slot`——对端已关时槽已死,别再关)。
+    /// 任何一步失败后配对码即作废(服务器 MITM 恒只有一次在线猜测,§4)。
+    pub(super) async fn fail_pair(&mut self, ws: &mut Ws, why: String, close_slot: bool) {
+        if let (Some(slot), true) = (self.settle_pair_failed(&why), close_slot) {
+            let _ = send_client(ws, &ClientMsg::PairClose { slot }).await;
         }
-        let _ = self.events.send(SyncEvent::Pair { phase: "failed", detail: why });
     }
 }

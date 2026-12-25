@@ -19,9 +19,10 @@
 //      本机记下「最近一次连上的服务器」。
 //  S3  A7 = Q7 / A49 / A30 / Q16:设备名单里本机是唯一一台管理设备 ⇒ 没有「退出账户」、换成那行灰字;不对它说「建议再设一台」;
 //      收着的行有箭头;没起名的那行编号只写一遍、下面一句去哪儿起名;「复制完整编号」。
-//  S4  Q16 / A42:「添加设备」出码 ⇒ 写「到 HH:MM 失效」,钮变「重新出码」。
+//  S4  Q16 / #146:「添加设备」出码 ⇒ 写「到 HH:MM 失效」;码活着时那枚钮收起(再点只会被拒「已有配对在进行中」)。
 //  S5  A41:拿这一本自己的码去「加入空间」⇒ 人话「这台上已经有这个账户的一本了(「<测试空间名>」)…重置…」,不说「空间=账户」;
 //      164:同一句也留在 `#join-err`(提示条几秒就走、换面就收)。
+//      #146:这一撞把那串码用掉了 ⇒ 回到同步面,死码已收起、说一句「配对没成:对方没加入就离开了…」,钮叫「重新出码」。
 //  S6  A27 / A42 / Q3:码的样子不对 ⇒ 说长相、不说「槽号」、不挂原文;样子对但不存在 ⇒ 「重新出码」+「核对服务器地址」。
 //  S7  A8 / Q14 / A33:停服务器 ⇒ 点变空心圈、「现在重连」在;那行错误带图标、原文降一档;名单「刷新」留下的那句在断开期间不来回闪;
 //      起回服务器、点「现在重连」⇒ 0.5 秒内就去连(不等退避)、连上后「已重新连上」、名单那句收掉。
@@ -449,11 +450,11 @@ const main = async () => {
       await tapSel("#sync-invite-btn");
       const ok = await until(`!document.getElementById("sync-pair-out").hidden`, 10000);
       const n = await txt("#sync-pair-note");
-      const btn = await txt("#sync-invite-btn");
+      const btnGone = await hid("sync-invite-btn");
       ownCode = await evalJs(`(()=>{const v=[...document.querySelectorAll("#sync-pair-kv .v")];return v[1]?v[1].textContent:null})()`);
       step("S4 Q16 出码页写「到 HH:MM 失效」、不写「10 分钟内有效」", ok && /到 \d{2}:\d{2} 失效/.test(n) && !/10 分钟内有效/.test(n), n);
       step("S4 N-3 出码页说明不只写电脑", /另一台设备/.test(n) && /用配对码加入/.test(n) && /加入空间\(输入配对码\)/.test(n), n);
-      step("S4 A42 码在屏上时那枚钮叫「重新出码」", btn === "重新出码", btn);
+      step("S4 #146 码活着时那枚钮收起(只有码,没有会被拒的钮)", ok && btnGone, String(btnGone));
     }
 
     const joinWith = async (code) => {
@@ -476,15 +477,20 @@ const main = async () => {
       // 164:那句四五行的原话也留在加入那一块里(提示条几秒就走,而且换面就收)
       const je = await evalJs(`(()=>{const e=document.getElementById("join-err");return e.hidden?null:e.textContent})()`);
       step("S5 164 加入失败的原话留在 #join-err", je !== null && je.includes(`这台上已经有这个账户的一本了(「${NAME}」)`), String(je));
+      // #146:这一撞用掉了那串码 —— 出码那一面(同一台)不许再挂着它。这里只读、不换面:S11 要从「红条还挂着」那一刻真点过去。
+      const dead = await until(`document.getElementById("sync-pair-live").hidden`, 5000);
+      const say = await evalJs(`document.getElementById("sync-pair-note").textContent`);
+      const again = await evalJs(`(()=>{const b=document.getElementById("sync-invite-btn");return b.hidden?"(收着)":b.textContent})()`);
+      step("S5 #146 码用掉了:死码收起、说一句人话、钮叫「重新出码」", dead && /^配对没成:对方没加入就离开了/.test(say) && again === "重新出码", `${dead} ${say} ${again}`);
     }
 
     if (on("S11")) {
       if (!existsSync(PEER)) step("S11 A38 移除确认一句不省 + 意见反馈", "skip", "没有无界面对端:cd core && cargo build --example headless-peer");
       else {
         await openPaneVia("sync", "#sync-toggle");
-        // 码已在屏上(S4 出的那枚,S5 已经拿它撞过一次)时这枚叫「重新出码」⇒ 等**换了一枚**再读,别读到旧的。
-        const codeNow = `(()=>{const o=document.getElementById("sync-pair-out");if(o.hidden)return null;const v=[...document.querySelectorAll("#sync-pair-kv .v")];return v[1]?v[1].textContent:null})()`;
-        const oldCode = await evalJs(codeNow);
+        // S4 出的那枚,S5 已经拿它撞过一次 ⇒ 这枚叫「重新出码」;等**换了一枚**再读,别读到旧的(旧码收着,字还在 DOM 里)。
+        const codeNow = `(()=>{const o=document.getElementById("sync-pair-live");if(o.getClientRects().length===0)return null;const v=[...document.querySelectorAll("#sync-pair-kv .v")];return v[1]?v[1].textContent:null})()`;
+        const oldCode = ownCode;
         // 164:S5 留下的那条提示条(A41 那句长,四五行)从前挂着读秒跟到这一面、正盖在这枚钮上 —— 真点只收了提示条、钮一下没收到。
         //   现在换面 / 关面就收错误条(要读完的那句留在 #join-err)⇒ ⛔ 别再手动收它,直接真点才是这条的回归。
         const barNow = await evalJs(`(()=>{const e=document.getElementById("error");return e.hidden?null:{cls:e.className,txt:e.textContent.slice(0,40)}})()`);
@@ -531,7 +537,7 @@ const main = async () => {
       await joinWith("123456789-ABCD-EFGH");
       await until(`(window.__m2bars||[]).length>0`, 8000);
       const b2 = await bars();
-      step("S6 A42 / Q3 / 115 码不存在:先核对服务器,再回出码那台「重新出码」", /没找到这个配对码。先看服务器选的是不是出码那台上显示的;.*在出码的那台上点「重新出码」,再输新码/.test(b2), b2);
+      step("S6 A42 / Q3 / 115 码不存在:先核对服务器,再回出码那台「重新出码」", /没找到这个配对码。先看服务器选的是不是出码那台上显示的;.*照那台屏上的码核一遍.*就点它的「重新出码」,再输新码/.test(b2), b2);
     }
 
     if (on("S7")) {

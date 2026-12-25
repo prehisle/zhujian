@@ -100,6 +100,11 @@ impl Drop for Ctx<'_> {
         // 「恰好一次结账」正是靠 `take()` 只在 settle 里做:一枚 `auth_failed` 先结了账,
         // 随后的断连清场看到 `None`,**不得再报第二次失败**。
         self.settle_admin(Err("连接断开,未能确认是否已生效".into()));
+        // 出着的配对码也在这一拍结账(#146):服务器见连接断开当场烧槽(hub `burn_slots_of`),这串码从此配不上。
+        // 不说的话,出码页一直挂着一串死码 —— 桌面关掉面板再开也回到它,只有重启才要得到新的。
+        // 码还没到手的那一问没有「这串码」可说,听到的是平常离线时那一句。
+        let asking = self.pair.as_ref().is_some_and(|p| p.reply.is_some());
+        self.settle_pair_failed(if asking { OFFLINE_BUSY } else { PAIR_LINK_LOST });
         self.roster.end_session();
         // 名册**会话内有效,断了就不认**(§5.4 / §5.11-⑧):三处一起清成「不知道」——
         // ①每空间 gate ②UI 快照 ③app 级准入表条目那一份。⭐ ③ **与 ① 是同一只 `Arc`**

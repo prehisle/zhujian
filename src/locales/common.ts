@@ -30,15 +30,16 @@ export const common = defineMessages({
   "err.offlineNow": { zh: "现在没连上服务器(正在重连),连上之后再试。", en: "Not connected to the server right now (reconnecting); try again once it's connected." },
   "err.revoked": { zh: "这台已不在这个账户里(被移出,或账户被停用)。", en: "This device is no longer in this account (it was removed, or the account was suspended)." },
   "err.pairAborted": { zh: "配对码不对(或者对方关掉了出码页)。在出码的那台上点「重新出码」,再输新码。", en: "The pairing code is wrong (or the other device closed its code page). On the device that showed the code, choose “Issue a new code”, then enter the new one." },
-  "err.pairBadCode": { zh: "没找到这个配对码。先看服务器选的是不是出码那台上显示的;选对了,就是码不对或已失效(每个码只能用一次):在出码的那台上点「重新出码」,再输新码。", en: "No such pairing code. First check that the server you chose is the one shown on the device with the code. If it is, the code is wrong or no longer valid (each code works once): choose “Issue a new code” on that device, then enter the new one." },
+  "err.pairBadCode": { zh: "没找到这个配对码。先看服务器选的是不是出码那台上显示的;选对了,再照那台屏上的码核一遍。那台上的码要是已作废或过期,就点它的「重新出码」,再输新码。", en: "No such pairing code. First check that the server you chose is the one shown on the device with the code. If it is, compare your code with the one on its screen. If that code is void or has expired, choose “Issue a new code” there, then enter the new one." },
   "err.pairCodeShape": { zh: "配对码的样子不对:应是 9 位数字、4 位、4 位,用短横连起来,形如 123456789-XXXX-XXXX。", en: "That doesn't look like a pairing code: it should be 9 digits, 4 characters and 4 characters joined by dashes, like 123456789-XXXX-XXXX." },
   "err.pairCodeChar": { zh: "配对码里有不该有的字「{c}」:应是 9 位数字、4 位、4 位,用短横连起来,形如 123456789-XXXX-XXXX。", en: "The pairing code contains a character it can't have (“{c}”): it should be 9 digits, 4 characters and 4 characters joined by dashes, like 123456789-XXXX-XXXX." },
   "err.accountInUse": { zh: "这台上已经有这个账户的一本了(「{name}」)。若那一本已被移出账户,想重新加入:先把只在那一本里的几条复制出来,再到「空间」里把它「重置」,然后输码加入。", en: "This device already has a notebook on this account (“{name}”). If that one was removed from the account and you want to rejoin: copy out the entries that exist only there, reset it under Spaces, then join with the code." },
-  // A42 / A41 出码那台(桌面独有;手机做出码方时的话在它自己那份):对方输错 / 对方没加入就走了 / 码过期,下一步都是「重新出码」。
+  // A42 / A41 出码那台(两端逐字同):对方输错 / 对方没加入就走了 / 码过期 / 出着码时自己掉了线(#146),下一步都是「重新出码」。
   // ⚠「对方离开」不说成「码不对」:被移出后没重置就来加入的那台,在它那边被拦下才走的 —— 原因看对方屏上。
   "err.pairMismatch": { zh: "对方输的配对码不对,这串码已作废。点「重新出码」,让对方输新码。", en: "The other device entered the wrong pairing code, so this code is now void. Choose “Issue a new code” and have them enter the new one." },
   "err.pairPeerLeft": { zh: "对方没加入就离开了:可能关掉了输码那一页,也可能在它那边被拦下了(比如那台已经有这个账户的一本)—— 看对方屏上怎么说。点「重新出码」,让对方输新码。", en: "The other device left without joining: it may have closed its code page, or been stopped on its side (for example, it already has a notebook on this account) — check what its screen says. Choose “Issue a new code” and have them enter the new one." },
   "err.pairExpired": { zh: "这串配对码已过期(10 分钟内有效)。点「重新出码」,让对方输新码。", en: "This pairing code has expired (it is valid for 10 minutes). Choose “Issue a new code” and have them enter the new one." },
+  "err.pairDropped": { zh: "这台和服务器的连接断过,这串码已作废。点「重新出码」,让对方输新码。", en: "This device lost its connection to the server, so this code is now void. Choose “Issue a new code” and have them enter the new one." },
   // #128:core / 壳照规矩拒的那几句(err.ts RULE_KINDS)。中文照原话,英文屏不再冒整句中文;两端同句(CROSS_END_KEYS)。
   "err.spaceNameTaken": { zh: "已有同名空间「{name}」", en: "There's already a space called “{name}”" },
   "err.tagNameTaken": { zh: "标签「{name}」已存在", en: "There's already a tag called “{name}”" },

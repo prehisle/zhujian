@@ -1804,6 +1804,7 @@ struct LanRig {
     handoff: mpsc::Sender<AdoptedLink>,
     task: tokio::task::JoinHandle<TransportExit>,
     ctl: mpsc::Sender<Control>,
+    events: mpsc::UnboundedReceiver<SyncEvent>,
     _dir: PathBuf,
 }
 
@@ -1860,7 +1861,7 @@ fn rig_over_beat_lan(
         load_config(&conn).unwrap().expect("已配置").device_id
     };
     let (ctl_tx, ctl_rx) = mpsc::channel(8);
-    let (ev_tx, _ev_rx) = mpsc::unbounded_channel();
+    let (ev_tx, events) = mpsc::unbounded_channel();
     let status = Arc::new(Mutex::new(SyncStatus::default()));
     let wrote = Arc::new(Notify::new());
     {
@@ -1889,7 +1890,7 @@ fn rig_over_beat_lan(
     // 拨号器也拿一枚发送端:这台 rig 默认不监听(`lan: None` = 手机形),故方向规则下它
     // 恒是合法拨出方——缓存里有带 listen 的对端时它真会拨出去。
     let task = tokio::spawn(run_with_handoff(t, handoff_rx, Some(handoff.clone()), beat));
-    LanRig { db, clock, status, device, handoff, task, ctl: ctl_tx, _dir: dir }
+    LanRig { db, clock, status, device, handoff, task, ctl: ctl_tx, events, _dir: dir }
 }
 
 /// 直接造一台离线投递面(没有中转腿)+ 一条假链路,给不需要整个 `run` 的用例。
@@ -7271,6 +7272,130 @@ async fn pair_start_receiver_drop_frees_flow_for_retry() {
         }
     };
     assert_eq!(code.split('-').count(), 3, "配对码形态 槽号-XXXX-XXXX:{code}");
+}
+
+/// 客户端与真服务器之间的一段线:`cut()` 把此刻连着的当场全断,之后再来的照常接(= 网络抖了一下)。
+struct Wire {
+    addr: SocketAddr,
+    cut: Arc<Notify>,
+}
+
+impl Wire {
+    async fn to(server: SocketAddr) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let cut = Arc::new(Notify::new());
+        let c = cut.clone();
+        tokio::spawn(async move {
+            while let Ok((mut near, _)) = listener.accept().await {
+                let c = c.clone();
+                tokio::spawn(async move {
+                    let mut far = tokio::net::TcpStream::connect(server).await.expect("连真服务器");
+                    tokio::select! {
+                        _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+                        _ = c.notified() => {}
+                    }
+                });
+            }
+        });
+        Wire { addr, cut }
+    }
+
+    fn cut(&self) {
+        self.cut.notify_waiters();
+    }
+}
+
+/// #146:出着配对码时和服务器的连接断了 ⇒ 出码页**必须被告知**(恰好一次),连回来当场能再出一串、配得上。
+///
+/// 病:服务器见连接断开就烧掉槽,而这一头的 `PairFlow` 随 `Ctx` 一起静静没了 —— 屏上一直挂着一串
+/// 死码,桌面关掉面板再开也回到它(716),只有重启才要得到新的。
+/// 两格「不许多报」一并守:没有配对在跑的断线、配成之后的断线,都不许冒出一枚 `failed`。
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_lost_link_while_a_code_is_showing_fails_the_pairing_out_loud() {
+    /// 出一串码;断线后还没连回来的那几拍会被拒,等到连上为止。
+    async fn issue(rig: &Rig) -> String {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let (tx, rx) = oneshot::channel();
+            rig.control.send(Control::PairStart { reply: tx }).await.unwrap();
+            match timeout(Duration::from_secs(10), rx).await.unwrap().expect("回执必到") {
+                Ok(code) => return code,
+                Err(e) => {
+                    assert!(Instant::now() < deadline, "一直要不到新码:{e}");
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+            }
+        }
+    }
+    /// 等下一枚配对收场的事件;中间的别的事件放过去。
+    async fn ending(rig: &mut Rig) -> (&'static str, String) {
+        loop {
+            let ev = timeout(Duration::from_secs(10), rig.events.recv()).await.expect("配对没有收场").unwrap();
+            if let SyncEvent::Pair { phase: phase @ ("failed" | "done"), detail } = ev {
+                return (phase, detail);
+            }
+        }
+    }
+
+    /// 到此刻为止,事件流里没有一枚配对事件。
+    fn no_pair_events(rig: &mut Rig) {
+        while let Ok(ev) = rig.events.try_recv() {
+            assert!(!matches!(ev, SyncEvent::Pair { .. }), "没有配对在跑,断线不该冒出配对事件");
+        }
+    }
+
+    let addr = start_server().await;
+    let wire = Wire::to(addr).await;
+    let url = format!("ws://{}", wire.addr);
+    let (db, clock, dir) = test_db("pair-cut");
+    create_account_as(&db, &url, Some(ACCT)).await.unwrap();
+    let mut rig = spawn_transport(db, clock, dir);
+    wait_state(&rig.status, "online").await;
+    // 没有配对在跑的断线:一声不出。
+    wire.cut();
+    wait_until("第一次断开", || rig.status.lock().unwrap().state != "online").await;
+    wait_state(&rig.status, "online").await;
+    no_pair_events(&mut rig);
+
+    let first = issue(&rig).await;
+    wire.cut();
+    assert_eq!(ending(&mut rig).await, ("failed", PAIR_LINK_LOST.to_string()));
+
+    // 那句话没有说谎:旧码真的配不上了。
+    let second = issue(&rig).await;
+    let (db_b, _clock_b, _dir_b) = test_db("pair-cut-b");
+    let err = pair_join(&db_b, &url, &first, |_| Ok(())).await.unwrap_err();
+    assert!(err.contains("无效或已过期"), "旧码该是死的:{err}");
+    pair_join(&db_b, &url, &second, |_| Ok(())).await.expect("新码配得上");
+    // 只报过那一次没成:下一枚收场事件是配成了。
+    assert_eq!(ending(&mut rig).await.0, "done");
+
+    // 配成之后再断:没有配对可结,不许补一枚 `failed`。
+    wire.cut();
+    wait_until("配成后那次断开", || rig.status.lock().unwrap().state != "online").await;
+    wait_state(&rig.status, "online").await;
+    no_pair_events(&mut rig);
+    rig.task.abort();
+}
+
+/// 同一条的另一半:码还没到手连接就断了 —— 等着的那一问当场拿到「没连上」那句(没有哪串码可作废),
+/// 而且**只说这一遍**:再发一枚 `failed` 事件 = 同一件事在页上报两次。
+#[tokio::test]
+async fn a_lost_link_before_the_code_arrives_answers_the_waiting_request() {
+    let (relay, mut rig, _cfg) = roster_rig("pair-cut-early", 99).await;
+    // 假中转不认识 `PairOpen`,槽永远不来 ⇒ 这一问就挂着。
+    let (tx, rx) = oneshot::channel();
+    rig.ctl.send(Control::PairStart { reply: tx }).await.unwrap();
+    let (tx2, rx2) = oneshot::channel();
+    rig.ctl.send(Control::PairStart { reply: tx2 }).await.unwrap();
+    assert!(rx2.await.unwrap().unwrap_err().contains("已有配对"), "前置:第一问正在飞");
+    relay.close();
+    assert_eq!(rx.await.expect("回执必到").unwrap_err(), OFFLINE_BUSY);
+    wait_until("会话收了场", || rig.status.lock().unwrap().state != "online").await;
+    while let Ok(ev) = rig.events.try_recv() {
+        assert!(!matches!(ev, SyncEvent::Pair { .. }), "回执已经答过,不许再补一枚事件");
+    }
 }
 
 /// 提交边界的运行期探针(补充锚,主闸是上面的词法测):内层每逢 Pending 断言

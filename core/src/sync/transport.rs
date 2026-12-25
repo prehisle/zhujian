@@ -162,6 +162,10 @@ const PAIR_TIMEOUT_SECS: u64 = 600;
 /// 没有这段短 deadline,壳层若自行超时丢弃 receiver,迟到的 PairSlot 会把
 /// PairFlow 留活到 600 秒,期间重试恒撞「已有配对在进行中」(codex r2 N1)。
 const PAIR_OPEN_SECS: u64 = 15;
+/// 出着配对码时会话没了(断线 / 换服务器 / 停下),出码页看到的原话;两端 `err.ts` 按「这串配对码已作废」认它。
+const PAIR_LINK_LOST: &str = "和服务器的连接断了,这串配对码已作废";
+/// 离线时点了要连着服务器才能做的事,统一回这一句(两端 `err.ts` 按原话认它)。
+const OFFLINE_BUSY: &str = "未连接服务器(重连中)";
 /// 重连退避上限(§8:1s→60s 指数带抖动)。
 const BACKOFF_MAX_SECS: u64 = 60;
 
@@ -1999,7 +2003,7 @@ async fn run_inner(
                     &mut shutdown,
                     Some(&cfg),
                     Some(Instant::now() + wait),
-                    "未连接服务器(重连中)",
+                    OFFLINE_BUSY,
                 )
                 .await
                 {

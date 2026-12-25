@@ -456,11 +456,12 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     });
     await browser.waitUntil(async () => (await panelButtons()).includes("添加设备"), { timeout: 5000, timeoutMsg: "对面连上来该回首页" });
     expect(await browser.execute(() => document.getElementById("sync-toast").textContent)).toContain("「01JQZZ」已连上");
-    // 出码那台的三种失败:各一句人话,下一步都是「重新出码」,不挂内部原话。
+    // 出码那台的四种没配成:各一句人话,下一步都是「重新出码」,不挂内部原话。
     for (const [raw, want] of [
       ["配对码校验不过(对端输入的配对码不对?)", "对方输的配对码不对,这串码已作废。"],
       ["对方离开(配对码不对,或对方取消)", "对方没加入就离开了"],
       ["配对超时(配对码 10 分钟内有效)", "这串配对码已过期"],
+      ["和服务器的连接断了,这串配对码已作废", "这台和服务器的连接断过,这串码已作废。"], // #146
     ]) {
       await clickIn(".sync-panel button", "添加设备");
       await $(".sync-panel .sync-code").waitForExist({ timeout: 5000 });
@@ -471,6 +472,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       expect(t).toContain("点「重新出码」,让对方输新码");
       expect(t).not.toContain("原文");
       expect(t).not.toContain("出错:");
+      expect(await browser.execute(() => !!document.querySelector(".sync-panel .sync-code, .sync-panel .sync-qr"))).toBe(false); // 死码不再挂着引人去扫
       if (raw.startsWith("对方离开")) expect(t).not.toMatch(/^配对码不对/);
       await clickIn(".sync-panel button", "关闭");
       await $(".sync-overlay").waitForExist({ timeout: 5000, reverse: true });

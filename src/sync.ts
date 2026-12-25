@@ -744,17 +744,21 @@ function startPair(): void {
     return;
   }
   clearPair();
-  pairSpace = currentSpaceId();
+  const space = currentSpaceId();
+  pairSpace = space;
   pairNote = t("sync.pairRequesting");
   goto("pair");
   void invoke<string>("sync_pair_start")
     .then((code) => {
+      // #146:「没成」的事件可能比码先到 ⇒ 码到手就是死的,别再画。换了一本再点过「添加设备」的,上一本的回话不认。
+      if (pairSpace !== space || pairFailed) return;
       pairCode = code;
       pairUntil = Date.now() + PAIR_TTL_MS;
       pairNote = t("sync.pairInstructions", { until: hhmm(pairUntil) });
       if (mode === "pair") renderPanel();
     })
     .catch((e: unknown) => {
+      if (pairSpace !== space) return;
       pairFailed = true;
       pairNote = String(e);
       if (mode === "pair") renderPanel();

@@ -64,7 +64,7 @@ const NET_KINDS: Kind[] = [
     next: "probe",
   },
   {
-    test: /连接服务器超时|等服务器响应超时|发起配对超时|获取设备名单超时|服务器未在预期时间内回执|timed out|\(os error (110|10060)\)/,
+    test: /连接服务器超时|等服务器响应超时|等服务器分配配对槽超时|发起配对超时|获取设备名单超时|服务器未在预期时间内回执|timed out|\(os error (110|10060)\)/,
     text: () => t("err.netTimeout"),
     next: "probe",
   },
@@ -181,6 +181,13 @@ const KINDS: Kind[] = [
   {
     test: /配对超时\(/,
     text: () => t("err.pairExpired"),
+    next: null,
+    bare: true,
+  },
+  {
+    // #146:出着码时这台和服务器的连接断了(core 的 `PAIR_LINK_LOST`):服务器那头当场作废了这串码,连回来也救不活它。
+    test: /这串配对码已作废$/,
+    text: () => t("err.pairDropped"),
     next: null,
     bare: true,
   },
