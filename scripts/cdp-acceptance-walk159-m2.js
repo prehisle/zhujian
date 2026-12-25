@@ -92,7 +92,7 @@
   if (document.body.classList.contains("widescreen")) return JSON.stringify({ error: "前置:要竖屏手机宽(非宽屏形)" });
   if (!noPane()) return JSON.stringify({ error: "前置:先收掉开着的面" });
 
-  // ---- IPC 记数(Q8 去抖):安卓上 Tauri 一律走 window.ipc.postMessage,换成转发壳记 search_notes 的发数 ----
+  // ---- IPC 记数(Q8 去抖):安卓走 window.ipc.postMessage,鸿蒙走 fetch `ipc://localhost/<cmd>`,两路都套转发壳 ----
   const ipc0 = window.ipc;
   const calls = {};
   const shell = {
@@ -107,7 +107,12 @@
   try {
     window.ipc = shell;
   } catch {}
-  const counting = window.ipc === shell;
+  const fetch0 = window.fetch;
+  window.fetch = function (u, init) {
+    const m = /^(?:https?:\/\/ipc\.localhost|ipc:\/\/localhost)\/(.+)$/.exec(String(u));
+    if (m) calls[decodeURIComponent(m[1])] = (calls[decodeURIComponent(m[1])] || 0) + 1;
+    return fetch0.call(this, u, init);
+  };
   const nSearch = () => calls.search_notes || 0;
 
   // ---- 播种 ----
@@ -151,7 +156,7 @@
     ids.space = await I("create_space", { name: `${M}空间` });
 
     // ================= 搜索:Q8 去抖 / 改词清旧 / 组字 =================
-    ok("前置:换上 IPC 记数壳", counting);
+    ok("前置:IPC 记数壳真在数(刚才建空间那一下恰好记到一次)", calls.create_space === 1, { create_space: calls.create_space });
     click($("search-toggle"));
     await until(() => paneOpen("search-pane"), 2000);
     const sin = $("search-input");
@@ -530,6 +535,7 @@
     try {
       window.ipc = ipc0;
     } catch {}
+    window.fetch = fetch0;
     // 回到原空间
     if ((await curSpace()) !== home) {
       try {
