@@ -2,7 +2,7 @@
 // 逐字相同、3 份 `el(tag, cls, text)` + `btn` 逐字相同),改一次签名要改 14 处;安卓端早收在
 // `android/src/ui.ts` 一处。这里只是去重,不是抽象层(why-no-framework:拼 DOM 是一次性消耗品,
 // 别把它做"可移植");⛔ 别往这里长出第三种形 —— 两种够用,新模块挑一种 import。
-import { isTabKey, modDown } from "./keys";
+import { IS_LINUX, isTabKey, modDown } from "./keys";
 
 /** 建节点:`props` 直接 `Object.assign` 到元素上,`children` 逐个 `append`。 */
 export function el<K extends keyof HTMLElementTagNameMap>(
@@ -40,6 +40,10 @@ export function segOn(b: HTMLButtonElement, on: boolean): void {
   b.classList.toggle("on", on);
   b.setAttribute("aria-pressed", on ? "true" : "false");
 }
+
+/** 要「滑过去」的滚动用这一档。Linux 上直接到位:WebKitGTK 偶尔把平滑滚动整个吞掉 —— 画面照常 60 帧,位置一动不动,同一只列表
+ *  再点也没反应(Ubuntu 22.04 上十来次打开撞上一次),「再点随记回顶」「跳到那张卡」就成了按了没用。 */
+export const GLIDE: ScrollBehavior = IS_LINUX ? "auto" : "smooth";
 
 /** 把一个元素接成原生拖放的落点:`dragenter` 与 `dragover` 挂**同一个**处理器(里面该 preventDefault
  *  的照旧由它自己判)。⛔ 只接 dragover 不够 —— 引擎每次指针**跨进一个新元素**(卡片标题、chip、

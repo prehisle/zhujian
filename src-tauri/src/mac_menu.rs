@@ -4,8 +4,16 @@
 // ⛔「编辑」那几项不能省:mac 上 Cmd+C / V / X / A / Z 就是这条菜单给的,拿掉就全没了。
 // 字写在这儿、不进前端字典(「Rust 侧不翻」的例外):只有 mac 编得到这一份,中英挨着写反而少一处要对的地方。
 
+use objc2_foundation::NSLocale;
 use tauri::menu::{AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu, HELP_SUBMENU_ID, WINDOW_SUBMENU_ID};
 use tauri::{AppHandle, Wry};
+
+/// 刚启动、页面还没载入时先按系统语言摆上(同 src/i18n.ts 的「自动」那一档);界面语言另选过的,捕获窗一载入就经
+/// `set_tray_words` 换过来。不先摆 ⇒ 头几秒顶上是 Tauri 自带的那条英文菜单。
+pub fn at_launch(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let system = NSLocale::preferredLanguages().firstObject().map(|l| l.to_string());
+    build(app, system.is_some_and(|l| l.starts_with("zh")))
+}
 
 pub fn build(app: &AppHandle, zh: bool) -> tauri::Result<Menu<Wry>> {
     let w = |z: &'static str, e: &'static str| if zh { z } else { e };

@@ -13,7 +13,8 @@
 // - **响不响**只看逾期 + 今天(用户 2026-09-01 拍板:只在真出事时才说话);**说什么** 158 G3 / Q10 起
 //   与看板顶栏汇总钮逐字同一句(`dueSummaryFullLabel`,带「3 天内 K」)—— 此前通知比看板少那一段,
 //   点进去看到的数对不上(W2 走查 WD-35 / WM-09;手机 android/src/reminder.ts 同一改法)。
-// - 真发那一下在壳里(lib.rs `send_notice`):平常走 tauri-plugin-notification,微软商店版走包自己的名字(#128)。
+// - 真发那一下在壳里(lib.rs `send_notice`):平常走 tauri-plugin-notification,微软商店版走包自己的名字(#128),
+//   mac 走苹果现在那套(mac_notice.rs;头一回要等用户在系统的框里点「允许」,没准许回 NOTICE_DENIED)。
 // - ⚠ **桌面点通知不跳转**:通知走 tauri-plugin-notification 的桌面实现(notify-rust),它不回传
 //   点击 ⇒ 前端收不到「通知被点了」。要做得在 src-tauri 自己发 WinRT toast(带 launch 参数 /
 //   on_activated)再转成主窗事件,本轮范围外(只做 src/)。手机点通知进看板只看到期,见安卓那份。
@@ -97,8 +98,11 @@ async function digestBody(): Promise<string | null> {
   return lines.length > 0 ? lines.join("\n") : null;
 }
 
+/** 用户没准许朱简发通知(mac_notice.rs 的 `DENIED`,逐字同)。⛔ 不是显示文案,屏上那句是 `reminder.permDenied`。 */
+export const NOTICE_DENIED = "notice-denied";
+
 async function notify(body: string): Promise<void> {
-  if (!(await reminderPermissionOk())) throw new Error(t("reminder.permDenied"));
+  if (!(await reminderPermissionOk())) throw NOTICE_DENIED;
   await invoke("send_notice", { title: t("reminder.notifTitle"), body });
 }
 
@@ -132,11 +136,8 @@ async function check(nowOverride?: string): Promise<void> {
     localStorage.setItem(LAST_KEY, today);
     document.dispatchEvent(new CustomEvent("zhujian:due-remind-done", { detail: { body } }));
     if (body === null) return; // 到点无事:今天不说话(之后补设截止的,明天到点才报)
-    try {
-      await notify(body);
-    } catch (e) {
-      console.error("截止提醒发送失败:", e);
-    }
+    // 不等它:Mac 上头一回要等人点「允许」,可能几小时后才回话,攥着 checking 会把明天那一拍也挡掉。
+    notify(body).catch((e) => console.error("截止提醒发送失败:", e));
   } finally {
     checking = false;
   }

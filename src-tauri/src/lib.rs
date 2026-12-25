@@ -15,6 +15,8 @@ mod dock_menu;
 mod mac_focus;
 #[cfg(target_os = "macos")]
 mod mac_menu;
+#[cfg(target_os = "macos")]
+mod mac_notice;
 // 微软商店版(#128):同一只 exe 从商店的包里跑起来时,更新 / 开机启动 / 系统通知三样走包自己的路。
 #[cfg(windows)]
 mod ms_store;
@@ -2834,7 +2836,7 @@ fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) {
         .unwrap_or_else(|| panic!("window '{label}' must exist"));
     #[cfg(target_os = "macos")]
     if label == "capture" {
-        mac_focus::remember(window.is_visible().unwrap_or(false));
+        mac_focus::remember(window.is_focused().unwrap_or(false));
     }
 
     // 57 的几何恢复:插件在窗口还隐藏时就把尺寸/位置摆好了——非最大化场景足够。但
@@ -3351,7 +3353,7 @@ fn set_tray_words(app: AppHandle, words: TrayWords, #[cfg_attr(not(target_os = "
     refresh_tray(&app);
     #[cfg(target_os = "macos")]
     if let Err(e) = mac_menu::build(&app, zh).and_then(|m| app.set_menu(m)) {
-        log::error!("屏幕顶上那条菜单没换成:{e}"); // Tauri 自带的英文那份还在,各项照样能用
+        log::error!("屏幕顶上那条菜单没换成:{e}"); // 起步那份还在,各项照样能用
     }
 }
 
@@ -3491,7 +3493,8 @@ fn set_autostart(app: AppHandle, on: bool) -> Result<bool, String> {
     al.is_enabled().map_err(|e| e.to_string())
 }
 
-/// 发一条系统通知(截止提醒;调度与文案全在前端 `src/reminder.ts`)。
+/// 发一条系统通知(截止提醒;调度与文案全在前端 `src/reminder.ts`)。mac 那份在 `mac_notice.rs`。
+#[cfg(not(target_os = "macos"))]
 #[tauri::command(async)]
 fn send_notice(app: AppHandle, title: String, body: String) -> Result<(), String> {
     #[cfg(windows)]
@@ -4424,6 +4427,10 @@ pub fn run() {
             summon_notebook(app);
         }));
     }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.menu(mac_menu::at_launch);
+    }
     builder
         // 深链接(zhujian://open?…):OS 把点击的链接转成 on_open_url(Win/Linux 经上面
         // 带 deep-link 特性的单实例插件转发);接线在 setup。单实例必须先于它注册(已满足)。
@@ -4980,7 +4987,10 @@ pub fn run() {
             mac_focus::hand_back,
             get_autostart,
             set_autostart,
+            #[cfg(not(target_os = "macos"))]
             send_notice,
+            #[cfg(target_os = "macos")]
+            mac_notice::send_notice,
             set_tray_words,
             capture_note,
             set_foreground_space,

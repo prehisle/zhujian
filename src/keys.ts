@@ -26,7 +26,9 @@ export function isTabKey(e: KeyboardEvent): boolean {
  *  一载入就接一次;⛔ 管回车 / Esc 的地方别再各写一句 `isComposing` —— 那样写漏过十来处,写了的在 Mac 上也不够。
  *  ⚠ 判据要两半:苹果的网页内核上屏那一记回车是**先** `compositionend`、**后** `keydown`,到手时 `isComposing` 已经是
  *  false,只剩 `keyCode === 229`(各家引擎给「输入法处理过的键」的同一个记号)。只看前一半 ⇒ Mac 上打着拼音按回车,
- *  半截字母当场存成一条(macOS 15 / 26 实录)。只拦、不取消(不 preventDefault):字照常上屏。 */
+ *  半截字母当场存成一条(macOS 15 / 26 实录)。只拦、不取消(不 preventDefault):字照常上屏。
+ *  ⛔ 别为了快捷键放过带 Cmd / Ctrl 的 229:没在组字时它们到手本来就是正常的键码(苹果自带的拼音、五笔、繁体拼音、日文都量过);
+ *  是 229 的只有「打着字按 Cmd+回车」这种,那一下输入法刚把半截字母上了屏。 */
 export function armImeGuard(): void {
   window.addEventListener(
     "keydown",

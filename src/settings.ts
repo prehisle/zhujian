@@ -11,7 +11,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { buildBackupSection, closeBackupSection, escapeBackupCeremony, noteFold } from "./backup";
 import { buildAboutPane, GUIDE_URL } from "./about";
 import { exportMarkdown } from "./export-md";
-import { reminderCfg, saveReminderCfg, reminderPermissionOk, sendTestNotification } from "./reminder";
+import { NOTICE_DENIED, reminderCfg, saveReminderCfg, reminderPermissionOk, sendTestNotification } from "./reminder";
 import { DUE_SOON_DAYS } from "./tasktime";
 import { currentZoomPercent, zoomIn, zoomOut, zoomReset, onZoomChange, ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT } from "./zoom";
 import { currentThemeMode, setThemeMode, type ThemeMode } from "./theme-mode";
@@ -653,7 +653,7 @@ function buildReminderRow(): HTMLDivElement {
     test.disabled = true;
     sendTestNotification()
       .then(() => setMsg(msg, t("reminder.testSent"), "ok"))
-      .catch((e) => setMsg(msg, errText(e), "err"))
+      .catch((e) => setMsg(msg, String(e) === NOTICE_DENIED ? t("reminder.permDenied") : errText(e), "err"))
       .finally(() => {
         test.disabled = false;
       });

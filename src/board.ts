@@ -82,7 +82,7 @@ import { t } from "./i18n";
 import { FOLD_SLACK_PX, hasBoxBelowFold } from "./fold";
 import { dropEmptyChecklistLines, wireChecklistInput } from "./checklist-input";
 import "./board.css";
-import { arrowWalk, el, holdKeyboard, onDragTarget, trapTab } from "./dom";
+import { arrowWalk, el, GLIDE, holdKeyboard, onDragTarget, trapTab } from "./dom";
 import { isTabKey, MOD } from "./keys";
 import { errDetail, errText } from "./err";
 
@@ -3388,7 +3388,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         if (focusOnBoard) {
           board
             .querySelector<HTMLElement>(`[data-task-id="${focus}"]`)
-            ?.scrollIntoView({ block: "center", behavior: "smooth" });
+            ?.scrollIntoView({ block: "center", behavior: GLIDE });
         }
       }
     } catch (err) {

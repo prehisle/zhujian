@@ -63,7 +63,7 @@ import { dropEmptyChecklistLines, wireChecklistInput } from "./checklist-input";
 import { goneOf, onGoneChange } from "./sync-gone";
 import { openSyncPanel } from "./sync";
 import "./inbox.css";
-import { el, onDragTarget } from "./dom";
+import { el, GLIDE, onDragTarget } from "./dom";
 import { mountHistory } from "./history-panel";
 import { errDetail, errText } from "./err";
 import { ideasMarkdown } from "./export-md";
@@ -2189,7 +2189,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     // 157 G4 / P8:已在随记页再点侧栏「随记」= 回顶;在回收站里 = 回随记(同「← 随记」那枚钮)。
     reselect() {
       if (active === "archived") switchTo("ideas");
-      else list.scrollTo({ top: 0, behavior: "smooth" });
+      else list.scrollTo({ top: 0, behavior: GLIDE });
       return true;
     },
     unmount() {

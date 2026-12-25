@@ -20,15 +20,15 @@ use tauri::{Webview, WebviewWindow};
 
 static BEFORE: Mutex<Option<Retained<NSRunningApplication>>> = Mutex::new(None);
 
-/// 小纸条要露出来了。`open` = 它本来就开着(又按了一次热键):此时最前的是朱简自己,别把记着的那个冲掉。
-pub fn remember(open: bool) {
+/// 小纸条要露出来了。`again` = 手本来就在纸条里(又按了一次热键):此时最前的是朱简自己,别把记着的那个冲掉。
+pub fn remember(again: bool) {
     let front = NSWorkspace::sharedWorkspace().frontmostApplication();
     let ours = front.as_ref() == Some(&NSRunningApplication::currentApplication());
     let mut before = BEFORE.lock().expect("mac focus");
     if !ours {
         *before = front;
-    } else if !open {
-        *before = None; // 本来就在朱简里按的:收起后停在主窗
+    } else if !again {
+        *before = None; // 在主窗里按的:收起后停在主窗
     }
 }
 

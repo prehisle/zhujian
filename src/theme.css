@@ -211,6 +211,9 @@ input,
 textarea {
   caret-color: var(--seal); /* 打字的光标是一支朱笔 */
 }
+textarea {
+  overflow-x: hidden; /* 多行框恒折行,没有横着滚这回事。不写的话,Mac 上把字号调大,空的小纸条里也会横一条粗滚动条 */
+}
 ::selection {
   /* 系统默认的选区蓝是全应用唯一游离在纸墨配色外的颜色。换朱砂;26% 透明——
      比 --seal-tint 的 10% 深一档,选区要一眼可辨,tint 级会看不出选没选上。 */
