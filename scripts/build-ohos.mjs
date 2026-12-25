@@ -9,9 +9,10 @@
 // 环境变量)在 memory `zhujian-ohos-feasibility-2026-07-17`。
 //
 //   必需:
-//     OHOS_NDK_HOME                                   例 G:\ohos-sdk\native
-//     DEVECO_HOME                                     例 F:\Program Files\Huawei\DevEco Studio
-//     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER  例 G:\ohos-sdk\wrappers\aarch64-ohos-clang.bat
+//     OHOS_NDK_HOME                                   例 %LOCALAPPDATA%\ohos-sdk\native
+//     DEVECO_HOME                                     「Command Line Tools」解出来的 command-line-tools 目录,
+//                                                     或 DevEco Studio 的安装目录(两种摆法都认)
+//     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER  例 %LOCALAPPDATA%\ohos-sdk\wrappers\aarch64-ohos-clang.bat
 //     CC_aarch64_unknown_linux_ohos / CXX_… / AR_…    同上族
 //
 // 签名:仓里那份 `build-profile.json5` 恒是**未签名形**。本机把签名段放进
@@ -67,13 +68,18 @@ if (wantApp && wantX86) die("--app 与 --x86_64 互斥:上架包只出 arm64(真
 
 const need = (name) => process.env[name] ?? die(`环境变量 ${name} 没设 —— 台架配方见 memory zhujian-ohos-feasibility-2026-07-17`);
 const devecoHome = need("DEVECO_HOME");
+// 两种摆法:DevEco Studio 把 hvigor / ohpm / node 收在 `tools/` 底下;单独下的「Command Line Tools」
+// 直接摊在根上,node 在 `tool/node`(单数)。打包只要后一种(一只压缩包,不必装图形界面)。
+const isClt = existsSync(join(devecoHome, "tool", "node"));
+const toolsDir = isClt ? devecoHome : join(devecoHome, "tools");
+const nodeHome = isClt ? join(devecoHome, "tool", "node") : join(toolsDir, "node");
 need("OHOS_NDK_HOME");
 need("CARGO_TARGET_AARCH64_UNKNOWN_LINUX_OHOS_LINKER");
 
 // ⚠ Git Bash 上从 node 起 `.bat` 只有一种可用形:**绝对路径 + shell:true**
 // (memory `gradle-bat-from-node-on-git-bash`)——两种自然写法都静默失败成假红。
-const hvigorw = join(devecoHome, "tools", "hvigor", "bin", "hvigorw.bat");
-const ohpm = join(devecoHome, "tools", "ohpm", "bin", "ohpm.bat");
+const hvigorw = join(toolsDir, "hvigor", "bin", "hvigorw.bat");
+const ohpm = join(toolsDir, "ohpm", "bin", "ohpm.bat");
 for (const [name, p] of [["hvigorw", hvigorw], ["ohpm", ohpm]]) {
   if (!existsSync(p)) die(`找不到 ${name}:${p}(DEVECO_HOME 指对了吗)`);
 }
@@ -81,11 +87,11 @@ const devecoEnv = {
   ...process.env,
   DEVECO_SDK_HOME: join(devecoHome, "sdk"),
   OHOS_BASE_SDK_HOME: join(devecoHome, "sdk", "default", "openharmony"),
-  NODE_HOME: join(devecoHome, "tools", "node"),
+  NODE_HOME: nodeHome,
   PATH: [
-    join(devecoHome, "tools", "node"),
-    join(devecoHome, "tools", "ohpm", "bin"),
-    join(devecoHome, "tools", "hvigor", "bin"),
+    nodeHome,
+    join(toolsDir, "ohpm", "bin"),
+    join(toolsDir, "hvigor", "bin"),
     process.env.PATH,
   ].join(";"),
 };
@@ -175,6 +181,39 @@ const appScopePath = join(hapProject, "AppScope", "app.json5");
 const originalProfile = readFileSync(profilePath, "utf8");
 const originalAppScope = readFileSync(appScopePath, "utf8");
 let signed = false;
+
+// ---- 2b. 要的系统函数,最低支持的那版系统上得有 -----------------------------
+//
+// 动态链接是整只 `.so` 一起过的:少一个系统函数 = 整只库装不进来 = 打开就是一张白纸,应用里一句
+// 报错都没有,而编译、打包、在新机器上跑全是好的。2026-12-25 在云端的 HarmonyOS 5.0 真机上撞见:
+// 一个 `@since 18` 的日志函数,让 5.0.x 的人从上架那天起就打不开。⇒ 每趟都对着 SDK 头文件的 `@since` 核。
+{
+  const floor = Number(/"compatibleSdkVersion":\s*"[^"(]*\((\d+)\)"/.exec(originalProfile)?.[1]);
+  if (!floor) die("build-profile.json5 里读不出 compatibleSdkVersion 的 API 号 —— 仓里那份被改过?");
+  const nm = spawnSync(join(process.env.OHOS_NDK_HOME, "llvm", "bin", "llvm-nm.exe"), ["-D", "--undefined-only", soPath], { encoding: "utf8" });
+  if (nm.status !== 0) die(`llvm-nm 没跑成:${nm.error ?? nm.stderr}`);
+  const since = new Map(nm.stdout.split(/\s+/).filter((s) => /^(OH_|HMS_|napi_)/.test(s)).map((s) => [s, null]));
+  const walkHeaders = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walkHeaders(p);
+      else if (e.name.endsWith(".h")) {
+        // 一段文档注释紧跟一句声明(中间没有别的语句),取注释里最后一个 @since。
+        for (const m of readFileSync(p, "utf8").matchAll(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/([^;{}]*?)\b(\w+)\s*\(/g)) {
+          const v = [...m[1].matchAll(/@since\s+(\d+)/g)].at(-1)?.[1];
+          if (since.has(m[3]) && v) since.set(m[3], Number(v));
+        }
+      }
+    }
+  };
+  walkHeaders(join(devecoHome, "sdk", "default", "openharmony", "native", "sysroot", "usr", "include"));
+  const bad = [...since].filter(([, v]) => v === null || v > floor);
+  if (bad.length) {
+    die(`这只 .so 要的系统函数,最低支持的系统(API ${floor})上没有:\n   ${
+      bad.map(([s, v]) => `${s} —— ${v === null ? "头文件里找不到它的 @since" : `API ${v} 才有`}`).join("\n   ")}\n⛔ 换一个老系统也有的,或者把 compatibleSdkVersion 抬上去。`);
+  }
+  console.log(`   系统函数 ${since.size} 个,API ${floor} 上都有`);
+}
 
 // ⛔ **鸿蒙这端的版本号不许手改 `AppScope/app.json5`** —— 它是构建期从
 // `ohos/src-tauri/tauri.conf.json` 的 `version` 派生的,仓里那份只是占位。
@@ -424,7 +463,7 @@ if (!existsSync(hap)) die(`打包说成功了,但没有产物:${hap}`);
 console.log(`\n✔ HAP:${hap}`);
 console.log(`   ${(statSync(hap).size / 1048576).toFixed(1)} MB · 版本 ${ohosVersion}(versionCode ${versionCode})· ${signed ? "已签名,可装机" : "未签名,装不进设备"}`);
 if (signed) {
-  console.log(`\n装机(MSYS_NO_PATHCONV=1 破 hdc 的远端路径转换坑):`);
-  console.log(`   cd /g/ohos-sdk/toolchains && MSYS_NO_PATHCONV=1 ./hdc.exe file send '${hap}' /data/local/tmp/zj.hap`);
-  console.log(`   MSYS_NO_PATHCONV=1 ./hdc.exe shell "bm install -p /data/local/tmp/zj.hap"`);
+  console.log(`\n装机(MSYS_NO_PATHCONV=1 破 hdc 的远端路径转换坑;hdc 在 ${join(devecoHome, "sdk", "default", "openharmony", "toolchains")}):`);
+  console.log(`   MSYS_NO_PATHCONV=1 hdc file send '${hap}' /data/local/tmp/zj.hap`);
+  console.log(`   MSYS_NO_PATHCONV=1 hdc shell "bm install -p /data/local/tmp/zj.hap"`);
 }

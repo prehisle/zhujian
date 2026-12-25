@@ -77,7 +77,7 @@ napi-derive-ohos = "1.1"
 #    鸿蒙侧扫码 658 起走 ArkTS 的 Scan Kit(`entry/src/main/ets/shell/`,与 Rust 无关);
 #    加入空间仍走 core 的 JoiningSlot/publish。
 # ② tauri-plugin-log —— 安卓那份靠 logcat 后端;鸿蒙的日志通道是 hilog,
-#    本壳自带 src/hilog.rs 那 ~50 行 log::Log 实现直连 OH_LOG_PrintMsg。
+#    本壳自带 src/hilog.rs 那 ~50 行 log::Log 实现直连 OH_LOG_Print。
 # ③ ureq(自动更新检查)—— 鸿蒙没有对应的分发通道,不在 C3 范围内。
 
 # 固定 openharmony-ability 到 295a276a(2026-06-30,#64;c6c4c9a #67 移除 webview

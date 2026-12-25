@@ -7,7 +7,7 @@
 //! | 留在这里的 | 为什么它没法共享 |
 //! |---|---|
 //! | [`ohos_data_dir`] | ⛔ 这一端**不许**用 `app.path().app_data_dir()`,判据见该函数头注 |
-//! | `hilog` | 日志通道不是 logcat,是 `OH_LOG_PrintMsg` |
+//! | `hilog` | 日志通道不是 logcat,是 `OH_LOG_Print` |
 //! | [`ohos_paths`] + C4 harness | 这一端没有控制台、私有区 `hdc` 也够不着,唯一的可观测面 |
 //!
 //! # 与另外两只壳的关系

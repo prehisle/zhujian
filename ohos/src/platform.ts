@@ -139,19 +139,10 @@ export function cancelScan(): void {}
 
 // ---- 剪贴板写入(696)-------------------------------------------------------------
 //
-// ⚠ **这一端仍走 `navigator.clipboard.writeText`,而它在 ArkWeb 上行不行「没量过」。**
-// 安卓那一端量到的是:这条路**随 WebView 版本而定** —— Chrome 110 上拒(`Write permission denied.`,
-// 带真实手势也拒)、Chrome 151 上成 ⇒ 那一端 696 起统一改走 `tauri-plugin-clipboard-manager`。
-// ⛔ **别据此推断 ArkWeb**:它既不是 110 也不是 151,是另一个引擎 —— 那正是本条要量的东西。
-//
-// ⛔ **鸿蒙这一端刻意没跟着改**,两条判据:
-//   ① 那个插件在这一端**没验过能不能编**(手机专用插件的通病:
-//      依赖 gate 写死 `target_os = android|ios`,而 `cfg(mobile)` 在鸿蒙上为真 ⇒ 编不过);
-//   ② 更要紧的是:**改了就是在一个我今天没有验收手段的端上动既有行为**。保持现状
-//      = 这一端的复制钮行为与 696 之前逐字相同,不多不少。
-// ⇒ 「这一端的复制到底成不成」是一个**未答的问题**,不是一个已经处置好的降级。
-//    真机量一趟(走 skill `zhujian-ohos-verify`)之后再定,账记在 backlog。
-//    ⛔ 别把这段注释读成「这一端没问题」。
+// 这一端走 `navigator.clipboard.writeText`,**真点的时候成**:5.0.0.112(内核 Chrome 114)与 7.0.0.130
+// (Chrome 144)两台模拟器上真点「复制账户号」,粘出来一字不差(2026-12-25)。不是从点击里来的照样被拒
+// (`Write permission denied.`)⇒ ⛔ 别从定时器里调它。
+// 安卓那端改走插件是另一回事:那边带真手势也拒;那只插件的依赖又写死 `target_os = android|ios`,在这一端没试过能不能编。
 
 /** 把文本写进系统剪贴板。写不成一律**抛**,调用方自己说人话(⛔ 别在这儿吞)。 */
 export function writeClipboard(text: string): Promise<void> {

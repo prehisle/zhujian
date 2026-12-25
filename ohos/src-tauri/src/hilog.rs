@@ -1,7 +1,10 @@
 //! Rust 侧 `log::` → 鸿蒙 hilog 的直连通道(安卓壳那句「log::info 直达 logcat」在这一端的对位)。
 //!
 //! **为什么不用 `tauri-plugin-log`**:那份的移动端后端是 logcat / oslog,鸿蒙不在它的面里。
-//! 这里就是 `OH_LOG_PrintMsg` 那一个 NDK 符号,~50 行,不值得为它引一个插件。
+//! 这里就是 `OH_LOG_Print` 那一个 NDK 符号,~50 行,不值得为它引一个插件。
+//!
+//! ⛔ **别换成 `OH_LOG_PrintMsg`**(形状更顺手,但头文件上写着 `@since 18`):动态链接是整只 `.so`
+//! 一起过的,少一个符号 = 整只库装不进来 = HarmonyOS 5.0.x 上打开就是一张白纸,一句报错都没有。
 //!
 //! 读法(真机):`hdc shell "hilog -x | grep ZHUJIAN"`。
 //!
@@ -14,13 +17,14 @@ use std::ffi::CString;
 
 #[link(name = "hilog_ndk.z")]
 extern "C" {
-    /// `hilog/log.h`。返回值是写进去的字节数,负数 = 失败(本通道是诊断面,失败不升级)。
-    fn OH_LOG_PrintMsg(
+    /// `hilog/log.h`,`@since 8`。返回值是写进去的字节数,负数 = 失败(本通道是诊断面,失败不升级)。
+    fn OH_LOG_Print(
         type_: u32,
         level: u32,
         domain: u32,
         tag: *const std::os::raw::c_char,
-        message: *const std::os::raw::c_char,
+        fmt: *const std::os::raw::c_char,
+        ...
     ) -> i32;
 }
 
@@ -71,7 +75,10 @@ fn print(level: u32, message: &str) {
         // ⇒ 换成可见记号而不是丢掉整行。
         let s: String = chunk.iter().map(|c| if *c == '\0' { '␀' } else { *c }).collect();
         if let Ok(c) = CString::new(s) {
-            unsafe { OH_LOG_PrintMsg(LOG_APP, level, DOMAIN, tag.as_ptr(), c.as_ptr()) };
+            // 正文恒走参数、不当格式串(里头可能带 `%`);`{public}` 不写就印成 `<private>`。
+            unsafe {
+                OH_LOG_Print(LOG_APP, level, DOMAIN, tag.as_ptr(), c"%{public}s".as_ptr(), c.as_ptr())
+            };
         }
     }
 }

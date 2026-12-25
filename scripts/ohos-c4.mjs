@@ -34,6 +34,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(repoRoot, ".zjshots", "c4");
@@ -50,14 +51,10 @@ const die = (msg) => {
 // ⚠ 两个坑焊在这里,别在调用处再想一遍(memory `zhujian-ohos-feasibility-2026-07-17`):
 //   ①`hdc` 的**远端**路径会被 MSYS 当本地路径转 ⇒ 全程 `MSYS_NO_PATHCONV=1`;
 //   ②`hdc file send` 的**本地**路径不吃 Git Bash 的 `/tmp` 形,要 Windows 形。
-const hdcPath = process.env.OHOS_HDC ?? "G:\\ohos-sdk\\toolchains\\hdc.exe";
-if (!existsSync(hdcPath)) {
-  die(`找不到 hdc:${hdcPath}(设 OHOS_HDC 指过去;它在 SDK 全包的 toolchains 里,零华为 ID)`);
-}
 const hdcEnv = { ...process.env, MSYS_NO_PATHCONV: "1" };
 
 const hdc = (args, { quiet = false } = {}) => {
-  const r = spawnSync(hdcPath, args, { encoding: "utf8", env: hdcEnv, maxBuffer: 1 << 26 });
+  const r = spawnSync(hdcPath(), hdcArgs(args), { encoding: "utf8", env: hdcEnv, maxBuffer: 1 << 26 });
   if (r.error) die(`hdc 起不来:${r.error.message}`);
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (!quiet) process.stdout.write(out);
@@ -85,7 +82,7 @@ const nextFile = (step) => {
 const startCapture = (step) => {
   const file = nextFile(step);
   const fd = openSync(file, "w");
-  const child = spawn(hdcPath, ["shell", "hilog"], { env: hdcEnv, stdio: ["ignore", fd, fd] });
+  const child = spawn(hdcPath(), hdcArgs(["shell", "hilog"]), { env: hdcEnv, stdio: ["ignore", fd, fd] });
   return {
     file,
     stop: () => {

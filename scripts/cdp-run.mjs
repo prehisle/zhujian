@@ -31,6 +31,7 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openSession, pageTarget, sleep } from "./lib/cdp.mjs";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 import { readVerdict, censusDiff, censusEqual, JS_CENSUS, PASS, FAIL, NOT_RUN } from "./lib/cdp-assets.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -101,8 +102,8 @@ function discover() {
 
 // ── 设备前置 ──────────────────────────────────────────────────────────────────
 const adb = (args) => execFileSync("adb", args, { encoding: "utf8" });
-// hdc 路径与 `ohos-drive.mjs` 同一个环境变量、同一个默认值;远端命令不带路径,不用 MSYS_NO_PATHCONV。
-const hdc = (args) => execFileSync(process.env.OHOS_HDC ?? "G:\\ohos-sdk\\toolchains\\hdc.exe", args, { encoding: "utf8" });
+// 远端命令不带路径,不用 MSYS_NO_PATHCONV。
+const hdc = (args) => execFileSync(hdcPath(), hdcArgs(args), { encoding: "utf8" });
 
 /** 鸿蒙 `aa dump -l` 的输出里,朱简那一块的 `app state`。按 `Mission ID #` 切块,只认本包那一块;
  *  ⛔ 别全文搜 `FOREGROUND` —— 别的 app 那一块里也有这个词(811 实读:应用市场 BACKGROUND、朱简 FOREGROUND 同屏)。

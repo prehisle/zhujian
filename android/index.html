@@ -2169,6 +2169,10 @@
            一行字、一个输入框拉到 1400 都读不动。⚠ 框没变窄 —— 顶栏照旧对齐 1400,窄的只是这一面的内文;
            回收站 / 归档 / 搜索的卡片列表多栏是 tablet-plan 格 5 的事。 */
         .sync { max-width: 720px; }
+        /* 上面那枚「扫码连接电脑」在宽屏上靠左、不撑满 ⇒ 跟在它底下的这一句也靠左(手机上钮占满一行,它居中)。 */
+        .sync .fine.sync-get { text-align: left; }
+        /* 首启告知页、政策全文、启动闸封锁页也收成同一个阅读宽(平板打开后看见的第一页,此前那枚钮横贯整屏)。 */
+        .gate { padding-inline: max(20px, calc(50% - 360px)); }
         /* 回收站 / 归档 / 搜索是卡片列表,不是表单(tablet-plan 格 5):用整根框、列表跟随记同一套分栏(panes.ts)。
            面头那一行里只有搜索框会被拉长 ⇒ 它收回 720、靠左。 */
         #trash-pane, #sealed-pane, #search-pane { max-width: var(--content-max); }

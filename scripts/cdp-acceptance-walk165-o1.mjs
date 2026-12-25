@@ -23,6 +23,7 @@
 //  ② 浏览器那头打不打得开网页取决于网络,本资产只认「前台换成了浏览器」。
 import { execFileSync } from "node:child_process";
 import { openSession, pageTarget, sleep } from "./lib/cdp.mjs";
+import { hdcPath } from "./lib/hdc.mjs";
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => (argv.includes(k) ? argv[argv.indexOf(k) + 1] : d);
@@ -30,9 +31,8 @@ const PORT = Number(arg("--port", 9271));
 const TARGET = arg("--target", "127.0.0.1:5555");
 const REAL = argv.includes("--real");
 const PKG = "app.zhujian.notebook";
-// hdc 路径与 `ohos-drive.mjs` / `cdp-run.mjs` 同一个环境变量、同一个默认值。
 const hdc = (cmd) =>
-  execFileSync(process.env.OHOS_HDC ?? "G:\\ohos-sdk\\toolchains\\hdc.exe", ["-t", TARGET, "shell", cmd], {
+  execFileSync(hdcPath(), ["-t", TARGET, "shell", cmd], {
     encoding: "utf8",
     env: { ...process.env, MSYS_NO_PATHCONV: "1" },
   });

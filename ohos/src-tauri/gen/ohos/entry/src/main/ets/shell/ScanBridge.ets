@@ -47,7 +47,18 @@ export class ScanBridge {
       enableAlbum: true,
     };
     hilog.info(DOMAIN, TAG, 'scan: start');
-    scanBarcode.startScanForResult(this.ctx, options)
+    let scanning: Promise<scanBarcode.ScanResult>;
+    // ⛔ 这台机器不给扫(比如模拟器)时它是**同步抛**,不是 reject —— 不接住就没人接,整个应用当场退出(#145)。
+    try {
+      scanning = scanBarcode.startScanForResult(this.ctx, options);
+    } catch (e) {
+      const err = e as BusinessError;
+      hilog.info(DOMAIN, TAG, 'scan: threw code=%{public}s msg=%{public}s', String(err.code), err.message);
+      const out: ScanOutcome = { ok: false, code: err.code, message: err.message };
+      this.deliver(out);
+      return;
+    }
+    scanning
       .then((r: scanBarcode.ScanResult) => {
         hilog.info(DOMAIN, TAG, 'scan: got %{public}d chars', r.originalValue.length);
         const out: ScanOutcome = { ok: true, text: r.originalValue };

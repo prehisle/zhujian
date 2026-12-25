@@ -51,6 +51,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 
 const ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 const PORT = 9222;
@@ -65,8 +66,7 @@ const on = (s) => ONLY === null || ONLY.has(s);
 const execFileAsync = promisify(execFile);
 const OHOS = argv.includes("--ohos");
 const adb = (args) => execFileAsync("adb", args, { encoding: "utf8", maxBuffer: 1 << 24 });
-// hdc 路径与 `ohos-drive.mjs` / `cdp-run.mjs` 同一个环境变量、同一个默认值。
-const hdc = (args) => execFileAsync(process.env.OHOS_HDC ?? "G:\\ohos-sdk\\toolchains\\hdc.exe", args, { encoding: "utf8", maxBuffer: 1 << 24 });
+const hdc = (args) => execFileAsync(hdcPath(), hdcArgs(args), { encoding: "utf8", maxBuffer: 1 << 24 });
 /** 设备上的一下真点(物理像素)。 */
 const devTap = (x, y) => (OHOS ? hdc(["shell", `uitest uiInput click ${x} ${y}`]) : adb(["shell", "input", "tap", String(x), String(y)]));
 const portUp = () => (OHOS ? hdc(["rport", `tcp:${SYNC_PORT}`, `tcp:${SYNC_PORT}`]) : adb(["reverse", `tcp:${SYNC_PORT}`, `tcp:${SYNC_PORT}`]));

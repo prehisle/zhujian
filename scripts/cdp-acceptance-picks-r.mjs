@@ -37,17 +37,17 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { writeFileSync } from "node:fs";
 import { openSession, pageTarget, sleep, touchSwipe } from "./lib/cdp.mjs";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 
 const execFileAsync = promisify(execFile);
 const adb = (args) => execFileAsync("adb", args, { encoding: "utf8", maxBuffer: 1 << 24 });
 // --ohos(905):鸿蒙真机上跑(9222 那条转发照 skill `zhujian-ohos-verify` 自己建)。设备侧只有三样要换:返回键走 hdc、截图走 CDP、
-// 转屏没有命令行入口 ⇒ 横放那一段(R1-W)不跑、报在 skipped 里。HDC 环境变量 = hdc.exe 的完整路径。
+// 转屏没有命令行入口 ⇒ 横放那一段(R1-W)不跑、报在 skipped 里。
 const OHOS = process.argv.includes("--ohos");
-const HDC = process.env.HDC ?? "G:/ohos-sdk/toolchains/hdc.exe";
 const shell = async (...a) => {
   if (!OHOS) return (await adb(["shell", ...a])).stdout.trim();
   if (a[0] === "settings") return "0";
-  if (a.join(" ") === "input keyevent 4") return (await execFileAsync(HDC, ["shell", "uitest uiInput keyEvent Back"], { encoding: "utf8" })).stdout.trim();
+  if (a.join(" ") === "input keyevent 4") return (await execFileAsync(hdcPath(), hdcArgs(["shell", "uitest uiInput keyEvent Back"]), { encoding: "utf8" })).stdout.trim();
   throw new Error(`--ohos 下没有这条设备命令:${a.join(" ")}`);
 };
 const argv = process.argv.slice(2);

@@ -47,6 +47,7 @@ import { createServer } from "node:net";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const stage = join(repoRoot, ".zjshots", "c4-join");
@@ -61,9 +62,8 @@ const die = (msg) => {
   process.exit(1);
 };
 
-const hdcPath = process.env.OHOS_HDC ?? "G:\\ohos-sdk\\toolchains\\hdc.exe";
 const hdc = (args) =>
-  spawnSync(hdcPath, args, { encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
+  spawnSync(hdcPath(), hdcArgs(args), { encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
 
 // ⭐ **490 起这套台架两端共用**:除了鸿蒙 C4,安卓的 §15a-3(旧 APK 新加入)也要「一台够得着
 // 的服务器 + 一台已在账户里的老设备」,一模一样。⇒ 只有**反向端口那一格**按端换:
@@ -117,7 +117,7 @@ const openerExe = join(repoRoot, "src-tauri", "target", "release", "app.exe");
 for (const [what, p] of [["同步服务端", syncd], ["桌面朱简(老设备)", openerExe]]) {
   if (!existsSync(p)) die(`找不到${what}:${p}`);
 }
-if (FORWARD === "hdc" && !existsSync(hdcPath)) die(`找不到 hdc:${hdcPath}(设 OHOS_HDC 指过去)`);
+if (FORWARD === "hdc") hdcPath(); // 没指到就当场抛,别等服务器都起好了才说
 if (FORWARD === "none") console.log("── ZJ_RIG_FORWARD=none:被测端在本机,跳过反向端口(设备那条路一个字没动)");
 if (FORWARD === "adb" && adb(["get-state"]).status !== 0) {
   die(`adb 认不出设备(ANDROID_SERIAL=${process.env.ANDROID_SERIAL ?? "(没设)"})—— 先 \`adb devices\``);

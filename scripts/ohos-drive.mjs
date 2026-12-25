@@ -62,12 +62,13 @@
 // ⚠ 我当场把它误判成「两个热区重叠」,下一趟把两下并进同一条命令就成了 ⇒ **是超时不是重叠**。
 // ⇒ 这类「弹出来就开始倒计时」的东西,别用本脚本一步一停的形去点,直接连发两个 `uinput -T -c`。
 //
-// 环境:`OHOS_HDC` 指到 hdc.exe(默认 `G:\ohos-sdk\toolchains\hdc.exe`,零华为 ID)。
+// 环境:`OHOS_HDC`(必填)与 `OHOS_TARGET`(连着几台时点名哪台),见 `scripts/lib/hdc.mjs`。
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, openSync, closeSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, openSync, closeSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = join(repoRoot, ".zjshots", "ohd");
@@ -84,14 +85,10 @@ const die = (msg) => {
 // ⚠ 两个坑焊在这里(memory `zhujian-ohos-feasibility-2026-07-17`):
 //   ①`hdc` 的**远端**路径会被 MSYS 当本地路径转 ⇒ 全程 `MSYS_NO_PATHCONV=1`;
 //   ②`hdc file recv` 的**本地**路径不吃 Git Bash 的 `/tmp` 形,要 Windows 形。
-const hdcPath = process.env.OHOS_HDC ?? "G:\\ohos-sdk\\toolchains\\hdc.exe";
-if (!existsSync(hdcPath)) {
-  die(`找不到 hdc:${hdcPath}(设 OHOS_HDC 指过去;它在 SDK 全包的 toolchains 里,零华为 ID)`);
-}
 const hdcEnv = { ...process.env, MSYS_NO_PATHCONV: "1" };
 
 const hdc = (args, { quiet = false } = {}) => {
-  const r = spawnSync(hdcPath, args, { encoding: "utf8", env: hdcEnv, maxBuffer: 1 << 26 });
+  const r = spawnSync(hdcPath(), hdcArgs(args), { encoding: "utf8", env: hdcEnv, maxBuffer: 1 << 26 });
   if (r.error) die(`hdc 起不来:${r.error.message}`);
   const out = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (!quiet) process.stdout.write(out);
@@ -132,7 +129,7 @@ const startCapture = (stem) => {
   const file = join(outDir, `${stem}.log`);
   const since = deviceNow();
   const fd = openSync(file, "w");
-  const child = spawn(hdcPath, ["shell", "hilog"], { env: hdcEnv, stdio: ["ignore", fd, fd] });
+  const child = spawn(hdcPath(), hdcArgs(["shell", "hilog"]), { env: hdcEnv, stdio: ["ignore", fd, fd] });
   return {
     file,
     since,

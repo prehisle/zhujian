@@ -263,7 +263,7 @@
       click($("trash-empty-ideas"));
       await until(() => !bar.hidden, 2000);
       const qi = $("confirmbar-q").textContent;
-      ok("Q1 清空随记的确认句:随记那段、几条、几张配图", qi.startsWith("清空随记回收站?") && /\d+ 条和 1 张配图/.test(qi) && qi.includes("任务那段不动"), qi);
+      ok("Q1 清空随记的确认句:随记那段、几条、几张配图", qi.startsWith("清空随记回收站?") && /\d+ 条和 1 张配图/.test(qi) && qi.includes("卡片那段不动"), qi);
       click($("confirmbar-yes"));
       ok("Q1 回执「随记回收站已清空」", !!(await until(() => $("error").textContent === "随记回收站已清空", 5000)), $("error").textContent);
       await until(() => !sec("ideas")?.querySelector("[data-trash], [data-trash-img]"), 5000);

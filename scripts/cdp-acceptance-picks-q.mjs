@@ -32,6 +32,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { writeFileSync } from "node:fs";
 import { openSession, pageTarget, sleep } from "./lib/cdp.mjs";
+import { hdcArgs, hdcPath } from "./lib/hdc.mjs";
 
 const execFileAsync = promisify(execFile);
 const argv = process.argv.slice(2);
@@ -259,7 +260,7 @@ const main = async () => {
       await click("#settings-diag-btn");
       const inDiag = await until(`!document.getElementById("diag").hidden&&document.body.classList.contains("pane-open")`, 3000);
       await sleep(300);
-      if (process.argv.includes("--ohos")) await execFileAsync(process.env.HDC ?? "G:/ohos-sdk/toolchains/hdc.exe", ["shell", "uitest uiInput keyEvent Back"]); // 鸿蒙:返回键走 hdc(905)
+      if (process.argv.includes("--ohos")) await execFileAsync(hdcPath(), hdcArgs(["shell", "uitest uiInput keyEvent Back"])); // 鸿蒙:返回键走 hdc(905)
       else await execFileAsync("adb", ["shell", "input", "keyevent", "4"]);
       const backOk = await until(settingsOpen, 4000);
       await sleep(600);
