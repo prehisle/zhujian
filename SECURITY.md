@@ -2,7 +2,7 @@
 
 ## 中文
 
-发邮件到 **3069848@qq.com**,标题里带上「安全」两个字。
+发邮件到 **support@zhujian.app**,标题里带上「安全」两个字。
 
 - 请**先别公开**(不要开 issue、不要发帖),给我一点时间修好再说。
 - 能写多少写多少:哪个版本、哪个平台(Windows / Android / 鸿蒙 / macOS / Linux)、
@@ -27,7 +27,7 @@
 
 ## English
 
-Email **3069848@qq.com** with “security” in the subject line.
+Email **support@zhujian.app** with “security” in the subject line.
 
 - Please **do not open a public issue** first; give me a chance to fix it.
 - Include the version, the platform (Windows / Android / HarmonyOS / macOS / Linux),

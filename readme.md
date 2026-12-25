@@ -186,7 +186,7 @@ e2e/ · site/                      真 GUI e2e(WebdriverIO)· zhujian.app 官网
 
 ## 联系
 
-有问题、有建议,发邮件到 3069848@qq.com。
+有问题、有建议,发邮件到 support@zhujian.app。
 
 ## 许可
 

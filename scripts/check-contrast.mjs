@@ -146,7 +146,7 @@ const NOT_A_DOC = [
   },
   // 2c 起 zhujian.app 的首页也是生成的,另加 en/ 下的英文那一份(site-cool/index.html 另有一条,不在这儿重登)。
   ...["site-app", "site-cool"]
-    .flatMap((dir) => [...["", "en/"].flatMap((pre) => ["index", "about", "help", "security"].map((n) => `${dir}/${pre}${n}.html`)), `${dir}/changelog.html`, `${dir}/devlog.html`])
+    .flatMap((dir) => [...["", "en/"].flatMap((pre) => ["index", "about", "help", "security", ...(dir === "site-app" ? ["pricing"] : [])].map((n) => `${dir}/${pre}${n}.html`)), `${dir}/changelog.html`, `${dir}/devlog.html`])
     .filter((f) => f !== "site-cool/index.html")
     .map((file) => ({
     file,
@@ -168,7 +168,7 @@ const NOT_A_DOC = [
 <style> 与首页**逐字节相同** ⇒ 文档中心那段样式(`.docs-*`)由「官网·单页」那一格判,判第二遍没有新信息。\
 正文来自 docs/user-guide.md(不经字典,只有中文);成品 == 生成器输出由 `branch-gate land` 那道 `build-site-cool.mjs --check` 守着",
     })),
-  ...["about", "help", "security"].map((n) => ({
+  ...["about", "help", "pricing", "security"].map((n) => ({
     file: `site/pages/${n}.html`,
     why: "官网子页的**正文片段**(改版 2b),不是一份完整的 html:没有 <head>、没有 <style>,一个颜色声明都没有 \
 —— 配色全来自首页那份样式。它的中文由 i18n 门禁扫(官网工程的壳清单从 site/pages/ 现算)",

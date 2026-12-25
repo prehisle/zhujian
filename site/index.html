@@ -263,6 +263,10 @@
         border-radius: var(--radius-pill);
         padding: 4px 11px;
       }
+      /* 多了「价格」一项:英文那几个词长,721–780 宽按 26 的间距会顶出屏边 */
+      @media (max-width: 800px) {
+        .nav { gap: 18px; }
+      }
       @media (max-width: 720px) {
         .nav a.hide-sm { display: none; }
         .nav { gap: 16px; }
@@ -1205,6 +1209,48 @@
       /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
       .faq-list p[id] { scroll-margin-top: 140px; }
 
+      /* ── 价格页(#2)────────────────────────────────────────
+         两张卡左对齐、清单沿用 .marks 那身菱形点;付费那张只用朱砂描边认出来,⛔ 别加「推荐」角标。 */
+      .plans { padding: 0 0 clamp(44px, 6vw, 72px); }
+      .plans [hidden] { display: none; }
+      .pay-status {
+        max-width: 720px;
+        margin: 0 0 24px;
+        padding: 16px 20px;
+        background: var(--raised);
+        border-radius: var(--radius-md);
+        outline: 1px solid var(--seal-line);
+        outline-offset: -1px;
+        font-size: var(--fs-16);
+      }
+      .pay-status p { margin: 0; }
+      .plan-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; max-width: 720px; }
+      .plan {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 26px 28px;
+        background: var(--raised);
+        border-radius: var(--radius-lg);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        box-shadow: var(--card-shadow);
+      }
+      .plan-paid { outline-color: var(--seal-line); }
+      .plan h2 { margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--ink-soft); }
+      .plan-price { margin: 6px 0 0; font-size: var(--fs-15); color: var(--ink-soft); }
+      .plan-price b { font-family: var(--font-display); font-size: var(--fs-30); font-weight: 700; color: var(--ink); }
+      .plan .marks { width: 100%; margin: 14px 0 22px; border-top: 1px solid var(--line); }
+      .plan .btn-primary { border: 0; }
+      .plan .btn:disabled { opacity: 0.6; cursor: default; }
+      .plan-soon { margin: 0 0 14px; font-size: var(--fs-15); }
+      .plan-say p { margin: 14px 0 0; font-size: var(--fs-15); }
+      .plan-fine { margin: 14px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
+      .plan-fine code { font-family: Consolas, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+      .plan-fine a, .faq-list p a { color: var(--seal); text-decoration: none; }
+      .plan-fine a:hover, .faq-list p a:hover { text-decoration: underline; }
+      .faq-list details[id] { scroll-margin-top: 80px; }
+
       /* ── 理念 + 开源 ───────────────────────────────────────── */
       .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }
       /* 两行第一人称,不再是「宣言 + 三段长文」的两栏版 */
@@ -1338,6 +1384,9 @@
         .stage-desktop { display: none; }
         .stage-phone { position: static; width: min(64%, 250px); margin: 0 auto; }
         .dl-row .dl-card:nth-child(2) { order: -1; }
+        /* 价格页:从应用里点「去付款」来的,付费那张排到最前,不用往下翻 */
+        .plan-row { grid-template-columns: minmax(0, 1fr); }
+        .plan-row.paying .plan-paid { order: -1; }
         .demo-list { top: auto; }
         .bento { grid-template-columns: 1fr; }
         .t-wide { grid-column: auto; grid-template-columns: 1fr; }
@@ -1379,6 +1428,7 @@
         </a>
         <nav class="nav">
           <a href="/#flow" class="hide-sm" data-i18n="nav.flow">怎么用</a>
+          <a href="/pricing.html" class="hide-sm" data-i18n="nav.pricing">价格</a>
           <a href="/security.html" class="hide-sm" data-i18n="nav.security">隐私</a>
           <a href="/docs/" class="hide-sm" data-i18n="nav.docs">文档</a>
           <a href="/help.html" class="hide-sm" data-i18n="nav.help">帮助</a>
@@ -1644,7 +1694,7 @@
             <a href="/docs/verify.html" data-i18n="dl.verifyHow">怎么核</a>
           </p>
           <p class="dl-foot" data-i18n="dl.foot">桌面更新包有开发者签名,装前会核对;Windows 安装包没做系统签名。</p>
-          <p class="dl-mail" data-i18n="dl.mail">有问题发邮件到 3069848@qq.com</p>
+          <p class="dl-mail" data-i18n="dl.mail">有问题发邮件到 support@zhujian.app</p>
         </div>
       </section>
       <!-- ───────── /下载 ───────── -->
@@ -1666,6 +1716,7 @@
             <p class="foot-h" data-i18n="foot.colProduct">产品</p>
             <a href="/#flow" data-i18n="nav.flow">怎么用</a>
             <a href="/#download" data-i18n="nav.download">下载</a>
+            <a href="/pricing.html" data-i18n="nav.pricing">价格</a>
             <a href="/changelog.html" data-i18n="foot.changelog">更新日志</a>
             <a href="https://github.com/prehisle/zhujian" data-i18n="nav.source">源码</a>
           </div>
@@ -1721,6 +1772,7 @@
           "nav.flow": { zh: "怎么用", en: "How it works" },
           "nav.ethos": { zh: "关于", en: "About" },
           "nav.source": { zh: "源码", en: "Source" },
+          "nav.pricing": { zh: "价格", en: "Pricing" },
           "nav.security": { zh: "隐私", en: "Privacy" },
           "nav.help": { zh: "帮助", en: "Help" },
           "nav.docs": { zh: "文档", en: "Guide (Chinese)" },
@@ -1910,7 +1962,7 @@
           /* 用户指南只有中文,同 dl.changelog 把这一点说在链接上。 */
           "dl.verifyHow": { zh: "怎么核", en: "How (in Chinese)" },
           "dl.foot": { zh: "桌面更新包有开发者签名,装前会核对;Windows 安装包没做系统签名。", en: "Desktop updates are signed by the developer and checked before installing; the Windows installer is not code-signed." },
-          "dl.mail": { zh: "有问题发邮件到 3069848@qq.com", en: "Questions? Email 3069848@qq.com" },
+          "dl.mail": { zh: "有问题发邮件到 support@zhujian.app", en: "Questions? Email support@zhujian.app" },
           "dl.winHint": { zh: "没买签名证书,下载和安装时会各拦一下。装好后在系统托盘里,热键唤出。", en: "Not code-signed, so you'll be stopped once on download and once on install. It then lives in the tray; bring it up with the hotkey." },
           "dl.apkHint": { zh: "首次安装要允许「未知来源」,更新也要你点一下装。", en: "Allow “unknown sources” on first install; updates also take a tap to install." },
 
@@ -1940,6 +1992,72 @@
           "faq.pairA3": { zh: "官网下载的朱简和国内手机应用商店装的朱简,默认连的是两台服务器,账户不通用。加入的时候选对是哪一台,两边看到的就是同一份。", en: "Zhujian from the website and Zhujian from a phone app store in mainland China use two different servers by default, and accounts are not shared between them. Choose the right server when you join, and both devices show the same notes." },
           "faq.costQ": { zh: "要花钱吗?", en: "Does it cost anything?" },
           "faq.costA": { zh: "现在免费使用,包括多设备同步。你的数据存在你自己设备上的一个 SQLite 文件里,代码也开源(MIT)。哪天不想用了,东西都还在你手上。", en: "It is free to use today, multi-device sync included. Your data sits in a SQLite file on your own device, and the code is open source (MIT). If you ever stop using it, everything is still in your hands." },
+
+          /* — 价格(#2;只有境外站有这一页)— */
+          "page.pricingMeta": { zh: "价格 · 朱简", en: "Pricing · Zhujian" },
+          "page.pricingDesc": { zh: "朱简两台设备以内同步不花钱,所有功能都能用。想连更多设备,一年 36.5 元,最多 8 台,到期不自动扣钱。", en: "Zhujian syncs up to two devices for free, with every feature included. To connect more, it's $5.25 a year for up to 8 devices, and it never renews by itself." },
+          "page.pricingEyebrow": { zh: "价格", en: "Pricing" },
+          "page.pricingTitle": { zh: "两台设备以内,不花钱", en: "Free for up to two devices" },
+          "page.pricingLead": { zh: "所有功能都能用,没有试用期。想连更多设备,一年 36.5 元,合一天一毛。", en: "Every feature, no trial period. More devices cost $5.25 a year." },
+          "pay.checking": { zh: "正在确认付款,一般几秒钟就好。", en: "Confirming your payment. This usually takes a few seconds." },
+          "pay.done": { zh: "付好了。这个账户现在能连 8 台设备,用到", en: "Paid. This account can now connect 8 devices, until" },
+          "pay.doneNext": { zh: "。回到朱简就能接着添加设备。", en: ". Go back to Zhujian to add more devices." },
+          "pay.late": { zh: "还没确认到这一单。付过的不用再付,过几分钟刷新这一页再看;还不行就写信到 support@zhujian.app,把这一页的网址一起发来。", en: "This order isn't confirmed yet. If you have paid, don't pay again: refresh this page in a few minutes. If that doesn't help, write to support@zhujian.app and include the address of this page." },
+          "pay.refunded": { zh: "这一单已经退款,它带来的那一年也收回了。", en: "This order has been refunded, and the year it added has been taken back." },
+          "pay.closed": { zh: "这个账户已经注销了。注销前 14 天内付的钱会原路退回。", en: "This account has been deleted. Money paid in the 14 days before that will be refunded." },
+          "pay.freeName": { zh: "2 台以内", en: "Up to 2 devices" },
+          "pay.freePrice": { zh: "不花钱", en: "Free" },
+          "pay.free1": { zh: "所有功能都能用", en: "Every feature" },
+          "pay.free2": { zh: "2 台设备互相同步", en: "Sync between 2 devices" },
+          "pay.free3": { zh: "每月同步 300 MB 以内不变慢", en: "300 MB of sync a month at full speed" },
+          "pay.paidName": { zh: "8 台以内", en: "Up to 8 devices" },
+          "pay.paidPrice": { zh: "36.5 元", en: "$5.25" },
+          "pay.paidPer": { zh: "一年", en: "a year" },
+          "pay.paid1": { zh: "功能和免费的一样", en: "The same features as free" },
+          "pay.paid2": { zh: "8 台设备互相同步", en: "Sync between 8 devices" },
+          "pay.paid3": { zh: "每月同步 2 GB 以内不变慢", en: "2 GB of sync a month at full speed" },
+          "pay.paid4": { zh: "付一次管一年,到期不自动扣钱", en: "Pay once for a year; it never renews by itself" },
+          "pay.paid5": { zh: "14 天内可以全额退款", en: "Full refund within 14 days" },
+          "pay.soon": { zh: "现在还不能付款,很快开放。", en: "Payment isn't open yet. It will be soon." },
+          "pay.how": { zh: "怎么买", en: "How to buy" },
+          "pay.go": { zh: "去付款", en: "Pay" },
+          "pay.for": { zh: "付给账户", en: "For account" },
+          "pay.agree": { zh: "付款就表示你同意", en: "By paying, you agree to the" },
+          "pay.agreeAnd": { zh: "和", en: "and" },
+          "pay.buyerTerms": { zh: "Creem 的买家条款", en: "Creem's buyer terms" },
+          "pay.opening": { zh: "正在打开付款页…", en: "Opening the payment page…" },
+          "pay.later": { zh: "这会儿打不开付款页,过几分钟再试。一直不行就写信到 support@zhujian.app。", en: "The payment page won't open right now. Try again in a few minutes. If it keeps happening, write to support@zhujian.app." },
+          "pay.lost": { zh: "没认出是哪个账户。请回到朱简,重新点一次「去付款」。", en: "This account wasn't recognized. Go back to Zhujian and choose Pay again." },
+          "pay.enough": { zh: "这个账户已经付到十年以后了,不用再付。", en: "This account is already paid for the next ten years." },
+          "pay.usd": { zh: "由 Creem 收款,按 5.25 美元收,含税。合成人民币跟着汇率走,会差几毛。", en: "Sold by Creem in US dollars, tax included." },
+          "pay.early": { zh: "付款开放以前建好的账户,免费也能连 4 台,以后也一样。", en: "Accounts created before payment opened can connect 4 devices for free, and that won't change." },
+          "pay.faqTitle": { zh: "付款之前", en: "Before you pay" },
+          "pay.buyQ": { zh: "怎么买?", en: "How do I buy it?" },
+          "pay.buyA1": { zh: "在朱简的「同步」里找到「账户」,点「去付款」。它会带着你的账户号打开这一页,付完几秒钟就开通,什么码都不用抄。", en: "In Zhujian, open Sync, find Account, and choose Pay. That opens this page with your account number filled in. It takes effect a few seconds after you pay, with no code to copy." },
+          "pay.buyA2": { zh: "没看到「账户」,先把朱简更新到新版。从应用商店装的朱简里没有「去付款」,在连着同一个账户的电脑上点就行。", en: "If you don't see Account, update Zhujian first. Zhujian from an app store has no Pay button; use a computer connected to the same account instead." },
+          "pay.wayQ": { zh: "能用什么付?", en: "How can I pay?" },
+          "pay.wayA1": { zh: "银行卡、支付宝都行。收款的是 Creem,一家专门替小软件卖东西、开收据、交税的国外公司,所以标价是美元。", en: "By card, Google Pay or Alipay. The seller is Creem, which handles payments, receipts and tax for many small software makers." },
+          "pay.wayA2": { zh: "要用支付宝,在付款页把账单地址选成中国,支付宝和人民币的数就出来了。没有微信支付。", en: "Alipay shows up once you set the billing country to China on the payment page." },
+          "pay.coverQ": { zh: "付一次管多少?", en: "What does one payment cover?" },
+          "pay.coverA1": { zh: "管一本空间一年。连着这本空间的设备加起来最多 8 台,不用每台都付。另一本空间也要连到 8 台,就再付一份。", en: "One space, for one year. All the devices connected to it count toward the 8, and you don't pay for each device. If you want 8 devices in another space, pay once for that space too." },
+          "pay.coverA2": { zh: "一年按 366 天算。没到期就又付了一次的,从原来的到期日往后加。", en: "A year is counted as 366 days. If you pay again before it ends, the new year is added after the current one." },
+          "pay.dataQ": { zh: "每月同步的量怎么算?", en: "How is the monthly amount counted?" },
+          "pay.dataA1": { zh: "算的是经过同步服务器的内容,每月 1 日重新算起。同一个 Wi-Fi 下两台设备直接传的不算。只写字用不了多少,图片多了才会用到。", en: "It counts what goes through the sync server, and starts over on the 1st of each month. What two devices send each other directly on the same Wi-Fi doesn't count. Text uses very little; pictures are what add up." },
+          "pay.dataA2": { zh: "用完了不会停,只是变慢,现在是每秒 1 MB 左右。", en: "When it runs out, sync keeps working but slows down, currently to about 1 MB per second." },
+          "pay.endQ": { zh: "到期了会怎样?", en: "What happens when the year ends?" },
+          "pay.endA1": { zh: "不会自动扣钱。到期前朱简会提醒你,想接着用就再付一年。", en: "Nothing is charged automatically. Zhujian reminds you before it ends, and you pay for another year if you want one." },
+          "pay.endA2": { zh: "不续的话,笔记一条不少,都还在你的设备上。经过服务器的同步回到免费的台数,超出的设备会停下来;在设备名单里移除用不着的,就能腾出位置。同一个 Wi-Fi 下照旧直接传。", en: "If you don't renew, every note is still on your devices. Sync through the server goes back to the free number of devices and the extra ones stop; remove a device you no longer use from the device list to make room. On the same Wi-Fi, devices keep syncing directly." },
+          "pay.refundQ": { zh: "能退款吗?", en: "Can I get a refund?" },
+          "pay.refundA1": { zh: "付款 14 天内写信到 support@zhujian.app,全额退,不用说理由。退了以后台数和每月的量变回原来的,笔记不受影响。", en: "Yes. Write to support@zhujian.app within 14 days of paying and you get all of it back, no reason needed. The device limit and the monthly amount go back to what they were; your notes aren't affected." },
+          "pay.refundA2": { zh: "过了 14 天就不退了。要是哪天我把同步服务停掉,会提前至少 90 天说,没用完的天数按比例退。", en: "After 14 days there are no refunds. If I ever shut down the sync service, I'll say so at least 90 days ahead and refund the days you haven't used." },
+          "pay.privacyQ": { zh: "付款会留下什么信息?", en: "What does paying reveal about me?" },
+          "pay.privacyA1": { zh: "Creem 会知道你的邮箱、姓名、国家和付款方式,还有你的账户号。笔记在你的设备上就加密了,它和我都看不到。", en: "Creem gets your email, name, country and payment method, along with your account number. Your notes are encrypted on your device, so neither Creem nor I can read them." },
+          "pay.privacyA2": { zh: "我在它的后台能看到邮箱和付款情况,只用来退款和答问。朱简自己的服务器上只记账户号、付款时间和单号。", en: "In its dashboard I can see your email and payment status, and I use them only for refunds and questions. Zhujian's own server keeps just the account number, the time of payment and the order number." },
+          "pay.invoiceQ": { zh: "能开发票吗?", en: "Do I get a receipt?" },
+          "pay.invoiceA": { zh: "开不了国内的发票。付完以后,Creem 会把收据发到你填的邮箱。", en: "Yes. Creem emails one to the address you enter when you pay. A Chinese fapiao isn't available." },
+          "pay.selfQ": { zh: "自己搭同步服务器,要付钱吗?", en: "Do I pay if I run my own sync server?" },
+          "pay.selfA": { zh: "不用。能连几台由你自己设。", en: "No. You set the device limit yourself." },
+          "pay.mail": { zh: "还有别的问题,写信到 support@zhujian.app。", en: "Any other questions? Write to support@zhujian.app." },
 
           /* — 不足与不做 — */
           "limits.eyebrow": { zh: "先说不足", en: "The weak spots first" },
@@ -2022,6 +2140,10 @@
         }
         toggle.addEventListener("click", function () {
           localStorage.setItem(KEY, page === "zh" ? "en" : "zh");
+        });
+        /* 换过去的那一页接着停在同一处:# 后面的跟着带走(问答的哪一条、价格页给哪个账户付) */
+        [toggle, document.getElementById("lang-hint")].forEach(function (link) {
+          link.addEventListener("click", function () { link.hash = location.hash; });
         });
         var sys = navigator.language.toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
         if (!chosen && sys !== page) document.getElementById("lang-hint").parentNode.hidden = false;

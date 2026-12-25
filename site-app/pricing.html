@@ -1,0 +1,1851 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 多语言(360,i18n-plan 第③笔):壳里保留中文原文防首帧闪(163 契约),
+         启动时按 data-i18n 族属性覆写;原文与 zh 值逐字相等由 check-i18n-drift 核。
+         字典与运行期在页面末尾的那段内联 script 里(⚠ 注释里别写闭合标签的字面量:
+         按标签切文件的工具会先命中这里,360 当场栽过一次)。 -->
+    <title data-i18n="page.pricingMeta">价格 · 朱简</title>
+    <meta name="description" data-i18n-content="page.pricingDesc" content="朱简两台设备以内同步不花钱,所有功能都能用。想连更多设备,一年 36.5 元,最多 8 台,到期不自动扣钱。" />
+
+    <!-- ───────── 分享卡片、canonical 与语言版本(生成器写的)───────── -->
+    <link rel="canonical" href="https://zhujian.app/pricing.html" />
+    <link rel="alternate" hreflang="zh" href="https://zhujian.app/pricing.html" />
+    <link rel="alternate" hreflang="en" href="https://zhujian.app/en/pricing.html" />
+    <link rel="alternate" hreflang="x-default" href="https://zhujian.app/pricing.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://zhujian.app/pricing.html" />
+    <meta property="og:title" data-i18n-content="page.pricingMeta" content="价格 · 朱简" />
+    <meta property="og:description" data-i18n-content="page.pricingDesc" content="朱简两台设备以内同步不花钱,所有功能都能用。想连更多设备,一年 36.5 元,最多 8 台,到期不自动扣钱。" />
+    <meta property="og:image" content="https://zhujian.app/og/pricing.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <style>
+      /* 标题字体:霞鹜文楷 Medium 的子集(SIL OFL,许可证与字体同目录)。生成与「够不够用」
+         的核对都在 scripts/site-font.mjs;一个文件兼 400–700 两档,免得浏览器自己描粗。 */
+      @font-face {
+        font-family: "Zhujian WenKai";
+        src: url("/fonts/zhujian-wenkai.woff2") format("woff2");
+        font-weight: 400 700;
+        font-display: swap;
+      }
+
+      /* ───────────────────────────────────────────────────────────
+         设计令牌 —— 与桌面客户端 src/theme.css 同源(纸与朱墨)。
+         官网是静态单文件,故把令牌就地内联,颜色逐一对齐 app。
+         ─────────────────────────────────────────────────────────── */
+      :root {
+        --paper: #f3eee3;
+        --raised: #faf6ec;
+        --raised-edge: #f0eadd;
+        --ink: #221f19;
+        --ink-soft: #6c6354;
+        --ink-faint: #a89e8c;
+        --line: rgba(34, 31, 25, 0.1);
+        --line-strong: rgba(34, 31, 25, 0.16);
+        --seal: #b3402b;
+        --seal-tint: rgba(179, 64, 43, 0.1);
+        --seal-line: rgba(179, 64, 43, 0.38);
+        --on-seal: #fdf6ee; /* 压在朱砂上的字,随明暗翻面(理由见桌面 src/theme.css) */
+
+        /* ── 三层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
+           ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
+           到计算期才失败(IACVT)⇒ 属性归 unset、**不回退到兜底声明**。不认 color-mix 的引擎
+           (Chrome ≤110 / Safari ≤16.1 / 微信 X5 那一族)上这三处会整个透明 —— 顶栏那处是
+           **字叠字**(用户面 84 量:2x 下最大色差 208)。app 那边同一个病见用户面 82。 */
+        --topbar-veil: rgba(243, 238, 227, 0.82); /* = --paper 82% */
+        --band-veil: rgba(250, 246, 236, 0.55); /* = --raised 55% */
+        --seal-select: rgba(179, 64, 43, 0.26); /* = --seal 26%,比 --seal-tint 深一档 */
+        /* 看大图的遮罩底(653)。⛔ **刻意不随明暗档翻面**:遮罩压的是截图不是纸面,亮色档下
+           翻成浅色 = 图与底糊在一起、也不再有「这是一层浮层」的信号。值与桌面客户端那只看大图
+           窗(`src/lightbox.css` 的 `.img-lightbox`)逐字相同。 */
+        --shot-veil: rgba(20, 16, 10, 0.78);
+
+        /* 三层字面:楷体(书写/品牌)· 宋体(书卷/想法原文)· 黑体(界面) */
+        /* 西文排在栈首:font-family 是逐字符回退,故英文走人文衬线、汉字照旧落楷体。
+           不排的话,普通 Windows 的英文标题会落到 KaiTi 的等宽拉丁字形上(字距被撑开)。 */
+        --font-brush: "Palatino Linotype", "Palatino", "Book Antiqua", "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", "SimSun", serif;
+        --font-serif: "Georgia", "Noto Serif SC", "SimSun", "Songti SC", "Source Han Serif SC", serif;
+        --font-sans: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+        /* 英文档的界面字(C6 / 用户面 127):只经下面那条 `:root:lang(en)` 接进 --font-sans,
+           中文档一个像素不动。理由与「栈首必须点名 Segoe UI」见桌面 src/theme.css。 */
+        --font-sans-en: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+        /* 官网标题一族(改版 1a):自托管的文楷子集,认不到时退回系统楷体。只此一处用它的地方是官网。 */
+        --font-display: "Zhujian WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
+        /* 手机截图外那圈机身:画的是一台黑色手机,不是纸面。⚠ 暗档另给一个值(下面那块):
+           这枚正好等于暗档的 --paper,不换的话那圈机身在暗色页上是隐形的(progress-log 896)。 */
+        --bezel: #1b1813;
+        /* 首页「承诺」那块深色带(改版 2b):两档都是深的,暗色档再深一级;前景同族,不借 --ink。 */
+        --band: #1e1a15;
+        --band-ink: #efe7d8;
+        --band-soft: #b1a692;
+        --band-line: rgba(239, 231, 216, 0.12);
+        --band-accent: #e3795e;
+
+        --float-shadow: 0 18px 50px -20px rgba(40, 30, 18, 0.55), 0 2px 6px rgba(40, 30, 18, 0.12);
+        --card-shadow: 0 1px 2px rgba(40, 30, 18, 0.06), 0 14px 30px -22px rgba(40, 30, 18, 0.5);
+
+        --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+
+        --wrap: 1060px;
+        /* 圆角阶(341)。四档 = 4px 栅格;后三个是**形状**不是尺寸阶上的档。
+           完整理由与三份的对齐关系见桌面 src/theme.css。 */
+        --radius-xs: 4px;
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 16px;
+        --radius-pill: 999px;
+        --radius-circle: 50%;
+        --radius-seal: 25%;
+        /* 字号阶(342)。十档 = 一张白名单;最小档 12px 就是 §2.2 第一条(信息性文字
+           最小 12px),阶下无档、小于 12px 的一律进门禁登记表签字。为什么用数值命名
+           而不是 xs/sm/md/lg,见桌面 src/theme.css。 */
+        --fs-12: 12px;
+        --fs-13: 13px;
+        --fs-14: 14px;
+        --fs-15: 15px;
+        --fs-16: 16px;
+        --fs-17: 17px;
+        --fs-18: 18px;
+        --fs-20: 20px;
+        --fs-24: 24px;
+        --fs-30: 30px;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #1b1813;
+          --raised: #242019;
+          --raised-edge: #2c2820;
+          --ink: #ece4d5;
+          --ink-soft: #a59a87;
+          --ink-faint: #7d7463;
+          --line: rgba(236, 228, 213, 0.12);
+          --line-strong: rgba(236, 228, 213, 0.2);
+          --seal: #df6a4f;
+          --seal-tint: rgba(223, 106, 79, 0.14);
+          --seal-line: rgba(223, 106, 79, 0.45);
+          --on-seal: #1b1813;
+          --topbar-veil: rgba(27, 24, 19, 0.82); /* = --paper 82% */
+          --band-veil: rgba(36, 32, 25, 0.55); /* = --raised 55% */
+          --seal-select: rgba(223, 106, 79, 0.26); /* = --seal 26% */
+          --band: #0f0d0a;
+          --bezel: #3a342a; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
+          --band-ink: #ede5d6;
+          --band-soft: #9d927e;
+          --band-line: rgba(237, 229, 214, 0.1);
+          --float-shadow: 0 22px 55px -18px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
+          --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 34px -22px rgba(0, 0, 0, 0.7);
+        }
+      }
+
+      /* <html lang> 由下面的 apply() 单点写成生效档。⚠ 只做转接、不写字面值(值住 :root,
+         check-theme-drift 才看得见)。境内站首页是整份照抄本文件,自然带上;协议页只取到下面
+         那行为止的令牌块,也带上了,但它们是 lang="zh",这条在那儿不生效。 */
+      :root:lang(en) {
+        --font-sans: var(--font-sans-en);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        overflow-x: hidden;
+      }
+      /* 全站极淡纸纹 */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        background-image: var(--grain);
+        opacity: 0.035;
+        mix-blend-mode: multiply;
+      }
+      @media (prefers-color-scheme: dark) {
+        body::before { mix-blend-mode: screen; opacity: 0.05; }
+      }
+
+      input, textarea { caret-color: var(--seal); }
+      ::selection { background: var(--seal-select); }
+
+      a { color: inherit; }
+
+      .wrap {
+        width: 100%;
+        max-width: var(--wrap);
+        margin: 0 auto;
+        padding: 0 28px;
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ── 朱砂方印(白文)· 内联 SVG 的样式钩子 ───────────────── */
+      .seal-mark { display: block; }
+      .seal-mark rect { fill: var(--seal); }
+      .seal-mark text { fill: var(--raised); font-family: var(--font-display); font-weight: 700; }
+
+      /* ── 顶栏 ──────────────────────────────────────────────── */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        backdrop-filter: saturate(1.1) blur(8px);
+        background: var(--topbar-veil);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar .wrap {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        height: 62px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        font-family: var(--font-display);
+        font-size: var(--fs-24);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .brand svg { width: 30px; height: 30px; border-radius: var(--radius-sm); box-shadow: 0 1px 2px rgba(40,30,18,.25); }
+      .nav { margin-left: auto; display: flex; align-items: center; gap: 26px; }
+      .nav a {
+        text-decoration: none;
+        color: var(--ink-soft);
+        font-size: var(--fs-15);
+        letter-spacing: 0.02em;
+        transition: color 0.15s;
+      }
+      .nav a:hover { color: var(--ink); }
+      .nav a { white-space: nowrap; }
+      /* 文档中心只有中文(改版 3a):英文页的顶栏不放这一项(否则 800 宽就挤成两行),页脚那条写明 (Chinese) */
+      :root:lang(en) .nav a[href="/docs/"] { display: none; }
+      .nav a.ghost-btn {
+        color: var(--seal);
+        border: 1px solid var(--seal-line);
+        border-radius: var(--radius-pill);
+        padding: 7px 16px;
+      }
+      .nav a.ghost-btn:hover { background: var(--seal-tint); color: var(--seal); }
+      /* 语言开关(360):窄屏也留着 —— 它是英文访客唯一的出口,不进 .hide-sm。 */
+      .nav a.lang {
+        font-size: var(--fs-13);
+        letter-spacing: 0.1em;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-pill);
+        padding: 4px 11px;
+      }
+      /* 多了「价格」一项:英文那几个词长,721–780 宽按 26 的间距会顶出屏边 */
+      @media (max-width: 800px) {
+        .nav { gap: 18px; }
+      }
+      @media (max-width: 720px) {
+        .nav a.hide-sm { display: none; }
+        .nav { gap: 16px; }
+        /* 窄屏顶栏只剩「下载 / EN」两枚,都够 44px 高(ui-guidelines §2.3;progress-log 896) */
+        .nav a.ghost-btn, .nav a.lang { display: inline-flex; align-items: center; min-height: 44px; }
+      }
+
+      /* 另一种语言的提示条(改版 2c)。⚠ `[hidden]` 显式写死:哪天有人给 .lang-hint 加 display,
+         UA 那条特指度最低的 [hidden] 就会被盖掉、提示条常驻。 */
+      .lang-hint {
+        margin: 0;
+        padding: 8px 16px;
+        text-align: center;
+        font-size: var(--fs-13);
+        color: var(--ink-soft);
+        background: var(--raised);
+        border-bottom: 1px solid var(--line);
+      }
+      .lang-hint[hidden] { display: none; }
+      .lang-hint a { color: var(--seal); text-decoration: none; }
+      .lang-hint a:hover { text-decoration: underline; }
+
+      /* ── 通用节标题 ────────────────────────────────────────── */
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-size: var(--fs-13);
+        letter-spacing: 0.22em;
+        text-transform: none;
+        color: var(--seal);
+        font-weight: 600;
+      }
+      .eyebrow::before {
+        content: "";
+        width: 9px; height: 9px;
+        border-radius: var(--radius-seal);
+        background: var(--seal);
+        transform: rotate(45deg);
+      }
+      .section-title {
+        font-family: var(--font-display);
+        font-weight: 600;
+        font-size: clamp(26px, 4.2vw, 38px);
+        letter-spacing: 0.01em;
+        margin: 14px 0 0;
+        line-height: 1.25;
+      }
+      .section-lead {
+        color: var(--ink-soft);
+        font-size: var(--fs-17);
+        max-width: 42ch;
+        margin: 14px 0 0;
+        text-wrap: pretty;
+      }
+
+      /* ── HERO ─────────────────────────────────────────────── */
+      /* 改版 1b(site-redesign-plan):居中标题 + 一整张产品合成图。旧版是左文右纸条两栏,
+         诊断「首屏没有产品」就是它 —— 右边一张小纸条配大片空白。纸条挪进了「记下」那一步的演示。 */
+      .hero { position: relative; overflow: hidden; }
+      .hero .wrap { text-align: center; padding-top: clamp(40px, 6vw, 80px); }
+      .hero-copy { max-width: 780px; margin: 0 auto; }
+      /* 新版本小标签:版本号留在 markup 里(bump-version 认 `v<版本>`),字典只装那几个词 */
+      .news-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 14px 4px 4px;
+        border-radius: var(--radius-pill);
+        background: var(--raised);
+        box-shadow: var(--card-shadow);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        font-size: var(--fs-14);
+        color: var(--ink-soft);
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      .news-pill:hover { color: var(--ink); }
+      .news-tag {
+        color: var(--seal);
+        background: var(--seal-tint);
+        font-weight: 600;
+        font-size: var(--fs-13);
+        padding: 2px 10px;
+        border-radius: var(--radius-pill);
+      }
+      .hero h1 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(min(44px, 11.4vw), 7.4vw, 84px); /* 下界跟着宽度收:360 宽的安卓机照 44px 第二行放不下七个字,折成「再慢慢想清 / 楚。」 */
+        line-height: 1.12;
+        letter-spacing: 0.03em;
+        margin: 26px 0 0;
+      }
+      .hero h1 .accent { color: var(--seal); }
+      /* 英文档:文楷的拉丁字本来就宽,照中文那一档的字号与字距,第二行 "think it through later." 放不进
+         780 的栏、折成三行,把产品图挤出首屏(progress-log 899)⇒ 字号降一档、字距归零,桌面宽两行排完。 */
+      :root:lang(en) .hero h1 { font-size: clamp(36px, 5.6vw, 64px); letter-spacing: 0; }
+      /* 同一个因:给汉字配的标题字距落在拉丁字上显得散 ⇒ 英文档的标题字距一律归零。 */
+      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3, .promise-grid h3, .post-title) { letter-spacing: 0; }
+      :root:lang(en) .eyebrow { letter-spacing: 0.08em; }
+      .hero-lead {
+        margin: 22px auto 0;
+        max-width: 36em;
+        font-size: var(--fs-18);
+        line-height: 1.75;
+        color: var(--ink-soft);
+        text-wrap: balance;
+      }
+      .cta-row {
+        margin-top: 32px;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 12px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        font-family: var(--font-sans);
+        font-size: var(--fs-16);
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        text-decoration: none;
+        border-radius: var(--radius-pill);
+        padding: 13px 26px;
+        cursor: pointer;
+        transition: transform 0.12s ease, box-shadow 0.15s, background 0.15s;
+      }
+      .btn-primary {
+        background: var(--seal);
+        color: var(--on-seal);
+        box-shadow: 0 10px 24px -12px var(--seal), inset 0 1px 0 rgba(255,255,255,.18);
+      }
+      .btn-primary:hover { transform: translateY(-1px); }
+      .btn-ghost { color: var(--ink); border: 1px solid var(--line-strong); }
+      .btn-ghost:hover { background: var(--raised); }
+      /* 平台一行:**每项自己不折行、整行按项换行**(777 记下的「菱形挂在两行中间」就是旧版
+         一整串文字在手机上从中间断开)。项间的点是 ::before 的记号,窄了换行时跟着项走。 */
+      .platforms {
+        list-style: none;
+        margin: 20px auto 0;
+        padding: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px 16px;
+        font-size: var(--fs-13);
+        /* 小字要读得清 ⇒ --ink-soft(progress-log 896);分隔点仍淡 */
+        color: var(--ink-soft);
+      }
+      /* 第二行 = 信任点(不用注册 / 开源 / 加密同步):全页最能打的三件事,字用 ink、紧贴平台行 */
+      .platforms.pf-trust { margin-top: 6px; color: var(--ink); }
+      .platforms li { white-space: nowrap; }
+      .platforms li + li::before { content: "·"; margin-right: 16px; color: var(--ink-faint); }
+
+      /* 合成图:电脑看板居中,手机压在右下角。两张都是真截图,不是示意。 */
+      .stage {
+        position: relative;
+        max-width: 1240px;
+        margin: clamp(40px, 5vw, 64px) auto 0;
+        padding: 0 28px clamp(40px, 6vw, 80px);
+      }
+      .stage::before {
+        content: "";
+        position: absolute;
+        inset: 6% 4% 0;
+        background: radial-gradient(60% 55% at 50% 45%, var(--seal-tint), transparent 70%);
+        pointer-events: none;
+      }
+      .stage img { display: block; width: 100%; height: auto; }
+      .stage-desktop {
+        position: relative;
+        width: min(100%, 1060px);
+        margin: 0 auto;
+        border-radius: var(--radius-md);
+        overflow: hidden;
+        box-shadow: var(--float-shadow);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+      }
+      .stage-phone {
+        position: absolute;
+        right: max(8px, calc(50% - 590px));
+        bottom: 12px;
+        width: clamp(110px, 19%, 230px);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        box-shadow: var(--float-shadow);
+        outline: 6px solid var(--bezel);
+      }
+
+      /* ── 三步主线 ──────────────────────────────────────────── */
+      /* 改版 1c:图文左右交替,**每张图只露它要说的那一块**。
+         ⭐ 判据沿用 651 那条式子(⛔ 记式子别记数):界面字在页面上的大小 = 图的显示 CSS 宽 ÷ 1260
+         (app 窗口的 CSS 宽)× 15px。旧版整窗一行一张、952px 宽 ⇒ 字约 11px,还套在卡片里再套一层框;
+         裁图把图放大到 1.75–2 倍再只露一角 ⇒ 列宽约 560px 时字约 12–13px,接近 app 原大。
+         全图照旧点开看(`.shot-zoom`,653),窄屏补读的那一半没丢。 */
+      .flow { padding: clamp(64px, 9vw, 120px) 0 clamp(40px, 6vw, 80px); }
+      .row {
+        display: grid;
+        grid-template-columns: 0.85fr 1.15fr;
+        gap: clamp(32px, 6vw, 88px);
+        align-items: center;
+        margin-top: clamp(48px, 7vw, 96px);
+      }
+      .row.flip { grid-template-columns: 1.15fr 0.85fr; }
+      .row.flip .row-copy { order: 2; }
+      .row-copy { min-width: 0; }
+      .step {
+        display: inline-grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--radius-sm);
+        background: var(--seal-tint);
+        color: var(--seal);
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: var(--fs-18);
+      }
+      .row h3 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: var(--fs-30);
+        letter-spacing: 0.04em;
+        margin: 16px 0 0;
+      }
+      .row p { color: var(--ink-soft); font-size: var(--fs-17); margin: 14px 0 0; max-width: 30em; }
+
+      /* 裁图框兼「点开看大图」的按钮(653 那枚入口,⛔ 用 <button> 不是 <div>:键盘、focus 环、读屏)。
+         第一张 img 是被裁的那张,也是浮层里放出来的那张(运行期取按钮里的第一个 img)。 */
+      .shot-zoom {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        font: inherit;
+        color: inherit;
+        cursor: zoom-in;
+      }
+      .crop {
+        position: relative;
+        aspect-ratio: 4 / 3;
+        overflow: hidden;
+        border-radius: var(--radius-lg);
+        background: var(--raised);
+        box-shadow: var(--card-shadow);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+      }
+      .crop img { display: block; height: auto; max-width: none; }
+      /* 窄屏的裁图小到读不出字,而「能点开」只有手型光标在说(触屏上没有光标)⇒ 图角上印一枚小签,字就是按钮自己的
+         aria-label(「点开看大图」,跟着语言走;901 用户拍板)。 */
+      .shot-zoom::after {
+        content: attr(aria-label);
+        display: none; /* 只在窄屏显(见下面 600px 那块;颜色与字号写在这儿,对比度门禁不认条件块里的) */
+        position: absolute;
+        right: 8px;
+        bottom: 8px;
+        padding: 3px 9px;
+        border-radius: var(--radius-pill);
+        background: var(--paper);
+        border: 1px solid var(--line-strong);
+        color: var(--ink-soft);
+        font-size: var(--fs-12);
+        line-height: 1.5;
+      }
+      .crop > img:first-child { position: absolute; top: 0; left: 0; }
+      /* 随记:左上角那块(侧栏 + 时间轴头几条) */
+      .crop-inbox > img:first-child { width: 160%; } /* 904:175% 时第二张卡上的标签正好被下沿切掉,配的那句讲的就是打标签 */
+      /* 看板:「进行中」「待确认」两列,带小清单的那张卡在正中 */
+      .crop.crop-board { aspect-ratio: 3 / 2; }
+      .crop-board > img:first-child { width: 200%; transform: translate(-35.5%, -10.5%); }
+      /* ⚠ 这里曾有一条英文档专属的多上移 6%(那时英文看板顶栏折成两行)。899 起页头收纳后英文也是一行,
+         那条反而把列名推出了框 ⇒ 撤掉;重拍配图后顶栏行数要是又变了,先量列头位置再回来改。 */
+      /* 同一份随记在手机上,压在右下角、底边出框 */
+      .crop .crop-phone {
+        position: absolute;
+        right: 5%;
+        bottom: -30%;
+        width: 26%;
+        border-radius: var(--radius-md);
+        box-shadow: var(--float-shadow);
+        outline: 5px solid var(--bezel);
+      }
+
+      /* 第一步的演示:纸条里打字 → 回车 → 新的一条落进随记(运行期在页尾那段独立脚本里)。
+         纸条就是旧版首屏那张 .slip 挪过来的,样子与客户端的捕获纸条同源。整块 aria-hidden,
+         意思由左边那段文字说。 */
+      .demo {
+        position: relative;
+        aspect-ratio: 4 / 3;
+        overflow: hidden;
+        border-radius: var(--radius-lg);
+        background: radial-gradient(80% 70% at 70% 20%, var(--seal-tint), transparent 70%), var(--raised-edge);
+        box-shadow: var(--card-shadow);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        display: grid;
+        place-items: center;
+      }
+      .demo-desk { position: relative; width: 84%; height: 78%; }
+      .demo-list {
+        position: absolute;
+        inset: 36% 0 0 10%;
+        padding: 16px 18px;
+        border-radius: var(--radius-md);
+        background: var(--raised);
+        box-shadow: var(--card-shadow);
+      }
+      .demo-head { display: flex; align-items: center; gap: 8px; font-size: var(--fs-13); color: var(--ink-soft); }
+      .demo-head::before { content: ""; width: 7px; height: 7px; border-radius: var(--radius-circle); background: var(--seal); }
+      .demo-card {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 8px;
+        padding: 9px 12px;
+        border-radius: var(--radius-sm);
+        background: var(--paper);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        font-family: var(--font-display);
+        font-size: var(--fs-15);
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .demo-card span:first-child { overflow: hidden; text-overflow: ellipsis; }
+      .demo-time { font-family: var(--font-sans); font-size: var(--fs-12); color: var(--ink-soft); flex: none; }
+      /* 新的那条先收成 0 高,「记下」之后展开;朱砂细边标出它是刚落进来的 */
+      .demo-card.new {
+        max-height: 0;
+        margin-top: 0;
+        padding-block: 0;
+        opacity: 0;
+        outline-color: var(--seal-line);
+        transition: max-height 0.45s ease, margin-top 0.45s ease, padding 0.45s ease, opacity 0.45s ease;
+      }
+      .demo.done .demo-card.new { max-height: 60px; margin-top: 10px; padding-block: 9px; opacity: 1; }
+      .slip {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 78%;
+        border-radius: var(--radius-lg);
+        background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+        box-shadow: var(--float-shadow);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        overflow: hidden;
+        padding: 18px 20px 12px 24px;
+        transform: rotate(-1.3deg);
+        transition: transform 0.35s ease, opacity 0.35s ease;
+      }
+      .demo.done .slip { opacity: 0; transform: translateY(-14px) rotate(-1.3deg) scale(0.97); }
+      .slip::before {
+        content: "";
+        position: absolute; inset: 0;
+        pointer-events: none;
+        background-image: var(--grain);
+        opacity: 0.05;
+        mix-blend-mode: multiply;
+      }
+      .slip::after {
+        content: "";
+        position: absolute;
+        left: 0; top: 14px; bottom: 14px;
+        width: 4px;
+        border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+        background: var(--seal);
+        opacity: 0.9;
+      }
+      .slip-text {
+        font-family: var(--font-display);
+        font-size: var(--fs-18);
+        line-height: 1.7;
+        color: var(--ink);
+        min-height: 3.4em;
+      }
+      .slip-text .caret {
+        display: inline-block;
+        width: 2px;
+        height: 1.05em;
+        vertical-align: -0.16em;
+        margin-left: 1px;
+        background: var(--seal);
+        animation: blink 1.1s step-end infinite;
+      }
+      @keyframes blink { 50% { opacity: 0; } }
+      .slip-hint {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid var(--line);
+        font-size: var(--fs-13);
+        letter-spacing: 0.03em;
+        color: var(--ink-soft);
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .slip-hint kbd {
+        font-family: var(--font-sans);
+        color: var(--ink-soft);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-xs);
+        padding: 1px 6px;
+        background: var(--paper);
+        transition: background 0.15s, color 0.15s;
+      }
+      .demo.enter .slip-hint kbd.enter { color: var(--on-seal); background: var(--seal); }
+
+      /* ── 看大图的浮层(653)────────────────────────────────────────────
+         两档:进来先**整屏装得下**(desktop 上 1890 的源图铺到 1440 屏 = app CSS 宽的
+         1.14 倍,界面文字反而比 app 里还大);再点图切 1:1 原寸、超出部分交原生滚动
+         —— 手机上这一档才是真读得清的那一档(整屏装下时仍只有 0.3 倍)。
+         ⚠ 视口 meta 没写 `maximum-scale`,故系统的双指缩放照旧能用,这两档是它的补充不是替代。 */
+      .shot-view {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: var(--shot-veil);
+        overflow: auto;
+        overscroll-behavior: contain;
+        cursor: zoom-out;
+      }
+      /* UA 的 `[hidden]{display:none}` 特指度最低,哪天有人给 `.shot-view` 加一条 display
+         就会把它盖掉、浮层从此常驻挡住整页 ⇒ 显式写死一条同类名的。 */
+      .shot-view[hidden] { display: none; }
+      /* 舞台:min-100% + flex 居中 —— 图小于视口时居中,大于视口时从边缘起可滚(不裁顶/不裁左)。
+         `safe center` 少不得:不安全居中会把左/上侧顶到负方向,正向滚动到不了那一端。 */
+      .shot-stage {
+        box-sizing: border-box;
+        min-width: 100%;
+        min-height: 100%;
+        padding: 28px;
+        display: flex;
+        align-items: safe center;
+        justify-content: safe center;
+      }
+      .shot-view img {
+        display: block;
+        flex: none;
+        max-width: 100%;
+        height: auto;
+        border-radius: var(--radius-sm);
+        box-shadow: var(--float-shadow);
+        cursor: zoom-in;
+      }
+      .shot-view.at-full img { max-width: none; cursor: zoom-out; }
+      .shot-view-close {
+        position: fixed;
+        top: 14px;
+        right: 16px;
+        z-index: 1;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-circle);
+        background: var(--paper);
+        color: var(--ink);
+        font-size: var(--fs-16);
+        line-height: 1;
+        cursor: pointer;
+      }
+      .shot-view-close:hover { background: var(--raised); }
+      body.shot-open { overflow: hidden; }
+      .row .kbd-inline {
+        font-family: var(--font-sans);
+        font-size: var(--fs-14);
+        color: var(--seal);
+        border: 1px solid var(--seal-line);
+        border-radius: var(--radius-xs);
+        padding: 1px 7px;
+        white-space: nowrap;
+      }
+
+      /* ── 事实表 ────────────────────────────────────────────── */
+      .trust {
+        padding: clamp(48px, 6vw, 78px) 0;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: var(--band-veil);
+      }
+      /* 一张 <dl> 就是一张表:整个 dl 是**同一个** grid(不是每行各自成 grid),
+         列宽才会跨行对齐;标签列取 max-content,英文档下最长那条(Free and open
+         source)撑多宽,六行就一起多宽。 */
+      .facts {
+        margin: 40px 0 0;
+        display: grid;
+        grid-template-columns: minmax(6em, max-content) 1fr;
+        column-gap: 32px;
+      }
+      .facts dt {
+        font-family: var(--font-display);
+        font-size: var(--fs-17);
+        font-weight: 600;
+        display: flex;
+        align-items: baseline;
+        gap: 11px;
+        padding: 16px 0;
+        border-top: 1px solid var(--line);
+      }
+      .facts dt::before {
+        content: "";
+        width: 8px; height: 8px;
+        border-radius: var(--radius-seal);
+        background: var(--seal);
+        transform: translateY(-1px) rotate(45deg);
+        flex: 0 0 auto;
+      }
+      .facts dd {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: var(--fs-15);
+        padding: 16px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      /* ── 小处:大小不一的格子(改版 2b)──────────────────────── */
+      .features { padding: clamp(64px, 9vw, 120px) 0; }
+      .bento {
+        margin-top: 44px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      .tile {
+        background: var(--raised);
+        border-radius: var(--radius-lg);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        box-shadow: var(--card-shadow);
+        padding: 28px;
+        min-width: 0;
+      }
+      .tile h3 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-20); letter-spacing: 0.03em; margin: 0; }
+      .tile p { color: var(--ink-soft); font-size: var(--fs-15); margin: 10px 0 0; }
+      .tile .ico { display: block; width: 30px; height: 30px; margin-bottom: 18px; fill: none; stroke: var(--seal); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+      .t-wide { grid-column: span 2; display: grid; grid-template-columns: 1fr 1.1fr; gap: 28px; align-items: center; }
+      /* 一条随记的三版:最新的在上、朱砂细边,旧的两版淡下去(示意,不是截图) */
+      .versions { display: grid; gap: 8px; padding-left: 18px; border-left: 2px solid var(--line); }
+      .ver {
+        position: relative;
+        padding: 10px 14px;
+        border-radius: var(--radius-md);
+        background: var(--paper);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        font-family: var(--font-display);
+        font-size: var(--fs-15);
+        color: var(--ink-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .ver::before { content: ""; position: absolute; left: -25px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: var(--radius-circle); background: var(--paper); outline: 2px solid var(--line-strong); }
+      .ver b { font-family: var(--font-sans); font-weight: 400; font-size: var(--fs-12); margin-right: 10px; }
+      .ver.now { color: var(--ink); outline-color: var(--seal-line); box-shadow: var(--card-shadow); }
+      .ver.now::before { background: var(--seal); outline: 0; }
+      .ver.now b { color: var(--seal); }
+      .keys { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: var(--fs-14); color: var(--ink-soft); }
+      .keys > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+      .keys kbd {
+        font-family: var(--font-sans);
+        min-width: 30px;
+        text-align: center;
+        padding: 3px 8px;
+        border-radius: var(--radius-xs);
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid var(--line-strong);
+        box-shadow: inset 0 -2px 0 var(--line);
+      }
+      .tile code {
+        font-family: Consolas, "SF Mono", Menlo, monospace;
+        font-size: var(--fs-13);
+        color: var(--seal);
+        background: var(--seal-tint);
+        border-radius: var(--radius-xs);
+        padding: 1px 5px;
+      }
+
+      /* ── 承诺:全页唯一一块深色(改版 2b)────────────────────── */
+      /* 深色不随明暗翻面(--band 一族两档都是深的,暗色档再深一级),故前景也走同族令牌,不借 --ink。 */
+      .promise { background: var(--band); color: var(--band-ink); padding: clamp(64px, 9vw, 120px) 0; }
+      .promise .eyebrow { color: var(--band-accent); }
+      .promise .eyebrow::before { background: var(--band-accent); }
+      .promise-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+      .promise-grid > div { border-top: 1px solid var(--band-line); padding-top: 22px; }
+      .promise h3 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-20); margin: 0; }
+      .promise-grid p { color: var(--band-soft); font-size: var(--fs-15); margin: 12px 0 0; }
+      .promise-links { margin: 40px 0 0; display: flex; flex-wrap: wrap; gap: 12px 32px; font-size: var(--fs-15); }
+      .promise-links a { color: var(--band-ink); text-decoration: none; border-bottom: 1px solid var(--band-line); padding-bottom: 2px; }
+      .promise-links a:hover { border-bottom-color: var(--band-accent); }
+
+      /* ── 子页页头(改版 2b:隐私与安全 / 关于 / 帮助)──────────── */
+      .page-head { padding: clamp(48px, 7vw, 88px) 0 clamp(24px, 3vw, 36px); }
+      .page-head .section-lead { max-width: 36em; }
+
+      /* ── 更新日志与开发手记(改版 3b)──────────────────────────────
+         页面由 scripts/build-site-cool.mjs 从 site/changelog.md、site/devlog.md 生成,只用首页这一份样式;
+         手记正文借文档中心的 .docs-prose(同一种长文排版,别另写一份)。 */
+      .log { padding: 8px 0 clamp(52px, 7vw, 90px); }
+      .log-day, .log-tail, .post-index, .post { max-width: 860px; }
+      .log-feed { margin: 18px 0 0; font-size: var(--fs-14); }
+      .log-feed a { color: var(--seal); text-decoration: none; border-bottom: 1px solid var(--seal-line); }
+      .log-feed a:hover { border-bottom-color: var(--seal); }
+      .log-day { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 8px 32px; padding: 26px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
+      .log-date { margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--ink-soft); line-height: 1.8; }
+      .log-items { list-style: none; margin: 0; padding: 0; }
+      .log-items li { font-size: var(--fs-16); line-height: 1.8; margin: 0 0 12px; }
+      .log-items li:last-child { margin-bottom: 0; }
+      .log-tag {
+        display: inline-block;
+        margin-right: 10px;
+        padding: 0 9px;
+        border-radius: var(--radius-pill);
+        font-size: var(--fs-13);
+        font-weight: 600;
+        line-height: 24px;
+        white-space: nowrap;
+        color: var(--seal);
+        background: var(--seal-tint);
+      }
+      .log-tag.android { color: var(--ink-soft); background: var(--raised); border: 1px solid var(--line-strong); line-height: 22px; }
+      .log-tail { margin: 0; padding-top: 26px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: var(--fs-14); }
+      .post-index { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid var(--line); }
+      .post-index li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-15); }
+      .post-index a { color: var(--ink); text-decoration: none; }
+      .post-index a:hover { color: var(--seal); }
+      .post-index time { color: var(--ink-faint); font-size: var(--fs-13); white-space: nowrap; }
+      .post { padding: 44px 0 8px; scroll-margin-top: 62px; }
+      .post + .post { border-top: 1px solid var(--line); margin-top: 36px; }
+      .post-date { margin: 0; color: var(--ink-faint); font-size: var(--fs-14); }
+      .post-title { margin: 6px 0 0; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-30); line-height: 1.3; letter-spacing: 0.02em; }
+      .post .docs-prose { margin-top: 18px; }
+      @media (max-width: 640px) {
+        .log-day { grid-template-columns: minmax(0, 1fr); }
+        .post-index li { flex-direction: column; gap: 2px; }
+      }
+
+      /* ── 文档中心(改版 3a):左目录 / 正文 / 右本页目录 ──────────────
+         页面由 scripts/build-site-cool.mjs 从 docs/user-guide.md 按「##」拆出来,只用首页这一份样式。
+         窄屏收成一列:目录折进一个 <details>(页尾那段脚本在窄屏替它合上),本页目录不显示。 */
+      .docs-shell {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 0 28px;
+        display: grid;
+        grid-template-columns: 232px minmax(0, 1fr) 188px;
+        gap: 48px;
+        position: relative;
+        z-index: 1;
+      }
+      /* 顶栏与页脚在文档页上放到与三栏同宽(生成器给 body 元素挂 docs-page 类),否则品牌与左目录错开一截 */
+      .docs-page .wrap { max-width: 1240px; }
+      .docs-page .nav a[href="/docs/"] { color: var(--ink); }
+      .docs-side, .docs-toc {
+        position: sticky;
+        top: 62px;
+        align-self: start;
+        max-height: calc(100vh - 62px);
+        overflow: auto;
+        padding: 32px 0;
+      }
+      .docs-search { position: relative; margin-bottom: 18px; }
+      .docs-search input {
+        width: 100%;
+        height: 38px;
+        padding: 0 34px 0 12px;
+        font: inherit;
+        font-size: var(--fs-14);
+        color: var(--ink);
+        background: var(--raised);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-sm);
+      }
+      .docs-search input:focus { outline: 2px solid var(--seal); outline-offset: 1px; }
+      .docs-search input:focus + kbd, .docs-search input:not(:placeholder-shown) + kbd { display: none; }
+      .docs-search kbd {
+        position: absolute;
+        right: 10px;
+        top: 9px;
+        font-family: inherit;
+        font-size: var(--fs-12);
+        line-height: 18px;
+        padding: 0 6px;
+        color: var(--ink-faint);
+        border: 1px solid var(--line-strong);
+        border-radius: var(--radius-xs);
+      }
+      .docs-hits { margin: 0 0 18px; }
+      .docs-hits[hidden], .docs-miss[hidden] { display: none; }
+      .docs-hits a {
+        display: block;
+        padding: 8px 10px;
+        margin: 2px 0;
+        border-radius: var(--radius-sm);
+        text-decoration: none;
+        color: var(--ink);
+        font-size: var(--fs-14);
+      }
+      .docs-hits a:hover, .docs-hits a:focus-visible { background: var(--raised); }
+      .docs-hits small { display: block; color: var(--ink-soft); font-size: var(--fs-13); line-height: 1.5; margin-top: 2px; }
+      .docs-hits mark { background: var(--seal-tint); color: var(--seal); border-radius: var(--radius-xs); }
+      .docs-miss { color: var(--ink-faint); font-size: var(--fs-13); margin: 0 0 18px; padding: 0 10px; }
+      /* 「全部文档」那一行只在窄屏露出(下面 760 那段);字色写在条件块外,对比度门禁才算得到 */
+      .docs-menu > summary { display: none; cursor: pointer; padding: 9px 0; font-size: var(--fs-14); color: var(--ink-soft); }
+      .docs-menu > summary::after { content: "+"; float: right; color: var(--ink-faint); }
+      .docs-group { margin: 18px 0 6px; padding: 0 10px; font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.12em; color: var(--ink-faint); }
+      .docs-group:first-of-type { margin-top: 0; }
+      .docs-menu a {
+        display: block;
+        padding: 5px 10px;
+        margin: 1px 0;
+        border-radius: var(--radius-sm);
+        font-size: var(--fs-14);
+        color: var(--ink-soft);
+        text-decoration: none;
+      }
+      .docs-menu a:hover { color: var(--ink); background: var(--raised); }
+      .docs-menu a[aria-current="page"] { color: var(--seal); background: var(--seal-tint); font-weight: 600; }
+      .docs-main { padding: 36px 0 80px; min-width: 0; }
+      .docs-crumbs { font-size: var(--fs-13); color: var(--ink-faint); margin: 0; }
+      .docs-crumbs a { color: inherit; text-decoration: none; }
+      .docs-crumbs a:hover { color: var(--ink); }
+      .docs-main h1 {
+        margin: 10px 0 0;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: var(--fs-30);
+        letter-spacing: 0.03em;
+        line-height: 1.3;
+      }
+      .docs-prose { max-width: 42em; margin-top: 22px; }
+      .docs-prose h2 {
+        margin: 44px 0 0;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: var(--fs-24);
+        scroll-margin-top: 80px;
+      }
+      .docs-prose p, .docs-prose li { font-size: var(--fs-16); line-height: 1.8; }
+      .docs-prose p { margin: 14px 0 0; }
+      .docs-prose ul { margin: 14px 0 0; padding-left: 1.3em; }
+      .docs-prose li { margin: 8px 0; }
+      .docs-prose li > ul { margin-top: 6px; }
+      .docs-prose li::marker { color: var(--seal); }
+      .docs-prose strong { font-weight: 700; }
+      .docs-prose a { color: var(--seal); text-decoration: none; border-bottom: 1px solid var(--seal-line); }
+      .docs-prose a:hover { border-bottom-color: var(--seal); }
+      .docs-prose code {
+        font-family: Consolas, "SF Mono", Menlo, monospace;
+        font-size: var(--fs-14);
+        background: var(--raised);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-xs);
+        padding: 1px 5px;
+        overflow-wrap: anywhere;
+      }
+      .docs-prose pre { margin: 14px 0 0; }
+      .docs-prose pre code { display: block; padding: 12px 14px; border-radius: var(--radius-sm); font-size: var(--fs-13); line-height: 1.6; overflow-x: auto; white-space: pre; overflow-wrap: normal; }
+      .docs-index { margin-top: 36px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; max-width: 42em; }
+      .docs-index h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: var(--fs-16); letter-spacing: 0.06em; }
+      .docs-index ul { list-style: none; margin: 10px 0 0; padding: 0; }
+      .docs-index li { margin: 6px 0; font-size: var(--fs-15); }
+      .docs-index a { color: var(--ink-soft); text-decoration: none; }
+      .docs-index a:hover { color: var(--seal); }
+      .docs-pager { margin-top: 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; max-width: 42em; }
+      .docs-pager a {
+        padding: 14px 18px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--line);
+        background: var(--raised);
+        text-decoration: none;
+        color: var(--ink);
+      }
+      .docs-pager a:hover { border-color: var(--seal-line); }
+      .docs-pager small { display: block; color: var(--ink-faint); font-size: var(--fs-12); }
+      .docs-pager span { font-weight: 600; font-size: var(--fs-16); }
+      .docs-pager .next { grid-column: 2; text-align: right; }
+      .docs-feedback { margin: 28px 0 0; font-size: var(--fs-14); color: var(--ink-faint); max-width: 42em; }
+      .docs-feedback a { color: var(--seal); text-decoration: none; }
+      .docs-feedback a:hover { text-decoration: underline; }
+      .docs-toc p { margin: 0 0 10px; font-size: var(--fs-12); font-weight: 600; letter-spacing: 0.12em; color: var(--ink-faint); }
+      .docs-toc a { display: block; padding: 4px 0 4px 12px; font-size: var(--fs-13); color: var(--ink-soft); text-decoration: none; border-left: 1px solid var(--line); }
+      .docs-toc a:hover { color: var(--ink); border-left-color: var(--ink-faint); }
+      @media (max-width: 1080px) {
+        .docs-shell { grid-template-columns: 216px minmax(0, 1fr); gap: 40px; }
+        .docs-toc { display: none; }
+      }
+      @media (max-width: 760px) {
+        .docs-shell { grid-template-columns: minmax(0, 1fr); padding: 0 20px; gap: 0; }
+        .docs-side { position: static; max-height: none; overflow: visible; padding: 20px 0 0; }
+        .docs-menu { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 0 10px; }
+        .docs-menu > summary { display: block; }
+        .docs-menu[open] > summary::after { content: "2"; }
+        .docs-search kbd { display: none; }
+        .docs-search input { padding-right: 12px; }
+        .docs-menu[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+        .docs-menu[open] { padding-bottom: 12px; }
+        .docs-main { padding-top: 24px; }
+        .docs-index { grid-template-columns: minmax(0, 1fr); }
+      }
+      @media (max-width: 420px) {
+        .docs-shell { padding: 0 16px; }
+        .docs-pager { grid-template-columns: minmax(0, 1fr); }
+        .docs-pager .next { grid-column: auto; }
+      }
+
+      /* ── 下载 ──────────────────────────────────────────────── */
+      .download { padding: clamp(52px, 7vw, 90px) 0; text-align: center; }
+      .download .eyebrow { justify-content: center; }
+      .download .section-title { margin-inline: auto; }
+      .download .section-lead { margin-inline: auto; text-align: center; }
+      .dl-row {
+        margin-top: 40px;
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 20px;
+        /* 三张主卡(Windows / Android / HarmonyOS)一行放下;窄屏靠 wrap 自己叠。 */
+        max-width: 840px;
+        margin-inline: auto;
+      }
+      .dl-card {
+        /* 主卡整张是 <a>,下划线必须在这里关:装饰是**往下传播**的(不是继承),
+           子元素自己写 text-decoration:none 压不住祖先 —— .btn 那句只对独立的
+           <a class="btn"> 有用。不关的话卡里的机型、版本号连同朱砂按钮都横着一道线。 */
+        text-decoration: none;
+        width: 260px;
+        background: var(--raised);
+        border-radius: var(--radius-lg);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        box-shadow: var(--card-shadow);
+        padding: 32px 24px 26px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+      }
+      /* 改版 1d:整张卡是一个链接,悬停时整张抬一下,而不是只有按钮在动 */
+      .dl-card:hover { transform: translateY(-2px); box-shadow: var(--float-shadow); }
+      .dl-card .os { font-family: var(--font-display); font-size: var(--fs-20); font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+      .dl-card .meta { font-size: var(--fs-13); color: var(--ink-soft); margin-bottom: 16px; }
+      /* 鸿蒙那张是去商店、不是直接下安装包 ⇒ 按钮退成描边,一眼分得出「这张点了不是下载」。
+         按 href 认,不另加类名:境内站生成器换下载区时自带同一张鸿蒙卡,两站同一条规则都认得。 */
+      .dl-card[href*="appgallery"] .btn-primary {
+        color: var(--ink);
+        background: none;
+        box-shadow: inset 0 0 0 1px var(--line-strong);
+      }
+      .dl-card.soon { opacity: 0.72; }
+      .dl-card.soon .badge {
+        margin-top: 6px;
+        font-size: var(--fs-13);
+        color: var(--ink-soft);
+        border: 1px dashed var(--line-strong);
+        border-radius: var(--radius-pill);
+        padding: 8px 18px;
+      }
+      .dl-foot { margin-top: 30px; font-size: var(--fs-14); color: var(--ink-soft); }
+      .dl-mail { margin: 8px 0 0; font-size: var(--fs-14); color: var(--ink-soft); }
+      /* 装的时候会撞到的那一句,写在各自那张卡的按钮下面(progress-log 896):此前四件事串在页面最底一段淡字里。
+         境内站没有分平台的卡 ⇒ 生成器把同两句排成按钮行下面的两行(.dl-notes)。 */
+      .dl-hint { margin-top: 14px; font-size: var(--fs-13); line-height: 1.65; color: var(--ink-soft); text-align: center; }
+      .dl-notes { list-style: none; margin: 22px auto 0; padding: 0; max-width: 620px; font-size: var(--fs-13); line-height: 1.8; color: var(--ink-soft); }
+      .dl-notes b { color: var(--ink); font-weight: 600; margin-right: 8px; }
+
+      /* 尝鲜版:mac/Linux 链路已通但未正式发布 —— 一行文字链。
+         此前是两张与正式版并列的卡,半屏面积只装了两句 caveat;降成一行之后
+         「哪两个平台是正式版」在下载区一眼就看得出来。 */
+      .dl-trial {
+        margin: 26px auto 0;
+        max-width: 620px;
+        font-size: var(--fs-13);
+        line-height: 1.9;
+        color: var(--ink-soft);
+      }
+      .dl-trial .trial-tag {
+        font-size: var(--fs-12);
+        letter-spacing: 0.16em;
+        color: var(--seal);
+        border: 1px solid var(--seal-line);
+        border-radius: var(--radius-pill);
+        padding: 2px 11px;
+        margin-right: 10px;
+        white-space: nowrap;
+      }
+      .dl-trial a { color: var(--seal); text-decoration: none; margin-left: 14px; white-space: nowrap; }
+      .dl-trial a:hover { text-decoration: underline; }
+      /* 更新日志入口(profit F2):与尝鲜版那几条链接同一身朱色小字。 */
+      .dl-log { margin: 14px 0 0; font-size: var(--fs-14); }
+      .dl-log a { color: var(--seal); text-decoration: none; }
+      .dl-log a:hover { text-decoration: underline; }
+      /* 核对安装包:与尝鲜版那一行同一身小字 + 朱色链接,排在更新日志之下、页脚说明之上。 */
+      .dl-verify { margin: 10px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
+      .dl-verify a { color: var(--seal); text-decoration: none; margin-left: 10px; white-space: nowrap; }
+      .dl-verify a:hover { text-decoration: underline; }
+
+      /* ── 常见问题(profit-readiness F3)───────────────────────── */
+      /* 原生 <details>:不要脚本、键盘与读屏天然可用。答案按段各成一键(data-i18n 只覆写
+         textContent),故段里不放链接与加粗。 */
+      .faq { padding: clamp(52px, 7vw, 90px) 0; border-top: 1px solid var(--line); }
+      .faq-list { margin-top: 30px; max-width: 64ch; border-bottom: 1px solid var(--line); }
+      .faq-list details { border-top: 1px solid var(--line); }
+      .faq-list summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex;
+        align-items: baseline;
+        gap: 11px;
+        padding: 16px 0;
+        font-family: var(--font-display);
+        font-size: var(--fs-17);
+        font-weight: 600;
+      }
+      .faq-list summary::-webkit-details-marker { display: none; }
+      .faq-list summary::before {
+        content: "";
+        width: 8px; height: 8px;
+        border-radius: var(--radius-seal);
+        background: var(--seal);
+        transform: translateY(-1px) rotate(45deg);
+        flex: 0 0 auto;
+      }
+      .faq-list summary::after { content: "+"; margin-left: auto; color: var(--ink-faint); font-family: var(--font-sans); font-weight: 400; }
+      .faq-list details[open] summary::after { content: "−"; }
+      .faq-list summary:hover { color: var(--seal); }
+      .faq-list details p { color: var(--ink-soft); font-size: var(--fs-15); margin: 0 0 12px 19px; }
+      .faq-list details p:last-child { margin-bottom: 20px; }
+      /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
+      .faq-list p[id] { scroll-margin-top: 140px; }
+
+      /* ── 价格页(#2)────────────────────────────────────────
+         两张卡左对齐、清单沿用 .marks 那身菱形点;付费那张只用朱砂描边认出来,⛔ 别加「推荐」角标。 */
+      .plans { padding: 0 0 clamp(44px, 6vw, 72px); }
+      .plans [hidden] { display: none; }
+      .pay-status {
+        max-width: 720px;
+        margin: 0 0 24px;
+        padding: 16px 20px;
+        background: var(--raised);
+        border-radius: var(--radius-md);
+        outline: 1px solid var(--seal-line);
+        outline-offset: -1px;
+        font-size: var(--fs-16);
+      }
+      .pay-status p { margin: 0; }
+      .plan-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; max-width: 720px; }
+      .plan {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 26px 28px;
+        background: var(--raised);
+        border-radius: var(--radius-lg);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        box-shadow: var(--card-shadow);
+      }
+      .plan-paid { outline-color: var(--seal-line); }
+      .plan h2 { margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--ink-soft); }
+      .plan-price { margin: 6px 0 0; font-size: var(--fs-15); color: var(--ink-soft); }
+      .plan-price b { font-family: var(--font-display); font-size: var(--fs-30); font-weight: 700; color: var(--ink); }
+      .plan .marks { width: 100%; margin: 14px 0 22px; border-top: 1px solid var(--line); }
+      .plan .btn-primary { border: 0; }
+      .plan .btn:disabled { opacity: 0.6; cursor: default; }
+      .plan-soon { margin: 0 0 14px; font-size: var(--fs-15); }
+      .plan-say p { margin: 14px 0 0; font-size: var(--fs-15); }
+      .plan-fine { margin: 14px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
+      .plan-fine code { font-family: Consolas, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+      .plan-fine a, .faq-list p a { color: var(--seal); text-decoration: none; }
+      .plan-fine a:hover, .faq-list p a:hover { text-decoration: underline; }
+      .faq-list details[id] { scroll-margin-top: 80px; }
+
+      /* ── 理念 + 开源 ───────────────────────────────────────── */
+      .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }
+      /* 两行第一人称,不再是「宣言 + 三段长文」的两栏版 */
+      .ethos-body { margin-top: 26px; max-width: 52ch; }
+      .ethos-body p { color: var(--ink-soft); font-size: var(--fs-16); margin: 0 0 18px; }
+      .ethos-body p strong { color: var(--ink); font-weight: 600; }
+      .ethos-body p:last-child { margin-bottom: 0; }
+
+      /* ── 服务器看得到什么 · 不足与不做:两栏清单 ────────────── */
+      .seen, .limits { padding: clamp(52px, 7vw, 90px) 0; border-top: 1px solid var(--line); }
+      .seen-lead { color: var(--ink-soft); font-size: var(--fs-16); margin: 18px 0 0; max-width: 60ch; }
+      .two-cols { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 48px; max-width: 920px; }
+      .two-cols h3, .tinker-grid h3 {
+        font-family: var(--font-display);
+        font-size: var(--fs-17);
+        font-weight: 600;
+        margin: 0;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .marks { list-style: none; margin: 0; padding: 0; }
+      .marks li {
+        position: relative;
+        color: var(--ink-soft);
+        font-size: var(--fs-15);
+        padding: 11px 0 11px 19px;
+        border-bottom: 1px solid var(--line);
+      }
+      .marks li::before {
+        content: "";
+        position: absolute;
+        left: 0; top: 1.25em;
+        width: 7px; height: 7px;
+        border-radius: var(--radius-seal);
+        background: var(--seal);
+        transform: rotate(45deg);
+      }
+      .seen-note { color: var(--ink-soft); font-size: var(--fs-15); margin: 18px 0 0; max-width: 64ch; }
+      .seen-note a { color: var(--seal); text-decoration: none; }
+      .seen-note a:hover { text-decoration: underline; }
+
+      .tinker { padding: clamp(52px, 7vw, 90px) 0; border-top: 1px solid var(--line); }
+      .tinker-grid { margin-top: 30px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px 48px; }
+      .tinker-grid > div { min-width: 0; }
+      .tinker-grid p { color: var(--ink-soft); font-size: var(--fs-15); margin: 14px 0 0; }
+      .tinker-sub { margin-top: 30px !important; }
+      .code {
+        margin: 12px 0 0;
+        padding: 12px 14px;
+        background: var(--raised);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        font-family: Consolas, "SF Mono", Menlo, monospace;
+        font-size: var(--fs-13);
+        line-height: 1.6;
+        color: var(--ink);
+        overflow-x: auto;
+        white-space: pre;
+      }
+      .marks li a { color: var(--seal); text-decoration: none; }
+      .marks li a:hover { text-decoration: underline; }
+
+      /* ── 页脚:朱砂钤印落款 ────────────────────────────────── */
+      .foot {
+        border-top: 1px solid var(--line);
+        padding: 46px 0 54px;
+      }
+      .foot .wrap {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 32px;
+        flex-wrap: wrap;
+      }
+      .foot-sign { display: flex; align-items: center; gap: 18px; }
+      .foot-sign svg { width: 56px; height: 56px; border-radius: var(--radius-md); box-shadow: 0 6px 16px -8px rgba(40,30,18,.5); transform: rotate(-4deg); }
+      .foot-sign .word { font-family: var(--font-display); }
+      .foot-sign .word b { font-size: var(--fs-24); font-weight: 700; letter-spacing: 0.08em; display: block; }
+      .foot-sign .word span { font-size: var(--fs-13); color: var(--ink-faint); letter-spacing: 0.12em; }
+      /* 四栏(改版 2b)。窄屏两栏,由下面响应式那段收。 */
+      .foot-links { display: grid; grid-template-columns: repeat(4, minmax(0, max-content)); gap: 20px 48px; font-size: var(--fs-14); }
+      .foot-col { display: flex; flex-direction: column; gap: 8px; }
+      .foot-h { margin: 0 0 4px; font-size: var(--fs-13); font-weight: 600; letter-spacing: 0.08em; color: var(--ink); }
+      .foot-links a { color: var(--ink-soft); text-decoration: none; }
+      .foot-links a:hover { color: var(--ink); }
+      .foot-copy { width: 100%; font-size: var(--fs-13); color: var(--ink-faint); margin-top: 8px; }
+
+      a:focus-visible, .btn:focus-visible, summary:focus-visible {
+        outline: 2px solid var(--seal);
+        outline-offset: 3px;
+        border-radius: var(--radius-sm);
+      }
+
+      /* ── 响应式 ────────────────────────────────────────────── */
+      @media (max-width: 860px) {
+        /* 收成一列之后**把两块都居中**(653,用户报「小窗口内容靠左对齐」)。
+           ⭐ 病根是算得出来的:正文块被自己的 `max-width`(hero-lead 40ch ≈ 422px)钉死,
+           而容器随视口长 —— 量过,855 宽下容器 799px、正文只有 422px ⇒ **右边空掉 47%**,
+           整页看着像贴着左边的一根窄柱子。⛔ 修法不是把 `max-width` 放大(那是把「一行多少
+           字才好读」这条排版判据拿去填空白),而是**让那根柱子站中间**。
+           ⚠ `width:100%` 少不得:grid 的 `justify-items:center` 会把子项收成 `max-content`,
+           不写的话 h1 那三行会各自按自己的宽度排、参差不齐。 */
+        .bento { grid-template-columns: 1fr 1fr; }
+        .promise-grid { grid-template-columns: 1fr; gap: 28px; }
+        .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+        /* 平台一行折成两行时,行首会挂一个孤零零的点 ⇒ 窄屏干脆不要点,只靠间距分开 */
+        .platforms li + li::before { content: none; }
+        /* 三步收成一列:图在字下面,左右交替那一翻只在两栏时有意义 */
+        .row, .row.flip { grid-template-columns: 1fr; }
+        .row.flip .row-copy { order: 0; }
+        /* 收成一列之后图别跟着栏宽撑满:平板竖放那一档(≈820)一张图占一整屏、图里的字比正文还大(899) */
+        .row > .demo, .row > .shot-zoom { width: min(100%, 560px); justify-self: center; }
+
+        /* 窄屏收成一列:标签在上、正文在下,行间那道线只留给标签那一格 */
+        .facts { grid-template-columns: 1fr; }
+        .facts dt { padding-bottom: 4px; }
+        .facts dd { padding-top: 0; border-top: 0; }
+        .two-cols { grid-template-columns: 1fr; gap: 28px; }
+        .tinker-grid { grid-template-columns: 1fr; }
+      }
+
+      @media (max-width: 600px) {
+        /* 第一步演示(progress-log 896):4/3 的台面在 390 宽只有约 250 高,列表那块按百分比钉死、装不下三张卡,
+           第三张掉出白底。⇒ 窄屏台面改成方的,列表改成贴底、按内容定高。 */
+        .demo { aspect-ratio: 1 / 1; }
+        /* 窄屏首屏:电脑图缩到这个宽度一个字都读不出,而来的人多半拿着手机 ⇒ 只摆手机那张、居中当主角
+           (progress-log 899);下载区同理把 Android 卡排到最前。 */
+        /* 首屏那枚「新版本」胶囊不许折行,英文那句长、在 390 宽顶到了屏边(899)⇒ 窄屏许它折 */
+        .news-pill { white-space: normal; }
+        .shot-zoom::after { display: block; }
+        .stage-desktop { display: none; }
+        .stage-phone { position: static; width: min(64%, 250px); margin: 0 auto; }
+        .dl-row .dl-card:nth-child(2) { order: -1; }
+        /* 价格页:从应用里点「去付款」来的,付费那张排到最前,不用往下翻 */
+        .plan-row { grid-template-columns: minmax(0, 1fr); }
+        .plan-row.paying .plan-paid { order: -1; }
+        .demo-list { top: auto; }
+        .bento { grid-template-columns: 1fr; }
+        .t-wide { grid-column: auto; grid-template-columns: 1fr; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+        .slip-text .caret { opacity: 1; }
+      }
+    </style>
+  </head>
+
+  <body>
+    <!-- 复用的朱砂方印(白文·单字「朱」)。SVG symbol,多处 <use> -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="seal-zhu" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" style="fill:var(--seal)" />
+        <text x="50" y="54" text-anchor="middle" dominant-baseline="central" font-size="64"
+          style="fill:var(--raised);font-family:var(--font-display);font-weight:700">朱</text>
+      </symbol>
+      <symbol id="seal-zhujian" viewBox="0 0 100 100">
+        <rect width="100" height="100" rx="14" style="fill:var(--seal)" />
+        <text x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="42"
+          style="fill:var(--raised);font-family:var(--font-display);font-weight:700">朱</text>
+        <text x="50" y="72" text-anchor="middle" dominant-baseline="central" font-size="42"
+          style="fill:var(--raised);font-family:var(--font-display);font-weight:700">简</text>
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <div class="wrap">
+        <a class="brand" href="/" aria-label="朱简 首页" data-i18n-aria-label="nav.brandAria">
+          <svg class="seal-mark" viewBox="0 0 100 100"><use href="#seal-zhu" /></svg>
+          <span data-i18n="nav.brand">朱简</span>
+        </a>
+        <nav class="nav">
+          <a href="/#flow" class="hide-sm" data-i18n="nav.flow">怎么用</a>
+          <a href="/pricing.html" class="hide-sm" data-i18n="nav.pricing">价格</a>
+          <a href="/security.html" class="hide-sm" data-i18n="nav.security">隐私</a>
+          <a href="/docs/" class="hide-sm" data-i18n="nav.docs">文档</a>
+          <a href="/help.html" class="hide-sm" data-i18n="nav.help">帮助</a>
+          <a href="/about.html" class="hide-sm" data-i18n="nav.ethos">关于</a>
+          <a href="/#download" class="ghost-btn" data-i18n="nav.download">下载</a>
+          <a id="lang-toggle" href="/en/pricing.html" class="lang" data-i18n="nav.langToggle">EN</a>
+        </nav>
+      </div>
+    </header>
+    <!-- 另一种语言的提示(改版 2c):默认藏着,由页尾「语言」那段按条件露出。href 同顶栏开关,由生成器按页写。 -->
+    <p class="lang-hint" hidden><a id="lang-hint" href="/en/pricing.html" data-i18n="nav.langHint">This page is also in English →</a></p>
+
+    <main id="top">
+      <section class="page-head">
+        <div class="wrap">
+          <span class="eyebrow" data-i18n="page.pricingEyebrow">价格</span>
+          <h1 class="section-title" data-i18n="page.pricingTitle">两台设备以内,不花钱</h1>
+          <p class="section-lead" data-i18n="page.pricingLead">所有功能都能用,没有试用期。想连更多设备,一年 36.5 元,合一天一毛。</p>
+        </div>
+      </section>
+
+      <section class="plans">
+        <div class="wrap">
+          <div class="pay-status" id="pay-status" role="status" hidden>
+            <p data-pay="checking" data-i18n="pay.checking" hidden>正在确认付款,一般几秒钟就好。</p>
+            <p data-pay="done" hidden><span data-i18n="pay.done">付好了。这个账户现在能连 8 台设备,用到</span> <b id="pay-until"></b><span data-i18n="pay.doneNext">。回到朱简就能接着添加设备。</span></p>
+            <p data-pay="late" data-i18n="pay.late" hidden>还没确认到这一单。付过的不用再付,过几分钟刷新这一页再看;还不行就写信到 support@zhujian.app,把这一页的网址一起发来。</p>
+            <p data-pay="refunded" data-i18n="pay.refunded" hidden>这一单已经退款,它带来的那一年也收回了。</p>
+            <p data-pay="closed" data-i18n="pay.closed" hidden>这个账户已经注销了。注销前 14 天内付的钱会原路退回。</p>
+          </div>
+
+          <div class="plan-row" id="plans">
+            <div class="plan">
+              <h2 data-i18n="pay.freeName">2 台以内</h2>
+              <p class="plan-price"><b data-i18n="pay.freePrice">不花钱</b></p>
+              <ul class="marks">
+                <li data-i18n="pay.free1">所有功能都能用</li>
+                <li data-i18n="pay.free2">2 台设备互相同步</li>
+                <li data-i18n="pay.free3">每月同步 300 MB 以内不变慢</li>
+              </ul>
+              <a class="btn btn-ghost" href="/#download" data-i18n="nav.download">下载</a>
+            </div>
+            <div class="plan plan-paid">
+              <h2 data-i18n="pay.paidName">8 台以内</h2>
+              <p class="plan-price"><b data-i18n="pay.paidPrice">36.5 元</b> <span data-i18n="pay.paidPer">一年</span></p>
+              <ul class="marks">
+                <li data-i18n="pay.paid1">功能和免费的一样</li>
+                <li data-i18n="pay.paid2">8 台设备互相同步</li>
+                <li data-i18n="pay.paid3">每月同步 2 GB 以内不变慢</li>
+                <li data-i18n="pay.paid4">付一次管一年,到期不自动扣钱</li>
+                <li data-i18n="pay.paid5">14 天内可以全额退款</li>
+              </ul>
+              <p class="plan-soon" data-i18n="pay.soon">现在还不能付款,很快开放。</p>
+              <a class="btn btn-primary" id="pay-how" href="#how" data-i18n="pay.how">怎么买</a>
+              <div id="pay-box" hidden>
+                <button class="btn btn-primary" id="pay-go" type="button" data-i18n="pay.go">去付款</button>
+                <p class="plan-fine"><span data-i18n="pay.for">付给账户</span> <code id="pay-account"></code></p>
+                <p class="plan-fine"><span data-i18n="pay.agree">付款就表示你同意</span> <a href="/terms.html" data-i18n="foot.terms">用户协议</a> <span data-i18n="pay.agreeAnd">和</span> <a href="https://www.creem.io/buyer-terms" data-i18n="pay.buyerTerms">Creem 的买家条款</a></p>
+              </div>
+              <div class="plan-say" id="pay-say" role="status">
+                <p data-pay="opening" data-i18n="pay.opening" hidden>正在打开付款页…</p>
+                <p data-pay="later" data-i18n="pay.later" hidden>这会儿打不开付款页,过几分钟再试。一直不行就写信到 support@zhujian.app。</p>
+                <p data-pay="lost" data-i18n="pay.lost" hidden>没认出是哪个账户。请回到朱简,重新点一次「去付款」。</p>
+                <p data-pay="enough" data-i18n="pay.enough" hidden>这个账户已经付到十年以后了,不用再付。</p>
+              </div>
+              <p class="plan-fine" data-i18n="pay.usd">由 Creem 收款,按 5.25 美元收,含税。合成人民币跟着汇率走,会差几毛。</p>
+            </div>
+          </div>
+          <p class="seen-note" data-i18n="pay.early">付款开放以前建好的账户,免费也能连 4 台,以后也一样。</p>
+        </div>
+      </section>
+
+      <section class="faq">
+        <div class="wrap">
+          <span class="eyebrow" data-i18n="faq.eyebrow">常见问题</span>
+          <h2 class="section-title" data-i18n="pay.faqTitle">付款之前</h2>
+          <div class="faq-list">
+            <details id="how" open>
+              <summary data-i18n="pay.buyQ">怎么买?</summary>
+              <p data-i18n="pay.buyA1">在朱简的「同步」里找到「账户」,点「去付款」。它会带着你的账户号打开这一页,付完几秒钟就开通,什么码都不用抄。</p>
+              <p data-i18n="pay.buyA2">没看到「账户」,先把朱简更新到新版。从应用商店装的朱简里没有「去付款」,在连着同一个账户的电脑上点就行。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.wayQ">能用什么付?</summary>
+              <p data-i18n="pay.wayA1">银行卡、支付宝都行。收款的是 Creem,一家专门替小软件卖东西、开收据、交税的国外公司,所以标价是美元。</p>
+              <p data-i18n="pay.wayA2">要用支付宝,在付款页把账单地址选成中国,支付宝和人民币的数就出来了。没有微信支付。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.coverQ">付一次管多少?</summary>
+              <p data-i18n="pay.coverA1">管一本空间一年。连着这本空间的设备加起来最多 8 台,不用每台都付。另一本空间也要连到 8 台,就再付一份。</p>
+              <p data-i18n="pay.coverA2">一年按 366 天算。没到期就又付了一次的,从原来的到期日往后加。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.dataQ">每月同步的量怎么算?</summary>
+              <p data-i18n="pay.dataA1">算的是经过同步服务器的内容,每月 1 日重新算起。同一个 Wi-Fi 下两台设备直接传的不算。只写字用不了多少,图片多了才会用到。</p>
+              <p data-i18n="pay.dataA2">用完了不会停,只是变慢,现在是每秒 1 MB 左右。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.endQ">到期了会怎样?</summary>
+              <p data-i18n="pay.endA1">不会自动扣钱。到期前朱简会提醒你,想接着用就再付一年。</p>
+              <p data-i18n="pay.endA2">不续的话,笔记一条不少,都还在你的设备上。经过服务器的同步回到免费的台数,超出的设备会停下来;在设备名单里移除用不着的,就能腾出位置。同一个 Wi-Fi 下照旧直接传。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.refundQ">能退款吗?</summary>
+              <p data-i18n="pay.refundA1">付款 14 天内写信到 support@zhujian.app,全额退,不用说理由。退了以后台数和每月的量变回原来的,笔记不受影响。</p>
+              <p data-i18n="pay.refundA2">过了 14 天就不退了。要是哪天我把同步服务停掉,会提前至少 90 天说,没用完的天数按比例退。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.privacyQ">付款会留下什么信息?</summary>
+              <p data-i18n="pay.privacyA1">Creem 会知道你的邮箱、姓名、国家和付款方式,还有你的账户号。笔记在你的设备上就加密了,它和我都看不到。</p>
+              <p data-i18n="pay.privacyA2">我在它的后台能看到邮箱和付款情况,只用来退款和答问。朱简自己的服务器上只记账户号、付款时间和单号。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.invoiceQ">能开发票吗?</summary>
+              <p data-i18n="pay.invoiceA">开不了国内的发票。付完以后,Creem 会把收据发到你填的邮箱。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.selfQ">自己搭同步服务器,要付钱吗?</summary>
+              <p data-i18n="pay.selfA">不用。能连几台由你自己设。</p>
+              <p><a href="/docs/self-host.html" data-i18n="tinker.srcSelfHost">自己搭一台同步服务器</a></p>
+            </details>
+          </div>
+          <p class="seen-note" data-i18n="pay.mail">还有别的问题,写信到 support@zhujian.app。</p>
+        </div>
+      </section>
+
+      <script>
+        (function () {
+          "use strict";
+          var el = function (id) { return document.getElementById(id); };
+
+          var back = new URLSearchParams(location.search).get("paid");
+          if (back) history.replaceState(null, "", location.pathname + "#paid=" + encodeURIComponent(back));
+          var given = new URLSearchParams(location.hash.slice(1));
+
+          /* 一块里只露出 data-pay 等于 name 的那一句 */
+          function say(box, name) {
+            var lines = box.querySelectorAll("[data-pay]");
+            for (var i = 0; i < lines.length; i++) lines[i].hidden = lines[i].getAttribute("data-pay") !== name;
+          }
+
+          /* 没答上来、答的不是 JSON,都当成「这会儿不行」 */
+          function ask(what, body) {
+            return fetch("/pay/" + what, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(body)
+            }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+          }
+
+          /* 付完跳回来的 */
+          function follow(paid) {
+            var box = el("pay-status");
+            var end = Date.now() + 60000;
+            box.hidden = false;
+            say(box, "checking");
+            (function again() {
+              ask("confirm", { paid: paid }).then(function (r) {
+                if (r.state === "paid" && r.applied) {
+                  el("pay-until").textContent = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "long" }).format(r.until);
+                  say(box, "done");
+                } else if (r.state === "refunded" || r.state === "closed") say(box, r.state);
+                else if (r.err || Date.now() > end) say(box, "late");
+                else setTimeout(again, 2000);
+              });
+            })();
+          }
+
+          /* 从应用里点「去付款」来的 */
+          function offer(account, home) {
+            var go = el("pay-go");
+            var box = el("pay-say");
+            if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(account) || (home !== "app" && home !== "cool")) {
+              say(box, "lost");
+              return;
+            }
+            el("pay-account").textContent = account;
+            el("pay-how").hidden = true;
+            el("pay-box").hidden = false;
+            el("plans").classList.add("paying");
+
+            function stop(name) {
+              go.disabled = false;
+              say(box, name);
+            }
+            function buy(left) {
+              ask("checkout", { account: account, home: home }).then(function (r) {
+                if (r.url) location.href = r.url;
+                else if (r.err === "no_account" || r.err === "bad_request") stop("lost");
+                else if (r.err === "enough") stop("enough");
+                else if (left) setTimeout(function () { buy(left - 1); }, 1000);
+                else stop("later");
+              });
+            }
+            go.addEventListener("click", function () {
+              go.disabled = true;
+              say(box, "opening");
+              buy(4);
+            });
+            /* 从付款页按「后退」回来,浏览器可能原样端出刚才那一页:钮要能再点 */
+            window.addEventListener("pageshow", function (ev) {
+              if (ev.persisted) stop("");
+            });
+          }
+
+          if (given.has("paid")) follow(given.get("paid"));
+          else if (given.has("a")) offer(given.get("a"), given.get("s"));
+        })();
+      </script>
+    </main>
+
+    <!-- ───────── 页脚:钤印落款 ───────── -->
+    <footer class="foot">
+      <div class="wrap">
+        <div class="foot-sign">
+          <svg class="seal-mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#seal-zhujian" /></svg>
+          <div class="word">
+            <b data-i18n="nav.brand">朱简</b>
+            <span data-i18n="foot.tagline">ZHUJIAN · 纸与朱墨</span>
+          </div>
+        </div>
+        <!-- 四栏。两站同一份(境内站的首页下载区也有 #download),生成器不再换它。 -->
+        <nav class="foot-links">
+          <div class="foot-col">
+            <p class="foot-h" data-i18n="foot.colProduct">产品</p>
+            <a href="/#flow" data-i18n="nav.flow">怎么用</a>
+            <a href="/#download" data-i18n="nav.download">下载</a>
+            <a href="/pricing.html" data-i18n="nav.pricing">价格</a>
+            <a href="/changelog.html" data-i18n="foot.changelog">更新日志</a>
+            <a href="https://github.com/prehisle/zhujian" data-i18n="nav.source">源码</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-h" data-i18n="foot.colHelp">帮助</p>
+            <a href="/docs/" data-i18n="foot.docs">用户指南</a>
+            <a href="/help.html#faq" data-i18n="nav.faq">常见问题</a>
+            <a href="/help.html#tinker" data-i18n="foot.tinker">数据、键盘和源码</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-h" data-i18n="foot.colAbout">关于</p>
+            <a href="/about.html" data-i18n="foot.why">为什么做它</a>
+            <a href="/about.html#limits" data-i18n="foot.limits">还做不好的</a>
+            <a href="/devlog.html" data-i18n="foot.devlog">开发手记</a>
+          </div>
+          <div class="foot-col">
+            <p class="foot-h" data-i18n="foot.colTerms">隐私与条款</p>
+            <a href="/security.html" data-i18n="foot.security">隐私与安全</a>
+            <a href="/privacy.html" data-i18n="foot.privacy">隐私政策</a>
+            <a href="/privacy-rights.html" data-i18n="foot.rights">隐私权利</a>
+            <a href="/terms.html" data-i18n="foot.terms">用户协议</a>
+          </div>
+        </nav>
+        <p class="foot-copy" data-i18n="foot.copy">© 2026 朱简 zhujian</p>
+      </div>
+    </footer>
+
+    <!-- ───────── 看大图的浮层(653)─────────────────────────────────────────
+         ⛔ 它必须在 `</footer>` 之后:境内站生成器(`scripts/build-site-cool.mjs`)拿
+         「下载区那两条注释」「`<nav class="foot-links">`」「`foot-copy` 那一行」当结构锚,
+         插在它们中间会把那三处切错。 -->
+    <div class="shot-view" id="shot-view" hidden>
+      <button class="shot-view-close" id="shot-close" type="button" aria-label="关闭大图" data-i18n-aria-label="shot.close">✕</button>
+      <div class="shot-stage"><img id="shot-img" alt="" /></div>
+    </div>
+
+
+    <!-- ───────── 语言(改版 2c)────────────────────────────────────────────────
+         这一页是哪种语言,烤在 `<html lang>` 里;顶栏那个开关是一条**普通链接**,指着另一种语言的同一页。
+         这段只做三件事,**不按系统语言自动跳**(搜索引擎与分享出去的链接看到的,永远是网址说的那种语言):
+           ① `?lang=zh|en` 当作一次明确的选择记下来(旧的分享链接 `/?lang=en` 照旧好用);
+           ② 访客明确选过另一种语言(点过开关、或带过 ?lang=)⇒ 换到那一种的同一页;
+           ③ 没选过、而系统语言与这一页不同 ⇒ 顶栏下露出一行「另一种语言也有」的提示,不替他跳。
+         键 `zhujian.lang` 与两个客户端同一个,纯本机、不进同步。⛔ 这段里一个中文字面量都不许有。 -->
+    <script>
+      (function () {
+        "use strict";
+        var KEY = "zhujian.lang";
+        var page = document.documentElement.lang;
+        var toggle = document.getElementById("lang-toggle");
+        if (!toggle) return; /* 只有一种语言的页(文档中心,改版 3a)不带开关:没有另一种可换,也不替他跳走 */
+        var other = toggle.getAttribute("href");
+        var q = new URLSearchParams(location.search).get("lang");
+        if (q === "zh" || q === "en") localStorage.setItem(KEY, q);
+        var chosen = localStorage.getItem(KEY);
+        if ((chosen === "zh" || chosen === "en") && chosen !== page) {
+          location.replace(other + location.hash);
+          return;
+        }
+        toggle.addEventListener("click", function () {
+          localStorage.setItem(KEY, page === "zh" ? "en" : "zh");
+        });
+        /* 换过去的那一页接着停在同一处:# 后面的跟着带走(问答的哪一条、价格页给哪个账户付) */
+        [toggle, document.getElementById("lang-hint")].forEach(function (link) {
+          link.addEventListener("click", function () { link.hash = location.hash; });
+        });
+        var sys = navigator.language.toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+        if (!chosen && sys !== page) document.getElementById("lang-hint").parentNode.hidden = false;
+      })();
+    </script>
+
+    <!-- ───────── 「记下」那一步的演示(改版 1c)──────────────────────────────────
+         纸条里逐字打出新的那条 → 回车键亮一下 → 纸条收起、那条落进随记,停一会儿再来一遍。
+         ⛔ 这一段里一个中文字面量都不许有(同下面那段的理由):要打的字每一轮现从
+         `.demo-card.new` 里读,换了语言下一轮就跟着换。
+         系统设了「减少动态效果」就直接停在终态;滚到跟前才开始,免得在首屏外空转。 -->
+    <script>
+      (function () {
+        "use strict";
+        var demo = document.querySelector(".demo");
+        if (!demo) return; /* 子页(改版 2b)用的是同一个壳,没有这块演示 */
+        var typed = demo.querySelector(".typed");
+        var source = demo.querySelector(".demo-card.new span");
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          demo.classList.add("done");
+          return;
+        }
+        function run() {
+          var text = Array.from(source.textContent);
+          var i = 0;
+          demo.classList.remove("done", "enter");
+          typed.textContent = "";
+          var tick = setInterval(function () {
+            i++;
+            typed.textContent = text.slice(0, i).join("");
+            if (i < text.length) return;
+            clearInterval(tick);
+            setTimeout(function () { demo.classList.add("enter"); }, 500);
+            setTimeout(function () { demo.classList.add("done"); }, 800);
+            setTimeout(run, 4800);
+          }, 140);
+        }
+        var seen = new IntersectionObserver(function (entries) {
+          if (!entries[0].isIntersecting) return;
+          seen.disconnect();
+          run();
+        });
+        seen.observe(demo);
+      })();
+    </script>
+
+    <!-- ───────── 看大图的运行期(653)─────────────────────────────────────────
+         ⛔ **单独一段 IIFE,别并进上面那段** —— 官网 i18n 门禁靠 `var M = {` 与
+         `var BIND = {` 两个字面量取块,合进去只会给那只解析器添乱。
+         ⛔ **这一段里一个中文字面量都不许有**:两句话走上面那张字典的 aria-label
+         (`check-i18n-drift` 会把散在脚本里的中文当成写死文案)。
+         ⚠ **诚实边界**:开层时把焦点移到 ✕、Esc 关、关掉还焦,但**没做焦点陷阱** ——
+         一直按 Tab 仍会走到浮层背后的页面里去。桌面客户端那只看大图窗有陷阱
+         (`e2e/specs/zz-verify-focustrap.e2e.js` 钉着),这一页是静态单文件、刻意没抄。 -->
+    <script>
+      (function () {
+        "use strict";
+        var view = document.getElementById("shot-view");
+        var img = document.getElementById("shot-img");
+        var closeBtn = document.getElementById("shot-close");
+        var opener = null; /* 关掉之后把焦点还回原来那枚按钮 */
+
+        /* 切到 1:1 原寸,并把滚动位摆到中心。
+           ⚠ 居中少不得 —— 否则 1890 宽的图在手机上停在最左边,看到的是一条空白页边,
+           而不是刚才点开的那块。 */
+        function toFull() {
+          view.classList.add("at-full");
+          view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+          view.scrollTop = (view.scrollHeight - view.clientHeight) / 2;
+        }
+
+        /* ⭐ **进来该落哪一档是量出来的,不是猜的**:「整屏装得下」那一档若只比刚才页面上
+           那张大一点点,这一层就等于白开。实测视口 390 时页面上 282px、装得下也才 334px
+           = **1.18 倍**,而那是张 1890 设备像素的全界面截图 —— 那一档里界面文字只有 4px,
+           跟没点开一样。⇒ 放大不到 1.25 倍就直接落原寸那一档(手机上 1.50 倍、字 22px)。
+           ⛔ 别改成「按视口宽写死一个断点」:同一个视口下四张图的原生宽各不相同(840 /
+           1890 / 630),写死断点会把手机那张也一并推到原寸去。
+           ⚠ 必须等浮层这张**解码完**再量:即使字节在缓存里,`src` 一换 `naturalWidth`
+           也要下一拍才回来,当场量恒得 0。 */
+        function settle(tappedW) {
+          var fitW = img.getBoundingClientRect().width;
+          if (fitW > 0 && img.naturalWidth > fitW && fitW < tappedW * 1.25) toFull();
+        }
+
+        function open(btn) {
+          var src = btn.querySelector("img");
+          var tappedW = src.getBoundingClientRect().width; /* 页面上那张有多宽,趁没被遮住先量 */
+          opener = btn;
+          /* alt 一并搬过来:字典改的是那张原图的 alt,浮层里这张跟着它走,不另立一份。 */
+          img.onload = function () {
+            settle(tappedW);
+          };
+          img.setAttribute("src", src.getAttribute("src"));
+          img.setAttribute("alt", src.getAttribute("alt"));
+          view.classList.remove("at-full"); /* 每次进来都从「整屏装得下」那一档起 */
+          view.hidden = false;
+          document.body.classList.add("shot-open");
+          view.scrollTop = 0;
+          view.scrollLeft = 0;
+          closeBtn.focus();
+          if (img.complete && img.naturalWidth > 0) settle(tappedW); /* 已解码就不必等那一拍 */
+        }
+
+        function close() {
+          if (view.hidden) return;
+          view.hidden = true;
+          document.body.classList.remove("shot-open");
+          img.onload = null; /* 关得比图解码还快时,别让迟到的那一拍再去 settle 一个关掉的层 */
+          img.removeAttribute("src"); /* ⛔ 别写成 src="":那会当相对 URL 去请求本页 */
+          if (opener) opener.focus();
+          opener = null;
+        }
+
+        var zooms = document.querySelectorAll(".shot-zoom");
+        for (var i = 0; i < zooms.length; i++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              open(btn);
+            });
+          })(zooms[i]);
+        }
+
+        /* 点图 = 在「整屏装下」与「1:1 原寸」之间翻;点图以外(遮罩、✕)= 关。 */
+        view.addEventListener("click", function (ev) {
+          if (ev.target !== img) {
+            close();
+            return;
+          }
+          if (view.classList.contains("at-full")) view.classList.remove("at-full");
+          else toFull();
+        });
+
+        document.addEventListener("keydown", function (ev) {
+          if (ev.key === "Escape") close();
+        });
+      })();
+    </script>
+  </body>
+</html>

@@ -248,6 +248,10 @@
         border-radius: var(--radius-pill);
         padding: 4px 11px;
       }
+      /* 多了「价格」一项:英文那几个词长,721–780 宽按 26 的间距会顶出屏边 */
+      @media (max-width: 800px) {
+        .nav { gap: 18px; }
+      }
       @media (max-width: 720px) {
         .nav a.hide-sm { display: none; }
         .nav { gap: 16px; }
@@ -1190,6 +1194,48 @@
       /* 从别处直接跳到某一条答案时,把顶栏和这一条的问题那行一起让出来 */
       .faq-list p[id] { scroll-margin-top: 140px; }
 
+      /* ── 价格页(#2)────────────────────────────────────────
+         两张卡左对齐、清单沿用 .marks 那身菱形点;付费那张只用朱砂描边认出来,⛔ 别加「推荐」角标。 */
+      .plans { padding: 0 0 clamp(44px, 6vw, 72px); }
+      .plans [hidden] { display: none; }
+      .pay-status {
+        max-width: 720px;
+        margin: 0 0 24px;
+        padding: 16px 20px;
+        background: var(--raised);
+        border-radius: var(--radius-md);
+        outline: 1px solid var(--seal-line);
+        outline-offset: -1px;
+        font-size: var(--fs-16);
+      }
+      .pay-status p { margin: 0; }
+      .plan-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; max-width: 720px; }
+      .plan {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 26px 28px;
+        background: var(--raised);
+        border-radius: var(--radius-lg);
+        outline: 1px solid var(--line);
+        outline-offset: -1px;
+        box-shadow: var(--card-shadow);
+      }
+      .plan-paid { outline-color: var(--seal-line); }
+      .plan h2 { margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--ink-soft); }
+      .plan-price { margin: 6px 0 0; font-size: var(--fs-15); color: var(--ink-soft); }
+      .plan-price b { font-family: var(--font-display); font-size: var(--fs-30); font-weight: 700; color: var(--ink); }
+      .plan .marks { width: 100%; margin: 14px 0 22px; border-top: 1px solid var(--line); }
+      .plan .btn-primary { border: 0; }
+      .plan .btn:disabled { opacity: 0.6; cursor: default; }
+      .plan-soon { margin: 0 0 14px; font-size: var(--fs-15); }
+      .plan-say p { margin: 14px 0 0; font-size: var(--fs-15); }
+      .plan-fine { margin: 14px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
+      .plan-fine code { font-family: Consolas, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+      .plan-fine a, .faq-list p a { color: var(--seal); text-decoration: none; }
+      .plan-fine a:hover, .faq-list p a:hover { text-decoration: underline; }
+      .faq-list details[id] { scroll-margin-top: 80px; }
+
       /* ── 理念 + 开源 ───────────────────────────────────────── */
       .ethos { padding: clamp(56px, 7.5vw, 100px) 0; }
       /* 两行第一人称,不再是「宣言 + 三段长文」的两栏版 */
@@ -1323,6 +1369,9 @@
         .stage-desktop { display: none; }
         .stage-phone { position: static; width: min(64%, 250px); margin: 0 auto; }
         .dl-row .dl-card:nth-child(2) { order: -1; }
+        /* 价格页:从应用里点「去付款」来的,付费那张排到最前,不用往下翻 */
+        .plan-row { grid-template-columns: minmax(0, 1fr); }
+        .plan-row.paying .plan-paid { order: -1; }
         .demo-list { top: auto; }
         .bento { grid-template-columns: 1fr; }
         .t-wide { grid-column: auto; grid-template-columns: 1fr; }
@@ -1364,6 +1413,7 @@
         </a>
         <nav class="nav">
           <a href="/#flow" class="hide-sm" data-i18n="nav.flow">怎么用</a>
+          <a href="/pricing.html" class="hide-sm" data-i18n="nav.pricing">价格</a>
           <a href="/security.html" class="hide-sm" data-i18n="nav.security">隐私</a>
           <a href="/docs/" class="hide-sm" data-i18n="nav.docs">文档</a>
           <a href="/help.html" class="hide-sm" data-i18n="nav.help">帮助</a>
@@ -1381,7 +1431,7 @@
           <kbd aria-hidden="true">/</kbd>
         </div>
         <div class="docs-hits" id="docs-hits" hidden></div>
-        <p class="docs-miss" id="docs-miss" hidden>没有找到。换个说法试试,或者<a href="mailto:3069848@qq.com">发邮件问我</a>。</p>
+        <p class="docs-miss" id="docs-miss" hidden>没有找到。换个说法试试,或者<a href="mailto:support@zhujian.app">发邮件问我</a>。</p>
         <details class="docs-menu" open>
           <summary>全部文档</summary>
           <nav aria-label="文档目录">
@@ -1435,7 +1485,7 @@
           <a class="prev" href="/docs/tags.html"><small>上一页</small><span>标签</span></a>
           <a class="next" href="/docs/sync.html"><small>下一页</small><span>多设备同步</span></a>
         </nav>
-        <p class="docs-feedback">这一页没讲清楚?<a href="mailto:3069848@qq.com">发邮件告诉我</a>,或者<a href="https://github.com/prehisle/zhujian/blob/main/docs/user-guide.md">在 GitHub 上看它的源文件</a>。</p>
+        <p class="docs-feedback">这一页没讲清楚?<a href="mailto:support@zhujian.app">发邮件告诉我</a>,或者<a href="https://github.com/prehisle/zhujian/blob/main/docs/user-guide.md">在 GitHub 上看它的源文件</a>。</p>
       </article>
     </main>
 
@@ -1455,6 +1505,7 @@
             <p class="foot-h" data-i18n="foot.colProduct">产品</p>
             <a href="/#flow" data-i18n="nav.flow">怎么用</a>
             <a href="/#download" data-i18n="nav.download">下载</a>
+            <a href="/pricing.html" data-i18n="nav.pricing">价格</a>
             <a href="/changelog.html" data-i18n="foot.changelog">更新日志</a>
             <a href="https://github.com/prehisle/zhujian" data-i18n="nav.source">源码</a>
           </div>
@@ -1516,6 +1567,10 @@
         }
         toggle.addEventListener("click", function () {
           localStorage.setItem(KEY, page === "zh" ? "en" : "zh");
+        });
+        /* 换过去的那一页接着停在同一处:# 后面的跟着带走(问答的哪一条、价格页给哪个账户付) */
+        [toggle, document.getElementById("lang-hint")].forEach(function (link) {
+          link.addEventListener("click", function () { link.hash = location.hash; });
         });
         var sys = navigator.language.toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
         if (!chosen && sys !== page) document.getElementById("lang-hint").parentNode.hidden = false;

@@ -1,0 +1,210 @@
+<!-- 子页「pricing」的正文片段(#2,docs/pay-plan.md)。
+     ⛔ **只上 zhujian.app**:境内站不出现价格。生成器只给境外站出这一页,页脚与顶栏那两条「价格」也替境内站摘掉。
+     ⭐ 付款要知道是给哪个账户付。账户号由应用带过来,写在网址的 # 后面(`#a=<账户号>&s=<app|cool>`),
+        # 后面的不发给服务器,也就不进任何访问日志。直接点进来的人没有账户号,看到的是「怎么买」。
+     ⭐ 付完平台跳回 `?paid=<单号>`。末尾那段脚本把它挪到 # 后面(顶栏的语言开关只带得走 # 后面的),
+        再每 2 秒问一次 `/pay/confirm`,至多一分钟。建单与查单的回答是哪几种,见 pay-plan §4。
+     ⛔ 每个数都有出处,改一处要一起改:台数与流量 = `pay/src/work.rs` 的档位、`server/src/registry.rs` 的免费档;
+        「每秒 1 MB」= `server/src/lib.rs` 的 `throttle_rate_bps`;价 = 收款平台后台那件商品;
+        14 天、90 天 = 用户协议第 8 条;366 天 = 账本。
+     ⛔ 收款平台的商户条款 3.7 / 3.8:付款之前要说清「卖方是它」、给得出它的买家条款 —— 卡片底下那行小字与钮旁那句别删。
+     从这里往下的正文(连注释)会原样发到网上,别写内部的话。 -->
+<title data-i18n="page.pricingMeta">价格 · 朱简</title>
+<meta name="description" data-i18n-content="page.pricingDesc" content="朱简两台设备以内同步不花钱,所有功能都能用。想连更多设备,一年 36.5 元,最多 8 台,到期不自动扣钱。" />
+
+      <section class="page-head">
+        <div class="wrap">
+          <span class="eyebrow" data-i18n="page.pricingEyebrow">价格</span>
+          <h1 class="section-title" data-i18n="page.pricingTitle">两台设备以内,不花钱</h1>
+          <p class="section-lead" data-i18n="page.pricingLead">所有功能都能用,没有试用期。想连更多设备,一年 36.5 元,合一天一毛。</p>
+        </div>
+      </section>
+
+      <section class="plans">
+        <div class="wrap">
+          <div class="pay-status" id="pay-status" role="status" hidden>
+            <p data-pay="checking" data-i18n="pay.checking" hidden>正在确认付款,一般几秒钟就好。</p>
+            <p data-pay="done" hidden><span data-i18n="pay.done">付好了。这个账户现在能连 8 台设备,用到</span> <b id="pay-until"></b><span data-i18n="pay.doneNext">。回到朱简就能接着添加设备。</span></p>
+            <p data-pay="late" data-i18n="pay.late" hidden>还没确认到这一单。付过的不用再付,过几分钟刷新这一页再看;还不行就写信到 support@zhujian.app,把这一页的网址一起发来。</p>
+            <p data-pay="refunded" data-i18n="pay.refunded" hidden>这一单已经退款,它带来的那一年也收回了。</p>
+            <p data-pay="closed" data-i18n="pay.closed" hidden>这个账户已经注销了。注销前 14 天内付的钱会原路退回。</p>
+          </div>
+
+          <div class="plan-row" id="plans">
+            <div class="plan">
+              <h2 data-i18n="pay.freeName">2 台以内</h2>
+              <p class="plan-price"><b data-i18n="pay.freePrice">不花钱</b></p>
+              <ul class="marks">
+                <li data-i18n="pay.free1">所有功能都能用</li>
+                <li data-i18n="pay.free2">2 台设备互相同步</li>
+                <li data-i18n="pay.free3">每月同步 300 MB 以内不变慢</li>
+              </ul>
+              <a class="btn btn-ghost" href="/#download" data-i18n="nav.download">下载</a>
+            </div>
+            <div class="plan plan-paid">
+              <h2 data-i18n="pay.paidName">8 台以内</h2>
+              <p class="plan-price"><b data-i18n="pay.paidPrice">36.5 元</b> <span data-i18n="pay.paidPer">一年</span></p>
+              <ul class="marks">
+                <li data-i18n="pay.paid1">功能和免费的一样</li>
+                <li data-i18n="pay.paid2">8 台设备互相同步</li>
+                <li data-i18n="pay.paid3">每月同步 2 GB 以内不变慢</li>
+                <li data-i18n="pay.paid4">付一次管一年,到期不自动扣钱</li>
+                <li data-i18n="pay.paid5">14 天内可以全额退款</li>
+              </ul>
+              <p class="plan-soon" data-i18n="pay.soon">现在还不能付款,很快开放。</p>
+              <a class="btn btn-primary" id="pay-how" href="#how" data-i18n="pay.how">怎么买</a>
+              <div id="pay-box" hidden>
+                <button class="btn btn-primary" id="pay-go" type="button" data-i18n="pay.go">去付款</button>
+                <p class="plan-fine"><span data-i18n="pay.for">付给账户</span> <code id="pay-account"></code></p>
+                <p class="plan-fine"><span data-i18n="pay.agree">付款就表示你同意</span> <a href="/terms.html" data-i18n="foot.terms">用户协议</a> <span data-i18n="pay.agreeAnd">和</span> <a href="https://www.creem.io/buyer-terms" data-i18n="pay.buyerTerms">Creem 的买家条款</a></p>
+              </div>
+              <div class="plan-say" id="pay-say" role="status">
+                <p data-pay="opening" data-i18n="pay.opening" hidden>正在打开付款页…</p>
+                <p data-pay="later" data-i18n="pay.later" hidden>这会儿打不开付款页,过几分钟再试。一直不行就写信到 support@zhujian.app。</p>
+                <p data-pay="lost" data-i18n="pay.lost" hidden>没认出是哪个账户。请回到朱简,重新点一次「去付款」。</p>
+                <p data-pay="enough" data-i18n="pay.enough" hidden>这个账户已经付到十年以后了,不用再付。</p>
+              </div>
+              <p class="plan-fine" data-i18n="pay.usd">由 Creem 收款,按 5.25 美元收,含税。合成人民币跟着汇率走,会差几毛。</p>
+            </div>
+          </div>
+          <p class="seen-note" data-i18n="pay.early">付款开放以前建好的账户,免费也能连 4 台,以后也一样。</p>
+        </div>
+      </section>
+
+      <section class="faq">
+        <div class="wrap">
+          <span class="eyebrow" data-i18n="faq.eyebrow">常见问题</span>
+          <h2 class="section-title" data-i18n="pay.faqTitle">付款之前</h2>
+          <div class="faq-list">
+            <details id="how" open>
+              <summary data-i18n="pay.buyQ">怎么买?</summary>
+              <p data-i18n="pay.buyA1">在朱简的「同步」里找到「账户」,点「去付款」。它会带着你的账户号打开这一页,付完几秒钟就开通,什么码都不用抄。</p>
+              <p data-i18n="pay.buyA2">没看到「账户」,先把朱简更新到新版。从应用商店装的朱简里没有「去付款」,在连着同一个账户的电脑上点就行。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.wayQ">能用什么付?</summary>
+              <p data-i18n="pay.wayA1">银行卡、支付宝都行。收款的是 Creem,一家专门替小软件卖东西、开收据、交税的国外公司,所以标价是美元。</p>
+              <p data-i18n="pay.wayA2">要用支付宝,在付款页把账单地址选成中国,支付宝和人民币的数就出来了。没有微信支付。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.coverQ">付一次管多少?</summary>
+              <p data-i18n="pay.coverA1">管一本空间一年。连着这本空间的设备加起来最多 8 台,不用每台都付。另一本空间也要连到 8 台,就再付一份。</p>
+              <p data-i18n="pay.coverA2">一年按 366 天算。没到期就又付了一次的,从原来的到期日往后加。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.dataQ">每月同步的量怎么算?</summary>
+              <p data-i18n="pay.dataA1">算的是经过同步服务器的内容,每月 1 日重新算起。同一个 Wi-Fi 下两台设备直接传的不算。只写字用不了多少,图片多了才会用到。</p>
+              <p data-i18n="pay.dataA2">用完了不会停,只是变慢,现在是每秒 1 MB 左右。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.endQ">到期了会怎样?</summary>
+              <p data-i18n="pay.endA1">不会自动扣钱。到期前朱简会提醒你,想接着用就再付一年。</p>
+              <p data-i18n="pay.endA2">不续的话,笔记一条不少,都还在你的设备上。经过服务器的同步回到免费的台数,超出的设备会停下来;在设备名单里移除用不着的,就能腾出位置。同一个 Wi-Fi 下照旧直接传。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.refundQ">能退款吗?</summary>
+              <p data-i18n="pay.refundA1">付款 14 天内写信到 support@zhujian.app,全额退,不用说理由。退了以后台数和每月的量变回原来的,笔记不受影响。</p>
+              <p data-i18n="pay.refundA2">过了 14 天就不退了。要是哪天我把同步服务停掉,会提前至少 90 天说,没用完的天数按比例退。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.privacyQ">付款会留下什么信息?</summary>
+              <p data-i18n="pay.privacyA1">Creem 会知道你的邮箱、姓名、国家和付款方式,还有你的账户号。笔记在你的设备上就加密了,它和我都看不到。</p>
+              <p data-i18n="pay.privacyA2">我在它的后台能看到邮箱和付款情况,只用来退款和答问。朱简自己的服务器上只记账户号、付款时间和单号。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.invoiceQ">能开发票吗?</summary>
+              <p data-i18n="pay.invoiceA">开不了国内的发票。付完以后,Creem 会把收据发到你填的邮箱。</p>
+            </details>
+            <details>
+              <summary data-i18n="pay.selfQ">自己搭同步服务器,要付钱吗?</summary>
+              <p data-i18n="pay.selfA">不用。能连几台由你自己设。</p>
+              <p><a href="/docs/self-host.html" data-i18n="tinker.srcSelfHost">自己搭一台同步服务器</a></p>
+            </details>
+          </div>
+          <p class="seen-note" data-i18n="pay.mail">还有别的问题,写信到 support@zhujian.app。</p>
+        </div>
+      </section>
+
+      <script>
+        (function () {
+          "use strict";
+          var el = function (id) { return document.getElementById(id); };
+
+          var back = new URLSearchParams(location.search).get("paid");
+          if (back) history.replaceState(null, "", location.pathname + "#paid=" + encodeURIComponent(back));
+          var given = new URLSearchParams(location.hash.slice(1));
+
+          /* 一块里只露出 data-pay 等于 name 的那一句 */
+          function say(box, name) {
+            var lines = box.querySelectorAll("[data-pay]");
+            for (var i = 0; i < lines.length; i++) lines[i].hidden = lines[i].getAttribute("data-pay") !== name;
+          }
+
+          /* 没答上来、答的不是 JSON,都当成「这会儿不行」 */
+          function ask(what, body) {
+            return fetch("/pay/" + what, {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(body)
+            }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+          }
+
+          /* 付完跳回来的 */
+          function follow(paid) {
+            var box = el("pay-status");
+            var end = Date.now() + 60000;
+            box.hidden = false;
+            say(box, "checking");
+            (function again() {
+              ask("confirm", { paid: paid }).then(function (r) {
+                if (r.state === "paid" && r.applied) {
+                  el("pay-until").textContent = new Intl.DateTimeFormat(document.documentElement.lang, { dateStyle: "long" }).format(r.until);
+                  say(box, "done");
+                } else if (r.state === "refunded" || r.state === "closed") say(box, r.state);
+                else if (r.err || Date.now() > end) say(box, "late");
+                else setTimeout(again, 2000);
+              });
+            })();
+          }
+
+          /* 从应用里点「去付款」来的 */
+          function offer(account, home) {
+            var go = el("pay-go");
+            var box = el("pay-say");
+            if (!/^[0-9A-HJKMNP-TV-Z]{26}$/.test(account) || (home !== "app" && home !== "cool")) {
+              say(box, "lost");
+              return;
+            }
+            el("pay-account").textContent = account;
+            el("pay-how").hidden = true;
+            el("pay-box").hidden = false;
+            el("plans").classList.add("paying");
+
+            function stop(name) {
+              go.disabled = false;
+              say(box, name);
+            }
+            function buy(left) {
+              ask("checkout", { account: account, home: home }).then(function (r) {
+                if (r.url) location.href = r.url;
+                else if (r.err === "no_account" || r.err === "bad_request") stop("lost");
+                else if (r.err === "enough") stop("enough");
+                else if (left) setTimeout(function () { buy(left - 1); }, 1000);
+                else stop("later");
+              });
+            }
+            go.addEventListener("click", function () {
+              go.disabled = true;
+              say(box, "opening");
+              buy(4);
+            });
+            /* 从付款页按「后退」回来,浏览器可能原样端出刚才那一页:钮要能再点 */
+            window.addEventListener("pageshow", function (ev) {
+              if (ev.persisted) stop("");
+            });
+          }
+
+          if (given.has("paid")) follow(given.get("paid"));
+          else if (given.has("a")) offer(given.get("a"), given.get("s"));
+        })();
+      </script>
