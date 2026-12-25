@@ -51,31 +51,14 @@
 //
 // 阴性对照(337 实跑):把 `win()` 里取最高特异性改成取最低 → 32 组 DIFF;基线 0 组。
 
-import { writeFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DOCS, sheetsOf, R } from "./lib/css-docs.mjs";
+import { headlessChrome } from "./lib/headless-chrome.mjs";
 
 const NL = String.fromCharCode(10);
-
-/** 找 Chrome。找不到一律响亮 —— 静默跳过的校验等于没有。 */
-function findChrome() {
-  const cands = [
-    process.env.CHROME,
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Google/Chrome/Application/chrome.exe"),
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-  ].filter(Boolean);
-  for (const c of cands) if (existsSync(c)) return c;
-  console.error("找不到 Chrome。这只工装靠真浏览器算层叠,没有它就没有校验 —— 用 CHROME=<路径> 指一个。");
-  console.error("试过:" + NL + cands.map((c) => "  " + c).join(NL));
-  process.exit(2);
-}
-const CHROME = findChrome();
 
 // ---- 读门禁的 --list(它红着也要读:要比的是「它算出了什么」,不是「它过没过」)----
 let out;
@@ -180,11 +163,9 @@ try {
         '<!doctype html><html data-theme="' + mode + '"><meta charset="utf-8"><style>' + css + "</style>" + NL +
           '<body><div id="H"></div><div id="P"></div><script>' + NL + js + NL + "</" + "script></body></html>",
       );
-      const dom = execFileSync(
-        CHROME,
-        ["--headless=new", "--disable-gpu", "--virtual-time-budget=3000", "--dump-dom", file],
-        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 },
-      );
+      const dom = headlessChrome("contrast", ["--virtual-time-budget=3000", "--dump-dom", file], {
+        encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024,
+      });
       // 正控 ①:title 这个**元素**必须在(不是「文档里出现过 RESULT」——那五个字母
       // 在没跑的脚本源码里也有,第一版就是这么绿的)
       if (!/<title>RESULT<\/title>/.test(dom))

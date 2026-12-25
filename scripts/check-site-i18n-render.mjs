@@ -22,11 +22,11 @@
 // 用法:node scripts/check-site-i18n-render.mjs   (要本机有 Chrome;CHROME=<路径> 可指定;先跑过生成器)
 // ⚠ 非发版门禁,是 check-i18n-drift 官网那一份的回归网(照 check-contrast-xcheck 的定位)。
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { headlessChrome } from "./lib/headless-chrome.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = "site/index.html";
@@ -34,29 +34,6 @@ const NL = "\n";
 // 页名从 site/pages/ 现算(⛔ 别手写:新加一页忘了登记 = 那页的英文一个字都没被看过)
 const NAMES = ["index", ...readdirSync(resolve(root, "site/pages")).filter((f) => f.endsWith(".html")).sort().map((f) => f.slice(0, -5))];
 const fileOf = (lang, name) => `site-app/${lang === "en" ? "en/" : ""}${name}.html`;
-
-function findChrome() {
-  const cands = [
-    process.env.CHROME,
-    "C:/Program Files/Google/Chrome/Application/chrome.exe",
-    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
-    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Google/Chrome/Application/chrome.exe"),
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    // ⚠ 真二进制排在 /usr/bin/google-chrome 前面:那个是发行版包的壳脚本,本机这只往
-    // 命令行里塞了 `--user-data-dir`(空值)与别的开关,--dump-dom 直接报「Multiple
-    // targets are not supported in headless mode」。壳脚本的参数不归我们管。
-    "/opt/google/chrome/chrome",
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser",
-  ].filter(Boolean);
-  const hit = cands.find((p) => existsSync(p));
-  if (!hit) {
-    console.error("找不到 Chrome。这只工装靠真浏览器显出页面,没有它就没有校验 —— 用 CHROME=<路径> 指一个。");
-    process.exit(2);
-  }
-  return hit;
-}
 
 // ---- Node 侧:独立解析字典与绑定表(源 site/index.html 那段源数据) ----
 
@@ -103,7 +80,6 @@ function staticSites(raw) {
 
 // ---- 跑 ------------------------------------------------------------------------------
 
-const CHROME = findChrome();
 const work = mkdtempSync(join(tmpdir(), "zj-site-i18n-"));
 let bad = 0;
 
@@ -140,7 +116,7 @@ function runPage(rel, lang) {
   const html = raw.slice(0, open.index + open[0].length) + NL + prelude + raw.slice(open.index + open[0].length, close) + probe + NL + raw.slice(close);
   const file = join(work, rel.replace(/[\\/]/g, "_"));
   writeFileSync(file, html);
-  const dom = execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--virtual-time-budget=3000", "--dump-dom", file], {
+  const dom = headlessChrome("site-i18n", ["--no-sandbox", "--virtual-time-budget=3000", "--dump-dom", file], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
     maxBuffer: 64 * 1024 * 1024,

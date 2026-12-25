@@ -18,14 +18,13 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { headlessChrome } from "./lib/headless-chrome.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 const OUT = join(root, "site", "og");
 const W = 1200;
 const H = 630;
-const CHROME = "C:/Program Files/Google/Chrome/Application/chrome.exe";
-if (!existsSync(CHROME)) throw new Error(`找不到 chrome:${CHROME}`);
 
 const all = process.argv.includes("--all");
 const spec = JSON.parse(
@@ -101,11 +100,9 @@ for (const c of spec) {
   const html = join(work, `${c.slug}.html`);
   writeFileSync(html, page(c), "utf8");
   const raw = join(work, `${c.slug}.png`);
-  execFileSync(
-    CHROME,
+  headlessChrome(
+    "site-og",
     [
-      "--headless=new",
-      "--disable-gpu",
       "--hide-scrollbars",
       "--force-device-scale-factor=1",
       "--allow-file-access-from-files",
