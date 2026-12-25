@@ -109,6 +109,10 @@ pub mod err_code {
     pub const BAD_REQUEST: &str = "bad_request";
     /// 服务器内部错误(registry 落盘失败等;内存态已回滚,重试或找运营者)。
     pub const INTERNAL: &str = "internal";
+    /// 这个账户已经注销、永不复用。只在 [`crate::ClientMsg::Auth`] 上回、**只回给声明了
+    /// [`crate::CAP_ACCOUNT_STATUS_V1`] 的连接** —— 没声明的旧客户端照旧收 [`AUTH_FAILED`],
+    /// 它们只会照那一枚说话。不多露什么:[`crate::DELETE_ACCOUNT_PATH`] 本来就在验签前回 `Gone`。
+    pub const ACCOUNT_GONE: &str = "account_gone";
     /// 账户受限(billing-plan §6,工序 4)。**旧客户端可见性**:无 caps 旧客户端
     /// 进入受限时收此**非致命** Err(现有状态面至少一条可见错误);声明
     /// [`crate::CAP_ACCOUNT_STATUS_V1`] 的新客户端改收 [`crate::ServerMsg::AccountStatusV1`]。
@@ -151,8 +155,13 @@ pub mod err_code {
         &[BAD_REQUEST, UNKNOWN_DEVICE, INTERNAL, AUTH_FAILED, BUSY];
 }
 
-/// 能力名:客户端声明「我懂 [`ServerMsg::AccountStatusV1`],请下发」(billing-plan
-/// §6,工序 4)。挂在 [`ClientMsg::Auth`]/[`ClientMsg::RegisterFirst`] 的 `caps`。
+/// 能力名:客户端声明「我懂 [`ServerMsg::AccountStatusV1`] 与 [`err_code::ACCOUNT_GONE`],
+/// 请下发」(billing-plan §6,工序 4)。挂在 [`ClientMsg::Auth`]/[`ClientMsg::RegisterFirst`]
+/// 的 `caps`。
+///
+/// 声明它只承诺两件事:认得这两样,多枚状态取 `status_revision` 最大的那枚。⛔ **不含**
+/// 「收到 [`DataPlane::SeatClosed`] 就停发」—— 那件义务随工序 6 落地时另立一枚能力,
+/// 服务端只许对声明了那一枚的连接指望它。
 pub const CAP_ACCOUNT_STATUS_V1: &str = "account_status_v1";
 
 /// 能力名:客户端声明「我懂权威名册这一套」(identity-plan §5.4/§5.5)——
@@ -196,7 +205,7 @@ pub enum ClientMsg {
         /// 能力协商(billing-plan §6,工序 4):客户端声明它懂哪些可选服务器消息。
         /// **缺省(空)不序列化**——旧客户端/旧线上字节逐字节不变(黄金向量钉死),
         /// 且旧服务端按 CBOR 命名 map 忽略未知键(前向兼容,有测)。服务端按
-        /// [`has_capability`] 卫生化判定;目前唯一能力 [`CAP_ACCOUNT_STATUS_V1`]。
+        /// [`has_capability`] 卫生化判定;有哪几枚见 [`CAP_ACCOUNT_STATUS_V1`] / [`CAP_DEVICE_ROSTER_V1`]。
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         caps: Vec<String>,
     },
@@ -336,6 +345,10 @@ pub enum ServerMsg {
     /// 能力者下发**——旧客户端不声明能力故永不收到本变体,不触发「未知变体
     /// DecodeError 断连」)。粗粒度只读展示,取值全派生自服务器亲见的元数据与
     /// wire 字节计数,不含任何用户内容。
+    ///
+    /// 四个时机:`Authed` 之后搬信箱之前 / 本月用量首次越额 / 运营者改了授权 / 每答一枚
+    /// [`ClientMsg::RosterReq`] 顺带一枚。最后那一个让长连接上的数字跟着客户端的周期拉取走;
+    /// 前三个都可能几天不发生。
     ///
     /// **客户端契约(Required-1,未来渲染轮必须遵守)**:多帧到达时**取
     /// `status_revision` 最大者为准、丢弃更小的**,不是「后到覆盖」——ENTER 推送

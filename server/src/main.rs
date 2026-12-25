@@ -10,6 +10,7 @@ async fn main() {
     let mut admin_listen: Option<SocketAddr> = None;
     let mut admin_token: Option<String> = None;
     let mut data_dir = PathBuf::from("./data");
+    let mut log_dir: Option<PathBuf> = None;
     let mut free_seat_quota: Option<u32> = None;
     let mut early_before: Option<u64> = None;
     let mut early_seat_quota: Option<u32> = None;
@@ -35,6 +36,9 @@ async fn main() {
             }
             "--data-dir" => {
                 data_dir = PathBuf::from(args.next().unwrap_or_else(|| die("--data-dir 缺参数")));
+            }
+            "--log-dir" => {
+                log_dir = Some(PathBuf::from(args.next().unwrap_or_else(|| die("--log-dir 缺参数"))));
             }
             // 免费档席位数(推广期生产设 4;收费期改回默认 2 即可、不重编)。默认
             // 走 Config::new(=常量 2)。**拒 0**:0 席=免费账户全瘫,且 free_entitlement
@@ -106,7 +110,7 @@ async fn main() {
                 }
             }
             other => die(&format!(
-                "未知参数 {other}\n用法:zhujian-syncd [--listen 127.0.0.1:8787] [--admin-listen 127.0.0.1:8788 --admin-token-file ./data/admin-token] [--data-dir ./data] [--free-seat-quota 4] [--early-before <时刻> --early-seat-quota 4] | zhujian-syncd --validate-banlist <file> | zhujian-syncd --validate-registry <registry.json> <banlist.txt>\n  data-dir 下须有 banlist.txt(封禁表:一行一个被封禁的 account_id,须为合法 26 位 ULID,# 整行注释;空文件=零封禁;准入开放,fresh 账户直接 TOFU;改动先 --validate-banlist 校验再原子替换)\n  admin 面(运营侧设备吊销)只许回环地址、别进反代;token 文件 openssl rand -hex 32 生成、chmod 600,两参数必须同给\n  free-seat-quota 免费档席位数(默认 2;推广期设 4,收费期改回不重编;≥1)\n  early-before + early-seat-quota 开卖前就有的账户免费多几台(按账户号里的时间认;两参数必须同给;时刻比 --validate-registry 报的「账户号里最晚的时间」晚 1 毫秒)"
+                "未知参数 {other}\n用法:zhujian-syncd [--listen 127.0.0.1:8787] [--admin-listen 127.0.0.1:8788 --admin-token-file ./data/admin-token] [--data-dir ./data] [--log-dir ./logs] [--free-seat-quota 4] [--early-before <时刻> --early-seat-quota 4] | zhujian-syncd --validate-banlist <file> | zhujian-syncd --validate-registry <registry.json> <banlist.txt>\n  data-dir 下须有 banlist.txt(封禁表:一行一个被封禁的 account_id,须为合法 26 位 ULID,# 整行注释;空文件=零封禁;准入开放,fresh 账户直接 TOFU;改动先 --validate-banlist 校验再原子替换)\n  admin 面(运营侧设备吊销)只许回环地址、别进反代;token 文件 openssl rand -hex 32 生成、chmod 600,两参数必须同给\n  log-dir 日志另存一份,一天一个文件、超过一年的删掉(默认只往标准输出写)\n  free-seat-quota 免费档席位数(默认 2;推广期设 4,收费期改回不重编;≥1)\n  early-before + early-seat-quota 开卖前就有的账户免费多几台(按账户号里的时间认;两参数必须同给;时刻比 --validate-registry 报的「账户号里最晚的时间」晚 1 毫秒)"
             )),
         }
     }
@@ -116,6 +120,11 @@ async fn main() {
     // 任何数据之前拿到(下面 serve 里才 load);锁前只有只读的 `--admin-token-file` 与两枚
     // `--validate-*` 旗标碰 data-dir(codex 审 L1 列过表)。放锁只归内核、只在进程退出时,见 lock_data_dir。
     lock_data_dir(&data_dir);
+    if let Some(dir) = log_dir {
+        let shown = dir.display().to_string();
+        zhujian_syncd::keep_log_in(dir)
+            .unwrap_or_else(|e| die(&format!("--log-dir {shown} 用不了:{e}")));
+    }
     let mut cfg = zhujian_syncd::Config::new(
         data_dir.join("banlist.txt"),
         data_dir.join("registry.json"),

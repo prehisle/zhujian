@@ -46,11 +46,11 @@
   - `register_device {account, new_device, new_pubkey, sig_by_old}`(老设备为新设备背书注册)
   - `seat_lease {account, new_device, new_pubkey, sig_by_old}`(纪元席位租约:已鉴权 sponsor 为具体目标求一次 quota +1,billing-plan §5;工序 2 补)
   - `device_admin {account, target, action, sig}`(设备管理:action ∈ remove / grant_admin / revoke_admin 三动作合一条,共用鉴权、锁与签名域;须已鉴权,sig 用本连接验签那把钥签、payload 绑 nonce;授权只有一条式子 `caller_is_admin OR (action == remove AND target == caller)`;形态闸先于验签;判据见 identity-plan §5.3 / §5.5(内部);367 补)
-  - `roster_req {n}`(拉一枚当前名册;不签名——连接已鉴权且无特权效果,名册只含自己账户的 device_id;n=连接内单调请求号,与 `send.n` 各自独立,`roster` 应答回显它;identity-plan §5.4(内部);367 补)
+  - `roster_req {n}`(拉一枚当前名册;不签名——连接已鉴权且无特权效果,名册只含自己账户的 device_id;n=连接内单调请求号,与 `send.n` 各自独立,`roster` 应答回显它;identity-plan §5.4(内部);367 补)。**真答了**的那次,对声明 `account_status_v1` 的连接跟着再推一枚账户状态(撞限频那次不带):长连接上「本月用了多少」靠它跟上(#140)
   - `ping {}`
 - 服务器 → 客户端:
   - `challenge {nonce}`(连接即发,32B 随机)
-  - `authed {}` / `err {code, msg}`(连接级错误;致命类随后断开。code 全集以 `sync-proto` 的 `err_code` 为准;`err` 无请求号,而仓里存在第三方主动推送的 `err`(`account_throttled`)⇒ 客户端对无编号 `err` 的归属走白名单 `PAIR_FLOW_ERRORS` / `DEVICE_ADMIN_FLOW_ERRORS`,其余一律只进状态面,⛔ 新增的主动推送必须用不在任何表里的 code)
+  - `authed {}` / `err {code, msg}`(连接级错误;致命类随后断开。code 全集以 `sync-proto` 的 `err_code` 为准;`err` 无请求号,而仓里存在第三方主动推送的 `err`(`account_throttled`)⇒ 客户端对无编号 `err` 的归属走白名单 `PAIR_FLOW_ERRORS` / `DEVICE_ADMIN_FLOW_ERRORS`,其余一律只进状态面,⛔ 新增的主动推送必须用不在任何表里的 code)。`account_gone` = 这个账户已注销、账户号永不复用:只在 `auth` 上回、只回给声明了 `account_status_v1` 的连接(随后断开),没声明的照旧听到 `auth_failed`;客户端据此说「已注销」而不是「你被移出去了」(#140)
   - `deliver {from, to, blob}`(投递,含清信箱与实时;回显发送方原 `to`,收端重构 AAD 用)
   - `ack {n}`(send 被接受:完成在线转发 + 离线入箱;mail 恒 ack「入箱即接手」)
   - `nack {n, code}`(send 的业务性失败,按 n 关联、不断开:direct 指名离线 `not_online`、收件人不在本账户 registry `unknown_device`;P2-e 补——P2-g 拿它做「direct 对端不可达」信号)
@@ -59,11 +59,11 @@
   - `pair_slot {slot}` / `pair_msg {slot, blob}` / `pair_peer {event}`(event ∈ joined/left/closed)
   - `peer {device, online}`(账户内在线状态,元数据,帮助对端决定何时发 hello;上线者收当前在线快照、其他人收事件)
   - `pong {}`
-  - `account_status_v1 {status_revision, server_now, configured_tier, effective_tier, expires_at, seat_count, seat_quota, fastlane_used, fastlane_quota, restriction_reasons, effective_rate_bps, period_start, period_end, data_plane}`(账户授权状态:粗粒度只读,全派生自服务器亲见的元数据与 wire 字节计数,不含用户内容;**仅对声明 `account_status_v1` 者下发**,未声明的旧客户端进入受限时改收非致命 `err{account_throttled}`;客户端多帧取 `status_revision` 最大者、丢更小的,⛔ 不是「后到覆盖」——ENTER 推送与 admin 推送可乱序到达;判据见 billing-plan §6(内部);工序 4 补)
+  - `account_status_v1 {status_revision, server_now, configured_tier, effective_tier, expires_at, seat_count, seat_quota, fastlane_used, fastlane_quota, restriction_reasons, effective_rate_bps, period_start, period_end, data_plane}`(账户授权状态:粗粒度只读,全派生自服务器亲见的元数据与 wire 字节计数,不含用户内容;**仅对声明 `account_status_v1` 者下发**,未声明的旧客户端进入受限时改收非致命 `err{account_throttled}`;四个时机:`authed` 之后搬信箱之前 / 本月用量首次越额 / 运营者改了授权 / 每答一枚 `roster_req` 顺带一枚;客户端多帧取 `status_revision` 最大者、丢更小的,⛔ 不是「后到覆盖」——ENTER 推送与 admin 推送可乱序到达;判据见 billing-plan §6(内部);工序 4 补)
   - `roster {request?, revision, devices: [{device, admin}]}`(权威名册,只带 device_id 与管理标记、不带别名——别名是 E2EE 的;三个时机:`authed` 之后**搬信箱之前**推一枚 = 能力信号 / 应答 `roster_req` / 成员集合真变化时重推;客户端两条判据分家:`request` 对上 `roster_req.n` 才**结账**、`revision` 不小于当前才**应用**;revision 只在单条会话内可比;**仅对声明 `device_roster_v1` 者下发**;identity-plan §5.4(内部);367 补)
   - `device_admin_ok {target, action}`(`device_admin` 的定向成功回执,客户端比对 target+action 才结账;失败走无编号 `err`,归属按 `DEVICE_ADMIN_FLOW_ERRORS`;367 补)
   - `roster_nack {n, code}`(`roster_req` 的失败面,按 n 关联、不断开;⛔ 不复用 `nack`——那个 n 是 `send` 的序号,两个序列共用一个变体会撞号;367 补)
-- **能力协商 `caps`**(工序 4 立、367 扩):`register_first` / `auth` 可带 `caps: [string]`,缺省不序列化——旧客户端线上字节逐字节不变(黄金向量钉死)、旧服务端按 CBOR 命名 map 忽略未知键;服务端卫生化判定(≤16 项、每项 ≤32 字节、仅 ASCII、未知忽略、重复无所谓,⛔ 不因垃圾项拒整个 auth)。今天两枚:`account_status_v1`(懂 `account_status_v1` 下发)/ `device_roster_v1`(懂 `roster` / `device_admin_ok` / `roster_nack`,三条只发给声明者)。⛔ 能力探测不许靠发新 ClientMsg 试探——老服务器对不认识的信封 `bad_request` **并断开**;客户端认「服务器懂名册那套」的唯一信号 = 本会话收到过 `roster` 推送,没收到就一个新信封都不发(这道闸落在 core 不只 UI)。
+- **能力协商 `caps`**(工序 4 立、367 扩):`register_first` / `auth` 可带 `caps: [string]`,缺省不序列化——旧客户端线上字节逐字节不变(黄金向量钉死)、旧服务端按 CBOR 命名 map 忽略未知键;服务端卫生化判定(≤16 项、每项 ≤32 字节、仅 ASCII、未知忽略、重复无所谓,⛔ 不因垃圾项拒整个 auth)。今天两枚:`account_status_v1`(懂 `account_status_v1` 下发与 `err{account_gone}`;⛔ 不含「数据面关了就停发」那件义务,它落地时另立一枚能力)/ `device_roster_v1`(懂 `roster` / `device_admin_ok` / `roster_nack`,三条只发给声明者)。⛔ 能力探测不许靠发新 ClientMsg 试探——老服务器对不认识的信封 `bad_request` **并断开**;客户端认「服务器懂名册那套」的唯一信号 = 本会话收到过 `roster` 推送,没收到就一个新信封都不发(这道闸落在 core 不只 UI)。
 - **lane**:`mail`(收件设备离线则入信箱——op/ctl 控制帧)/ `direct`(仅在线,不入信箱——boot/blob 大流量;指名收件人离线回 `nack{not_online}`,广播 direct 对离线者静默跳过)。
 - 帧大小上限 **1 MiB**(服务器在 WS 消息层拒超=连接错误断开);心跳 30s,静默 90s 判死。
 

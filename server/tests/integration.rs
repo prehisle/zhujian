@@ -1802,6 +1802,56 @@ async fn caps_status_v1_admin_push_bumps_revision() {
     }
 }
 
+/// 答名册时顺带一枚账户状态:长连接上「本月用了多少」靠它跟上(别的推送时机都没发生)。
+/// 只跟着**真答了**的那一枚走 —— 被限频的那次不带,没声明能力的那条连接也不带。
+#[tokio::test]
+async fn roster_reply_brings_a_fresh_account_status() {
+    let addr = start(&[], |_| {}).await;
+    let sk = key();
+    let mut c = connect(addr).await;
+    let both = vec![CAP_DEVICE_ROSTER_V1.into(), CAP_ACCOUNT_STATUS_V1.into()];
+    c.register_first_caps(ACCT, D1, &sk, both).await;
+    assert_eq!(c.recv().await, ServerMsg::Authed);
+    let first = match c.recv().await {
+        ServerMsg::AccountStatusV1 { status_revision, fastlane_used, .. } => {
+            assert_eq!(fastlane_used, 0);
+            status_revision
+        }
+        other => panic!("期待 AccountStatusV1,得到 {other:?}"),
+    };
+    assert!(matches!(c.recv().await, ServerMsg::Roster { request: None, .. }));
+
+    // 用掉一些:没越额 ⇒ 服务器一声不吭,这条连接手上还是登录时那个 0。
+    c.send(&ClientMsg::Send { n: 0, to: BROADCAST.into(), lane: Lane::Mail, blob: vec![0u8; 20 * 1024] })
+        .await;
+    assert_eq!(c.recv().await, ServerMsg::Ack { n: 0 });
+
+    c.send(&ClientMsg::RosterReq { n: 1 }).await;
+    assert!(matches!(c.recv().await, ServerMsg::Roster { request: Some(1), .. }));
+    match c.recv().await {
+        ServerMsg::AccountStatusV1 { status_revision, fastlane_used, .. } => {
+            assert!(status_revision > first, "新的那枚号要更大,客户端按它取舍");
+            assert!(fastlane_used >= 20 * 1024, "该看得到刚用掉的:{fastlane_used}");
+        }
+        other => panic!("期待顺带的 AccountStatusV1,得到 {other:?}"),
+    }
+    // 撞限频:只有一枚 Nack。
+    c.send(&ClientMsg::RosterReq { n: 2 }).await;
+    assert!(matches!(c.recv().await, ServerMsg::RosterNack { n: 2, .. }));
+    c.send(&ClientMsg::Ping).await;
+    assert_eq!(c.recv().await, ServerMsg::Pong);
+
+    // 只懂名册的旧客户端:状态帧对它是不认识的信封,收到就断线 ⇒ 一枚都不许有。
+    let mut old = connect(addr).await;
+    old.auth_caps(ACCT, D1, &sk, vec![CAP_DEVICE_ROSTER_V1.into()]).await;
+    assert_eq!(old.recv().await, ServerMsg::Authed);
+    assert!(matches!(old.recv().await, ServerMsg::Roster { request: None, .. }));
+    old.send(&ClientMsg::RosterReq { n: 1 }).await;
+    assert!(matches!(old.recv().await, ServerMsg::Roster { request: Some(1), .. }));
+    old.send(&ClientMsg::Ping).await;
+    assert_eq!(old.recv().await, ServerMsg::Pong);
+}
+
 /// ENTER 实时推送(cap 端到端):cap 客户端在线越额 → 收到推送的 RateLimited
 /// AccountStatusV1(FastlaneExhausted;§4 计数=wire 字节,首帧即越小额度)。
 #[tokio::test]
@@ -2042,6 +2092,15 @@ async fn delete_account_end_to_end() {
     let mut back = connect(addr).await;
     back.auth(ACCT, D2, &sk2).await;
     expect_err(back.recv().await, err_code::AUTH_FAILED);
+    // 懂这一枚的客户端听到的是「注销了」;没这个账户的不算,照旧那一句。
+    let status_cap = || vec![CAP_ACCOUNT_STATUS_V1.to_string()];
+    let mut back = connect(addr).await;
+    back.auth_caps(ACCT, D2, &sk2, status_cap()).await;
+    expect_err(back.recv().await, err_code::ACCOUNT_GONE);
+    back.expect_close().await;
+    let mut stranger = connect(addr).await;
+    stranger.auth_caps(ACCT2, D2, &sk2, status_cap()).await;
+    expect_err(stranger.recv().await, err_code::AUTH_FAILED);
     let mut again = connect(addr).await;
     again.register_first(ACCT, D1, &sk1).await;
     expect_err(again.recv().await, err_code::AUTH_FAILED);

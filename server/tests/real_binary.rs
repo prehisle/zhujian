@@ -1,4 +1,4 @@
-//! 真起二进制才验得出的两件事:命令行参数真接到了账户席位上;一条连接、一枚帧真占多少内存(只在 Linux 上量)。
+//! 真起二进制才验得出的几件事:命令行参数真接到了账户席位与日志目录上;一条连接、一枚帧真占多少内存(只在 Linux 上量)。
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -115,6 +115,36 @@ fn early_account_flags_reach_the_entitlement() {
         assert_eq!(out.status.code(), Some(1), "{bad:?}:{err}");
         assert!(err.contains(why), "{bad:?}:{err}");
     }
+}
+
+/// `--log-dir`:屏幕上的每一行也在盘上,重启接着写,停机那几行也不丢;目录用不了就拒启。
+#[test]
+fn log_dir_keeps_a_copy_across_restarts() {
+    let dir = data_dir("log-dir", &serde_json::json!({}));
+    let logs = dir.join("logs");
+    let begin = || start(&dir, &["--log-dir", logs.to_str().unwrap()]);
+    let kept = || -> String {
+        let read = |f: std::io::Result<std::fs::DirEntry>| std::fs::read_to_string(f.unwrap().path());
+        std::fs::read_dir(&logs).unwrap().map(|f| read(f).unwrap()).collect()
+    };
+    for times in 1..=2 {
+        let _run = begin();
+        let since = std::time::Instant::now();
+        while kept().matches("监听 ws://").count() < times {
+            assert!(since.elapsed().as_secs() < 10, "第 {times} 次启动没存下来:{}", kept());
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+    #[cfg(unix)]
+    {
+        let mut run = begin();
+        assert!(Command::new("kill").arg(run.child.id().to_string()).status().unwrap().success());
+        assert_eq!(run.child.wait().unwrap().code(), Some(0));
+        assert!(kept().ends_with("退出 0\n"), "停机最后一行没存下来:{}", kept());
+    }
+    let not_a_dir = dir.join("banlist.txt");
+    let out = command(&dir, &["--log-dir", not_a_dir.to_str().unwrap()]).output().unwrap();
+    assert_eq!(out.status.code(), Some(1), "{}", String::from_utf8_lossy(&out.stderr));
 }
 
 /// 拿真进程量内存。启动时那道包络(`serve_inner`)靠两个数把账算平:一条连接预留多少、一枚帧在密文

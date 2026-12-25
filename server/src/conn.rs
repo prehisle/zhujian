@@ -49,6 +49,8 @@ enum ConnState {
         /// 本连接声明了 `device_roster_v1` 吗(367)。名册三条只发给声明者,故两条
         /// 新命令也只对声明者开——没声明就收不到回执,放行等于让它干等。
         wants_roster: bool,
+        /// 本连接声明了 `account_status_v1` 吗:答名册时顺带给它一枚账户状态。
+        wants_status: bool,
     },
 }
 
@@ -390,10 +392,18 @@ async fn dispatch(
                 sync_proto::has_capability(&caps, sync_proto::CAP_DEVICE_ROSTER_V1);
             // 封禁 / 未注册 / 坏签名对外同一个错,不给探测面(§4;open-signup 起
             // 准入开放,拒的只有封禁表命中——attach 会在同锁内复核,堵 reload 竞态)。
-            let pubkey = {
+            // 账户已注销是例外:懂这一枚的客户端要能对用户说清「是注销了」,而不是
+            // 「你被移出去了」(见 `err_code::ACCOUNT_GONE`)。
+            let (sealed, pubkey) = {
                 let reg = hub.registry.lock().unwrap();
-                if reg.is_banned(&account) { None } else { reg.pubkey_of(&account, &device) }
+                let pk = if reg.is_banned(&account) { None } else { reg.pubkey_of(&account, &device) };
+                (reg.is_sealed(&account), pk)
             };
+            if sealed && wants_status {
+                logln(format!("INFO conn={conn_id} 鉴权拒(账户已注销)account={account} device={device}"));
+                err(tx, err_code::ACCOUNT_GONE, "账户已注销");
+                return Step::Close;
+            }
             let ok = pubkey
                 .is_some_and(|pk| verify(&pk, &auth_sig_payload(nonce, &account, &device), &sig));
             let (Some(pk), true) = (pubkey, ok) else {
@@ -411,7 +421,9 @@ async fn dispatch(
                 return Step::Close;
             };
             logln(format!("INFO conn={conn_id} authed account={account} device={device}"));
-            Step::Become(ConnState::Authed { account, device, pubkey: pk, session_gen, wants_roster })
+            Step::Become(ConnState::Authed {
+                account, device, pubkey: pk, session_gen, wants_roster, wants_status,
+            })
         }
 
         (ConnState::Fresh, ClientMsg::RegisterFirst { account, device, pubkey, sig, caps }) => {
@@ -462,7 +474,9 @@ async fn dispatch(
                         return Step::Close;
                     };
                     logln(format!("INFO conn={conn_id} 首台注册 account={account} device={device}"));
-                    Step::Become(ConnState::Authed { account, device, pubkey: pk, session_gen, wants_roster })
+                    Step::Become(ConnState::Authed {
+                        account, device, pubkey: pk, session_gen, wants_roster, wants_status,
+                    })
                 }
                 Err(RegisterError::Banned | RegisterError::AccountSealed) => {
                     // 封禁 / 账户已封存(#1):同 auth_failed 待遇、断开,不给探测面。
@@ -851,7 +865,10 @@ async fn dispatch(
         // 367:拉一枚当前名册。**不签名**——连接已鉴权,且名册只含自己账户的
         // device_id(发起方本来就有权知道)。失败面是**有编号**的 RosterNack,
         // 故一枚无编号的 Err 永远不该被客户端认给它。
-        (ConnState::Authed { account, device, wants_roster, .. }, ClientMsg::RosterReq { n }) => {
+        (
+            ConnState::Authed { account, device, wants_roster, wants_status, .. },
+            ClientMsg::RosterReq { n },
+        ) => {
             if !*wants_roster {
                 err(tx, err_code::BAD_REQUEST, "本连接未声明 device_roster_v1 能力");
                 return Step::Continue;
@@ -864,6 +881,12 @@ async fn dispatch(
             // 只在**真答了**才推进间隔基点:超频那次不推进,否则刷得越快越答不上。
             if hub.reply_roster(account, device, conn_id, n) {
                 limits.last_roster_reply = Some(now);
+                // 账户状态搭这一趟车:别的推送时机(登录 / 首次越额 / 改授权)可能几天都不
+                // 发生,而客户端本来就周期拉名册 ⇒「本月用了多少」跟着它走,频率也由上面
+                // 那道间隔闸管着。
+                if *wants_status {
+                    send_msg(tx, hub.account_status(account));
+                }
             } else {
                 // 没发出去(在途上界 / 通道满 / 这条连接已不算数):回一枚**带号**的
                 // Nack,让客户端的 deadline 与周期轴接手,别让它干等到超时。
@@ -1033,6 +1056,7 @@ mod tests {
             pubkey: sk2.verifying_key().to_bytes(),
             session_gen,
             wants_roster: true,
+            wants_status: false,
         };
         let mut limits = ConnLimits {
             admin: crate::registry::TokenBucket::new(

@@ -679,6 +679,14 @@ impl Hub {
         push_roster(&c.tx, &c.roster_inflight, || self.build_roster(&reg, account, Some(n)))
     }
 
+    /// 账户当前的授权状态,给答名册时顺带发的那一枚用(conn 侧**无锁**调用)。自取 registry → meters。
+    pub fn account_status(&self, account: &str) -> ServerMsg {
+        let now_wall = time::OffsetDateTime::now_utc();
+        let reg = self.registry.lock().unwrap();
+        let (eff_period, used, quota, _) = self.read_meter_snapshot(&reg, account, now_wall);
+        self.build_account_status(&reg, account, now_wall, eff_period, used, quota)
+    }
+
     /// 推送账户当前授权状态(工序4;conn 侧**无锁**调用:ENTER 实时推送)。自取 registry。
     pub fn push_account_status(&self, account: &str) {
         let now_wall = time::OffsetDateTime::now_utc();

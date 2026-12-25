@@ -8,6 +8,7 @@
 //! 库面暴露 [`serve`] 供集成测在随机端口起真服务;`main.rs` 是薄壳。
 
 mod conn;
+mod day_log;
 mod delete_account;
 pub mod hub;
 pub mod registry;
@@ -29,6 +30,7 @@ use axum::routing::{get, post};
 use axum::Router;
 use tokio::task::JoinHandle;
 
+pub use day_log::keep_log_in;
 use hub::Hub;
 use registry::{
     EarlyAccounts, Entitlement, Registry, RevokeError, RevokeOutcome, SetEntitlementError,
@@ -181,12 +183,25 @@ pub(crate) fn shutdown_exit_code(drained: bool, flush_ok: bool) -> i32 {
     }
 }
 
-/// 极简日志:stderr 一行一事,UTC 时间戳。**永不落帧内容与密钥**(§4)。
+/// 极简日志:stderr 一行一事,UTC 时间戳;开了 `--log-dir` 再往盘上存一份(见 day_log)。
+/// **永不落帧内容与密钥**(§4)。
 pub(crate) fn logln(line: String) {
-    let ts = time::OffsetDateTime::now_utc()
+    let now = time::OffsetDateTime::now_utc();
+    let ts = now
         .format(&time::format_description::well_known::Rfc3339)
         .unwrap_or_else(|_| "-".into());
-    eprintln!("[{ts}] {line}");
+    let line = format!("[{ts}] {line}\n");
+    eprint!("{line}");
+    if !day_log::keep(now.date(), line) {
+        eprintln!("[{ts}] ERROR 盘跟不上,上一行没存进 --log-dir");
+    }
+}
+
+/// 停机的唯一出口:日志先写完再退。
+#[cfg(unix)]
+fn quit(code: i32) -> ! {
+    day_log::finish();
+    std::process::exit(code)
 }
 
 /// 绑定并启动(`/ws` 同步面 + `/healthz` 探针 + 定期清扫)。
@@ -454,7 +469,7 @@ async fn serve_inner(
             let (ack_tx, ack_rx) = tokio::sync::oneshot::channel();
             if flush_tx.send(ack_tx).await.is_err() {
                 logln("ERROR checkpoint worker 已停,无法 final flush——退出 1".into());
-                std::process::exit(1);
+                quit(1);
             }
             // 保留具体错误(codex L:别只留 bool)——drain 与 flush 各自失败分别高优记录。
             let flush_result = ack_rx.await;
@@ -473,7 +488,7 @@ async fn serve_inner(
             } else {
                 logln(format!("WARN 停机非干净收尾(drain={drained} flush_ok={flush_ok}),退出 {code}"));
             }
-            std::process::exit(code);
+            quit(code);
         });
     }
     // SIGHUP 热重载封禁表(`systemctl reload`):经 hub::reload_banlist 编排——
