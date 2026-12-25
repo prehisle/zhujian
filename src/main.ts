@@ -26,6 +26,9 @@ const cmdPanel = document.getElementById("cap-cmd") as HTMLElement;
 const spacesPanel = document.getElementById("cap-spaces") as HTMLElement;
 const keyHints = document.getElementById("cap-keys") as HTMLElement;
 const appWindow = getCurrentWindow();
+// mac 的拼写更正气泡一开着,系统就先不告诉我们「键盘让给别的软件了」,要等下一下点击才说 ⇒ 点了别处再点回纸条,那一下反而
+// 把键盘弄丢(macOS 15 实录);它还会自己改刚打的字。匆匆记一笔用不着它,主窗里照旧。
+if (IS_MAC) input.spellcheck = false;
 
 // 捕获目标空间(工序 8,§9「目标可见」/§16.2 提案 B):壳侧 ForegroundSpace 的
 // 影子,只用于**显示**;保存那刻才 mirrorSpace 锁进 invoke 注入层——保存期间它
@@ -510,7 +513,7 @@ input.addEventListener("keydown", async (e) => {
     // 念头不因随手一按而丢(「数据永不丢」的体感延伸)。清空只发生在存完(dismiss);
     // 真不要这段草稿,删掉字再关就是。错误行不属于稿,过时了,收窗顺手清。
     errLine.textContent = "";
-    await putAway();
+    await appWindow.hide();
     return;
   }
   // 待办项上的裸回车归后面那条 wireChecklistInput 续下一项(157 G4 / P6);本条挂在它之前,只能先问。
@@ -634,12 +637,6 @@ async function dismiss(): Promise<void> {
   clearTextDraft(CAPTURE_DRAFT_KEY); // 稿了结:清磁盘(pend.clear() 自会清图存)
   pend.clear();
   resetMods(); // 修饰(模式/标签)随稿了结一并清
-  await putAway();
-}
-
-/** 收起纸条、手回到原来那个软件。Windows / Linux 藏掉窗系统自己就还了;mac 不还(src-tauri/src/mac_focus.rs),得先还、再藏。 */
-async function putAway(): Promise<void> {
-  if (IS_MAC) await rawInvoke("hand_back");
   await appWindow.hide();
 }
 

@@ -19,7 +19,7 @@ import { t, initLang, applyStaticI18n } from "./i18n";
 import { flashToast } from "./toast";
 import { copyFailText } from "./clipboard";
 import { TOAST_ERROR_MS } from "./timing";
-import { IS_LINUX, isTabKey, modDown } from "./keys";
+import { IS_LINUX, IS_MAC, isTabKey, modDown } from "./keys";
 import { invoke as shellInvoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
@@ -483,7 +483,7 @@ async function present(mon: MonitorRect | null): Promise<void> {
     await selfWin.setSize(new PhysicalSize(mon.w, mon.h));
   }
   await selfWin.show();
-  await selfWin.setFocus();
+  if (!IS_MAC) await selfWin.setFocus(); // mac 上露出来就拿着键盘;再要一次会把朱简整个提到最前(src-tauri/src/mac_focus.rs)
 }
 
 /** 收工:先隐窗再撤 DOM(反过来会露出一瞬间的空透明窗),然后把焦点还给开图那个窗。 */
@@ -495,7 +495,7 @@ async function dismiss(): Promise<void> {
     /* 藏不掉是真事故(置顶窗会一直盖着屏幕),但这里没有比「照常撤 DOM」更好的处置 */
   }
   // 还焦**不挡关闭路径**:窗已经藏了,用户此刻看不到这一步,没有理由让它加进「关得快不快」里。
-  void openerWin?.setFocus().catch(() => {});
+  void (IS_MAC ? openerWin?.show() : openerWin?.setFocus())?.catch(() => {});
 }
 
 /** 已入库的一组图:字节由本窗自己取(全尺寸 base64 不过事件)。

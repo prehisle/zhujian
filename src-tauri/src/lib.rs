@@ -2834,10 +2834,6 @@ fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) {
     let window = app
         .get_webview_window(label)
         .unwrap_or_else(|| panic!("window '{label}' must exist"));
-    #[cfg(target_os = "macos")]
-    if label == "capture" {
-        mac_focus::remember(window.is_focused().unwrap_or(false));
-    }
 
     // 57 的几何恢复:插件在窗口还隐藏时就把尺寸/位置摆好了——非最大化场景足够。但
     // 「上次是最大化」不行:maximize() 在隐藏窗上不生效、show() 之后才认,若等 show
@@ -2883,6 +2879,11 @@ fn show_window<R: Runtime>(app: &AppHandle<R>, label: &str) {
         let _ = window.unminimize();
     }
     window.show().expect("show window");
+    // mac 的小纸条露出来就拿着键盘,再要一次前台反而把人从正全屏的软件里拽走(mac_focus.rs)。
+    #[cfg(target_os = "macos")]
+    if label == "capture" {
+        return;
+    }
     raise_and_focus(&window);
 }
 
@@ -3448,9 +3449,9 @@ fn apply_autostart_default<R: Runtime>(app: &AppHandle<R>) -> Result<(), String>
         .map_err(|e| format!("resolve app config dir: {e}"))?
         .join(".autostart-default");
     if marker.exists() {
-        // Linux 的自启项里写死了程序路径:`.deb` 里的程序改过名(#135)、AppImage 换个文件名或挪个地方,它就静默失效
+        // Linux / mac 的自启项里写死了程序路径:包里的程序改过名(#135、#28)、AppImage 换个文件名或挪个地方,它就静默失效
         // ⇒ 开着就照这一趟的路径重写一遍。
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if app.autolaunch().is_enabled().map_err(|e| format!("读开机自启失败:{e}"))? {
             app.autolaunch().enable().map_err(|e| format!("开机自启重写路径失败:{e}"))?;
         }
@@ -4783,6 +4784,10 @@ pub fn run() {
                 let window = app.get_webview_window(&win.label).expect("上面刚建好");
                 before_web_redraw(&window, win.transparent)?;
             }
+            #[cfg(target_os = "macos")]
+            for label in ["capture", "lightbox"] {
+                mac_focus::float(&app.get_webview_window(label).expect("上面刚建好"))?;
+            }
 
             // 合成器探测(Linux,见 `wm_composited`):setup 跑在主线程、且窗口都已建好
             // (GDK 必然初始化过),是唯一能安全问 GDK 的地方——命令跑在异步运行时线程上,
@@ -4983,8 +4988,6 @@ pub fn run() {
             linux_clip::clipboard_png,
             #[cfg(target_os = "linux")]
             linux_clip::copy_rgba,
-            #[cfg(target_os = "macos")]
-            mac_focus::hand_back,
             get_autostart,
             set_autostart,
             #[cfg(not(target_os = "macos"))]
