@@ -770,7 +770,9 @@ export type ViewKey = { key: string; run: () => void };
 // (portal 到 body)与看大图遮罩——那是卫星 UI,不该误触发收起。
 // `opts.escape`:Esc 走另一条路(158 G2 / A2 截止框:点别处 = 存、Esc = 不存);不给则 Esc 与点别处同为 `close`。
 export function armDismiss(root: HTMLElement, close: () => void, opts: { escape?: () => void } = {}): () => void {
+  holdRepaint(root);
   function teardown(): void {
+    holds.delete(root);
     document.removeEventListener("keydown", onKey, true);
     document.removeEventListener("mousedown", onDown, true);
   }
@@ -790,6 +792,23 @@ export function armDismiss(root: HTMLElement, close: () => void, opts: { escape?
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("mousedown", onDown, true);
   return teardown;
+}
+
+// ---- 「别处来的」重画先让一让(#149)-----------------------------------------
+// 另一台同步过来一笔 = 当前视图整列重画,卡片连同摊在它身上的东西一起换掉:正开着的 ⋯ 菜单 0.4 秒后自己没了,选择器里
+// 打到一半的标签名也没了。⇒ 壳(notebook.ts `refreshView`)画之前先问 `repaintHeld()`,还摊着就等它收起来。
+// 凡走 `armDismiss` 的自动算;不走它的(标签页的改名框、随记里摊开的历史)各自 `holdRepaint` 一下 —— 离开文档即作废,不用还。
+const holds = new Map<HTMLElement, number>(); // 摊开的那块 → 最多替它等到什么时候
+
+/** `ms`:只读、又不会被「点别处」收掉的(摊开的历史)要给个上限 —— 人摊着它走开了,新东西不能一直不出来。 */
+export function holdRepaint(root: HTMLElement, ms = Infinity): void {
+  holds.set(root, performance.now() + ms);
+}
+
+/** 此刻重画会不会打断人:卡上 / 行上摊着东西、⋯ 菜单开着、正拖着卡或标签。 */
+export function repaintHeld(): boolean {
+  for (const [root, until] of holds) if (!root.isConnected || performance.now() > until) holds.delete(root);
+  return holds.size > 0 || document.querySelector(".hk-menu, .dragging, .tag-dragging") !== null;
 }
 
 export function registerViewKeys(keys: ViewKey[]): () => void {

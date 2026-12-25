@@ -43,6 +43,7 @@ import { clearSearchBack, goSearchBack, searchBackArmed } from "./locate";
 import { closeToTray } from "./tray-hint";
 import { loadHotkeys } from "./hotkey-state";
 import { holdKeyboard, type KeyboardHold } from "./dom";
+import { repaintHeld } from "./hotkey-menu";
 import { armImeGuard, armLinuxUndo, IS_LINUX, MOD, modDown } from "./keys";
 import { initBoardNav, refreshBoardNav } from "./board-nav";
 import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
@@ -323,6 +324,18 @@ async function summonFocus(): Promise<void> {
 }
 void listen("notebook-summoned", () => void summonFocus());
 
+// 「别处来的」重画走这一处:另一台同步过来 / 回窗 / 浮窗记下一条。卡上正摊着小面板、或正拖着卡 ⇒ 等它收场再画(#149)。
+let heldRefresh: number | undefined;
+function refreshView(): void {
+  window.clearTimeout(heldRefresh);
+  if (repaintHeld()) {
+    heldRefresh = window.setTimeout(refreshView, 300);
+    return;
+  }
+  current?.onFocus?.();
+  void refreshBoardNav(); // 0043:别台建 / 删 / 改名 / 排序了看板,侧栏那一组(连同名旁的卡数)跟着变
+}
+
 win.onFocusChanged(({ payload: focused }) => {
   if (focused) {
     // 165 / W5 A23(WD-23):新用户空库第一次打开,光标不进框 —— 实测(走查构建、全新数据目录)启动序那一发 take 在
@@ -331,8 +344,7 @@ win.onFocusChanged(({ payload: focused }) => {
     // 兑现」时为真(兑现了 / 让位了都取走),所以普通回窗(alt-tab)取到的是 false、什么也不做 —— 不破上面那条「别每次
     // 回窗都放」。
     void summonFocus();
-    current?.onFocus?.();
-    void refreshBoardNav();
+    refreshView();
     void checkClipboardForDeepLink(); // 回窗时:剪贴板若是自家深链接,弹「点此打开」
     if (import.meta.env.PROD) void checkForUpdateOnFocus(); // 回窗顺手查一次新版(节流)
   }
@@ -375,8 +387,7 @@ function refreshSpaceEntry(): void {
 void listen("space-name-changed", () => refreshSpaceEntry());
 // 捕获浮窗记下了一条(157 G3):当前视图就地重查(同回窗那条路),并说一句 —— 浮窗那边记完即收,交代归这里。
 void listen<{ kind: "task" | "idea" }>("captured", (e) => {
-  current?.onFocus?.();
-  if (e.payload.kind === "task") void refreshBoardNav(); // 侧栏看板名旁的卡数(C13;看板视图挂着时它自己会交数据,这一发跳过)
+  refreshView();
   toastAction(e.payload.kind === "task" ? t("notebook.capturedTask") : t("notebook.capturedIdea"));
 });
 
@@ -1084,10 +1095,7 @@ void (async () => {
   // ——菜单挂在同步入口下面(那枚钮恒显),不挂已经 hidden 的徽章(hidden 元素量出来
   // 是零矩形,菜单会飞到左上角 0,0)。
   await initSync({
-    refresh: () => {
-      current?.onFocus?.();
-      void refreshBoardNav(); // 0043:别台建 / 删 / 改名 / 排序了看板,侧栏那一组跟着变
-    },
+    refresh: refreshView,
     openSpaces: () => void openSpaceMenu(syncEntry),
   });
   refreshSpaceEntry();

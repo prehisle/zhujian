@@ -8,6 +8,7 @@ import { invoke, goNotebook, inboxAction, boardAction } from "./support.js";
 //   ② 编辑中不重画:编辑框开着时 sync-changed(远端落地)那一发整轮延后,框与半打的字都在,
 //      别的设备新来的卡**不出现**(这是阴性对照 —— 证明的是「延后」而不只是「框没关」);
 //      Enter 保存之后那张卡才冒出来。
+// 文件末尾另有 #149:编辑框之外、摊在卡上 / 行上的小面板(⋯ 菜单、选择器、历史、标签页改名)同一条规矩。
 // 判据一律回库读(list_* / status),DOM 只当触发与可见性的证据。
 
 async function setField(elem, value) {
@@ -214,5 +215,123 @@ describe("716 · 编辑中不重画(远端落地延后到编辑收场)", () => {
       timeout: 8000,
       timeoutMsg: "Enter 后库里应是改后的标题",
     });
+  });
+});
+
+// #149(2026-12-25,两台真机对着用量出来的):另一台记一条,这台正开着的 ⋯ 菜单 0.4 秒后自己没了,选择器里打到一半的字也没了。
+// 一处拦(notebook.ts `refreshView` 先问 hotkey-menu.ts `repaintHeld()`),这里逐样钉:
+//   开着 X → 别处来一笔 → X(连同半打的字)还在、新来的**不出现**(真延后了,不是没关而已)→ 收起 X → 新来的冒出来。
+describe("#149 · 摊着小面板时,别处同步来的一笔等它收起来再画", () => {
+  const far = async (cmd, args) => {
+    await invoke(cmd, args);
+    await emitSyncChanged();
+    await browser.pause(900); // 去抖 300 ms + 让一拍 300 ms,都过了
+  };
+  const esc = () => browser.execute(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  const here = async (sel) => (await $(sel)).isExisting();
+  const note = async (text) => {
+    const id = await invoke("capture_note", { content: text });
+    await goNotebook("inbox");
+    await $(`.note*=${text}`).waitForExist({ timeout: 10000 });
+    return id;
+  };
+
+  it("随记的 ⋯ 菜单", async () => {
+    await note("E2E-摊着-菜单");
+    await browser.execute(() => {
+      const c = [...document.querySelectorAll(".note")].find((n) => n.textContent.includes("E2E-摊着-菜单"));
+      c.querySelector(".hk-btn").click();
+    });
+    await $(".hk-menu").waitForExist({ timeout: 5000 });
+    await far("capture_note", { content: "E2E-远端-菜单" });
+    expect(await here(".hk-menu")).toBe(true);
+    expect(await here(".note*=E2E-远端-菜单")).toBe(false);
+
+    await browser.execute(() => document.body.click());
+    await $(".note*=E2E-远端-菜单").waitForExist({ timeout: 5000 });
+  });
+
+  it("随记的标签选择器:打到一半的字也在", async () => {
+    await note("E2E-摊着-标签");
+    await inboxAction("E2E-摊着-标签", "标签");
+    await $(".topic-search").waitForExist({ timeout: 5000 });
+    await setField(await $(".topic-search"), "半截");
+    await far("capture_note", { content: "E2E-远端-标签" });
+    expect(await here(".topic-search")).toBe(true);
+    expect(await $(".topic-search").getValue()).toBe("半截");
+    expect(await here(".note*=E2E-远端-标签")).toBe(false);
+
+    await esc();
+    await $(".note*=E2E-远端-标签").waitForExist({ timeout: 5000 });
+  });
+
+  it("随记里摊开的历史:看着的时候不合上;摊着走开超过一分钟,新来的照样出来", async () => {
+    const id = await note("E2E-摊着-历史原文");
+    await invoke("edit_note", { id, content: "E2E-摊着-历史改后" });
+    await goNotebook("inbox");
+    await inboxAction("E2E-摊着-历史改后", "历史");
+    await $(".hist-host .hist-panel").waitForDisplayed({ timeout: 5000 });
+    await far("capture_note", { content: "E2E-远端-历史" });
+    expect(await $(".hist-host .hist-panel").isDisplayed()).toBe(true);
+    expect(await here(".note*=E2E-远端-历史")).toBe(false);
+
+    // 把页面的钟拨快 61 秒 = 人走开了一分钟
+    await browser.execute(() => {
+      const real = performance.now.bind(performance);
+      performance.now = () => real() + 61_000;
+    });
+    try {
+      await $(".note*=E2E-远端-历史").waitForExist({ timeout: 5000 });
+      expect(await here(".hist-host .hist-panel")).toBe(false);
+    } finally {
+      await browser.execute(() => delete performance.now);
+    }
+  });
+
+  it("看板卡的优先级;正拖着一张卡", async () => {
+    await invoke("create_task", { title: "E2E-摊着-看板" });
+    await goNotebook("board");
+    await $(".tcard*=E2E-摊着-看板").waitForExist({ timeout: 10000 });
+    await boardAction("E2E-摊着-看板", "优先级");
+    await $(".tcard .choice.p3").waitForExist({ timeout: 5000 });
+    await far("create_task", { title: "E2E-远端-优先级" });
+    expect(await here(".tcard .choice.p3")).toBe(true);
+    expect(await here(".tcard*=E2E-远端-优先级")).toBe(false);
+    await esc();
+    await $(".tcard*=E2E-远端-优先级").waitForExist({ timeout: 5000 });
+
+    const drag = (type) =>
+      browser.execute((ty) => {
+        if (ty === "dragstart") window.__dragged = [...document.querySelectorAll(".tcard")].find((n) => n.textContent.includes("E2E-摊着-看板"));
+        window.__dragged.dispatchEvent(new DragEvent(ty, { bubbles: true, dataTransfer: new DataTransfer() }));
+        return window.__dragged.isConnected;
+      }, type);
+    await drag("dragstart");
+    await far("create_task", { title: "E2E-远端-拖着" });
+    expect(await browser.execute(() => window.__dragged.isConnected)).toBe(true); // 换掉了 = 拖到一半源没了
+    expect(await here(".tcard*=E2E-远端-拖着")).toBe(false);
+    await drag("dragend");
+    await $(".tcard*=E2E-远端-拖着").waitForExist({ timeout: 5000 });
+  });
+
+  it("标签页的改名框与类型框:填到一半的字也在", async () => {
+    await invoke("create_topic", { title: "E2E-摊着-标签甲" });
+    await goNotebook("topics");
+    await $(".topic-title*=E2E-摊着-标签甲").waitForExist({ timeout: 10000 });
+    for (const [btn, box, other] of [["重命名", ".te-title", "E2E-远端-标签乙"], ["类型", ".tk-input", "E2E-远端-标签丙"]]) {
+      await browser.execute((label) => {
+        const row = [...document.querySelectorAll(".topic-head")].find((n) => n.textContent.includes("E2E-摊着-标签甲"));
+        [...row.querySelectorAll("button")].find((b) => b.textContent === label).click();
+      }, btn);
+      await $(box).waitForExist({ timeout: 5000 });
+      await setField(await $(box), "填到一半");
+      await far("create_topic", { title: other });
+      expect(await here(box)).toBe(true);
+      expect(await $(box).getValue()).toBe("填到一半");
+      expect(await here(`.topic-title*=${other}`)).toBe(false);
+
+      await browser.execute((sel) => document.querySelector(sel).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })), box);
+      await $(`.topic-title*=${other}`).waitForExist({ timeout: 5000 });
+    }
   });
 });

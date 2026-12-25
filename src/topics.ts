@@ -6,7 +6,7 @@ import type { View, ViewCtx } from "./notebook";
 import { type TaskItem, PRIORITY_LABEL, dueDateLabel, dueLabel, dueState, localToday, when } from "./tasktime";
 import { copyButton } from "./clipboard";
 import { toastAction } from "./toast";
-import { armDismiss, registerViewKeys } from "./hotkey-menu";
+import { armDismiss, holdRepaint, registerViewKeys } from "./hotkey-menu";
 import { TAG_COLORS } from "./tag-color";
 import { t } from "./i18n";
 import "./topics.css";
@@ -422,6 +422,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
         tbtn(t("topics.cancel"), showActions),
       );
       head.after(kindHint);
+      holdRepaint(input); // 正填着的字不许被别处同步来的一笔冲掉(#149;改名框同)
       input.focus();
       input.select();
     }
@@ -573,6 +574,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
           ]),
         ]),
       );
+      holdRepaint(titleInput);
       titleInput.focus();
       titleInput.select();
     }

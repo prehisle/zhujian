@@ -35,7 +35,7 @@ import {
   wireFilterInput,
 } from "./filter-bar";
 import { IDEA_CARD_KEYS, IDEA_TRASH_KEYS, IDEA_VIEW_KEYS } from "./keymap";
-import { type Act, SATELLITE_LAYERS, armDismiss, createHotkeyController, noHistoryAct, registerViewKeys } from "./hotkey-menu";
+import { type Act, SATELLITE_LAYERS, armDismiss, createHotkeyController, holdRepaint, noHistoryAct, registerViewKeys } from "./hotkey-menu";
 import { isTabKey } from "./keys";
 import { t } from "./i18n";
 import { FOLD_SLACK_PX, hasBoxBelowFold } from "./fold";
@@ -924,6 +924,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       }
       histHost.replaceChildren(...staged.childNodes);
       histHost.querySelector<HTMLButtonElement>(".hist-toggle")?.click(); // 从菜单进来 = 要看,直接摊开
+      // 看着的时候别处同步来一笔不把它合上(#149);只等一分钟:它点别处不收,人摊着走开了新东西也得出来。
+      const shown = histHost.querySelector<HTMLElement>(".hist-panel");
+      if (shown !== null) holdRepaint(shown, 60_000);
       histHost.querySelector<HTMLButtonElement>(".hist-entry")?.focus({ preventScroll: true });
       histHost.scrollIntoView({ block: "nearest" });
       const onEsc = (e: KeyboardEvent): void => {
