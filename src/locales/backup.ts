@@ -89,7 +89,7 @@ export const backup = defineMessages({
   // 两条诚实边界(§9;⛔ 不是修辞,别删)。⚠ 2026-08-31 起不再**常驻**:与 backup.sub 一起
   // 收进 pane 顶「说明」折叠(用户当面拍板「收纳不删」)—— 动的只是默认显不显,措辞照旧受 §9 管。
   "backup.footUninstall": { zh: "⚠ 卸载朱简不会删掉备份密钥和数据目录。要彻底清干净得手动删,但删之前先确认备份码另有一份独立副本,否则你存在外面的备份可能永远解不开。", en: "⚠ Uninstalling Zhujian does not delete the backup key or the data folder. Clearing them is manual, but first make sure the backup code exists somewhere else, or the backups you keep elsewhere may never open again." },
-  "backup.footSecrets": { zh: "⚠ 备份文件里有这台设备登录同步账户用的钥匙(不然恢复出来的库没法同步)。谁拿到备份文件加备份码,就能看、也能改这个账户里的全部内容 —— 两样都要像密码一样收好。", en: "⚠ A backup contains the keys this device uses to sign in to your sync account (otherwise a restored library could not sync). Anyone with the backup file plus the code can read and change everything in the account — keep both as safe as a password." },
+  "backup.footSecrets": { zh: "⚠ 备份文件里有这台设备登录同步账户用的钥匙。谁拿到备份文件加备份码,就能看、也能改这个账户里的全部内容 —— 两样都要像密码一样收好。", en: "⚠ A backup contains the keys this device uses to sign in to your sync account. Anyone with the backup file plus the code can read and change everything in the account — keep both as safe as a password." },
   // 自动备份(笔①-b,§15.5)。⛔ 频率与份数是**变量**:那个文件可以手改,写死就会说谎。
   "backup.autoName": { zh: "自动备份", en: "Automatic backup" },
   // 902 F2:钮上把「开 / 关的是什么」写全(此前是光秃秃的「开启」/「关闭」;「关闭」在设置浮层里读着像关掉这一页)。

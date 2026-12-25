@@ -81,7 +81,7 @@ impl std::fmt::Display for Cleanliness {
 /// 盘上真的多出 `<名>-journal`,提交后消失 ⇒ **死在那个事务里必留它,里面同样是明文页**。
 /// `-wal` / `-shm` 正常不出现,留在名单里**纯粹是防实现漂移** —— 与 `spaces::joining_sidecars`
 /// 的注释一字不差是同一个理由。
-fn sidecars(main: &Path) -> [PathBuf; 4] {
+pub(crate) fn sidecars(main: &Path) -> [PathBuf; 4] {
     let base = main.as_os_str().to_os_string();
     let with = |suffix: &str| {
         let mut s = base.clone();

@@ -311,6 +311,82 @@ fn snapshot_carries_no_derived_rows() {
     let _ = std::fs::remove_file(&snap.path);
 }
 
+/// #148:老设备的身份(设备私钥、账户主密钥、别的设备的直连缓存……)不搭快照的车 —— 收的那台用不到,
+/// 留下那份文件的人却能在被移出账户之后,冒充老设备再连上来。
+///
+/// ⚠ 判据要落在**发出去的那些字节**上,只问表不够:光删行、不收空页的话,表里已经空了,钥匙还躺在文件里。
+#[test]
+fn a_snapshot_leaves_this_devices_identity_at_home() {
+    fn meta(conn: &Connection) -> Vec<(String, String)> {
+        let mut q = conn.prepare("SELECT key, value FROM sync_meta ORDER BY key").unwrap();
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        rows.map(|r| r.unwrap()).collect()
+    }
+    fn carries(file: &Path, needle: &str) -> bool {
+        std::fs::read(file).unwrap().windows(needle.len()).any(|w| w == needle.as_bytes())
+    }
+    let mut a = peer("snap-identity");
+    notes::capture(&mut a.conn, &mut a.clock, "一条").unwrap();
+    let secrets = [("k_acc", "a1".repeat(32)), ("device_key", "b2".repeat(32))];
+    for (k, v) in &secrets {
+        crate::sync::transport::meta_put(&a.conn, k, v).unwrap();
+    }
+    for k in ["account_id", "server_url", "lan_peer:01HZZZZZZZZZZZZZZZZZZZZZZZ", "zz_以后才加的键"] {
+        crate::sync::transport::meta_put(&a.conn, k, "这台自己的").unwrap();
+    }
+    let before = meta(&a.conn);
+    // 前置:不剥的话,那两把钥匙真的在文件的字节里(= 下面那把尺量得到它们)。
+    let raw = raw_snapshot(&a.conn, &a.dir);
+    for (k, v) in &secrets {
+        assert!(carries(&raw.path, v), "前置:{k} 该在没剥过的快照里");
+    }
+
+    let snap = make_snapshot(&a.conn, &a.dir).unwrap();
+    assert_eq!(
+        meta(&Connection::open(&snap.path).unwrap()),
+        [("device_id".to_string(), a.device_id.clone())],
+        "快照里只留「谁发的」这一行"
+    );
+    for (k, v) in &secrets {
+        assert!(!carries(&snap.path, v), "{k} 的字节还躺在快照文件里");
+    }
+    assert_eq!(meta(&a.conn), before, "剥的是快照,自己这本一个键都不许动");
+    // 照样引得了新设备。
+    let mut b = peer("snap-identity-b");
+    import_snapshot(&mut b.conn, &mut b.clock, &snap.path).unwrap().expect_clean_commit();
+    for f in [&raw.path, &snap.path] {
+        let _ = std::fs::remove_file(f);
+    }
+}
+
+/// 没做成的快照一件不留:那是整库的明文副本。
+#[test]
+fn a_failed_snapshot_leaves_nothing_on_disk() {
+    let a = peer("snap-failed");
+    let left = || {
+        let mut names: Vec<String> = std::fs::read_dir(&a.dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .filter(|n| n.starts_with("boot-snapshot-"))
+            .collect();
+        names.sort();
+        names
+    };
+    // 真失败一次:剥派生那一步找不到表,而整库副本这时已经在盘上了。
+    a.conn.execute_batch("DROP TABLE item_image_thumb").unwrap();
+    let err = make_snapshot(&a.conn, &a.dir).unwrap_err();
+    assert!(err.contains("item_image_thumb"), "前置:得是死在剥派生那一步,实得:{err}");
+    assert_eq!(left(), Vec::<String>::new(), "失败的那份还在盘上");
+
+    // 死在事务里才会留下的那几件也归它删;不是它的,一件不碰。
+    let main = a.dir.join("boot-snapshot-X.sqlite3");
+    for name in ["", "-journal", "-wal", "-shm", ".别人的"] {
+        std::fs::write(a.dir.join(format!("boot-snapshot-X.sqlite3{name}")), b"x").unwrap();
+    }
+    discard_failed_snapshot(&main);
+    assert_eq!(left(), ["boot-snapshot-X.sqlite3.别人的"]);
+}
+
 #[test]
 fn snapshot_stream_round_trips_bytes_exactly() {
     let mut a = peer("snap-a");

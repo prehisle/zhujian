@@ -145,7 +145,7 @@
 - **为什么不能靠 op 回放**:0020 之前的存量数据没有 create op(sync-plan §3.5「legacy 全量引导走状态通道、不复用 create 路径」)。
 - **形态:快照直通 + 表级导入合并**(不是换库——换库会撞 `device_id` 冻结触发器,且丢新端配对前本地已捕获的数据):
   1. 新端注册后首次 auth 成功,校验自己 **fresh-to-account**,判据两条缺一不可(评审①-H1):**(a)** 本地日志无任何他人 origin 的 op、无既往引导记录;**(b)** 本地现存全部实体都有本机 op 背书(每个 item/topic 有 create、每条 link 有 link_add、每张图有 image_add)——0020 之前的 legacy 无背书行**只允许存在于账户首台**(它是快照源,legacy 随快照走、不靠 op);加入方带着无背书数据 = **拒引导 + UI 指引**(「这台设备有早于同步纪元的历史数据,只能作为账户首台,或清空后加入」)。少了 (b),无背书行永远不进水位视野——全网只此一份、还自以为同步了,是水位协议照不见的静默不收敛。校验通过 → 向老端发 boot 请求(direct);曾同步过的设备**拒走引导**(它走水位追赶;丢库重装=新 device_id=天然新设备,照常配对+引导;**整库拷贝复用旧 device_id 由服务器拒注册兜底**,§4);
-  2. 老端 `VACUUM INTO` 临时副本(WAL 下取一致性快照,在 db 锁内做)→ boot 域直通流式(`boot_offer{transfer, bytes, sha256}` + `boot_chunk` 256 KiB/块,不入信箱不驻留);
+  2. 老端 `VACUUM INTO` 临时副本(WAL 下取一致性快照,在 db 锁内做),副本的 `sync_meta` 只留 `device_id`(#148:老端的私钥等身份不上路;更早的版本整表照带,新端从来只读这一格)→ boot 域直通流式(`boot_offer{transfer, bytes, sha256}` + `boot_chunk` 256 KiB/块,不入信箱不驻留);
   3. 新端收全验 hash → `ATTACH` 只读(ATTACH 不能在事务内,先挂再开事务)→ **置回放豁免标志的单事务**内表级导入:`items / topics / item_topic / item_image / item_image_counter`(counter 按 `MAX(last_seq)` 合并)/ `oplog`(原样含 op_id/hlc/origin_seq)/ `item_revisions`(**不带自增 id 重编入**;历史是用户资产,带上,与「不参与同步」不矛盾——引导是克隆不是同步)。`sync_meta` **不导入**(身份各自的);
   4. 导入后同事务/紧随:0023 同款 counter 治理校验(**72 契约**)、`integrity_check`、per-origin seq 连续性断言;`clock.observe(导入日志的 max HLC)`(此后本机新 op 的 HLC 恒高于既有,编辑因果成立);
   5. 新端配对前的本地数据天然带自己的 create op → 引导是**并集**,导入后照常从 last_pushed 广播自己的 op(两边同名标签会并存为两个 topic——用户用既有「合并标签」收敛,不代合并);

@@ -36,6 +36,9 @@ mod engine;
 mod restore;
 mod staging;
 
+/// 引导快照没做成时也照这四件删(`sync::boot`,#148);别在那边另抄一份。
+pub(crate) use staging::sidecars;
+
 /// ⭐ **本模块对 crate 外只出这一组名字**(lib.rs 那条窄公开面):壳拿到的是
 /// 「备份码字符串」「文件路径」「人话状态」,拿不到 `BackupKey` 的字节,也碰不到
 /// 引擎与 staging —— 所有入口必须经 [`BackupCoordinator`]。

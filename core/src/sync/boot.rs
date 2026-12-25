@@ -92,37 +92,49 @@ pub fn make_snapshot(conn: &Connection, dir: &Path) -> Result<Snapshot, String> 
         format!("本空间尚未通过纪元认证,不能作为引导源(严格审计:{e})——先在锚点执行压实/认证")
     })?;
     let path = dir.join(format!("boot-snapshot-{}.sqlite3", Ulid::new()));
+    write_snapshot(conn, &path).inspect_err(|_| discard_failed_snapshot(&path))
+}
+
+/// 没做成的快照别留在盘上(#4,codex 二审):哪一步失败都可能已经有了部分或整份明文库副本。
+/// 四件套一起删 —— 剥那两下开着事务时,旁边的 `-journal` 里是还没剥过的旧页(#148)。
+fn discard_failed_snapshot(path: &Path) {
+    for p in crate::backup::sidecars(path) {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
+fn write_snapshot(conn: &Connection, path: &Path) -> Result<Snapshot, String> {
     let path_str = path
         .to_str()
         .ok_or_else(|| "快照目录路径不是合法 UTF-8".to_string())?;
-    if let Err(e) = conn.execute("VACUUM INTO ?1", [path_str]) {
-        // VACUUM 失败可能已产部分目标文件(#4,codex 二审):别留在盘上。
-        let _ = std::fs::remove_file(&path);
-        return Err(format!("VACUUM INTO 快照失败:{e}"));
-    }
+    conn.execute("VACUUM INTO ?1", [path_str]).map_err(|e| format!("VACUUM INTO 快照失败:{e}"))?;
     // 派生数据不上路(299 codex 实现审 M1):`VACUUM INTO` 是**整库**复制,会把 0032 的
     // 缩略图派生表一起装进快照。收端 `import_attached` 不导入它,所以「不进表级导入」
     // 是真的——但字节照样被哈希、分块、加密、传输、落到收端临时文件,最后才被丢弃,
     // 还白占 [`MAX_SNAPSHOT_BYTES`] 的额度。image-perf-plan §0 拍板的「不进引导」要的
     // 是这件事本身不发生,故在这里就地剥掉。
     // 顺序:先剥再 hash——`bytes`/`sha256` 必须描述**最终**那个文件。
-    if let Err(e) = strip_derived_from_snapshot(&path) {
-        let _ = std::fs::remove_file(&path);
-        return Err(e);
-    }
-    let (bytes, sha256) = match hash_file(&path) {
-        Ok(v) => v,
-        Err(e) => {
-            // #4(codex 二审):VACUUM 已产文件、hash 却失败——别把明文整库副本留在盘上。
-            let _ = std::fs::remove_file(&path);
-            return Err(e);
-        }
-    };
+    // 身份那一剥排在派生那一剥前面:它只删行,腾出来的字节靠后者那次 `VACUUM` 收掉。
+    strip_identity_from_snapshot(path)?;
+    strip_derived_from_snapshot(path)?;
+    let (bytes, sha256) = hash_file(path)?;
     if bytes == 0 {
-        let _ = std::fs::remove_file(&path);
         return Err("快照文件为空(SQLite 库至少一页,必是环境故障)".into());
     }
-    Ok(Snapshot { path, bytes, sha256 })
+    Ok(Snapshot { path: path.to_path_buf(), bytes, sha256 })
+}
+
+/// 这台设备的身份不上路(#148):快照的 `sync_meta` 只留 `device_id`(收的那头只读这一格,核「不是自己发的」)。
+///
+/// 别的键里有这台设备的私钥。收的那台用不到,可谁把那份文件留了下来,日后被移出账户也还能冒充这台连上服务器 ——
+/// 「移除设备」就落空了。⛔ 写成「只留哪一个」,别写成「删掉哪几个」:以后往 `sync_meta` 加什么,都默认不上路。
+///
+/// ⛔ 别并进 [`strip_derived_from_snapshot`]:加密备份也走那一支,备份里带不带身份是另一件事(backup-plan §9-4),别顺手改掉。
+fn strip_identity_from_snapshot(path: &Path) -> Result<(), String> {
+    let conn = Connection::open(path).map_err(|e| format!("打开快照剥身份失败:{e}"))?;
+    conn.execute("DELETE FROM sync_meta WHERE key <> 'device_id'", [])
+        .map(|_| ())
+        .map_err(|e| format!("剥快照里的设备身份失败:{e}"))
 }
 
 /// 把快照文件里的**纯本地派生数据**剥干净(299 codex 实现审 M1)。
