@@ -394,6 +394,8 @@ await step("通知:试一条,系统先问一句,点允许以后弹得出来", as
   }
   sim("io", U, "screenshot", "--type=png", `${OUT}/notif-1.png`); await sleep(1500); sim("io", U, "screenshot", "--type=png", `${OUT}/notif-2.png`);
   await ev(`for(let i=0;i<4;i++) window.__zhujianHandleBack(); return 1`);
+  // 横幅盖着右上角的「设置」好几秒,这时点「设置」点到的是横幅(页面里的 elementFromPoint 看不见它)⇒ 往上划掉,再截一张看它真走了
+  hand.swipe(SIZE[0] / 2, 72, SIZE[0] / 2, 6, 0.15); await sleep(6000); await shot("notif-gone");
   if (!msg) throw new Error("一直没有回话(没点着「允许」?)");
   if (!msg.includes(Z ? "已发送" : "Sent")) throw new Error("回话不对:" + msg);
   return msg;
@@ -404,7 +406,6 @@ await step("反馈:设置最上面那行;写字、发送、看回信", async () 
     window.__sent.push({url,body:String(o.body)}); const ids=url.endsWith("/replies")?JSON.parse(o.body).ids:null;
     return new Promise(r=>setTimeout(()=>r(new Response(ids?JSON.stringify(Object.fromEntries(ids.map(i=>[i,{at:Date.now(),text:${JSON.stringify(Z ? "修好了,下一版就有。" : "Fixed in the next version.")}}]))):"{}")),500)) };
     localStorage.removeItem("zhujian.feedback"); localStorage.removeItem("zhujian.feedback-asked"); return 1`);
-  await sleep(1500); // 上一步连按了四下返回,那几下是异步落地的:紧跟着点「设置」会被它们收掉
   await tap("#settings-toggle"); await until(`!document.getElementById("settings-pane").hidden`, "设置页开着"); await sleep(600); await shot("settings-top");
   const first = await ev(`return document.querySelector("#settings-pane .set-row").innerText.trim()`);
   if (first !== (Z ? "反馈" : "Feedback")) throw new Error("最上面那行是:" + first);
@@ -418,6 +419,7 @@ await step("反馈:设置最上面那行;写字、发送、看回信", async () 
   await ev(`document.activeElement.blur(); return 1`); await sleep(900);
   await ev(`document.querySelector("#set-feedback details").open = true; return 1`); await sleep(300); await shot("feedback-scene");
   const scene = await ev(`return document.getElementById("fb-pre").textContent`); log(scene);
+  await ev(`document.getElementById("fb-send").scrollIntoView({block:"center"}); return 1`); await sleep(400); // 现场展开以后「发送」被顶到底栏后面去了,先滚出来
   await tap("#fb-send"); await until(`/${Z ? "收到了" : "Got it"}/.test(document.getElementById("error").textContent)`, "说一声收到了");
   await until(`document.querySelectorAll("#fb-list .fb-item").length===1`, "列进「发过的」");
   await ev(`window.__zhujianHandleBack(); localStorage.removeItem("zhujian.feedback-asked"); return 1`); await sleep(700);
