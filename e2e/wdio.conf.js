@@ -2,7 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { homedir, tmpdir } from "node:os";
-import { rmSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import net from "node:net";
 import {
   initProfileRoot,
@@ -89,6 +89,20 @@ const e2eWindowState = resolve(
 // the vite dev server. Specs read this via process.env (set below); fail-fast if absent.
 process.env.YS_E2E_BASE = fast ? "http://localhost:1420" : "http://tauri.localhost";
 
+// Linux:关不掉的 app 停在哪儿,记在这个文件里(worker 写、launcher 的 onComplete 读,两边是两个进程)。
+const stuckLog = `${testDb}.stuck.txt`;
+/** 本套件自己起的、还活着的 app(按环境里的库路径认,开发时另开着的那只不算)。只在 Linux 上问。 */
+function ourApps() {
+  const pids = spawnSync("pgrep", ["-f", appBinary], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+  return pids.filter((pid) => {
+    try {
+      return readFileSync(`/proc/${pid}/environ`, "utf8").split("\0").includes(`YS_DB_PATH=${testDb}`);
+    } catch {
+      return false; // 问到一半它退了
+    }
+  });
+}
+
 let tauriDriver;
 // launcher 侧的两笔账(worker 里这两个变量恒为初值,别在 worker 里读)。
 let systemTempBefore = null;
@@ -143,6 +157,7 @@ export const config = {
     initProfileRoot();
     systemTempBefore = snapshotSystemTemp();
     rmSync(testDb, { force: true }); // fresh DB each run
+    rmSync(stuckLog, { force: true });
     rmSync(e2eWindowState, { force: true });
     // 412:备份的三处路径**按库派生**(lib.rs setup 里那段:e2e 下绝不碰真实用户配置,
     // 也绝不用 `main_db.parent()` —— 那是 /tmp,多个测试库会共享同一个暂存区)。库既然
@@ -174,9 +189,16 @@ export const config = {
     // ⚠ 这里改的是 worker 自己那份 `caps`,`_initSession` 就在本钩子之后用它。
     const profile = sessionProfile(cid);
     if (profile) capabilities["tauri:options"].webviewOptions = { userDataFolder: profile };
-    // Linux:上一支的 app 偶尔退得慢(CI 上撞过一次 3 秒多还没走)⇒ 新的这只拿不到库的写者锁、当场退出,会话起不来。先等它走干净;
-    // 等满还在,就让它照旧响亮地红。Windows 没撞过,不等。
-    for (let i = 0; i < 60 && !isWin && spawnSync("pgrep", ["-f", appBinary]).status === 0; i++) await new Promise((r) => setTimeout(r, 500));
+    // Linux:上一支的 app 偶尔退得慢(CI 上撞过一次 3 秒多还没走)⇒ 新的这只拿不到库的写者锁、当场退出,会话起不来。先等它走干净。
+    // 等满半分钟还在 = 它卡死了(2026-12-25 夜跑:一只再没退,往后 15 支全红、跑满 90 分钟被掐)⇒ 把它停在哪儿印出来、收掉它,后面照跑;
+    // 这一趟仍判红,见 onComplete。Windows 没撞过,不等。
+    for (let i = 0; i < 60 && isLinux && ourApps().length > 0; i++) await new Promise((r) => setTimeout(r, 500));
+    for (const pid of isLinux ? ourApps() : []) {
+      const look = `ps -o pid,ppid,stat,etime,wchan:24,args -p ${pid}; sudo -n gdb -p ${pid} -batch -ex 'thread apply all bt 30' 2>&1 | grep -v 'New LWP'`;
+      const at = spawnSync("sh", ["-c", look], { encoding: "utf8", timeout: 90000 }).stdout;
+      process.kill(Number(pid), "SIGKILL");
+      appendFileSync(stuckLog, `开 ${cid} 之前,上一只 app(${pid})半分钟没退,收掉了。它停在:\n${at}\n`);
+    }
     // 会话没起来时 wdio 不调 afterSession,驱动就一直占着口,往后每一支都连不上、各耗两分钟(2026-12-24 一趟 CI 因此跑满 90 分钟)。
     process.once("exit", () => tauriDriver?.kill());
     tauriDriver = spawn(tauriDriverBin, ["--port", String(driverPort), "--native-port", String(driverPort + 1), "--native-driver", nativeDriver], {
@@ -311,10 +333,12 @@ export const config = {
     tauriDriver?.kill();
   },
 
-  // 收尾两件(只在 Windows 上有内容):删掉本轮那批 WebView2 profile,并把两个读数印出来
+  // Linux:中途收掉过关不掉的 app ⇒ 抛出去,这一趟判红(用例全过也红:真用户那边它就是「退了还占着,再也打不开」)。
+  // 其余两件(只在 Windows 上有内容):删掉本轮那批 WebView2 profile,并把两个读数印出来
   // —— 「我们那个根收到几个」与「SystemTemp 又长了几个」。两个方向都印,是因为这条链有
   // 三节不在我们手里,而它失效的方式是**安静的绿**(见 `e2e/webview2-profile.js` 头注)。
   onComplete: () => {
+    if (existsSync(stuckLog)) throw new Error(`有 app 关不掉:\n${readFileSync(stuckLog, "utf8")}`);
     const sessions = sessionProfileCount();
     reportProfiles(sessions, sweepProfiles(systemTempBefore));
   },

@@ -104,6 +104,28 @@ describe("剪贴板深链接 · 提示条", () => {
     expect(await $(`.tcard*=${TASK}`).getAttribute("class")).toContain("just-located");
   });
 
+  it("提示条开着时,卡片菜单压在它上面、每一项都点得到", async () => {
+    const other = await invoke("create_task", { title: "E2E-剪贴板深链另一张", topicId: null }); // 同一串链接只提示一次
+    await goNotebook("board");
+    await $(`.tcard*=${TASK}`).waitForExist({ timeout: 8000 });
+    await offer(`zhujian://open?space=main&item=${other}`);
+    await browser.waitUntil(pillShown, { timeout: 5000, timeoutMsg: "未弹深链接提示条" });
+    const seen = await browser.execute((title) => {
+      const p = document.getElementById("deeplink-pill").getBoundingClientRect();
+      const card = [...document.querySelectorAll(".tcard")].find((c) => c.textContent.includes(title));
+      card.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: p.left + 20, clientY: p.top + 4 }));
+      const menu = document.querySelector(".hk-menu");
+      const m = menu.getBoundingClientRect();
+      const missed = [...menu.querySelectorAll(".hk-item")].filter((i) => {
+        const r = i.getBoundingClientRect();
+        return !i.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+      return { crossed: m.top < p.bottom && m.bottom > p.top && m.left < p.right && m.right > p.left, missed: missed.map((i) => i.textContent) };
+    }, TASK);
+    expect(seen).toEqual({ crossed: true, missed: [] });
+    await browser.keys("Escape");
+  });
+
   it("非自家链接 → 不弹", async () => {
     await browser.execute(() => document.getElementById("deeplink-pill")?.classList.remove("show"));
     await offer("https://example.com/not-ours"); // 合法 URL 但非 zhujian:// scheme

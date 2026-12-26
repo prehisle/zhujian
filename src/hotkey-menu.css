@@ -49,7 +49,9 @@
    这样高菜单不会被祖先的 overflow(看板列体是 overflow:auto)裁掉;top/right 由 JS 设。 */
 .hk-menu {
   position: fixed;
-  z-index: 50; /* fixed → root stacking context; sit above all cards/columns */
+  /* fixed → root stacking context。压过右下角那几条自己冒出来的(同步提示 70 / 剪贴板链接 71 / 更新 72):菜单是人刚点开的,
+     此前靠下那张卡的菜单末两项被提示条盖着点不到。 */
+  z-index: 80;
   min-width: 150px;
   max-height: calc(100vh - 12px); /* pathological tallness scrolls rather than overflowing */
   overflow-y: auto;

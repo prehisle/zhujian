@@ -68,6 +68,11 @@ let listAll = false;
 const verdicts = new Map<string, { text: string; warn: boolean }>();
 const verdictKey = (it: saf.SafItem): string => `${it.docId}|${it.bytes}|${it.ms}`;
 
+type Verdict = { text: string; warn: boolean; cleanupError?: string | null };
+/** 正在验的那几份。验到一半列表重读了一遍(比如别的空间那份刚搬完),新的那一行接着说「正在验」、验完由它改口 ——
+ *  此前结论写在被换下去的旧行上,眼前这行一直是「还没验过」。 */
+const verifying = new Map<string, Promise<Verdict>>();
+
 /** 打开设置面时调。⛔ 每次都**重新问一遍**状态 —— 回调不是真相源(§17.5)。
  *  161 / W4(Q11 WM-29 后半 / A11):设置面回到上次读到的位置 ⇒ 已经画过的那一份先留着、新的到了原地换,
  *  ⛔ 别先换成一行「读取中…」:那一下整节变矮,还原滚动位时被钳到文档底,落点就偏了。 */
@@ -574,14 +579,27 @@ function listRow(it: saf.SafItem, spaces: SpaceInfo[]): HTMLElement {
     state.textContent = seen.text;
     state.classList.toggle("warn-ink", seen.warn);
   }
-  const verify = button(t("backup.listVerify"), true, (b) => {
-    b.disabled = true;
+  const verify = button(t("backup.listVerify"), true, () => {
+    const p = verifyOne(it).finally(() => verifying.delete(verdictKey(it)));
+    verifying.set(verdictKey(it), p);
+    follow(p);
+  });
+  const follow = (p: Promise<Verdict>): void => {
+    verify.disabled = true;
     state.className = "bkup-item-state";
     state.textContent = t("backup.listVerifying");
-    void verifyOne(it, state).finally(() => {
-      b.disabled = false;
-    });
-  });
+    void p
+      .then((v) => {
+        state.classList.toggle("warn-ink", v.warn);
+        state.textContent = v.text;
+        if (v.cleanupError) row.append(el("div", "bkup-file warn-ink", v.cleanupError));
+      })
+      .finally(() => {
+        verify.disabled = false;
+      });
+  };
+  const on = verifying.get(verdictKey(it));
+  if (on) follow(on);
   sub.append(state);
   row.append(verify);
   if (file) row.append(file);
@@ -607,11 +625,10 @@ function nameLabel(name: string, spaces: SpaceInfo[]): string | null {
  * ⚠ 「无论成败都删掉那份回拷」由 **Rust 那条命令**在 `finally` 位置做 —— 它与消费者同一处,
  * 于是桥上不必再开第六个入口(也就没有「删任意 outbox 文件」这个能力面)。
  */
-async function verifyOne(it: saf.SafItem, state: HTMLElement): Promise<void> {
-  const settle = (text: string, warn: boolean): void => {
-    state.className = warn ? "bkup-item-state warn-ink" : "bkup-item-state";
-    state.textContent = text;
+async function verifyOne(it: saf.SafItem): Promise<Verdict> {
+  const settle = (text: string, warn: boolean): Verdict => {
     verdicts.set(verdictKey(it), { text, warn });
+    return { text, warn };
   };
   const got = await saf.fetchFile(it.docId);
   if (!got.ok) {
@@ -619,25 +636,22 @@ async function verifyOne(it: saf.SafItem, state: HTMLElement): Promise<void> {
     // 有没有它」—— 可这条路上文件本来就在文件夹里,不确定的是**这次验证做完没有**。
     if ("unknown" in got) {
       verdicts.delete(verdictKey(it)); // 「不确定」不记(见 verdicts 头注),之前记过的那句也作废
-      state.className = "bkup-item-state warn-ink";
-      state.textContent = t("backup.verifyUnknown");
-      return;
+      return { text: t("backup.verifyUnknown"), warn: true };
     }
-    settle(got.error, true);
-    return;
+    return settle(got.error, true);
   }
   try {
     const v = await invoke<Verified>("backup_verify", { name: got.localName });
     // 说的是「**现在**打得开」——⛔ 不许追认「当初那趟备份成功了」。
     // 161 / W4 A15(WM-09):空间按屏上别处的叫法说(主空间 =「默认空间」),⛔ 不再露内部编号「main」。
-    settle(t("backup.listOk", { space: spaceLabel({ id: v.space_id, name: v.space_name }), size: size(v.plain_bytes) }), false);
+    const good = settle(t("backup.listOk", { space: spaceLabel({ id: v.space_id, name: v.space_name }), size: size(v.plain_bytes) }), false);
     // ⛔ 「验完就删」这条义务没兑现的话要说出来 —— 它不是失败(验证结论照旧成立),
     // 但静默就等于假装做到了(实现审一弹 M-4)。
-    if (v.cleanup_error) state.closest(".bkup-item")?.appendChild(el("div", "bkup-file warn-ink", v.cleanup_error));
+    return { ...good, cleanupError: v.cleanup_error };
   } catch (e) {
     // ⛔ 原样摊开后端那句:「不是这个备份码对应的」与「结构不对」是两回事,
     // 糊成一句会让用户把一份其实没坏的备份删掉。
-    settle(errText(e), true);
+    return settle(errText(e), true);
   }
 }
 
