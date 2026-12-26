@@ -45,7 +45,7 @@ const ALLOWED = [
   {
     id: "RUSTSEC-2026-0235",
     crate: "rkyv",
-    locks: ["src-tauri/Cargo.lock", "android/src-tauri/Cargo.lock"],
+    locks: ["src-tauri/Cargo.lock", "android/src-tauri/Cargo.lock", "ios/src-tauri/Cargo.lock"],
     why:
       "rkyv 0.7.46 归档校验不足致越界读。路径 = tauri → byte-unit → rust_decimal → rkyv," +
       "修法是 >=0.8.17(跨大版本,得等 rust_decimal 那一层动)⇒ 我们这一侧改不动。" +
