@@ -69,9 +69,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # 与 preflight 的 `shells` 那格逐字同一串(Tauri v2 在 Linux 上编壳要的那套),另加三样只有 e2e 要的:
-      #   `webkit2gtk-driver` = `/usr/bin/WebKitWebDriver`(wdio.conf.js 写死的那条路径,jammy universe 里与 libwebkit2gtk-4.1 同源同版)、`xvfb`、
-      #   `gdb`(app 关不掉时看它停在哪儿)。
+      # 与 preflight 的 `shells` 那格逐字同一串(Tauri v2 在 Linux 上编壳要的那套),另加两样只有 e2e 要的:
+      #   `webkit2gtk-driver` = `/usr/bin/WebKitWebDriver`(wdio.conf.js 写死的那条路径,jammy universe 里与 libwebkit2gtk-4.1 同源同版)、`xvfb`。
       # ⚠ 步级超时是 450 当天用上的:落地那趟这一步与 preflight 的 `shells` 一起卡在 `apt-get` 上 52 分钟(runner 的 apt 镜像挂住,
       #    不是我们的树);不设步级上限它会吃掉整个 job 的 90 分钟、报成一次说不清的红。15 分钟对正常 apt(~60 秒)绰绰有余;
       #    preflight 的 `shells` 那格 518 同样补了(那格是发版闸,默认 360 分钟)。
@@ -81,7 +80,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
             libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config \
-            webkit2gtk-driver xvfb gdb
+            webkit2gtk-driver xvfb
 
       # ⭐ 394 那一课,这里是它唯一的落点:整套断言是中文串,语言「自动」档在 Linux 跟的是进程 locale;`wdio.conf.js` 钉死了
       #    `LANG=LC_ALL=zh_CN.UTF-8`,但钉死的是变量不是 locale 本身 —— 机器上没生成 zh_CN.utf8 时 glibc 静静退回 C,

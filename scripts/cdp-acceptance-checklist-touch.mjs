@@ -2,7 +2,8 @@
 // 驱动形(要真触摸、要按着不放:CDP `Input.dispatchTouchEvent` 走原生输入管线,touch-action 与滚动识别都真生效)。
 //
 //   node scripts/android-cdp.mjs forward
-//   node scripts/cdp-acceptance-checklist-touch.mjs     # 打印 {pass, steps, residue};--shots <目录> 拖到一半截真屏
+//   node scripts/cdp-acceptance-checklist-touch.mjs     # 打印 {pass, steps, residue};--shots <目录> 拖到一半截真屏(只有安卓)
+//   鸿蒙模拟器:… --port 9423(⛔ 不带就是连着 9222 的那台手机,会往它的库里播种)。5.0 与 7.0 都跑得过(12-25)。
 //
 // 逐格:
 //  勾  同一刻连点两枚(第二下必落在第一下写库的当口),两勾都在;别的卡上开着没写完的标签名(重画一直延后)时连勾三枚都在,
@@ -12,7 +13,7 @@
 //  点  有留言的一行卡:点标题(正对着 💬 的上方)开的是这张卡,点 💬 开的是留言。
 //
 // 前置:devtools 包、app 在前台、没开任何面、没有草稿。自播种、自清场(彻底删),末了核库零残留。
-// 诚实边界:CDP 触摸不是真手指(震动、手指盖住多少看不到);看板形(横放 / 平板)与鸿蒙不在内。
+// 诚实边界:CDP 触摸不是真手指(震动、手指盖住多少看不到);看板形(横放 / 平板)不在内。
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { openSession, pageTarget, sleep } from "./lib/cdp.mjs";
@@ -20,6 +21,7 @@ import { JS_CENSUS, censusDiff } from "./lib/cdp-assets.mjs";
 
 const at = process.argv.indexOf("--shots");
 const SHOTS = at < 0 ? null : process.argv[at + 1];
+const port = process.argv.indexOf("--port");
 const J = JSON.stringify;
 const M = `CKTOUCH-${Date.now()}`;
 const out = { pass: false, steps: [] };
@@ -28,7 +30,7 @@ const ok = (name, good, detail) => {
   console.error(`${good ? "ok  " : "RED "} ${name}`);
 };
 
-const s = await openSession((await pageTarget()).webSocketDebuggerUrl, { timeoutMs: 30000 });
+const s = await openSession((await pageTarget(port < 0 ? 9222 : Number(process.argv[port + 1]))).webSocketDebuggerUrl, { timeoutMs: 30000 });
 const ev = (x) => s.evaluate(x);
 const sp = (await ev(`localStorage.getItem("zhujian.last-space")`)) ?? "main";
 const inv = (cmd, args = {}) => ev(`window.__TAURI__.core.invoke(${J(cmd)}, ${J({ spaceId: sp, ...args })})`);

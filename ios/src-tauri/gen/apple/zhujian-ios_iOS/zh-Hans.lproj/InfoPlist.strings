@@ -1,3 +1,4 @@
 CFBundleDisplayName = "朱简";
-NSCameraUsageDescription = "扫一扫另一台设备上的配对码";
+NSCameraUsageDescription = "扫一扫另一台设备上的配对码,或者拍一张照片放进笔记";
 NSLocalNetworkUsageDescription = "在同一个 Wi-Fi 里直接和你自己的设备同步";
+NSPhotoLibraryAddUsageDescription = "把笔记里的图片存到「照片」";

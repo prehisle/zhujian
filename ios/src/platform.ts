@@ -45,3 +45,12 @@ window.addEventListener(
   },
   true,
 );
+
+// 长按图片、网址时系统自己弹的那张菜单(存到「照片」、共享、拷贝),和按着能拖走的影子:只在点开的大图上给。
+// 卡片上的小图只有 192 像素,在那儿存下的就是这张小图;网址一长按,系统先去把那个网页取回来做预览。关掉以后,长按网址变成选中这几个字。
+// ⚠ 大图上弹不弹,系统要先认完图里有没有字,过了半秒还没认完这一下就不弹(云端模拟器慢,二十回里有十三回;真机要看一眼,#141)。
+const style = document.createElement("style");
+style.textContent =
+  "html{-webkit-touch-callout:none}img,a{-webkit-user-drag:none}" +
+  "#viewer{-webkit-touch-callout:default}#viewer img{-webkit-user-drag:auto}";
+document.head.append(style);

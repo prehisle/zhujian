@@ -28,6 +28,9 @@ const here = {
   "backup.ceremonyDone": { zh: "备份码已保存。", en: "Backup code saved." },
   "backup.footCode": { zh: "备份码保存在这台设备上(明文),删掉朱简会把它抹掉,抄下来的那份就是唯一的了。", en: "The backup code is stored on this device in plain text and is erased if you delete Zhujian, leaving your written copy as the only one." },
 
+  // 只在这台上的那份,删应用就没了;备份也在应用自己的文件夹里 ⇒ 光说「去备份」不够
+  "sync.introOff": { zh: "同步是可选的:不开,记的东西只存在这台设备上,删掉朱简就没了(想留一份,在 设置 → 备份 做一份,再拷到别处)。开了之后,内容先在这台上加密再发出去,服务器读不到。", en: "Sync is optional. Without it, your notes live only on this device and are gone if you delete Zhujian (to keep a copy, make a backup under Settings → Backup and copy it somewhere else). With it, content is encrypted on this device before it leaves, and the server can't read it." },
+
   "reminder.testSent": { zh: "已发送。没看见横幅,就从屏幕顶上往下划,看通知中心", en: "Sent. If no banner appears, swipe down from the top of the screen to check your notifications" },
   "reminder.permDenied": { zh: "系统没允许朱简发通知:打开系统的「设置」,找到朱简,在「通知」里打开", en: "Notifications are not allowed. Open the Settings app, find Zhujian, and turn them on under Notifications" },
 

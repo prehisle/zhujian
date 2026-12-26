@@ -58,12 +58,14 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: 0.3.46
         CFBundleVersion: "0.3.46"
-        # 图标下面的名字与两句授权说明:这里是英文(也是别的语言看到的),中文在 zh-Hans.lproj/InfoPlist.strings。
+        # 图标下面的名字与三句授权说明(要说全:拿它做几件事就写几件,漏一件会被退):这里是英文(也是别的语言看到的),中文在 zh-Hans.lproj/InfoPlist.strings。
         CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [en, zh-Hans]
         CFBundleDisplayName: Zhujian
-        NSCameraUsageDescription: To scan the pairing code shown on your other device.
+        NSCameraUsageDescription: To scan the pairing code on your other device, and to take photos for your notes.
         NSLocalNetworkUsageDescription: To sync directly with your own devices on the same Wi-Fi.
+        # 长按大图,系统自己弹的菜单里有「保存到“照片”」(`ios/src/platform.ts` 末尾)。
+        NSPhotoLibraryAddUsageDescription: To save a picture from your notes to Photos.
         # 备份放在应用自己的 Documents,在「文件」应用里看得见、拷得走(`src/files.rs`)。
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true

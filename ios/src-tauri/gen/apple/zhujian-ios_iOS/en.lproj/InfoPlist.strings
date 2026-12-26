@@ -1,3 +1,4 @@
 CFBundleDisplayName = "Zhujian";
-NSCameraUsageDescription = "To scan the pairing code shown on your other device.";
+NSCameraUsageDescription = "To scan the pairing code on your other device, and to take photos for your notes.";
 NSLocalNetworkUsageDescription = "To sync directly with your own devices on the same Wi-Fi.";
+NSPhotoLibraryAddUsageDescription = "To save a picture from your notes to Photos.";

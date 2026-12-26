@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- 苹果的隐私清单。传包时苹果会拿它对照程序真用到的那几类系统函数,漏一类就拒收;每一条要有真实的用途。
-     「收集」按苹果的定义 = 传出设备、并且我们读得到、留得住:笔记是端到端加密的,不算;算的只有随机生成的账户号与设备号。
+     「收集」按苹果的定义 = 传出设备、并且我们读得到、留得住:笔记是端到端加密的,不算;算的是随机生成的账户号、设备号,还有服务器记的流量与连接时刻。
      与 App Store 后台那张「App 隐私」表、隐私政策三处要一致。 -->
 <plist version="1.0">
 <dict>
@@ -26,6 +26,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeDeviceID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherUsageData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
