@@ -301,6 +301,8 @@
       .set-list { margin-top: 22px; border-top: 1px solid var(--line); }
       /* 907 T13③:紧跟在收着的「说明」后面时收一截 —— 那枚钮为触区占着 44 的行高,字下面本来就空着 13,再加 22 比别处的节距宽出一截。 */
       details.notes:not([open]) + .set-list { margin-top: 9px; }
+      /* 页最上面单独那一行(反馈):紧跟页标题,不要那 22 的节距。 */
+      .set-list.set-first { margin-top: 4px; }
       .set-row {
         display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 2px;
         border: 0; border-bottom: 1px solid var(--line); background: none;
@@ -318,6 +320,7 @@
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3.5 5.5 8l4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3.5 5.5 8l4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
       }
+      #set-sum-feedback { color: var(--seal-ink); font-weight: 600; } /* 只在有没看过的回信时有字 */
       .set-row::after { transform: scaleX(-1); color: var(--ink-faint); margin-left: auto; }
       /* 二级页顶上那枚「设置」(回首页;返回键同路):高 44 = 触区,左缘与正文对齐。 */
       .set-back {
@@ -2645,12 +2648,51 @@
          行盒撑到 44 自保 §2.3 手机触区 —— 三行上下相邻,⛔ 别换成 ::before halo:那样视觉行距
          不变、中心距仍只有一行高,手指落在两行之间照样会点错。行高撑开后键格要跟着按基线对齐。 */
       .about-author { margin: 0 0 10px; color: var(--ink-soft); }
-      /* 161 / W4 Q11(WM-32 前半):句子里那枚「意见反馈」—— 一枚长得像链接的钮(点了滚到那一节);触区照 .err-next 靠 ::before 外扩(§2.3)。 */
+      /* 161 / W4 Q11(WM-32 前半):句子里那枚「反馈」—— 一枚长得像链接的钮(点了开那一页);触区照 .err-next 靠 ::before 外扩(§2.3)。 */
       .inline-link {
         position: relative; display: inline; padding: 0; border: 0; background: none;
         font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 2px;
       }
       .inline-link::before { content: ""; position: absolute; inset: -12px -6px; }
+      /* 反馈那一页(#154,feedback.ts)。文本框照记一笔那只的字(衬线 16),外面多一圈框 —— 它不在底部层里。 */
+      .fb-text {
+        display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; resize: none;
+        min-height: 7em; max-height: 45vh; field-sizing: content;
+        border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+        background: var(--raised); color: var(--ink); font: var(--fs-16)/1.6 var(--font-serif); caret-color: var(--seal);
+      }
+      .fb-text:focus { outline: none; border-color: var(--seal); }
+      .fb-text::placeholder { color: var(--ink-soft); }
+      .fb-pics { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+      .fb-pics .cthumbs { margin: 0; }
+      .fb-pics .cthumbs:empty { display: none; }
+      .fb-add {
+        min-height: 44px; padding: 0 18px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: none;
+        color: var(--ink-soft); font-size: var(--fs-14); font-family: var(--font-sans);
+      }
+      .fb-add:disabled { opacity: 0.5; }
+      .fb-scene { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: var(--fs-15); }
+      .fb-scene input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--seal); }
+      /* 勾下面那两行对齐勾后面的字;说明字与它下面的框隔开一口气(.sync .fine 的外边距是给上面那一样的)。 */
+      .set-page .fb-in { margin: 0 0 0 28px; }
+      .set-page .fine.fb-near { margin-bottom: 8px; }
+      .fb-pre {
+        max-height: 40vh; overflow: auto; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+        background: var(--raised); color: var(--ink); font: var(--fs-12)/1.55 ui-monospace, monospace;
+        white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+      }
+      .fb-go { margin: 12px 0 0; }
+      .fb-list, .fb-mail { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+      .fb-item { padding: 10px 0; font-size: var(--fs-14); }
+      .fb-item + .fb-item { border-top: 1px solid var(--line); }
+      .fb-when { margin-right: 8px; font-size: var(--fs-12); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+      .fb-wait { font-size: var(--fs-12); color: var(--ink-soft); white-space: nowrap; }
+      .fb-reply {
+        margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--seal-tint);
+        white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+        scroll-margin: calc(var(--head-h, 0px) + 16px) 0 88px; /* 挪到眼前时让开顶栏与底栏 */
+      }
+      .fb-reply b { margin-right: 6px; font-weight: 600; color: var(--seal-ink-on-seal-tint); }
       /* 161 / W4 Q11(WM-32 前半):交得出网址的端(HAS_BROWSER;安卓,W5 A54 起鸿蒙也是)邮箱点了拉起写信 ⇒ 那一框带一条下划线,看得出能点(main.ts 按 HAS_BROWSER 挂)。 */
       #feedback-mail.mail-link { text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 2px; }
       /* 907 T13⑤:六行同一个节奏 —— 每格都撑到 44(此前只有三枚链接行是 44、其余二十来像素,行距一宽一窄),格内竖向居中;
@@ -3148,6 +3190,12 @@
     <section id="settings-pane" class="sync" hidden>
       <!-- 161 / W4 Q11(WM-29 前半):页头一枚标题 —— 此前整页换掉、顶上直接是「空间」,看不出自己在哪(同步 / 回收站各面都有)。 -->
       <h2 data-i18n="shell.settings">设置</h2>
+      <!-- 反馈(#154):一行就在页最上面,点进去写(#set-feedback)。⭐ **它是上架硬门槛,不是锦上添花**:OPPO《包体测试FAQ》原文「所有应用
+           都必须设置显著有效的客服反馈渠道」,且该渠道须在**应用功能界面内**、「而非仅展示在隐私政策链接或用户协议链接内」——
+           ⛔ 别把这一行挪进别的二级页。单机应用同样要;应用宝 / 小米 / OPPO / vivo 通用。 -->
+      <div class="set-list set-first">
+        <button class="set-row" type="button" data-set-page="set-feedback"><span class="set-name" data-i18n="feedback.title">反馈</span><span id="set-sum-feedback" class="set-sum"></span></button>
+      </div>
       <h2 data-i18n="shell.appearance">外观</h2>
       <div id="theme-seg" class="seg">
         <button data-theme-mode="auto" data-i18n="shell.themeAuto">自动</button>
@@ -3189,7 +3237,7 @@
       </details>
 
       <!-- 906(用户拍「设置页太复杂了 → 首页只留短的,重的进二级页」):此前一整页十节。首页只留「一行就选完」的三样
-           (外观 / 界面字号 / 语言)与意见反馈;其余各收成一行入口 —— 左边名字、右边一句当前值的摘要(main.ts
+           (外观 / 界面字号 / 语言),最上面一行「反馈」;其余各收成一行入口 —— 左边名字、右边一句当前值的摘要(main.ts
            paintSettingsSummaries;拿不到就空着,⛔ 不写假值)—— 点进去是单独一页(下面那几只 `.set-page`,
            走 openSubPane:返回键 / 页头那枚「设置」回到这里、回到进去前的滚动位置)。
            「空间」「诊断」两行开的是原来那两页(#spaces / #diag),id 不动。
@@ -3203,21 +3251,38 @@
         <button class="set-row" type="button" data-set-page="set-about"><span class="set-name" data-i18n="shell.aboutTitle">关于</span><span id="set-sum-about" class="set-sum"></span></button>
         <button id="settings-diag-btn" class="set-row" type="button"><span class="set-name" data-i18n="shell.diag">诊断</span></button>
       </div>
+    </section>
 
-      <!-- 意见反馈(国内上架 17)。⭐ **它是上架硬门槛,不是锦上添花**:OPPO《包体测试FAQ》
-           原文「所有应用都必须设置显著有效的客服反馈渠道」,且该渠道须在**应用功能界面内**,
-           「而非仅展示在隐私政策链接或用户协议链接内」——⛔ 别因为政策页第九节已经写了邮箱
-           就把这一节摘掉,文档点名那样不算。单机应用同样要;应用宝 / 小米 / OPPO / vivo 通用。
-           ⚠ 地址原样摆出来 + 一枚复制钮,是两端都成立的那一半(没有邮件应用的机器靠复制)。点框拉起写信
-           是叠在上面的(161 / W4 Q11,main.ts 按 HAS_BROWSER 挂):此前鸿蒙上 `openUrl` 去调 `xdg-open`、
-           真机报 os error 2(651 实撞),那一端只摆地址;W5 A54 起鸿蒙经 opener 接缝走壳桥,两端都可点。
-           ⚠ 地址的唯一出处就是下面那个 value —— 复制钮读的也是它(⛔ 别在 TS 里另写一份常数)。 -->
-      <h2 id="feedback-title" data-i18n="feedback.title">意见反馈</h2>
-      <p class="fine" data-i18n="feedback.sub">用着有问题、有建议,或者想注销同步账户,发邮件到下面这个地址。作者本人看信。</p>
-      <div class="row">
-        <input id="feedback-mail" value="3069848@qq.com" readonly spellcheck="false"
-               autocapitalize="off" autocomplete="off" />
-        <button id="feedback-copy" class="ghost" data-i18n="feedback.copy">复制</button>
+    <!-- 反馈(#154,feedback.ts):从哪一面点进来的,顶上那枚钮就回哪一面(出错提示、「关于」、移除设备那一句都会开它)。
+         ⚠ 邮箱地址的唯一出处就是下面那个 value —— 复制钮读的也是它(⛔ 别在 TS 里另写一份常数)。地址原样摆着 + 一枚复制钮,
+         是没有邮件应用的机器也走得通的那一半;点框拉起写信是叠在上面的(main.ts 按 HAS_BROWSER 挂)。 -->
+    <section id="set-feedback" class="sync set-page" hidden>
+      <button class="set-back" type="button" data-set-back data-sub-back hidden><span></span></button>
+      <h2 data-i18n="feedback.title">反馈</h2>
+      <p class="fine fb-near" data-i18n="feedback.sub">哪里不对、想要什么,写几句。作者会看,也会让境外的 AI 助手帮着看。</p>
+      <textarea id="fb-text" class="fb-text" rows="4" placeholder="比如:点了「记下」没反应" data-i18n-placeholder="feedback.placeholder"></textarea>
+      <div class="fb-pics">
+        <div id="fb-pics" class="cthumbs"></div>
+        <button id="fb-add" class="fb-add" type="button" data-i18n="feedback.addPic">加图</button>
+      </div>
+      <label class="fb-scene"><input id="fb-scene" type="checkbox" checked /><span data-i18n="feedback.scene">带上这台设备的情况</span></label>
+      <p class="fine fb-in" data-i18n="feedback.sceneSub">版本、系统、刚才点过的几步。没有你记的内容。</p>
+      <details class="notes fb-in">
+        <summary class="fine" data-i18n="feedback.sceneShow">看看都有什么</summary>
+        <pre id="fb-pre" class="fb-pre"></pre>
+      </details>
+      <div class="row fb-go">
+        <button id="fb-send" class="grow" type="button" data-i18n="feedback.send" disabled>发送</button>
+      </div>
+      <p class="fine" data-i18n="feedback.foot">回信会显示在这一页,不用留联系方式。</p>
+      <div id="fb-list" class="fb-list" hidden></div>
+      <div class="fb-mail">
+        <p class="fine fb-near" data-i18n="feedback.mail">也可以发邮件。想注销同步账户,也发到这里。</p>
+        <div class="row">
+          <input id="feedback-mail" value="3069848@qq.com" readonly spellcheck="false"
+                 autocapitalize="off" autocomplete="off" />
+          <button id="feedback-copy" class="ghost" data-i18n="feedback.copy">复制</button>
+        </div>
       </div>
     </section>
 
@@ -3310,8 +3375,8 @@
     <section id="set-about" class="sync set-page" hidden>
       <button class="set-back" type="button" data-set-back data-i18n-aria-label="settings.back" aria-label="返回设置"><span data-i18n="shell.settings">设置</span></button>
       <h2 data-i18n="shell.aboutTitle">关于</h2>
-      <!-- 161 / W4 Q11(WM-32 前半):「意见反馈」是一枚跳到那一节的链接(此前叫人去那儿、却不是链接)。 -->
-      <p class="about-author"><span data-i18n="shell.aboutAuthorPre">朱简是我一个人做的。好用、不好用,都欢迎在</span><button id="about-feedback-link" type="button" class="inline-link" data-i18n="shell.aboutAuthorLink">「意见反馈」</button><span data-i18n="shell.aboutAuthorPost">里告诉我。</span></p>
+      <!-- 161 / W4 Q11(WM-32 前半):「反馈」是一枚开那一页的链接(此前叫人去那儿、却不是链接)。 -->
+      <p class="about-author"><span data-i18n="shell.aboutAuthorPre">朱简是我一个人做的。好用、不好用,都欢迎在</span><button id="about-feedback-link" type="button" class="inline-link" data-i18n="shell.aboutAuthorLink">「反馈」</button><span data-i18n="shell.aboutAuthorPost">里告诉我。</span></p>
       <div id="about" class="kv"></div>
       <!-- 161 / W4 Q10(WM-31):手动查一次更新。⚠ 只在**有应用内更新**的渠道上在(channel.ts 的 checkUpdate 不是 null),
            国内商店包 / 鸿蒙这一行由 main.ts 摘掉 —— 那两个渠道本来就不查(商店禁自升级),留着就是一枚点了只会说「已是最新」的假钮。 -->

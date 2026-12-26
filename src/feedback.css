@@ -1,0 +1,96 @@
+/* 反馈浮层(#154,feedback.ts)。遮罩与顶对齐照同步浮层(sync.css:长高只往下长、封顶后自己滚);钮吃 controls.css 的
+   .hbtn,主行动是实心朱砂那一档。 */
+.feedback-entry { margin-top: auto; } /* 底下三枚从它起一起沉到侧栏底部 */
+.feedback-entry .fb-word { color: var(--seal-ink); }
+.fb-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: min(10vh, 84px) 0 24px;
+  background: color-mix(in srgb, var(--paper) 55%, transparent);
+  backdrop-filter: blur(2px);
+}
+.fb-panel {
+  width: min(520px, calc(100vw - 48px));
+  max-height: calc(100vh - min(10vh, 84px) - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--float-shadow);
+  padding: 18px 20px 20px;
+}
+.fb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fb-title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-16); letter-spacing: 0.04em; color: var(--ink); }
+.fb-close { flex: none; width: 28px; height: 24px; padding: 0; border: none; background: transparent; color: var(--ink-faint); font-size: var(--fs-14); line-height: 1; cursor: pointer; }
+.fb-close:hover { color: var(--seal); }
+.fb-sub { margin: 4px 0 12px; font-size: var(--fs-13); line-height: 1.6; color: var(--ink-soft); }
+.fb-text {
+  display: block;
+  width: 100%;
+  min-height: 112px;
+  max-height: 40vh;
+  box-sizing: border-box;
+  font: inherit;
+  font-family: var(--font-serif);
+  font-size: var(--fs-15);
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  outline: none;
+  resize: none;
+  transition: border-color 0.14s;
+}
+.fb-text:focus { border-color: var(--seal-line); }
+.fb-text::placeholder { color: var(--ink-soft); }
+.fb-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
+.fb-shots { display: contents; }
+.fb-pic { position: relative; width: 64px; height: 64px; }
+.fb-pic img { width: 100%; height: 100%; object-fit: cover; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.fb-pic button { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; padding: 0; line-height: 1; font-size: var(--fs-12); color: var(--ink); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--radius-circle); cursor: pointer; }
+.fb-hint { font-size: var(--fs-12); color: var(--ink-soft); }
+.fb-scene { margin: 14px 0 0; }
+.fb-scene > label { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--fs-13); color: var(--ink); cursor: pointer; }
+.fb-scene input { accent-color: var(--seal); width: 15px; height: 15px; margin: 0; }
+.fb-scene p { margin: 2px 0 0 23px; font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); }
+.fb-scene details { margin: 0 0 0 23px; }
+.fb-scene summary { min-height: 24px; padding: 3px 0; font-size: var(--fs-12); color: var(--ink-soft); cursor: pointer; }
+.fb-scene summary:hover { color: var(--ink); }
+.fb-scene pre {
+  max-height: 220px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: var(--fs-12);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  user-select: text;
+}
+.fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 0; }
+.fb-foot p { margin: 0; font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); }
+.fb-foot p.err { color: var(--seal-ink); }
+.fb-foot p.ok { color: var(--ink); }
+.fb-foot .hbtn { min-height: 31px; padding: 5px 18px; font-size: var(--fs-13); }
+.fb-foot .hbtn:disabled { opacity: 0.5; cursor: default; } /* 还没写字:看得出点不了(同留言框那枚「发送」) */
+.fb-list { margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.fb-list h3 { margin: 0 0 4px; font-family: var(--font-serif); font-size: var(--fs-14); font-weight: 600; color: var(--ink); }
+.fb-item { padding: 8px 0; font-size: var(--fs-13); line-height: 1.6; color: var(--ink); }
+.fb-item + .fb-item { border-top: 1px solid var(--line); }
+.fb-item .fb-when { margin-right: 8px; font-size: var(--fs-12); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.fb-item .fb-wait { font-size: var(--fs-12); color: var(--ink-soft); white-space: nowrap; }
+.fb-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: var(--fs-12); color: var(--ink-soft); }
+.fb-reply { margin: 6px 0 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--seal-tint); border-radius: var(--radius-sm); user-select: text; scroll-margin: 20px 0; }
+.fb-reply b { margin-right: 6px; font-weight: 600; color: var(--seal-ink-on-seal-tint); }

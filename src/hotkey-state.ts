@@ -5,7 +5,7 @@
 // `*_live`;`get_hotkeys` / `set_hotkey` 回的 `*_taken`),这里只是主窗这一侧的一份缓存:
 // 启动时拉一次(notebook.ts 启动序,先于第一次挂视图),设置里改键成功拿到的回执直接换进来。
 // ⛔ 别在别处另存一份:三处读同一份,改完键三处才会一起变。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/ipc";
 
 /** lib.rs `HotkeysDto` 的镜像。`summon_command` 有值 = Wayland 桌面,两枚热键都不灵,要用户在系统的键盘设置里绑这一句。 */
 export type Hotkeys = {

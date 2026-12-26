@@ -11,7 +11,7 @@ import { clearInbox, driveNotebookWindow, goNotebook, invoke } from "./support.j
 //        侧栏写「已不再同步」;本机账 `zhujian.sync-gone` 同手机;服务器又收了这台(被拒那形)就自己收
 //   A7   唯一一台管理设备:没有「退出账户」、换成一行灰字;取消后红字不留
 //   A48  常驻「移除 / 退出账户」不是红的,只有「确认移除」是
-//   A38  移除确认补上「账户密钥和完整副本拿不回来」与「想彻底隔离」→「意见反馈」直达设置那一节
+//   A38  移除确认补上「账户密钥和完整副本拿不回来」与「想彻底隔离」→「反馈」直接开反馈框(#154)
 //   A30 / Q16  没起名的设备编号只写一遍,下面一句去哪儿起名
 //   A19  展开退出确认浮层上沿不动;浮层不比窗口高
 //   A43 / Q16  出码页写「到 HH:MM 失效」;对方注册完写出是哪台、不叫人等「初始同步中…」;它一连上这页就收
@@ -411,18 +411,15 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await clickIn(".dev-confirm button", "取消");
     await $(".dev-confirm").waitForExist({ timeout: 5000, reverse: true });
     expect(await browser.execute(() => document.querySelectorAll(".sync-panel .dev-act-err").length)).toBe(0);
-    // A38:「意见反馈」直达设置里那一节,焦点落在邮箱上。
+    // A38:「反馈」直接开反馈框,焦点在写字的框里。
     await browser.execute(() => [...document.querySelectorAll(".sync-panel .dev-row")[1].querySelectorAll("button")].find((b) => b.textContent === "移除").click());
     await $(".dev-confirm").waitForExist({ timeout: 5000 });
-    await clickIn(".dev-confirm button", "意见反馈");
-    await $(".settings-panel").waitForExist({ timeout: 5000 });
-    await browser.waitUntil(async () => await browser.execute(() => document.activeElement?.classList.contains("feedback-mail") ?? false), {
-      timeout: 5000,
-      timeoutMsg: "焦点该落在意见反馈的邮箱上",
-    });
+    await clickIn(".dev-confirm button", "反馈");
+    await $(".fb-overlay").waitForExist({ timeout: 5000 });
+    expect(await browser.execute(() => document.activeElement.className)).toBe("fb-text");
     expect(await browser.execute(() => !!document.querySelector(".sync-overlay"))).toBe(false); // 一次只开一层
-    await browser.execute(() => document.querySelector(".settings-close").click());
-    await $(".settings-overlay").waitForExist({ timeout: 5000, reverse: true });
+    await browser.execute(() => document.querySelector(".fb-close").click());
+    await $(".fb-overlay").waitForExist({ timeout: 5000, reverse: true });
   });
 
   it("A43 / Q16 / A41 / A42:出码页写几点失效;对方注册完写出是哪台、一连上就收;对方输错 / 离开 / 过期各说各的", async () => {
@@ -576,7 +573,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
 
   it("A44 / Q11 / A14 / WD-20:空间菜单标「(未起名)」;别名说明写每个空间分别起、存好后那行跟着换;恢复表单有「选文件…」", async () => {
     await goNotebook("inbox");
-    await browser.execute(() => document.querySelector(".settings-entry, #settings-entry").click());
+    await browser.execute(() => document.getElementById("settings-entry").click());
     await $(".settings-panel").waitForExist({ timeout: 5000 });
     await browser.execute(() => document.querySelector(".settings-cat[data-cat='general']").click());
     const gen = await browser.execute(() => document.querySelector(".settings-pane[data-cat='general']").textContent);

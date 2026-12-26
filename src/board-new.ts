@@ -2,7 +2,7 @@
 // 看板时才展开)与列管理面底部(只有一块看板时侧栏不展开 —— 渐进式披露,用户 2026-11-11 拍:入口放这里)。
 import { boardsChanged, createBoard, setCurrentBoard } from "./boards";
 import { el, trapTab } from "./dom";
-import { errText } from "./err";
+import { errText, putErr } from "./err";
 import { t } from "./i18n";
 import "./column-manager.css";
 
@@ -100,7 +100,7 @@ export function openNewBoard(onCreated?: () => void, onCancel?: () => void): voi
       id = await createBoard(title, cols, tpl === "flow" ? 2 : null);
     } catch (e) {
       busy = false;
-      err.textContent = errText(e);
+      putErr(err, errText(e));
       err.hidden = false;
       return;
     }

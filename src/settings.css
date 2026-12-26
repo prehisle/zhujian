@@ -321,8 +321,6 @@
   min-width: 0;
 }
 .settings-item .settings-notes { margin: -6px 0 2px; }
-/* 意见反馈:节名那一行下面紧跟地址那一行,两行之间不要各 10px 的行内边距叠起来。 */
-.settings-item-head { padding-bottom: 0; }
 .hkset-desc {
   order: 2; /* 排到所有控件之后 */
   flex: 1 1 100%; /* 占满 ⇒ 与标题挤不进同一行,必换行 */

@@ -45,7 +45,7 @@ import { openNewBoard } from "./board-new";
 import { t } from "./i18n";
 import "./column-manager.css";
 import { el, focusables, onDragTarget, trapTab } from "./dom";
-import { errDetail, errText } from "./err";
+import { errBox, errDetail, errText, putErr } from "./err";
 
 let overlay: HTMLDivElement | null = null;
 
@@ -150,7 +150,7 @@ async function render(panel: HTMLElement, refocus: Refocus = "keep"): Promise<vo
     if (!overlay || seq !== renderSeq) return; // 同下:关掉了 / 有更晚一趟 ⇒ 不落 DOM
     panel.replaceChildren(
       el("h2", { className: "bcm-title", textContent: t("cols.title") }),
-      el("div", { className: "bcm-err", textContent: t("cols.loadFailed", { msg: errDetail(e) }) }),
+      errBox("bcm-err", t("cols.loadFailed", { msg: errDetail(e) }), "div"),
     );
     return;
   }
@@ -201,7 +201,7 @@ async function render(panel: HTMLElement, refocus: Refocus = "keep"): Promise<vo
 
   function showErr(msg: string): void {
     clearErr();
-    err.textContent = msg;
+    putErr(err, msg);
     err.hidden = false;
   }
   function clearErr(): void {
@@ -213,7 +213,7 @@ async function render(panel: HTMLElement, refocus: Refocus = "keep"): Promise<vo
    *  共用的 `.bcm-err`,与点的那一行隔着「新增一列」和半个面板。一次只留一句(换一行再错,旧的那句收掉)。 */
   function showRowErr(rowEl: HTMLElement, msg: string): void {
     clearErr();
-    rowEl.after(el("div", { className: "bcm-err bcm-row-err", textContent: msg }));
+    rowEl.after(errBox("bcm-err bcm-row-err", msg, "div"));
   }
 
   /** 一笔写落地之后:清错、看板重画、本面板按新真相重建。 */

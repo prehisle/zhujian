@@ -131,7 +131,7 @@ async function downsampleForUpload(file: File): Promise<File> {
  *  与 `change` 互斥(选了图只发 change),不会把选中的图丢掉。⛔ 仍别挂 window 的 focus(理由同上)。
  *  ⚠ 诚实边界:模拟器上没有相机应用,点「拍照」时 ArkWeb 两样都不发,那条路照样挂住(真机有相机,没量过)。
  *  ⛔ 别为此加「用户一碰屏就判取消」那类保险 —— 它会在 change 迟到时把图丢了。 */
-function openPicker(configure: (el: HTMLInputElement) => void): Promise<File[]> {
+export function openPicker(configure: (el: HTMLInputElement) => void): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";

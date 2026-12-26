@@ -95,11 +95,11 @@ export const shell = defineMessages({
   // 161 / W4 Q11(WM-36 / WP-21):别名按空间分别起,加入一个新空间后框是空的,像之前白起了 ⇒ 说明补一句。
   "shell.aliasNotePost": { zh: "给这个空间里的其他设备,让他们看到条目是谁记的。每个空间分别起;留空 = 不起名。", en: " to the other devices in this space, so they can see who noted each item. Each space has its own; empty = unnamed." },
   "shell.aboutTitle": { zh: "关于", en: "About" },
-  // 作者一句(用户 2026-09-25 拍板,两端逐字相同 —— 改措辞要两端一起改)。「意见反馈」是上面那一节的真名(feedback.title)。
-  // 161 / W4 Q11(WM-32 前半):「意见反馈」做成跳到那一节的链接 ⇒ 拆成前 / 链 / 后三段(拼起来与原句逐字相同;
+  // 作者一句(用户 2026-09-25 拍板,两端逐字相同 —— 改措辞要两端一起改)。「反馈」是那一页的真名(feedback.title)。
+  // 161 / W4 Q11(WM-32 前半):「反馈」做成开那一页的链接 ⇒ 拆成前 / 链 / 后三段(拼起来与原句逐字相同;
   // data-i18n 元素不许带子元素,只能拆键,同 shell.aliasNote* 那三段)。
   "shell.aboutAuthorPre": { zh: "朱简是我一个人做的。好用、不好用,都欢迎在", en: "I build Zhujian on my own. Whether it works for you or not, tell me through " },
-  "shell.aboutAuthorLink": { zh: "「意见反馈」", en: "Feedback" },
+  "shell.aboutAuthorLink": { zh: "「反馈」", en: "Feedback" },
   "shell.aboutAuthorPost": { zh: "里告诉我。", en: "." },
   // 161 / W4 A12(WM-11 / X-13):同意之后在「关于」里还能再看这三份(应用内看,同首启那页;鸿蒙交不出浏览器)。
   "shell.policyRights": { zh: "隐私权利", en: "Your rights" },

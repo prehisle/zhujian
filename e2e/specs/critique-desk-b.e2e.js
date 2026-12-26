@@ -201,11 +201,10 @@ describe("应用评审 B · 设置", () => {
         };
       }),
     );
-    expect(rows.map((r) => r.name)).toEqual(["空间", "开机自动启动", "外观", "语言", "界面字号", "压缩大图", "本机别名", "截止提醒", "意见反馈"]);
+    expect(rows.map((r) => r.name)).toEqual(["空间", "开机自动启动", "外观", "语言", "界面字号", "压缩大图", "本机别名", "截止提醒"]);
     for (const r of rows) {
       expect({ name: r.name, descBelow: r.descBelow, overflow: r.overflow }).toEqual({ name: r.name, descBelow: true, overflow: false });
-      // 意见反馈那一节例外:说明写的是「下面这个地址」,地址行排在说明下面,节名那一行没有控件。
-      expect({ name: r.name, sameLine: r.sameLine }).toEqual({ name: r.name, sameLine: r.name === "意见反馈" ? null : true });
+      expect({ name: r.name, sameLine: r.sameLine }).toEqual({ name: r.name, sameLine: true });
     }
     const by = Object.fromEntries(rows.map((r) => [r.name, r]));
     // 有折叠的正是那四节(「删卡片前确认」那一节随删卡不再先问退场,F 组 F4),默认收着;常显的那一句自己读得通,其余几句一字不少地在折叠里。

@@ -1,7 +1,7 @@
 // 手机 S 组(906,用户 2026-11-13 下午在日常手机上当面拍的三条)的真机回归网:
 //   S1 标签行那枚钮写字(收起态「更多 N ▾」/ 摊开态「收起 ▴」排在标签块最后一枚,过滤框回到「标签 所有 无标签」那一行右端);
 //   S2 卡片「更多…」改成屏底菜单(一行一项、删除单独一段、没有「返回」钮);
-//   S3 设置首页只留短的(外观 / 界面字号 / 语言 + 意见反馈),其余各收成一行入口、点进去是单独一页;
+//   S3 设置首页只留短的(外观 / 界面字号 / 语言),其余各收成一行入口、点进去是单独一页;「反馈」那一行在页最上面(#154);
 //   S4 任务卡左边那枚勾完成的圆圈撤了:正文左缘与随记卡同线,「完成」是操作面最前面那一枚(主色实底),已完成的卡正文前带朱砂 ✓。
 // 驱动形(要真点、要真按返回键;CDP 摆前置、读状态、量几何)。
 //
@@ -13,8 +13,8 @@
 //     ⇒ 应当红:「钮上写着更多 N」「数对得上」「过滤框与『所有』同一行」「摊开态钮写收起」「再点收起回到更多 N」;其余照绿。
 //   PICKSS_KNIFE=more node scripts/cdp-acceptance-picks-s.mjs     # 阴性对照(S2):行高压到 30、删除那一段的间隔抹掉、菜单上的点击吞掉
 //     ⇒ 应当红:「行高 ≥ 48」「删除单独一段」「选复制 = 收层 + 回执」「选历史进历史面」「删除一点即删」「撤回出确认条」;S1 / S3 照绿。
-//   PICKSS_KNIFE=settings node scripts/cdp-acceptance-picks-s.mjs # 阴性对照(S3):入口行压到 30 高、意见反馈那一节藏掉、摘要抹掉、二级页的返回钮吞掉
-//     ⇒ 应当红:「首页只剩这几节」「入口行高 ≥ 48」「意见反馈在首页看得见」「摘要…」那几格、「页头返回回首页」
+//   PICKSS_KNIFE=settings node scripts/cdp-acceptance-picks-s.mjs # 阴性对照(S3):入口行压到 30 高、「反馈」那一行藏掉、摘要抹掉、二级页的返回钮吞掉
+//     ⇒ 应当红:「各收成一行入口,次序」「入口行高 ≥ 48」「反馈在页最上面」「摘要…」那几格、「页头返回回首页」
 //       (连带它后面的「摘要跟着变」「备份那一页进得去」—— 刀把人留在了压缩大图那一页);其余照绿。
 //
 //   PICKSS_KNIFE=done node scripts/cdp-acceptance-picks-s.mjs     # 阴性对照(S4):「完成」钮藏掉、已完成卡的 ✓ 抹掉、卡片正文左边垫回 48
@@ -135,7 +135,7 @@ const main = async () => {
       st.textContent=k==="tags"?".fspacer{display:none!important}body:not(.board) #filterbar.tags-open .ftext{position:static!important}#filter-expand{font-size:0!important;color:transparent!important}#filter-expand>*{display:none!important}"
         :k==="more"?".ms-item{min-height:30px!important}.ms-tail{margin-top:0!important}"
         :k==="done"?'#timeline .panel [data-pact="complete"]{display:none!important}.card.done .content::before{content:none!important}body[data-view="tasks"] #timeline .card .body{margin-left:48px!important}'
-        :k==="settings"?".set-row{min-height:30px!important}#feedback-title,#feedback-title~*{display:none!important}.set-sum{display:none!important}":"";
+        :k==="settings"?".set-row{min-height:30px!important}.set-first{display:none!important}.set-sum{display:none!important}":"";
       document.head.append(st);
       if(k==="tags"){const b=document.getElementById("filter-expand");new MutationObserver(()=>{if(b.textContent!=="")b.textContent=""}).observe(b,{childList:true,subtree:true,characterData:true});b.textContent=""}
       if(k==="more")document.getElementById("more-list").addEventListener("click",e=>e.stopImmediatePropagation(),true);
@@ -409,7 +409,7 @@ const main = async () => {
         return {home:vis(home),y:Math.round(scrollY),h2:[...home.querySelectorAll("h2")].filter(vis).map(h=>h.textContent),
           rows:rows.map(r=>r.querySelector(".set-name").textContent),rowH:rows.length?Math.min(...rows.map(r=>R(r).h)):0,
           sums:Object.fromEntries(rows.map(r=>[r.querySelector(".set-name").textContent,(()=>{const x=r.querySelector(".set-sum");return x&&vis(x)?x.textContent:null})()])),
-          feedback:vis(document.getElementById("feedback-mail"))&&home.contains(document.getElementById("feedback-mail"))&&vis(document.getElementById("feedback-copy")),
+          feedback:(()=>{const r=rows[0],a=document.getElementById("theme-seg");return !!r&&r.dataset.setPage==="set-feedback"&&R(r).t>=0&&R(r).b<=innerHeight&&R(r).b<=R(a).t})(),
           heavy:["compress-seg","remind-seg","alias-input","backup-body","about","update-check"].filter(id=>vis(document.getElementById(id))),
           pages:[...document.querySelectorAll(".set-page")].filter(vis).map(p=>p.id),max:document.scrollingElement.scrollHeight-innerHeight}})()`;
       const openSettings = async () => {
@@ -428,12 +428,12 @@ const main = async () => {
       };
       await openSettings();
       const h = await evalJs(HOME);
-      const wantH2 = OHOS ? ["设置", "外观", "语言", "意见反馈"] : ["设置", "外观", "界面字号", "语言", "意见反馈"];
-      const wantRows = OHOS ? ["空间", "压缩大图", "本机别名", "备份", "关于", "诊断"] : ["空间", "压缩大图", "截止提醒", "本机别名", "备份", "关于", "诊断"];
-      step("S3 首页只剩这几节:设置 / 外观 / 界面字号 / 语言 / 意见反馈", J(h.h2) === J(wantH2), h.h2);
-      step("S3 其余各收成一行入口,次序:空间 / 压缩大图 / 截止提醒 / 本机别名 / 备份 / 关于 / 诊断", J(h.rows) === J(wantRows), h.rows);
+      const wantH2 = OHOS ? ["设置", "外观", "语言"] : ["设置", "外观", "界面字号", "语言"];
+      const wantRows = OHOS ? ["反馈", "空间", "压缩大图", "本机别名", "备份", "关于", "诊断"] : ["反馈", "空间", "压缩大图", "截止提醒", "本机别名", "备份", "关于", "诊断"];
+      step("S3 首页只剩这几节:设置 / 外观 / 界面字号 / 语言", J(h.h2) === J(wantH2), h.h2);
+      step("S3 其余各收成一行入口,次序:反馈 / 空间 / 压缩大图 / 截止提醒 / 本机别名 / 备份 / 关于 / 诊断", J(h.rows) === J(wantRows), h.rows);
       step("S3 入口行高 ≥ 48", h.rowH >= 48, { rowH: h.rowH });
-      step("S3 意见反馈留在首页看得见(地址框 + 复制钮)", h.feedback, h);
+      step("S3 「反馈」那一行在页最上面、不用划就看得见(⛔ 国内安卓商店的硬门槛)", h.feedback, h);
       step("S3 重的那几节不在首页上(压缩 / 提醒 / 别名 / 备份 / 关于 / 检查更新)", h.heavy.length === 0 && h.pages.length === 0, h);
       const ver = await evalJs(`window.__TAURI__.app.getVersion()`);
       const bst = await evalJs(`window.__TAURI_INTERNALS__.invoke("backup_status").catch(()=>null)`);
@@ -472,12 +472,17 @@ const main = async () => {
         await back();
         const r = await evalJs(HOME);
         step("S3 真按返回键 ⇒ 回设置首页、回到进去前的滚动位置,app 还在前台", r.home && Math.abs(r.y - y0) <= 2 && r.pages.length === 0 && (await foreground()), { y0, y: r.y });
-        // 「关于」里那枚「意见反馈」链接:回首页并把那一节摆进屏内
+        // 「关于」里那枚「反馈」链接:开反馈那一页;返回键回「关于」(从哪儿点进来就回哪儿)
         await enter("set-about", "关于");
         await click("#about-feedback-link");
         await sleep(500);
-        const fb = await evalJs(`(()=>{const t=document.getElementById("feedback-title").getBoundingClientRect();return {home:!document.getElementById("settings-pane").hidden,inView:t.top>=0&&t.top<innerHeight}})()`);
-        step("S3 「关于」里点「意见反馈」⇒ 回首页、那一节在屏内", fb.home && fb.inView, fb);
+        const PAGE = `[...document.querySelectorAll(".set-page")].filter(p=>!p.hidden).map(p=>p.id).join()`;
+        const fb = await evalJs(`(()=>{const vis=id=>document.getElementById(id).getClientRects().length>0;return {page:${PAGE},y:Math.round(scrollY),text:vis("fb-text"),mail:vis("feedback-mail")&&vis("feedback-copy"),send:document.getElementById("fb-send").disabled}})()`);
+        step("S3 「关于」里点「反馈」⇒ 开那一页:从页顶开始,写字的框、邮箱、复制都在,没写字发不了", J(fb) === J({ page: "set-feedback", y: 0, text: true, mail: true, send: true }), fb);
+        await snap("S3-feedback");
+        await back();
+        step("S3 反馈那一页按返回键 ⇒ 回「关于」", (await evalJs(PAGE)) === "set-about", await evalJs(PAGE));
+        await back();
       }
       // 备份页进得去、那一节画出来了
       await enter("set-backup", "备份");

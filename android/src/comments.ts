@@ -131,9 +131,19 @@ export function initComments(d: Deps): void {
   // 约定在这里会变成「想换行却发出去了」)。发出只走「写下」。
 }
 
+/** 写了还没发出去的那几句,按条目留着(只在内存里):误碰返回键、发不出去点了「告诉作者」,再开这一条的留言它还在框里。 */
+const unsent = new Map<string, string>();
+function keepUnsent(): void {
+  if (!sheet) return;
+  const text = inputEl().value;
+  if (text.trim() === "") unsent.delete(sheet.itemId);
+  else unsent.set(sheet.itemId, text);
+}
+
 /** 开某条条目的留言层(徽章点击与操作面板「留言」共用这一个入口)。 */
 export function openComments(space: string, itemId: string): void {
   if (!kb) return;
+  keepUnsent();
   const first = sheet === null;
   const s: Sheet = {
     space,
@@ -147,7 +157,7 @@ export function openComments(space: string, itemId: string): void {
   sheet = s;
   hideConfirmBar(); // 上一发挂着的确认不许作用到新语境
   setBusy(s, false);
-  inputEl().value = "";
+  inputEl().value = unsent.get(itemId) ?? "";
   listEl().innerHTML = `<p class="muted cm-empty">${t("comments.loading")}</p>`;
   $("cm-more").hidden = true;
   if (first) {
@@ -161,6 +171,7 @@ export function openComments(space: string, itemId: string): void {
  *  ——UI 关层随后 settleHistory(),popstate 已经弹掉。 */
 export function closeCommentsNow(): void {
   if (!sheet) return;
+  keepUnsent();
   sheet = null; // 在途响应随即作废(live 判据)
   hideConfirmBar();
   kb?.close();
@@ -249,6 +260,7 @@ async function submit(): Promise<void> {
   setBusy(s, true);
   try {
     await addItemComment(s.space, s.itemId, content);
+    if (unsent.get(s.itemId)?.trim() === content) unsent.delete(s.itemId); // 还在写就收了层:留着的那份已经写进去了
     if (live(s)) {
       ta.value = "";
       s.cursor = null;

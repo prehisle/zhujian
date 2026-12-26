@@ -12,7 +12,6 @@
    (14 对 15)= 同族里次一档,再重就喧宾夺主。⛔ 这两枚与 .settings-entry 是刻意的
    一对(见 settings.css 齿轮处注),任何一边改了另一边必须同笔改。 */
 .sync-entry {
-  margin-top: auto; /* 沉到侧栏底部 */
   display: flex;
   align-items: center;
   gap: 8px;

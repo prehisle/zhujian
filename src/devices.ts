@@ -371,13 +371,13 @@ function confirmBlock(e: RosterEntry, ctx: RowCtx): HTMLElement {
   const ul = el("ul", "dev-confirm-list");
   for (const line of lines) ul.appendChild(el("li", "", line));
   box.appendChild(ul);
-  // A38:「想彻底隔离,移除不够」要指到能做的事 —— 只能重置整个账户,那条路走写信;一枚「意见反馈」直达设置里那一节
-  // (有地址、点了拉起写信)。
+  // A38:「想彻底隔离,移除不够」要指到能做的事 —— 只能重置整个账户,那条路走写信;一枚「反馈」开反馈框(邮箱也在
+  // 那儿)。
   if (action === "Remove" && !isMe) {
     const iso = el("p", "dev-confirm-note", t("devices.removeIsolate"));
     const go = btn(t("devices.removeIsolateGo"), "err-next dev-feedback", () => {
-      // 动态 import:settings → about → sync → devices,静态引会绕成环(同 err.ts 那枚「网络自检」)。
-      void import("./settings").then((m) => m.openSettingsPanel("general", null, "feedback"));
+      // 动态 import:feedback → sync → devices,静态引会绕成环(同 err.ts 那枚「网络自检」)。
+      void import("./feedback").then((m) => m.openFeedback());
     });
     iso.append(" ", go);
     box.appendChild(iso);

@@ -13,7 +13,7 @@ import { clearInbox, goNotebook, inboxCompose, invoke, tryInvoke } from "./suppo
 //   A29  看板新建那一行收起钮叫「收起」
 //   Q6   设置「通用」里有「空间…」,点了收掉设置、开空间菜单;同步面板里的「空间…」恒在
 //   Q9   截止提醒说明第一句就是「应用没开着时不会响」
-//   Q11  用户指南链官网文档中心(WD-23)/ 关于页「意见反馈」点了跳到那一节、邮箱是 mailto 链接(WD-33)/
+//   Q11  用户指南链官网文档中心(WD-23)/ 关于页「反馈」点了开反馈框、邮箱是 mailto 链接(WD-33;#154)/
 //        「修改服务器」那一屏有警告(WD-25)/ 外观 · 语言 · 字号写「只影响这台电脑」(X-10)/
 //        重开设置回到上次那一类;改完语言重载后设置开回语言那一行、三只窗的标题跟着换(WD-36 / #128)/ 白话词(WD-38)
 // 证不了、走真实例的(.zjshots/W4-fix/D2/):真恢复出一个空间后的回执与「去看看」(A16;YS_DB_PATH 形禁恢复)、
@@ -366,25 +366,21 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await closeSettings();
   });
 
-  it("WD-33:关于页「意见反馈」点了跳到通用页那一节、焦点落在邮箱上;邮箱是 mailto 链接", async () => {
+  it("WD-33:关于页「反馈」点了收掉设置、开反馈框(焦点在写字的框里);邮箱是 mailto 链接", async () => {
     await goNotebook("inbox");
     await openSettings();
     await showCat("about");
     await browser.execute(() => document.querySelector(".about-feedback").click());
-    const r = await browser.execute(() => {
-      const mail = document.querySelector(".feedback-mail");
-      const m = mail.getBoundingClientRect();
-      const c = document.querySelector(".settings-content").getBoundingClientRect();
-      return {
-        on: document.querySelector(".settings-cat.on").dataset.cat,
-        focused: document.activeElement === mail,
-        inView: m.top >= c.top && m.bottom <= c.bottom,
-        href: mail.getAttribute("href"),
-      };
-    });
+    await $(".fb-overlay").waitForExist({ timeout: 5000 });
+    const r = await browser.execute(() => ({
+      settings: document.querySelector(".settings-overlay") !== null,
+      focused: document.activeElement.className,
+      href: document.querySelector(".fb-mail a").getAttribute("href"),
+    }));
     // ⛔ 不真点邮箱:会在跑 e2e 的那台上拉起写信程序(或系统「用什么打开」那一问)。
-    expect(r).toEqual({ on: "general", focused: true, inView: true, href: "mailto:3069848@qq.com" });
-    await closeSettings();
+    expect(r).toEqual({ settings: false, focused: "fb-text", href: "mailto:3069848@qq.com" });
+    await browser.execute(() => document.querySelector(".fb-close").click());
+    await $(".fb-overlay").waitForExist({ timeout: 5000, reverse: true });
   });
 
   it("WD-36:重开设置回到上次那一类;改完语言重载后设置开回「语言」那一行", async () => {

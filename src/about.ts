@@ -10,7 +10,7 @@
 // ⭐ 崩溃弹框(C9,lib.rs `install_panic_dialog_hook`)那枚「复制诊断信息」抄的也是**这一份**:
 // 开机时 notebook 窗拼一次递给壳(`bootCrashDiag`),这一页每拿到一段新结果再递一次;壳在
 // 崩的那一刻把它 + 那次崩溃的原话与位置一起放进剪贴板。⛔ 别在 Rust 侧另拼一份。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/ipc";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { buildStamp, formatBuiltAt } from "../shared/build-stamp";
@@ -20,7 +20,7 @@ import { currentSpaceId } from "./space";
 import { DEFAULT_SYNC_URL, configuredServer } from "./sync";
 import { t } from "./i18n";
 import { elText as el } from "./dom";
-import { errDetail, errText } from "./err";
+import { errBox, errDetail, errText, putErr } from "./err";
 
 /** lib.rs `DbInfo` 的镜像(与 mobile/src/shell.rs 同形)。 */
 type DbInfo = {
@@ -45,8 +45,7 @@ const REPO = "https://github.com/prehisle/zhujian";
 /** 用户指南的地址。设置左栏底那枚「用户指南 ↗」与本页「链接」里那枚读的是这同一个(898 B5),⛔ 别抄第二份。 */
 export const GUIDE_URL = `${SITE}/docs/`;
 
-/** `gotoFeedback`:作者那句里「意见反馈」几个字点了去哪(设置面板把通用页那一节翻出来,W4 Q11 / WD-33)。 */
-export function buildAboutPane(pane: HTMLElement, probeUrl: string | null, gotoFeedback: () => void): void {
+export function buildAboutPane(pane: HTMLElement, probeUrl: string | null): void {
   // 复制诊断信息时要拼的几段,各自拿到结果后填进来;没拿到的那段照实说「没拿到」。
   const report: Report = { version: "", build: "", db: [], probe: [] };
 
@@ -63,8 +62,8 @@ export function buildAboutPane(pane: HTMLElement, probeUrl: string | null, gotoF
     sub,
     versionRow,
     // 作者一句:是一句话不是读数 ⇒ 正文字体(⛔ 别套 .about-mono)。手机端那格逐字同句(也是三段拼,
-    // 同 android shell.aboutAuthorPre / Link / Post)。「意见反馈」做成链接跳过去(WD-33:此前点了没反应)。
-    buildAuthorLine(gotoFeedback),
+    // 同 android shell.aboutAuthorPre / Link / Post)。「反馈」是链接,点了开反馈框(WD-33 / #154)。
+    buildAuthorLine(),
 
     el("h2", "settings-title settings-sect", t("settings.linksTitle")),
     el("p", "settings-sub", t("settings.linksSub")),
@@ -158,7 +157,7 @@ function buildVersionRow(report: Report): HTMLElement {
       })
       .catch((e) => {
         result.className = "hkset-msg about-update-msg err";
-        result.textContent = t("update.checkFailed", { err: errDetail(e) });
+        putErr(result, t("update.checkFailed", { err: errDetail(e) }));
       })
       .finally(() => {
         check.disabled = false;
@@ -179,13 +178,14 @@ function buildVersionRow(report: Report): HTMLElement {
   return wrap;
 }
 
-function buildAuthorLine(gotoFeedback: () => void): HTMLElement {
+function buildAuthorLine(): HTMLElement {
   const p = el("p", "about-author", t("settings.aboutAuthorPre"));
   const a = el("a", "about-link about-feedback", t("settings.aboutAuthorLink"));
   a.href = "#";
   a.addEventListener("click", (e) => {
     e.preventDefault();
-    gotoFeedback();
+    // 动态 import:feedback → settings → 本文件,静态引会绕成环(它本就被 notebook 静态引着,不会多出一个包)。
+    void import("./feedback").then((m) => m.openFeedback());
   });
   p.append(a, t("settings.aboutAuthorPost"));
   return p;
@@ -279,7 +279,7 @@ function buildProbeBlock(report: Report, probeUrl: string | null): HTMLElement {
       })
       .catch((e) => {
         const err = t("settings.probeFailed", { error: errDetail(e) });
-        out.replaceChildren(el("div", "about-err", err));
+        out.replaceChildren(errBox("about-err", err, "div"));
         report.probe = [url, err];
         pushCrashDiag(report);
       })
@@ -324,6 +324,6 @@ function buildCopyRow(report: Report): HTMLElement {
 }
 
 function setMsg(msg: HTMLElement, text: string): void {
-  msg.textContent = text;
+  putErr(msg, text);
   msg.className = "hkset-msg" + (text ? " err" : "");
 }

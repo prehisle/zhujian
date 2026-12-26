@@ -12,11 +12,11 @@
 //    所有者,而系统剪贴板我们清不干净。要抄就手抄。
 // 3. **失败要摊开**:成功几个、失败几个、每个为什么;有 fatal 时「剩下的根本没跑」
 //    与「跑了但失败」必须显著区分(§6.3)。⛔ 别把它们收成一句「备份失败」。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { copyButton } from "./clipboard";
-import { errText } from "./err";
+import { errBox, errText, putErr } from "./err";
 import { listSpaces, spaceLabel } from "./space";
 
 /** 设置面板递进来的那一条出路:恢复回执上的「去看看」(W4 A16)—— 收掉设置、切到那个空间。 */
@@ -155,7 +155,7 @@ async function refresh(body: HTMLElement, justSetUp = false): Promise<void> {
   try {
     render(body, await invoke<BackupStatus>("backup_status"), justSetUp);
   } catch (e) {
-    body.replaceChildren(el("p", "hkset-msg err", errText(e)));
+    body.replaceChildren(errBox("hkset-msg err", errText(e)));
   }
 }
 
@@ -203,7 +203,7 @@ function backupHalf(body: HTMLElement, st: BackupStatus, prefill: Prefill, justS
         .then((code) => renderCeremony(body, code))
         .catch((e) => {
           go.disabled = false;
-          err.textContent = errText(e);
+          putErr(err, errText(e));
         });
     });
     // ⛔ 623 试过摘掉这枚行名(「备份 / 备份」与组标题重复),**看图之后退回来了**:本节
@@ -298,7 +298,7 @@ function renderRestoreForm(form: HTMLElement): RestoreFields {
         file.value = path;
         code.focus();
       })
-      .catch((e) => out.replaceChildren(el("p", "hkset-msg err", errText(e))))
+      .catch((e) => out.replaceChildren(errBox("hkset-msg err", errText(e))))
       .finally(() => {
         pick.disabled = false;
       });
@@ -326,7 +326,7 @@ function renderRestoreForm(form: HTMLElement): RestoreFields {
       // ⛔ 不替换原话:后端在解码之前还有别的拒(封锁 / 落点),框里的码坏不坏说明不了它这次拒的是什么;
       // ⛔ 也不认后端的中文原话去分支(那是诊断串,不是接口)。判据只看框里的码。
       .catch((e) => {
-        out.replaceChildren(el("p", "hkset-msg err", errText(e)));
+        out.replaceChildren(errBox("hkset-msg err", errText(e)));
         const shape = codeShapeProblem(code.value);
         if (shape) out.appendChild(el("p", "hkset-msg err bkup-code-hint", shape));
       })
@@ -407,7 +407,7 @@ function renderRestored(out: HTMLElement, r: Restored): void {
     })
     .catch((e) => {
       // 恢复本身已经成了:读空间表失败只说读不到名字,⛔ 不许读成「恢复失败」。
-      out.append(el("p", "hkset-msg ok", t("backup.restoreDoneNoName", { when: when(takenAt) })), el("p", "hkset-msg err", errText(e)));
+      out.append(el("p", "hkset-msg ok", t("backup.restoreDoneNoName", { when: when(takenAt) })), errBox("hkset-msg err", errText(e)));
       warnings();
     });
 }
@@ -517,8 +517,8 @@ async function loadList(
     list = await invoke<Entry[]>("backup_list");
   } catch (e) {
     // 折叠着也要看得见出了事:汇总位显后端原话(展开区里同一句)。
-    summary.textContent = errText(e);
-    out.replaceChildren(el("p", "hkset-msg err", errText(e)));
+    putErr(summary, errText(e));
+    out.replaceChildren(errBox("hkset-msg err", errText(e)));
     return;
   }
   out.replaceChildren();
@@ -629,7 +629,7 @@ function buildAutoRow(onRan: () => void): HTMLElement {
         notice = a.pending_notice ?? notice;
         renderAuto(wrap, a, notice);
       })
-      .catch((e) => wrap.replaceChildren(el("p", "hkset-msg err", errText(e))));
+      .catch((e) => wrap.replaceChildren(errBox("hkset-msg err", errText(e))));
   };
   load();
   // W4 A17(WD-06 / WD-07):自动备份在后台真跑了一次,此前开着的设置页上一点动静都没有(「上次自动备份」
@@ -664,7 +664,7 @@ function renderAuto(wrap: HTMLElement, a: AutoStatus, notice: string | null = a.
         .then((next) => renderAuto(wrap, next, notice))
         .catch((e) => {
           reset.disabled = false;
-          wrap.appendChild(el("p", "hkset-msg err", errText(e)));
+          wrap.appendChild(errBox("hkset-msg err", errText(e)));
         });
     });
     row.append(el("div", "hkset-name", t("backup.autoName")), el("div", "hkset-desc", ""), reset);
@@ -822,7 +822,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
       .catch((e) => {
         confirm.disabled = false;
         // 码就在手上(W4 A18):core 拒了之后逐组比一遍,说出错在哪一组;⛔ 判对错的仍是 core。
-        err.textContent = codeShapeProblem(input.value) ?? codeGroupDiff(code, input.value) ?? errText(e);
+        putErr(err, codeShapeProblem(input.value) ?? codeGroupDiff(code, input.value) ?? errText(e));
         input.focus();
       });
   });
@@ -879,7 +879,7 @@ function retryRow(body: HTMLElement, reason: string): HTMLElement {
       .catch((e) => {
         retry.disabled = false;
         retry.textContent = t("backup.retryCleanup");
-        msg.textContent = errText(e);
+        putErr(msg, errText(e));
       });
   });
   row.append(el("div", "hkset-name", t("backup.title")), el("div", "hkset-desc", ""), retry);
@@ -1104,6 +1104,6 @@ function button(label: string, onClick: () => void): HTMLButtonElement {
 }
 
 function setMsg(msg: HTMLElement, text: string, kind: "ok" | "err" | ""): void {
-  msg.textContent = text;
+  putErr(msg, text);
   msg.className = "hkset-msg" + (kind ? " " + kind : "");
 }

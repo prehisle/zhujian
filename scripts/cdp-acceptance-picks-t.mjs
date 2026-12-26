@@ -599,8 +599,12 @@ const main = async () => {
         return {open:d.open,gap:R(l).t-R(d).b,sumH:R(s).h,secGap:parseFloat(getComputedStyle(document.querySelectorAll("#settings-pane > h2")[1]).marginTop)}`);
       step("T13③〔刀〕收着的「说明」到入口列表的缝 ≤ 12(钮自己那 44 的行高里字下面还空着十来像素,合起来 ≈ 别处的节距 22)", !g.open && g.gap <= 12 && g.gap >= 4 && g.sumH >= 44, g);
       await snap("T11-settings-home");
+      await tap(`document.querySelector('#settings-pane [data-set-page="set-feedback"]')`, `!document.getElementById("set-feedback").hidden`);
+      await sleep(400);
       const fc = await P(SHAPE(`document.getElementById("feedback-copy")`));
-      step("T9〔刀〕设置首页「复制」是全圆药丸", pill(fc), fc);
+      step("T9〔刀〕反馈那一页「复制」是全圆药丸", pill(fc), fc);
+      await tap(`document.querySelector("#set-feedback [data-set-back]")`, `!document.getElementById("settings-pane").hidden`);
+      await sleep(400);
 
       // 设置 → 空间
       const SUB = (paneId) => `const b=document.querySelector("#${paneId} [data-sub-back]");const s=document.getElementById(${J(paneId)});const h=s.querySelector(":scope > h2");

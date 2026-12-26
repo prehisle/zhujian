@@ -11,7 +11,7 @@ import { checklistSiblings, parseChecklistLine } from "../shared/checklist";
 import { saveImageDraft, loadImageDraft, newDraftImageId, type DraftImage } from "./compose-draft";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { copyFailText, copyText } from "./clipboard";
-import { invoke as shellInvoke } from "@tauri-apps/api/core";
+import { invoke as shellInvoke } from "../shared/ipc";
 import { readImage } from "@tauri-apps/plugin-clipboard-manager";
 import type { Image as ShellImage } from "@tauri-apps/api/image";
 import { flashToast, toastAction, toastError } from "./toast";

@@ -3,7 +3,7 @@
 // acc = 账户 id,跨设备通用(发给对方设备也能开——同账户在对端映射到本机的空间);
 // 纯本地无账户的库只能带 space id,只本机可解、发别的设备天然解不出(诚实,不假装能开)。
 // 生成在条目 ⋯ 菜单「复制链接」;消费在 notebook 壳(解析→定位空间→切换→定位条目→高亮)。
-import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "../shared/ipc";
 import { currentSpaceId, listSpaces } from "./space";
 
 const SCHEME = "zhujian";

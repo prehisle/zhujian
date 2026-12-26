@@ -104,6 +104,7 @@ const PAGES = [
   // 设置面板每一类各一张:617 砍的说明句大半住在这里,一节一张才看得见。
   // ⚠ 只截到**视口那一屏** —— 面板自己是个滚动容器,`captureBeyondViewport` 对内层滚动
   // 容器无效。下半屏(如「常规」的截止提醒往下)一期看不到,知情的边界。
+  { id: "feedback", win: "notebook", view: "inbox", desc: "反馈框(#154)", feedback: true },
   { id: "settings-general", win: "notebook", view: "inbox", desc: "设置 · 常规", settingsCat: "general" },
   // ⚠ 与上一格是**同一节的两头**,不是重复:通用页比视口高,一张图装不下(见下面 settingsScroll 那段)。
   { id: "settings-general-bottom", win: "notebook", view: "inbox", desc: "设置 · 常规(滚到底)", settingsCat: "general", settingsScroll: "bottom" },
@@ -332,6 +333,10 @@ async function shootNotebook(cdp, page, lang, theme, file) {
       await cdp.waitFor(`!!document.querySelector(".v-docs .hv-out .diff")`, "历史页算出差异", 8000);
     }
   }
+  if (page.feedback) {
+    await cdp.evaluate(`(() => { document.querySelector("#feedback-entry").click(); return true; })()`);
+    await cdp.waitFor(`(document.querySelector(".fb-scene pre")?.textContent.length ?? 0) > 1`, "反馈框打开、现场抄好", 8000);
+  }
   if (page.settingsCat) {
     // 分类按 `data-cat` 认人,⛔ 不认可见文字 —— 文字随语言变(settings.ts:135 的原话)。
     await cdp.evaluate(`(() => { document.querySelector("#settings-entry").click(); return true; })()`);
@@ -344,10 +349,8 @@ async function shootNotebook(cdp, page, lang, theme, file) {
       `设置切到「${page.settingsCat}」这一节`,
       8000,
     );
-    // ⭐ **696 补的一格**:通用页有 6 节、比视口高,基线此前**只看得到头 4 节** ——
-    // 「截止提醒」的下半与整节「意见反馈」从来没进过任何一张图。⛔ 这不是"截得不全"这种
-    // 小事:意见反馈那节是**国内安卓商店的硬门槛**(桌面这半是三端对齐),而守它的东西
-    // 一张图都没有 = 改坏了没有任何一处会红。⇒ 加 `settingsScroll: "bottom"` 那一格。
+    // ⭐ **696 补的一格**:通用页比视口高,基线此前**只看得到头几节**,末尾那几节从来没进过任何一张图
+    // = 改坏了没有任何一处会红。⇒ 加 `settingsScroll: "bottom"` 那一格。
     // ⚠ 滚的是 `.settings-content`(两栏里的右栏),⛔ 不是 `.settings-pane` 也不是窗口:
     // 面板自己不滚,滚条在右栏上(settings.css 的 `.settings-content`)。
     // ⚠ 滚完**要等它真停下**再截 —— 直接 shot 会拿到滚动中途那一帧。

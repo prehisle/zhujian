@@ -215,7 +215,10 @@
 .bcm-panel::-webkit-scrollbar,
 .v-inbox::-webkit-scrollbar,
 .v-board::-webkit-scrollbar,
-.sync-panel::-webkit-scrollbar {
+.sync-panel::-webkit-scrollbar,
+.fb-panel::-webkit-scrollbar,
+.fb-text::-webkit-scrollbar,
+.fb-scene pre::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
@@ -234,7 +237,10 @@
 .bcm-panel::-webkit-scrollbar-thumb,
 .v-inbox::-webkit-scrollbar-thumb,
 .v-board::-webkit-scrollbar-thumb,
-.sync-panel::-webkit-scrollbar-thumb {
+.sync-panel::-webkit-scrollbar-thumb,
+.fb-panel::-webkit-scrollbar-thumb,
+.fb-text::-webkit-scrollbar-thumb,
+.fb-scene pre::-webkit-scrollbar-thumb {
   background: var(--line-strong);
   border: 3px solid var(--paper);
   border-radius: var(--radius-md);
@@ -270,7 +276,13 @@
 .v-board::-webkit-scrollbar-track,
 .v-board::-webkit-scrollbar-corner,
 .sync-panel::-webkit-scrollbar-track,
-.sync-panel::-webkit-scrollbar-corner {
+.sync-panel::-webkit-scrollbar-corner,
+.fb-panel::-webkit-scrollbar-track,
+.fb-panel::-webkit-scrollbar-corner,
+.fb-text::-webkit-scrollbar-track,
+.fb-text::-webkit-scrollbar-corner,
+.fb-scene pre::-webkit-scrollbar-track,
+.fb-scene pre::-webkit-scrollbar-corner {
   background: transparent;
 }
 

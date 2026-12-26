@@ -7,7 +7,7 @@
 // 是权威(capture 与 notebook 是两个 WebView,模块态不跨窗)——notebook 的
 // setCurrentSpace 同步喂壳;capture 浮窗听 "space-foreground" 显示目标名、保存
 // 那刻 mirrorSpace 对齐注入目标,由后端复核(目标已变 = 响亮拒,草稿保留)。
-import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { invoke as tauriInvoke } from "../shared/ipc";
 import { t } from "./i18n";
 
 /// 主库(默认空间/第一空间)的固定 space_id——spaces.rs::MAIN_SPACE 的镜像。

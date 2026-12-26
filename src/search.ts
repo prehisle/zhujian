@@ -9,7 +9,7 @@ import { applyTagColor } from "./tag-color";
 import { INPUT_DEBOUNCE_MS } from "./timing";
 import "./search.css";
 import { el } from "./dom";
-import { errText } from "./err";
+import { errBox, errText } from "./err";
 import { renderContent } from "./item-images";
 import { settlePreviewFolds } from "./fold";
 import { armSearchBack, setLocateNote } from "./locate";
@@ -150,7 +150,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: t("search.failed") }),
-        el("div", { className: "err-box", textContent: message }),
+        errBox("err-box", message, "div"),
       ]),
     );
   }

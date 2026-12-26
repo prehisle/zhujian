@@ -15,7 +15,7 @@
 //     并在**同一刻**把它从 resolver 表里移除;迟到的回调再来查不到表就丢掉,
 //     ⛔ 不许重新建一格(三弹 / 四弹 M:只改状态字不清表,泄漏与二次结算一个都没解决)。
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 import { t } from "./i18n";
 import { errDetail } from "./err";
 

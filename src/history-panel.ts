@@ -4,7 +4,7 @@
 // (旧的 list_note_history:200 版 × 200 KiB 过 IPC 再全建 DOM)。同一时刻至多展开一版,
 // 全文缓存就是那一份。只读:⛔ 没有「恢复到这一版」(longform-plan §4 末)。
 import { el, trapTab } from "./dom";
-import { errText } from "./err";
+import { errBox, errText, putErr } from "./err";
 import { t } from "./i18n";
 import { invoke } from "./space";
 import { when } from "./tasktime";
@@ -79,7 +79,7 @@ export async function mountHistory(
             d.root,
           );
         } catch (e) {
-          if (mine === seq) text.textContent = errText(e);
+          if (mine === seq) putErr(text, errText(e));
         }
       };
       row.append(head);
@@ -186,7 +186,7 @@ export function openHistoryDialog(itemId: string, hostText: string, returnFocus:
       else body.replaceChildren(...staged.childNodes);
     },
     (e) => {
-      if (dialog === me) body.replaceChildren(el("p", { className: "hd-err", textContent: errText(e) }));
+      if (dialog === me) body.replaceChildren(errBox("hd-err", errText(e)));
     },
   );
 }

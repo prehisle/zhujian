@@ -35,7 +35,7 @@ import {
 import { armDismiss } from "./hotkey-menu";
 import { askDocSkew } from "./doc-skew-ask";
 import { toastGo } from "./toast";
-import { errText } from "./err";
+import { errText, putErr } from "./err";
 import { t } from "./i18n";
 import { el } from "./dom";
 import { type BoardColumn, SEED_TODO_COLUMN, columnName } from "./board-columns";
@@ -210,7 +210,7 @@ export function movePanel(opts: MovePanelOpts): { panel: HTMLElement; reveal: ()
     no.disabled = b;
   };
   function showErr(text: string): void {
-    err.textContent = text;
+    putErr(err, text);
     err.hidden = false;
   }
   /** 部分成功的终点:目标已建,提交按钮永久撤走,只留原话与「知道了(刷新)」。 */

@@ -45,7 +45,7 @@ import type { TrashCounts } from "./trash-images";
 import { applyEdit, wireChecklistInput } from "./checklist-input";
 import { el } from "./dom";
 import { modDown } from "./keys";
-import { errDetail, errText } from "./err";
+import { errBox, errDetail, errText, putErr } from "./err";
 import { askDocSkew } from "./doc-skew-ask";
 import "./docs.css";
 
@@ -459,7 +459,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     }
     const err = el("p", { className: "form-err", hidden: true });
     const showErr = (e: unknown): void => {
-      err.textContent = errText(e);
+      putErr(err, errText(e));
       err.hidden = false;
     };
     const open = (): void => go({ kind: "doc", id: d.id });
@@ -619,7 +619,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const art = el("article", { className: "doc-page" });
     const err = el("p", { className: "form-err", hidden: true });
     const showErr = (e: unknown): void => {
-      err.textContent = errText(e);
+      putErr(err, errText(e));
       err.hidden = false;
     };
     let content = d.content;
@@ -871,7 +871,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const err = el("p", { className: "form-err", hidden: true });
     const imgErr = el("p", { className: "form-err", hidden: true });
     const showImgErr = (e: unknown): void => {
-      imgErr.textContent = errText(e);
+      putErr(imgErr, errText(e));
       imgErr.hidden = false;
     };
 
@@ -1125,7 +1125,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         status.textContent = t("docs.draftSaved");
         status.classList.remove("bad");
       } catch (e) {
-        status.textContent = t("docs.draftFailed", { err: errDetail(e) });
+        putErr(status, t("docs.draftFailed", { err: errDetail(e) }));
         status.classList.add("bad");
       }
     }
@@ -1178,7 +1178,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         }
         if (imgsToDelete && st !== null) await st.commitDeletes();
       } catch (e) {
-        err.textContent = errText(e);
+        putErr(err, errText(e));
         err.hidden = false;
         saving = false;
         return "failed";
@@ -1277,7 +1277,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       try {
         await invokeInSpace(mountSpace, "archive_note", { id: target });
       } catch (e) {
-        err.textContent = errText(e);
+        putErr(err, errText(e));
         err.hidden = false;
         return;
       }
@@ -1518,7 +1518,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         pair = await invokeInSpace<VersionPair>(mountSpace, "revision_texts", { id: d.id, a: old, b: neu });
       } catch (e) {
         if (mine !== seq || !out.isConnected) return;
-        out.replaceChildren(el("p", { className: "form-err", textContent: errText(e) }));
+        out.replaceChildren(errBox("form-err", errText(e)));
         return;
       }
       if (mine !== seq || !out.isConnected) return;
@@ -1629,7 +1629,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       },
       (e) => {
         if (mine !== seq || !out.isConnected) return;
-        out.replaceChildren(el("p", { className: "form-err", textContent: errText(e) }));
+        out.replaceChildren(errBox("form-err", errText(e)));
       },
     );
     page = { kind: "doc", id: d.id };
@@ -1658,7 +1658,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       main.replaceChildren(
         el("div", { className: "center" }, [
           el("div", { className: "big", textContent: t("docs.loadFailed") }),
-          el("div", { className: "err-box", textContent: errText(e) }),
+          errBox("err-box", errText(e), "div"),
           el("button", { className: "no", type: "button", textContent: t("docs.retry"), onclick: () => void refresh() }),
         ]),
       );

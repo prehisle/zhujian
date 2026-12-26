@@ -175,7 +175,7 @@ const CROSS_END_KEYS = [
   { key: "sync.joinedTwin", why: "同上" },
   { key: "devices.removeKeys", why: "移除确认照指南一句不省(A38)" },
   { key: "devices.removeIsolate", why: "同上,「想彻底隔离,移除不够」" },
-  { key: "devices.removeIsolateGo", why: "同上,那枚「意见反馈」" },
+  { key: "devices.removeIsolateGo", why: "同上,那枚「反馈」" },
   { key: "devices.lastAdminNoLeave", why: "唯一管理设备不给退出(A7)" },
   { key: "devices.unnamedHint", why: "没起名设备提示(Q16)" },
   { key: "devices.unnamedHintSelf", why: "同上" },

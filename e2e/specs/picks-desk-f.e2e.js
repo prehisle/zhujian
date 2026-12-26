@@ -4,7 +4,8 @@ import { boardAction, boardGo, clearInbox, goNotebook, inboxAction, inboxShow, i
 // 应用评审取舍题 · 桌面 F 组(第二波,用户 2026-11-13 拍的那几条里能自动化的):
 //  F1 随记编辑态与看板卡片就地编辑态,框下常驻一行「回车或点别处保存 · Esc 不要了」;红字那句出来时让位;
 //     放大面板里不显(那里是它自己那句 Ctrl+Enter)。
-//  F3 复制失败带原因:钮上 / 菜单行里闪短的「复制失败」,同时屏底一条全句;单键触发的直接出全句。
+//  F3 复制失败带原因:钮上 / 菜单行里闪短的「复制失败」,同时屏底一条全句(原话不认识 ⇒ 后面跟「告诉作者」,#154);
+//     单键触发的直接出全句;【撤销】还在屏上时照出全句、不挂那枚钮(挂了就把【撤销】顶掉)。
 //     ⛔ 默认套件不碰真剪贴板:劫持 `navigator.clipboard.writeText` 让它拒(同 inbox-copy / deeplink 的形)。
 //  F5 随记页标签行两行折叠:「更多 N ▾」/「收起 ▴」、选中的不藏、记得住、拖卡片时自动展开、窗口变窄重算;
 //     不满两行时不出这枚钮。(看板的标签住在「筛选」弹层里,不折,#116。)
@@ -15,7 +16,7 @@ import { boardAction, boardGo, clearInbox, goNotebook, inboxAction, inboxShow, i
 //     册内重载不改选择;只有一块看板的库不出筛选排。
 // F2(自动备份钮改名)锚在 zz-backup-auto.e2e.js;F4(删卡片不再先问)锚在 board-revert / kbd-walk165-d1 / critique-desk-b。
 // 阴性对照(各拔一处,对应那一例红;读数在回报):F1 拔 inbox.ts / board.ts 的 editHint;F3 把 hotkey-menu.ts 的拒绝支
-// 换回不报;F5 拔 filter-bar.ts 的 hideLast / 拖起展开;F6 把 renderCreate 的 noteFold 换回常显段落;F7 把 after 折叠拆回
+// 换回不报 / 拔 toast.ts 的 `undoEl === null`(④ 红);F5 拔 filter-bar.ts 的 hideLast / 拖起展开;F6 把 renderCreate 的 noteFold 换回常显段落;F7 把 after 折叠拆回
 // 两段常显;F8 把 renderSealed 的 homeId 换回 null。
 
 const P = "取舍F-";
@@ -144,10 +145,13 @@ describe("应用评审取舍 · 桌面 F 组", () => {
   it("F3:复制失败带原因 —— 钮上闪短的 + 屏底全句;菜单行里闪短的 + 全句;单键 C 直接全句", async () => {
     await clearInbox();
     await invoke("capture_note", { content: `${P}复制失败` });
+    await invoke("capture_note", { content: `${P}删掉的那条` });
     await inboxShow("ideas");
     await $(`.note*=${P}复制失败`).waitForExist({ timeout: 8000 });
     const FULL = "复制失败:Error: 这次不让写";
-    const toasts = () => browser.execute(() => [...document.querySelectorAll(".copy-toast")].map((n) => n.textContent));
+    // 这句原话朱简不认识 ⇒ 全句那条后面跟着一枚「告诉作者」(#154),所以是带钮的那种条
+    const toasts = () => browser.execute(() => [...document.querySelectorAll(".undo-toast .undo-text, .copy-toast")].map((n) => n.textContent));
+    const buttons = () => browser.execute(() => [...document.querySelectorAll(".undo-toast .undo-btn")].map((n) => n.textContent));
     const waitFull = async (why) => {
       try {
         await browser.waitUntil(async () => (await toasts()).includes(FULL), { timeout: 5000 });
@@ -155,7 +159,19 @@ describe("应用评审取舍 · 桌面 F 组", () => {
         throw new Error(`${why}:屏底没有全句。在场的回执:${JSON.stringify(await toasts())}`);
       }
     };
-    const clearToasts = () => browser.execute(() => document.querySelectorAll(".copy-toast").forEach((n) => n.remove()));
+    // 带钮的那条点条身 = 收(⛔ 别直接摘节点:模块还当它在场)
+    const clearToasts = () =>
+      browser.execute(() => {
+        document.querySelector(".undo-toast")?.click();
+        document.querySelectorAll(".copy-toast").forEach((n) => n.remove());
+      });
+    const press = async (which, key) => {
+      await browser.execute((t) => {
+        const c = [...document.querySelectorAll(".note")].find((n) => n.textContent.includes(t));
+        c.querySelector(".hk-btn").focus();
+      }, `${P}${which}`);
+      await browser.keys(key);
+    };
     await browser.execute(() => {
       navigator.clipboard.writeText = () => Promise.reject(new Error("这次不让写"));
     });
@@ -167,6 +183,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       timeoutMsg: "钮上没闪「复制失败」",
     });
     await waitFull("点钮");
+    expect(await buttons()).toEqual(["告诉作者"]);
     await clearToasts();
     // ② ⋯ 菜单里点「复制」:那一行闪短的,全句在屏底
     await inboxAction(`${P}复制失败`, "复制");
@@ -179,13 +196,16 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     await browser.waitUntil(async () => !(await $(".hk-menu").isExisting()), { timeout: 5000, timeoutMsg: "闪完菜单没收" });
     await clearToasts();
     // ③ 单键 C(菜单没开):直接全句
-    await browser.execute((t) => {
-      const c = [...document.querySelectorAll(".note")].find((n) => n.textContent.includes(t));
-      c.querySelector(".hk-btn").focus();
-    }, `${P}复制失败`);
-    await browser.keys("c");
+    await press("复制失败", "c");
     await waitFull("单键 C");
     expect(await toasts()).not.toContain("复制失败"); // 没有另出一条光秃秃的
+    await clearToasts();
+    // ④ 刚删了一条、【撤销】还在屏上时又复制失败:全句照出,⛔ 不许把那枚【撤销】顶掉(带钮的条全屏只有一条)
+    await press("删掉的那条", "d");
+    await browser.waitUntil(async () => (await buttons()).includes("撤销"), { timeout: 5000, timeoutMsg: "删掉以后没有【撤销】" });
+    await press("复制失败", "c");
+    await waitFull("撤销在场时单键 C");
+    expect(await buttons()).toEqual(["撤销"]);
     await clearToasts();
   });
 

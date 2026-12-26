@@ -12,7 +12,7 @@ import { t } from "./i18n";
 import "./topics.css";
 import { el, onDragTarget } from "./dom";
 import { docTitle } from "./docs";
-import { errDetail, errText } from "./err";
+import { errBox, errDetail, errText, putErr } from "./err";
 import { renderContent } from "./item-images";
 import { settlePreviewFolds } from "./fold";
 
@@ -189,7 +189,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: t("topics.loadFailed") }),
-        el("div", { className: "err-box", textContent: message }),
+        errBox("err-box", message, "div"),
         retry,
       ]),
     );
@@ -385,7 +385,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     function showOpError(e: unknown): void {
       swapActions(
         true,
-        el("span", { className: "te-err", textContent: t("topics.opFailed", { msg: errDetail(e) }) }),
+        errBox("te-err", t("topics.opFailed", { msg: errDetail(e) }), "span"),
         tbtn(t("topics.gotIt"), showActions),
       );
     }
@@ -546,7 +546,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
         try {
           await invoke("update_topic", { id: topic.id, title: titleInput.value });
         } catch (e) {
-          err.textContent = errText(e);
+          putErr(err, errText(e));
           return;
         }
         await refresh();
@@ -1077,7 +1077,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     try {
       id = await invoke<string>("create_topic", { title: ntTitle.value });
     } catch (e) {
-      ntErr.textContent = errText(e);
+      putErr(ntErr, errText(e));
       return;
     }
     ntTitle.value = "";

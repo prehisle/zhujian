@@ -289,7 +289,7 @@ function render(): void {
               .map((x) => `<li>${esc(x)}</li>`)
               .join("") +
             `</ul>` +
-            // A38:「想彻底隔离,移除不够」要指到能做的事 —— 只能重置整个账户,那条路走写信;一枚「意见反馈」开设置、滚到那一节。
+            // A38:「想彻底隔离,移除不够」要指到能做的事 —— 只能重置整个账户,那条路走写信;一枚「反馈」开那一页(邮箱也在那儿)。
             (isMe
               ? ""
               : `<p class="fine dev-isolate">${esc(t("devices.removeIsolate"))} ` +
@@ -393,7 +393,7 @@ async function commit(device: string, action: DeviceAction, name: string): Promi
 }
 
 /** 挂设备面:入口按钮 + 一处事件委托(行开合 / 复制 / 三个动作 / 刷新)。 */
-/** `openFeedback` = 开设置面、滚到「意见反馈」那一节(main 的 openSubPane 住那边;移除确认里那枚 A38)。 */
+/** `openFeedback` = 开「反馈」那一页(main 的 openSubPane 住那边;移除确认里那枚 A38)。 */
 export function initDevices(openFeedback: () => void): void {
   $("sync-devices-btn").addEventListener("click", toggle);
   $("sync-devices").addEventListener("click", (ev) => {

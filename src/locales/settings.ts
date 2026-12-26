@@ -64,15 +64,6 @@ export const settings = defineMessages({
   "settings.thisDevice": { zh: "本机 · {id}", en: "This device · {id}" },
   // A14(WD-35 前半):存好别名后框下那行跟着换(此前仍只写编号)。
   "settings.thisDeviceNamed": { zh: "本机 · {name} · {id}", en: "This device · {name} · {id}" },
-  // 意见反馈(国内上架 17)。手机那半的键名叫 `feedback.*`(它在静态壳里自成一节),
-  // 这边跟着通用页那一族叫 `settings.feedback*` —— 两端说同一件事、措辞按各自承载走,
-  // ⛔ 别去 CROSS_END_KEYS 登记(那张表只列真该逐字相同的筛选 pill)。
-  // ⚠ 邮箱地址是 src/settings.ts 里的 FEEDBACK_MAIL,**不是文案**:它不随语言变。
-  "settings.feedbackTitle": { zh: "意见反馈", en: "Feedback" },
-  "settings.feedbackSub": { zh: "用着有问题、有建议,或者想注销同步账户,发邮件到下面这个地址。作者本人看信。", en: "Found a problem, have a suggestion, or want to close your sync account? Email the address below. The author reads it personally." },
-  // W4 Q11 / WD-33:地址做成链接,点了拉起写信(mailto:,走壳的打开外链那条路);拉不起照实说。
-  "settings.feedbackMailTitle": { zh: "点了用默认的邮件程序写信", en: "Opens your default email app" },
-  "settings.feedbackMailFailed": { zh: "没能打开写信:{error}。地址可以复制下来,在你自己的邮箱里发。", en: "Couldn’t open an email app: {error}. Copy the address and send from your own mailbox." },
   "settings.aliasCleared": { zh: "已清除别名", en: "Alias cleared" },
   "settings.aliasSaved": { zh: "已保存,会同步到其他设备", en: "Saved, will sync to your other devices" },
   "settings.change": { zh: "更改", en: "Change" },
@@ -151,10 +142,10 @@ export const settings = defineMessages({
   "settings.catAbout": { zh: "关于", en: "About" },
   "settings.aboutSub": { zh: "这台电脑上装的是哪一版。有新版时启动会自动提示,也可以在这里手动查。", en: "Which version is installed on this computer. Zhujian tells you about new versions at startup; you can also check here." },
   "settings.aboutSubMsStore": { zh: "这台电脑上装的是哪一版。从微软商店装的,新版由商店送来。", en: "Which version is installed on this computer. It came from the Microsoft Store, which also delivers new versions." },
-  // 作者一句(2026-09-25 用户拍板「更像真人」)。「意见反馈」= settings.feedbackTitle 的真名,那边改名这里跟着改。
-  // W4 Q11 / WD-33:「意见反馈」几个字做成链接、点了跳到通用页那一节 ⇒ 拆成三段(同手机 shell.aboutAuthorPre / Link / Post,逐字同)。
+  // 作者一句(2026-09-25 用户拍板「更像真人」)。「反馈」= feedback.title 的真名,那边改名这里跟着改。
+  // W4 Q11 / WD-33:「反馈」几个字做成链接、点了开反馈框 ⇒ 拆成三段(同手机 shell.aboutAuthorPre / Link / Post,逐字同)。
   "settings.aboutAuthorPre": { zh: "朱简是我一个人做的。好用、不好用,都欢迎在", en: "I build Zhujian on my own. Whether it works for you or not, tell me through " },
-  "settings.aboutAuthorLink": { zh: "「意见反馈」", en: "Feedback" },
+  "settings.aboutAuthorLink": { zh: "「反馈」", en: "Feedback" },
   "settings.aboutAuthorPost": { zh: "里告诉我。", en: "." },
   "settings.checkUpdate": { zh: "检查更新", en: "Check for updates" },
   // 构建身份戳(701)。⚠ 两枚键而不是「主串 + 拼一个后缀」:拼接过的译文在别的语言里

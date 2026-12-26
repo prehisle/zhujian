@@ -5,7 +5,7 @@
 // 310 第③笔:自 main.ts 纯搬迁成模块(initX(Deps) 的形,面内控件与事件桥监听全在
 // initSync 里挂——main.ts 在模块体同一同步 tick 内调用,先于任何事件派发,启动期
 // 事件不丢);空间切换编排与事件代次账本仍住 main.ts,经 Deps 注入。行为零改动。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 import { listen } from "@tauri-apps/api/event";
 // **平台接缝**(OH-d/D3):扫码的实现按端分,由 vite 换成各自那份 `platform.ts`
 // (安卓 125 起 = 页面自己开相机认码;鸿蒙 658 起 = Scan Kit 系统扫码页,此前 `HAS_SCANNER` 为 false、
@@ -85,7 +85,7 @@ type Deps = {
   onGoneChange: () => void;
   /** 「已加入空间」回执上那枚「改名」(161 / W4 Q13):开空间页、当前那一行进改名态(main 的 renamingSpace 住那边)。 */
   renameSpace: (id: string) => void;
-  /** 设备名单移除确认里那枚「意见反馈」(161 / W4 A38):开设置面、滚到写信那一节(子页,返回键回同步面)。 */
+  /** 设备名单移除确认里那枚「反馈」(161 / W4 A38):开那一页(子页,返回键回同步面)。 */
   openFeedback: () => void;
 };
 

@@ -29,7 +29,7 @@
 // ⇒ 用**构建期**替换:`ohos/vite.config.ts` 把 `./platform` 这个说明符换成
 //    `ohos/src/platform.ts`(那一份逐条写明「这一端没有这条路」)。
 //    ⭐ 加新的端专属 `invoke` 时,把它加到这个文件里,**别直接写在业务模块里**。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { decodeQR } from "qr/decode.js";
 import { t } from "./i18n";

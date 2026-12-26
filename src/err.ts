@@ -11,6 +11,8 @@
 //   - `errText(e)`   —— 调用方的文案里**没有**上下文前缀时用(裸 `String(e)` 那种);
 //   - `errDetail(e)` —— 文案已经带了「重命名失败:{err}」这类前缀时用,认不出就原样,
 //                       免得出现「重命名失败:出错:…」。
+//   - `putErr(node, text)` / `errBox(cls, text)` —— 把一句已成文的错写进 node / 一个新块;里面有认不出的原话就挂「告诉作者」(#154)。
+//                       ⇒ **凡是往界面上写错误文字的都走它俩**,⛔ 别再写 `node.textContent = errText(e)`(捕获小窗例外:那边没有反馈框)。
 //   - `errNode(e)`   —— `errText` 的 DOM 形:前面一枚「!」圆(CSS,`.err-msg::before`)、人话在前、原文降一档
 //                       (`.err-raw`);认得出且有下一步可走的那几类后面挂一枚可点的钮(今天只有「连不上」
 //                       → 设置「关于」里的网络自检)。
@@ -228,6 +230,7 @@ export function isRevoked(e: unknown): boolean {
 export function errText(e: unknown): string {
   const s = String(e);
   const k = kindOf(s);
+  if (!k) unknown(s);
   return k ? k.k.text(k.m) + rawTail(k.k, s) : t("err.unknown", { raw: s });
 }
 
@@ -235,7 +238,51 @@ export function errText(e: unknown): string {
 export function errDetail(e: unknown): string {
   const s = String(e);
   const k = kindOf(s);
+  if (!k) unknown(s);
   return k ? k.k.text(k.m) + rawTail(k.k, s) : s;
+}
+
+// ---- 认不出的错后面那枚「告诉作者」(#154):我们自己都说不清的错,人更不知道该拿它怎么办 —— 点了开反馈框,刚才做过什么跟着走。
+/** 最近认不出的那几句原话。横幅与提示条拿到的只有拼好的一句字,靠它认出「这句里有一段没人认得的错」;
+ *  不只记最后一句:有的地方隔一会儿才画,中间可能又出了别的错。 */
+const strangers: string[] = [];
+function unknown(s: string): void {
+  if (s !== "") strangers.push(s);
+  if (strangers.length > 20) strangers.shift();
+}
+let openFeedback: (() => void) | null = null;
+
+/** 主窗接线时交一次(feedback.ts);捕获小窗没有反馈框 ⇒ 不交,那边一枚钮都不长。 */
+export function onTell(open: () => void): void {
+  openFeedback = open;
+}
+
+/** 这句话要不要挂「告诉作者」:要 = 点了做什么,不要 = null。 */
+export function tellFor(text: string): (() => void) | null {
+  return strangers.some((s) => text.includes(s)) ? openFeedback : null;
+}
+
+export function putErr(node: HTMLElement, text: string): void {
+  node.textContent = text;
+  const go = tellFor(text);
+  if (go) node.append(" ", nextBtn(t("feedback.tell"), go));
+}
+
+/** 只装一句错的那种块(整版读取失败、某一格的结果):`putErr` 包进一个带类名的新节点。 */
+export function errBox(cls: string, text: string, tag: "p" | "div" | "span" = "p"): HTMLElement {
+  const box = document.createElement(tag);
+  box.className = cls;
+  putErr(box, text);
+  return box;
+}
+
+function nextBtn(label: string, go: () => void): HTMLButtonElement {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "err-next";
+  b.textContent = label;
+  b.addEventListener("click", go);
+  return b;
 }
 
 /** `errText` 的 DOM 形(161 / W4 A8,WP-16 后半 / 清单 C 那条规矩「错误条一律带图标,『出错:』只给认不出的」):
@@ -260,16 +307,10 @@ export function errNode(e: unknown, url: string | null = null): HTMLElement {
   } else {
     box.append(t("err.unknown", { raw: s }));
   }
-  if (k?.k.next === "probe") {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "err-next";
-    b.textContent = t("err.probeNext");
-    // 动态 import:settings → about → sync → 本文件,静态引会绕成环(settings 本就被 main
-    // 静态引着,这里不会多出一个包)。
-    b.addEventListener("click", () => void import("./settings").then((m) => m.openSettingsPanel("about", url)));
-    box.append(" ", b);
-  }
+  // 动态 import:settings → about → sync → 本文件,静态引会绕成环(settings 本就被 main
+  // 静态引着,这里不会多出一个包)。
+  if (k?.k.next === "probe") box.append(" ", nextBtn(t("err.probeNext"), () => void import("./settings").then((m) => m.openSettingsPanel("about", url))));
+  if (!k && openFeedback) box.append(" ", nextBtn(t("feedback.tell"), openFeedback));
   return box;
 }
 

@@ -223,9 +223,9 @@ const main = async () => {
     const more = await evalJs(`document.getElementById("remind-more").textContent`);
     step("Q9 说明里的范围含「3 天内」(与任务面到期钮同一个数;在「说明」折叠里)", /逾期、今天到期与 3 天内到期/.test(more), more);
   } else step("Q9 截止提醒说明", "skip", "这一端没有通知那一节");
-  // A19:「复制」回执不推走下面那一节。906:意见反馈成了首页最后一节(「关于」住进了二级页)⇒ 「下面那一节的上沿」换成
-  // 「这一页的总高」—— 回执要是又插回本节里,页面就长高;阈值照旧 < 1。
-  await ensurePane("settings-pane", "#settings-toggle");
+  // A19:「复制」回执不推走下面那一节。906 起判「这一页的总高」—— 回执要是又插回页里,页面就长高;阈值照旧 < 1。
+  // #154:邮箱搬进了反馈那一页(设置首页最上面那一行)。
+  await toSetPage("set-feedback");
   const aboutTop0 = await (async () => {
     await centerDev("#feedback-copy");
     return evalJs(`document.scrollingElement.scrollHeight`);
@@ -238,6 +238,7 @@ const main = async () => {
   step("A19 回执没把下面的东西往下推(页面没长高)", Math.abs(aboutTop1 - aboutTop0) < 1, `${aboutTop0} → ${aboutTop1}`);
   step("A19 本节里没有那行常驻灰字", await evalJs(`!document.getElementById("feedback-msg")`));
   await clearBar();
+  await ensurePane("settings-pane", "#settings-toggle");
   // WM-29 后半(903 用户拍反过来):关了再开从最上面开始(y0 > 0 是自证前置);细判在 cdp-acceptance-picks-q.mjs 的 Q2
   const y0 = await evalJs(`(()=>{const se=document.scrollingElement;se.scrollTop=Math.round(se.scrollHeight*0.45);return se.scrollTop})()`);
   await sleep(300);
@@ -342,13 +343,7 @@ const main = async () => {
   await toSetPage("set-about");
   await tapSel("#about-feedback-link");
   await sleep(900);
-  // 906:意见反馈在设置首页的最末 ⇒ 点了 = 回首页并滚到那一节;那一节贴着页底、滚不到「离顶 160 以内」时,判「页面已滚到底、那一节整个在屏内」。
-  step(
-    "WM-32 「意见反馈」是链接,点了滚到那一节",
-    await evalJs(`(()=>{if(document.getElementById("settings-pane").hidden)return false;const t=document.getElementById("feedback-title").getBoundingClientRect().top;const se=document.scrollingElement;
-      const atEnd=se.scrollTop>=se.scrollHeight-innerHeight-2;const b=document.getElementById("feedback-copy").getBoundingClientRect().bottom;return t>=0&&(t<160||(atEnd&&b<=innerHeight))})()`),
-    await evalJs(`document.getElementById("feedback-title").getBoundingClientRect().top`),
-  );
+  step("WM-32 「反馈」是链接,点了开那一页(#154)、从页顶开始", (await evalJs(paneIs("set-feedback"))) && (await evalJs(`scrollY===0`)), await evalJs(`document.body.className`));
   step("WM-32 邮箱那一框看得出能点(安卓)", await evalJs(`document.getElementById("feedback-mail").classList.contains("mail-link")`));
   if (await evalJs(`!!document.getElementById("update-check")`)) {
     await clearBar();
@@ -415,10 +410,17 @@ const main = async () => {
   step("A35 英文档的弯撇号 / 弯引号不再是全角宽(20px 字号下 < 10px)", q.q < 10 && q.dq < 12, JSON.stringify(q));
   await tapSel(`#lang-seg [data-lang="auto"]`);
   await reconnect();
-  step("A13 切回自动:重载了、回到中文", await until(`document.documentElement.lang==="zh"`, 12000));
+  const sys = (await evalJs(`navigator.language`)).toLowerCase().startsWith("zh") ? "zh" : "en";
+  step("A13 切回自动:重载了、跟系统", await until(`document.documentElement.lang===${JSON.stringify(sys)}`, 12000), sys);
   step("A13 …又落在设置的语言那一行", (await until(paneIs("settings-pane"), 8000)) && (await evalJs(`(()=>{const r=document.getElementById("lang-seg").getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})()`)));
   await ensurePane("settings-pane", "#settings-toggle");
   step("A13 那一笔用完就清(不会每次重启都跳回设置)", await evalJs(`sessionStorage.getItem("zhujian.reopen-at")===null`));
+  if (sys !== "zh") {
+    await tapSel(`#lang-seg [data-lang="zh"]`); // 往下的判据都按中文写
+    await reconnect();
+    await until(`document.documentElement.lang==="zh"`, 12000);
+    await ensurePane("settings-pane", "#settings-toggle");
+  }
   await back();
   await until(`!document.body.classList.contains("pane-open")`, 3000);
 

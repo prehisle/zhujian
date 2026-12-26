@@ -65,7 +65,7 @@ import { openSyncPanel } from "./sync";
 import "./inbox.css";
 import { el, GLIDE, onDragTarget } from "./dom";
 import { mountHistory } from "./history-panel";
-import { errDetail, errText } from "./err";
+import { errBox, errDetail, errText, putErr } from "./err";
 import { ideasMarkdown } from "./export-md";
 import { dismissHotkeyBanner, hotkeyBannerDismissed, hotkeys, onHotkeysChange, takenKeys } from "./hotkey-state";
 import { askDocSkew } from "./doc-skew-ask";
@@ -530,7 +530,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         return { payload: { content: submitted }, autoTags: autoTagTopicIds(filter) };
       },
       showErr: (el, msg) => {
-        el.textContent = msg;
+        putErr(el, msg);
         el.hidden = false;
       },
       onBridgedError: () => {
@@ -633,7 +633,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: t("inbox.loadFailed") }),
-        el("div", { className: "err-box", textContent: message }),
+        errBox("err-box", message, "div"),
         el("button", { className: "no", textContent: t("inbox.retry"), onclick: () => void refresh() }),
       ]),
     );
@@ -992,7 +992,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
     const errLine = () => el("p", { className: "form-err", hidden: true });
     const showErr = (node: HTMLElement, e: unknown) => {
-      node.textContent = errText(e);
+      putErr(node, errText(e));
       node.hidden = false;
     };
     // 卡级操作(转待办/删除/还原/彻底删除)失败的就地错误行(ui-audit P0 #6):错误
@@ -1006,7 +1006,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         opErr = errLine();
         note.append(opErr);
       }
-      opErr.textContent = text;
+      putErr(opErr, text);
       opErr.hidden = false;
     };
 
@@ -1157,7 +1157,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         void strip.reload(); // 取回来那一发会经 onMetas 把正文的「图N」一并重画
       };
       const onImgErr = (e: unknown) => {
-        imgErr.textContent = errText(e);
+        putErr(imgErr, errText(e));
         imgErr.hidden = false;
       };
       wirePasteToAttach(area, item.id, afterAttach, onImgErr);
@@ -1802,7 +1802,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
             await invoke("purge_archived");
           } catch (e) {
             // 失败就地写在工具条上,不再整版换错误页(ui-audit P0 #6)。
-            err.textContent = errText(e);
+            putErr(err, errText(e));
             err.hidden = false;
             return;
           }

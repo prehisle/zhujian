@@ -42,7 +42,7 @@ const LAST_SERVER_KEY = "zhujian.last-server";
 const STORE_SYNC_URL = "wss://sync.zhujian.cool";
 const hostOf = (url: string): string => new URL(url).host;
 type OfficialServer = { url: string; name: string; hint: string };
-const OFFICIAL_SERVERS: OfficialServer[] = [
+export const OFFICIAL_SERVERS: OfficialServer[] = [
   { url: DEFAULT_SYNC_URL, name: t("sync.serverSite"), hint: t("sync.serverSiteHint", { host: hostOf(DEFAULT_SYNC_URL) }) },
   { url: STORE_SYNC_URL, name: t("sync.serverStore"), hint: t("sync.serverStoreHint", { host: hostOf(STORE_SYNC_URL) }) },
 ];

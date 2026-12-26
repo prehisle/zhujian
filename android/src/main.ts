@@ -6,7 +6,7 @@
 // 119 起空间影子 + sinvoke + 业务命令包装上抬到 src/api.ts(全功能底座的调用层,
 // 单一真相源);本文件只剩视图编排,业务调用一律走 api 包装——**app 级/空间管理命令
 // 除外**(join_space/activate_space/create_space 等,豁免清单见 api.ts 文件头)。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { applyStaticI18n, currentLangChoice, initLang, setLangChoice, t, type LangChoice } from "./i18n";
@@ -64,7 +64,9 @@ import {
   splitCols,
 } from "./ui";
 import { errDetail, errText, initErr, showErr } from "./err";
+import { feedbackSummary, initFeedback, loadFeedback } from "./feedback";
 import { toggleChecklistLine } from "../../shared/checklist";
+import { watchSteps } from "../../shared/trail";
 import { buildStamp, formatBuiltAt } from "../../shared/build-stamp";
 import { applyChecklistMarker, dropEmptyChecklistItems, wireChecklistNewline } from "./checklist-input";
 import {
@@ -2626,6 +2628,7 @@ async function switchSpace(id: string, announce = true) {
 // 同刻只开一个;开合都过草稿闸(编辑中不许把面从脚下抽走)。 ------------------
 
 const PANE_EL: Record<string, string> = {
+  "set-feedback": "set-feedback", // 反馈(#154):设置首页最上面那一行、出错提示、「关于」、移除设备那一句都开它
   spaces: "spaces",
   sync: "sync",
   search: "search-pane",
@@ -2728,6 +2731,24 @@ function openSubPane(name: string): void {
   if (activePane !== name || parent === null || parent === name) return; // 被闸挡下 / 本来就不在面里:不是子页
   paneStack = [...keep, { name: parent, y }];
   renderBottomBar(); // 顶栏点亮的是上一层(openPane 里那次画的时候栈还是空的)
+}
+
+/** 反馈那一页(#154):从哪一面点进来的,它就是哪一面的下一层。已经开着就不动(openPane 再点一次是收面)。
+ *  ⚠「告诉作者」挂在顶上的错误条里,底下可能正开着大图 / 编辑 / 记一笔 / 留言那一层 —— 先收掉,不然这一页压在它的遮罩底下。
+ *  写了一半的字都不丢:记一笔的草稿、没发出去的留言各自留着;正文改过没存的那一层不收,由 openPane 那道草稿闸拦下说一声。 */
+function openFeedback(): void {
+  if (activePane === "set-feedback") return;
+  if (isViewerOpen()) {
+    closeViewerNow();
+    settleHistory();
+  }
+  if (isEditSheetOpen() && !isEditSheetDirty()) {
+    dismissEditSheet();
+    settleHistory();
+  }
+  dismissCapture();
+  closeComments();
+  openSubPane("set-feedback");
 }
 
 /** 正在「回上一层」(openPane 据此不复位那一面的表单:回到的是刚才那张表,161 / W4 A50)。 */
@@ -2839,6 +2860,7 @@ function openPane(name: string, landing = false) {
     paintLangSeg();
     paintSettingsSummaries();
   }
+  else if (name === "set-feedback") loadFeedback();
   else if (name === "set-compress") paintCompressSeg();
   else if (name === "set-remind") {
     paintRemindRow();
@@ -3429,7 +3451,7 @@ $("bottombar").addEventListener("click", (e) => {
 $("settings-toggle").addEventListener("click", () => openPane("settings"));
 $("settings-diag-btn").addEventListener("click", () => openSubPane("diag"));
 // 906:设置首页的入口行 → 各自的二级页(设置的子页:返回键回首页、回到进去前的滚动位置,同「诊断」那一跳)。
-$("settings-entries").addEventListener("click", (e) => {
+$("settings-pane").addEventListener("click", (e) => {
   const page = (e.target as HTMLElement).closest<HTMLElement>("[data-set-page]")?.dataset.setPage;
   if (page) openSubPane(page);
 });
@@ -3445,6 +3467,7 @@ function paintSettingsSummaries(): void {
   const put = (id: string, text: string): void => {
     $(id).textContent = text;
   };
+  put("set-sum-feedback", feedbackSummary());
   put("set-sum-spaces", spacesCache.length > 0 ? t("settings.sumSpaces", { n: spacesCache.length }) : "");
   put("set-sum-compress", compressImagesOn() ? t("settings.compressOn") : t("settings.compressOff"));
   if (HAS_NOTIFICATION) {
@@ -3469,10 +3492,8 @@ function paintSettingsSummaries(): void {
   );
 }
 
-// 意见反馈的复制钮(国内上架 17)。⭐ **地址从那个 input 的 value 读**,⛔ 不在这儿再写一份
+// 反馈那一页里邮箱的复制钮(国内上架 17)。⭐ **地址从那个 input 的 value 读**,⛔ 不在这儿再写一份
 // 常数 —— 静态壳里那一处是唯一出处,写两份就是等着它们哪天各说各的。
-// 161 / W4 A19(WM-10):回执改走顶上那条会自己收的提示条(同同步面「账户号已复制」)。此前插进本节的 #feedback-msg,
-// 把下面「关于」整节往下推、而且一直挂着(四分钟后、去别页转一圈回来都在)。
 // ⚠ 复制失败那句刻意告诉用户「长按选中手动复制」—— 地址是 readonly input,选得中,
 // 这条路真的走得通(同 sync.copyFailed / devices.copyFailed 那两句)。
 $("feedback-copy").addEventListener("click", () => {
@@ -3493,13 +3514,8 @@ if (HAS_BROWSER) {
     void openUrl(`mailto:${mailBox.value}`).catch((err) => showErr(err));
   });
 }
-// 161 / W4 Q11(WM-32 前半):「关于」那句里的「意见反馈」—— 滚到那一节。
-// 906:「关于」住进了二级页、意见反馈留在首页 ⇒ 先回首页(同返回键那条路),再滚到那一节。
-$("about-feedback-link").addEventListener("click", () => {
-  if (paneStack.length > 0 && activePane === "set-about") backToParentPane();
-  if (activePane !== "settings") return; // 被开面那几道闸挡下
-  $("feedback-title").scrollIntoView({ block: "start" });
-});
+// 161 / W4 Q11(WM-32 前半):「关于」那句里的「反馈」—— 开那一页(#154)。
+$("about-feedback-link").addEventListener("click", openFeedback);
 
 // 明暗三档(250):点哪档写哪档,高亮回来按当前档整排重画(单一渲染点,不在点击处
 // 各自 toggle);立刻生效,没有确认也没有回执——手势即回执,整屏换色就是最大的回执。
@@ -4350,7 +4366,7 @@ initErr((url) => {
   probeUrlPinned = true; // 框里刚写的就是要测的那台,开面那一支别再拿当前账户的盖掉
   openSubPane("diag");
   probeUrlPinned = false; // 被闸挡下没开成时也别把这一笔留给下一次
-}, spaceLabelFromCore);
+}, spaceLabelFromCore, openFeedback);
 initEditSheet({ pushLayer, settleHistory });
 initDatePick({ pushLayer, settleHistory });
 initMoreSheet({ pushLayer, settleHistory });
@@ -4404,11 +4420,7 @@ initSync({
     // ⚠ 开面那一下还挂着一趟列表重拉(openPane → refreshSpaces),它会把这一行重画一遍、焦点跟着丢 ⇒ 等它落地再把光标放进框。
     void refreshSpaces().then(() => ($("space-rename-input") as HTMLInputElement | null)?.focus());
   },
-  openFeedback: () => {
-    openSubPane("settings");
-    if (activePane !== "settings") return; // 被开面那几道闸挡下
-    $("feedback-title").scrollIntoView({ block: "start" });
-  },
+  openFeedback,
 });
 // 161 / W4 Q12 ★①:随记页顶那一条(点了进同步页)与同步面里那枚「空间…」(去重置)。
 $("sync-gone-bar").addEventListener("click", () => openPane("sync"));
@@ -4600,6 +4612,7 @@ function privacyGate(): Promise<void> {
 }
 
 async function init() {
+  watchSteps(); // 「刚才做过什么」(#154):只在内存里,写反馈时才跟着走
   // 明暗三档(250):首帧定色已由 index.html 头里的内联脚本做掉,这里只接上「自动」档
   // 对系统的跟随。放在启动闸之前——封锁页也得是用户选的那个色。
   initTheme();
@@ -4685,6 +4698,7 @@ async function init() {
   // 的端上,那 30 秒一拍的取数与判定**是纯浪费**,而判定完还会走到 `showNotification`
   // 那个刻意「响亮抛」的桩上去。⇒ 那一端连定时拍都不起。
   if (HAS_NOTIFICATION) initDueReminder(dueDigest);
+  initFeedback(openFeedback);
   void refresh();
   // 161 / W4 A13(WM-06):改了语言、页面重载完 ⇒ 回到设置的语言那一行(那一笔是 lang-seg 的监听在 reload 前写下的)。
   if (sessionStorage.getItem(REOPEN_AT_KEY) === "lang") {

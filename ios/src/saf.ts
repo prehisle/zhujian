@@ -3,7 +3,7 @@
 //
 // 安卓那条桥要防的(选择器开着时应用被回收、拷到一半、授权被撤)这边都不存在:搬进去是同一块盘上的改名,
 // 要么整份在新地方,要么还在原处 ⇒ 没有在飞记录、没有轮询。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 import { errText } from "../../android/src/err";
 import type * as phone from "../../android/src/saf";
 

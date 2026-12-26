@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { invoke as rawInvoke } from "@tauri-apps/api/core";
+import { invoke as rawInvoke } from "../shared/ipc";
 import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-manager";
 import { listen } from "@tauri-apps/api/event";
 import { exit } from "@tauri-apps/plugin-process";
@@ -13,6 +13,8 @@ import { t, initLang, applyStaticI18n } from "./i18n";
 import { codeField, initSync, prefillServerUrl, seedSpaceStatuses, serverField, setSpaceNames, showToast, syncSpaceSwitched } from "./sync";
 import { forgetGone, goneOf } from "./sync-gone";
 import { initSettings, openSettingsPanel, reopenSettingsAfterReload } from "./settings";
+import { initFeedback } from "./feedback";
+import { watchSteps } from "../shared/trail";
 import { bootCrashDiag } from "./about";
 import { initZoom } from "./zoom";
 import { watchHeadWrap } from "./head-wrap";
@@ -37,7 +39,7 @@ import {
   spaceLabel,
 } from "./space";
 import type { SpaceInfo } from "./space";
-import { errDetail, errNode, errText } from "./err";
+import { errDetail, errNode, errText, putErr } from "./err";
 import { toastAction, toastGo, undoLast } from "./toast";
 import { clearSearchBack, goSearchBack, searchBackArmed } from "./locate";
 import { closeToTray } from "./tray-hint";
@@ -721,7 +723,7 @@ function spaceActionRow(
         busy = false;
         delete form.dataset.busy;
         inp.disabled = false;
-        err.textContent = errText(e);
+        putErr(err, errText(e));
         inp.focus();
       });
     });
@@ -960,7 +962,7 @@ function spaceResetRow(configured: boolean, gone: boolean): HTMLElement {
         .catch((e: unknown) => {
           busy = false;
           delete form.dataset.busy;
-          err.textContent = errText(e);
+          putErr(err, errText(e));
         });
     });
     cancel.addEventListener("click", () => closeSpaceMenu(true));
@@ -1085,6 +1087,7 @@ spaceEntry.addEventListener("click", () => void openSpaceMenu());
 // ---- 启动序 ---------------------------------------------------------------
 // 先恢复上次空间(此后 invoke 包装层注入的才是对的 spaceId),再挂同步 UI 与首个
 // 视图;capture 浮窗不走这条初始化——它是壳侧 ForegroundSpace 的影子(工序 8,§9)。
+watchSteps(); // 「刚才做过什么」从这一刻记起(#154)
 void (async () => {
   await initCurrentSpace();
 
@@ -1109,6 +1112,8 @@ void (async () => {
       toastAction(t("notebook.switchedTo", { name: label }));
     },
   });
+
+  initFeedback();
 
   // 崩溃弹框(C9)的「复制诊断信息」:把设置「关于」那份诊断先递给壳留着。不 await ——
   // 它不挡任何一条用户路径。

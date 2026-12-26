@@ -121,7 +121,7 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-/* A38:确认块末尾那句「想彻底隔离,移除不够」+ 一枚「意见反馈」(形同 .err-next:去别处的路,不是动作钮)。 */
+/* A38:确认块末尾那句「想彻底隔离,移除不够」+ 一枚「反馈」(形同 .err-next:去别处的路,不是动作钮)。 */
 .dev-confirm-note {
   margin: 0;
   font-size: var(--fs-13);

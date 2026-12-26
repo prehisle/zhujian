@@ -36,13 +36,13 @@ pub fn write_folder(
     images: &[Image],
     mut fetch: impl FnMut(&str) -> Result<Vec<u8>, String>,
 ) -> Result<PathBuf, String> {
-    check_component(folder).map_err(|e| format!("导出文件夹名不合法({folder}):{e}"))?;
+    check_component(folder).map_err(|e| format!("导出文件夹名不合法「{folder}」:{e}"))?;
     let mut seen = std::collections::HashSet::new();
     for rel in docs.iter().map(|d| &d.rel).chain(images.iter().map(|i| &i.rel)) {
-        check_rel(rel).map_err(|e| format!("导出文件名不合法({rel}):{e}"))?;
+        check_rel(rel).map_err(|e| format!("导出文件名不合法「{rel}」:{e}"))?;
         if !seen.insert(rel.to_lowercase()) {
             // 按小写比:Windows / macOS 的文件系统不分大小写,两个只差大小写的名字会互相覆盖。
-            return Err(format!("导出文件名重复:{rel}"));
+            return Err(format!("导出文件名重复:「{rel}」"));
         }
     }
     if !parent.is_dir() {

@@ -20,7 +20,7 @@ import { flashToast } from "./toast";
 import { copyFailText } from "./clipboard";
 import { TOAST_ERROR_MS } from "./timing";
 import { IS_LINUX, IS_MAC, isTabKey, modDown } from "./keys";
-import { invoke as shellInvoke } from "@tauri-apps/api/core";
+import { invoke as shellInvoke } from "../shared/ipc";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, Window } from "@tauri-apps/api/window";
 import { PhysicalPosition, PhysicalSize } from "@tauri-apps/api/dpi";

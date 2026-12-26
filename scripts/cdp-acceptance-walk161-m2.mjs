@@ -28,8 +28,8 @@
 //      起回服务器、点「现在重连」⇒ 0.5 秒内就去连(不等退避)、连上后「已重新连上」、名单那句收掉。
 //  S11 164:S5 那条长错误条在换到同步面时已收 ⇒ 不手动收、直接真点「重新出码」就出新码(改前那一下被条吃掉)。
 //      A38(主控收口补的手机半):无界面对端拿这台出的码加入 ⇒ 名单里点开它那一行:移除前的说明照指南一句不省(第三条「账户密钥和
-//      那份完整副本也拿不回来」排在「不删它的」之后)、末尾「想彻底隔离…移除不够」+ 一枚「意见反馈」;真点它 ⇒ 开设置、「意见反馈」那一节
-//      在屏上(等备份那一节画完再量);返回键 ⇒ 回同步面。
+//      那份完整副本也拿不回来」排在「不删它的」之后)、末尾「想彻底隔离…移除不够」+ 一枚「反馈」;真点它 ⇒ 开反馈那一页(#154);
+//      返回键 ⇒ 回同步面。
 //  S10 M1 留下的那条:一篇长文都没有时,记一笔 →「长文」→ 一个字不写退出 ⇒ 回到随记、面收起。
 //  S8  Q12 被拒:服务器吊销这台 ⇒ 同步页「这台已不在这个账户里(被移出,或账户被停用)」、不写「重连中」、收起「添加设备」与名单、
 //      不给「现在重连」;随记页顶挂同一句;空间页那一行标「已不再同步」;「重置」确认点出「之后在这台记的那几条只在这里」;重置后账清掉。
@@ -485,7 +485,7 @@ const main = async () => {
     }
 
     if (on("S11")) {
-      if (!existsSync(PEER)) step("S11 A38 移除确认一句不省 + 意见反馈", "skip", "没有无界面对端:cd core && cargo build --example headless-peer");
+      if (!existsSync(PEER)) step("S11 A38 移除确认一句不省 + 反馈", "skip", "没有无界面对端:cd core && cargo build --example headless-peer");
       else {
         await openPaneVia("sync", "#sync-toggle");
         // S4 出的那枚,S5 已经拿它撞过一次 ⇒ 这枚叫「重新出码」;等**换了一枚**再读,别读到旧的(旧码收着,字还在 DOM 里)。
@@ -515,12 +515,9 @@ const main = async () => {
         const f = await evalJs(`(()=>{const r=document.querySelector("#sync-devices .dev-row.open");return {li:[...r.querySelectorAll(".dev-facts li")].map(x=>x.textContent),iso:r.querySelector(".dev-isolate")?.innerText,isoShown:(r.querySelector(".dev-isolate")?.getClientRects().length??0)>0,go:r.querySelector("[data-feedback]")?.textContent}})()`);
         const ki = f.li.indexOf("配对时交给它的账户密钥和那份完整副本也拿不回来。");
         step("S11 A38 移除前的说明有「密钥与完整副本拿不回来」、排在「不删它的」之后", ki > 0 && /不会被删除/.test(f.li[ki - 1]), JSON.stringify(f.li));
-        step("S11 A38 末尾「想彻底隔离…移除不够」+ 一枚「意见反馈」", f.isoShown && /^想彻底隔离/.test(f.iso ?? "") && /移除不够/.test(f.iso ?? "") && f.go === "意见反馈", JSON.stringify(f));
+        step("S11 A38 末尾「想彻底隔离…移除不够」+ 一枚「反馈」", f.isoShown && /^想彻底隔离/.test(f.iso ?? "") && /移除不够/.test(f.iso ?? "") && f.go === "反馈", JSON.stringify(f));
         await tapSel("#sync-devices .dev-row.open [data-feedback]");
-        const opened = await until(paneIs("settings-pane"), 3000);
-        await sleep(1500); // 备份那一节是异步画的、在「意见反馈」上面 —— 画完再量(滚动锚定应当把它稳住)
-        const g = await evalJs(`(()=>{const r=document.getElementById("feedback-title").getBoundingClientRect();return {top:r.top,bottom:r.bottom,vh:innerHeight}})()`);
-        step("S11 A38 点「意见反馈」⇒ 开设置、那一节在屏上", opened && g.top >= 0 && g.bottom <= g.vh, JSON.stringify(g));
+        step("S11 A38 点「反馈」⇒ 开反馈那一页、从页顶开始", (await until(paneIs("set-feedback"), 3000)) && (await evalJs(`scrollY===0`)), await evalJs(`document.body.className`));
         await back();
         step("S11 A38 返回键 ⇒ 回同步面", await until(paneIs("sync"), 3000), await evalJs(`document.body.className`));
         stopPeer();

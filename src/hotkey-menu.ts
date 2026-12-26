@@ -19,7 +19,7 @@ import { copyFailed } from "./clipboard";
  *  ⚠ `.cm-panel` 不是 portal 层:随记那侧的留言就地长在卡片里(见 item-comments 的
  *  PanelMode)。登记它是为了另一件事——那张卡上若同时开着标签/截止选择器,点留言框
  *  不该把选择器收掉。浮层那一形里它是 `.cm-overlay` 的孩子,登记两次无害。 */
-export const SATELLITE_LAYERS = ".hk-menu, .img-lightbox, .cm-overlay, .cm-panel";
+export const SATELLITE_LAYERS = ".hk-menu, .img-lightbox, .cm-overlay, .cm-panel, .fb-overlay";
 
 export type Act = {
   /** 菜单行左侧文案。 */

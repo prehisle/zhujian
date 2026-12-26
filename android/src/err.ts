@@ -254,18 +254,23 @@ export function errHtml(e: unknown, url: string | null = null): string {
     ? `${esc(k.k.text(k.m))}${k.k.bare ? "" : `<span class="err-raw">${esc(rawTail(k.k, s))}</span>`}`
     : esc(t("err.unknown", { raw: s }));
   const at = url === null ? "" : ` data-err-url="${esc(url)}"`;
+  if (!k) return `${text} <button type="button" class="err-next" data-err-tell>${esc(t("feedback.tell"))}</button>`;
   return hasProbe(e)
     ? `${text} <button type="button" class="err-next" data-err-next${at}>${esc(t("err.probeNext"))}</button>`
     : text;
 }
 
+/** 认不出的错后面那枚「告诉作者」(#154):我们自己都说不清的错,人更不知道该拿它怎么办 —— 点了开「反馈」那一页,刚才做过什么跟着走。 */
+let openTell: (() => void) | null = null;
+
 /** 打开诊断面并测 `url`;`null` = 测当前空间已配置的那台(main 定)。 */
 type OpenProbe = (url: string | null) => void;
 let openProbe: OpenProbe | null = null;
 
-/** 顶部错误提示条:`errText` 那句;「连不上」一类条上多一枚「网络自检」。
+/** 顶部错误提示条:`errText` 那句;「连不上」一类条上多一枚「网络自检」,认不出的多一枚「告诉作者」。
  *  `url` = 这次连的是哪台(只有地址是用户刚填的那几条路给;见文件头)。 */
 export function showErr(e: unknown, url: string | null = null): void {
+  if (!kindOf(String(e)) && openTell) return errorActionBar(errText(e), t("feedback.tell"), openTell);
   if (!hasProbe(e)) {
     showError(errText(e));
     return;
@@ -277,15 +282,18 @@ export function showErr(e: unknown, url: string | null = null): void {
 
 /** main 启动时调一次:交进「打开诊断面」,并装 `.err-next` 的委托监听(捕获期,免被各面自己
  *  的委托 stopPropagation 截走)。钮上带了 `data-err-url` 就测那台,否则交 `null`(已配置空间的状态 / 名册那几处)。
- *  `labelOf` = 原话里摘出来的空间名 → 屏上的叫法(A41;main 按空间列表翻,认不出原样)。 */
-export function initErr(open: OpenProbe, labelOf: (raw: string) => string): void {
+ *  `labelOf` = 原话里摘出来的空间名 → 屏上的叫法(A41;main 按空间列表翻,认不出原样)。`tell` = 开「反馈」那一页。 */
+export function initErr(open: OpenProbe, labelOf: (raw: string) => string, tell: () => void): void {
   openProbe = open;
   spaceLabelOf = labelOf;
+  openTell = tell;
   document.addEventListener(
     "click",
     (ev) => {
-      const b = (ev.target as Element | null)?.closest?.<HTMLElement>("[data-err-next]");
-      if (b) open(b.dataset.errUrl ?? null);
+      const b = (ev.target as Element | null)?.closest?.<HTMLElement>("[data-err-next],[data-err-tell]");
+      if (!b) return;
+      if (b.hasAttribute("data-err-tell")) tell();
+      else open(b.dataset.errUrl ?? null);
     },
     true,
   );

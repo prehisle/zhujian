@@ -45,7 +45,7 @@ export const HAS_NOTIFICATION = false;
  * **不是真插件** —— 真插件的 Rust 那半去调 `xdg-open`,鸿蒙上恒错(651 真机实撞 `os error 2`,
  * `.claude/rules/mobile.md` 平台事实②);`ohos/vite.config.ts` 的 opener 接缝把它换成
  * `ohos/src/opener.ts`,经壳里的 `__zhujianOpener` 桥拉起系统浏览器 / 邮件应用。
- * ⇒ 「关于」官网 / 源码 / 更新日志三行、长文里的链接、意见反馈那一框与安卓一样是可点的链接。
+ * ⇒ 「关于」官网 / 源码 / 更新日志三行、长文里的链接、反馈那一页的邮箱与安卓一样是可点的链接。
  * ⚠ 那座桥没挂上时点了会响亮报错(`opener.ts`),不会「点了没反应」。
  */
 export const HAS_BROWSER = true;

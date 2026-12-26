@@ -6,6 +6,7 @@
 // 刻意不做成常驻通知中心:朱简的回执只需要「我看到了,做完了」,读完即走。
 import "./toast.css";
 import { TOAST_ERROR_MS, UNDO_WINDOW_MS, toastSuccessMs } from "./timing";
+import { tellFor } from "./err";
 import { t } from "./i18n";
 import { MOD } from "./keys";
 
@@ -41,9 +42,12 @@ export function toastAction(text: string, ms = toastSuccessMs(text)): void {
 }
 
 /** 错误型回执(§3.1):后端原话要读懂,给满 `TOAST_ERROR_MS`。文案由调用方带「…失败:」
- *  这类前缀 —— 错误不得只靠颜色区分(§2.1)。 */
+ *  这类前缀 —— 错误不得只靠颜色区分(§2.1)。认不出的那种挂一枚「告诉作者」(#154);
+ *  ⚠ 撤销那条还在场时不挂:带钮的条全屏只有一条,挂了就把那枚【撤销】顶掉了。 */
 export function toastError(text: string): void {
-  toastAction(text, TOAST_ERROR_MS);
+  const tell = tellFor(text);
+  if (tell && undoEl === null) toastGo(text, t("feedback.tell"), tell);
+  else toastAction(text, TOAST_ERROR_MS);
 }
 
 // ---- 操作型回执(716,§3.1 第二形)--------------------------------------------------

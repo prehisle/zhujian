@@ -7,7 +7,7 @@
 // ⭐ **445:左栏分类 + 右栏内容两栏**(444 那轮拍板「分两步走」的第二步;444 做的是第一步 =
 // 行的形,纯 CSS)。此前 6 节 30 多行控件全在同一个滚动流里,要改备份落点得滚过热键 /
 // 外观 / 语言 / 字号 / 别名(444 实测面板整高 2546px,而它之前是 6649px)。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/ipc";
 import { buildBackupSection, closeBackupSection, escapeBackupCeremony, noteFold } from "./backup";
 import { buildAboutPane, GUIDE_URL } from "./about";
 import { exportMarkdown } from "./export-md";
@@ -22,7 +22,7 @@ import { copyButton } from "./clipboard";
 import { compressImagesOn, setCompressImages } from "./item-images";
 import { buildKeySheet } from "./keysheet";
 import "./settings.css";
-import { errText } from "./err";
+import { errText, putErr } from "./err";
 import { toastError } from "./toast";
 import { holdKeyboard, segOn, type KeyboardHold } from "./dom";
 import { IS_MAC, MOD } from "./keys";
@@ -87,7 +87,7 @@ export function reopenSettingsAfterReload(): void {
 export async function openSettingsPanel(
   cat?: SettingsCat,
   probeUrl: string | null = null,
-  landOn: "lang" | "feedback" | null = null,
+  landOn: "lang" | null = null,
 ): Promise<void> {
   if (overlay) return;
   // 一次只开一层(W4 A9 / 新撞-2):错误条里的「网络自检」是从同步浮层里点出来的,此前设置叠在
@@ -119,6 +119,11 @@ export async function openSettingsPanel(
     focus,
     onEscape: () => escapeOneLevel(),
   });
+}
+
+/** 设置面板开着就收掉(反馈框要开;一次只开一层,同 `closeSyncPanel`)。 */
+export function closeSettingsPanel(): void {
+  if (overlay) closePanel();
 }
 
 function closePanel(): void {
@@ -175,7 +180,7 @@ function renderPanel(
   initial: SettingsCat,
   probeUrl: string | null,
   scroll: number,
-  landOn: "lang" | "feedback" | null,
+  landOn: "lang" | null,
 ): HTMLElement | null {
   panel.innerHTML = "";
   // 标题行 + ✕(2026-08-31 用户点名「只能点面板外关」)。Esc 与点外面照旧;✕ 是显式
@@ -213,7 +218,7 @@ function renderPanel(
     const pane = document.createElement("section");
     pane.className = "settings-pane";
     pane.dataset.cat = cat;
-    buildPane(cat, pane, probeUrl, show);
+    buildPane(cat, pane, probeUrl);
     panes.set(cat, pane);
     content.appendChild(pane);
   }
@@ -266,16 +271,6 @@ function renderPanel(
     seg.closest(".hkset-row")?.scrollIntoView({ block: "center" });
     return seg;
   }
-  // 从设备名单「移除」确认里那枚「意见反馈」进来(161 / W4 A38:想彻底隔离只能重置整个账户,那条路走写信):
-  // 「意见反馈」那一节滚进视口,焦点落在邮箱链接上(同关于页那句「意见反馈」的落点)。
-  if (landOn === "feedback") {
-    const general = panes.get("general");
-    const sect = general?.querySelector<HTMLElement>(".feedback-sect");
-    const mail = general?.querySelector<HTMLElement>(".feedback-mail");
-    if (!sect || !mail) throw new Error("通用页缺「意见反馈」那一节(buildPane 漂移?)");
-    sect.scrollIntoView({ block: "start" });
-    return mail;
-  }
   // 从错误条「网络自检」进来(W4 A9 / 新撞-2):此前停在「关于」页最上面,自检那节在可视区下沿
   // 之外、得自己往下找。⇒ 那一节滚进视口(顶对齐:下面的结果行跟着露出来),焦点落在「开始」上。
   if (probeUrl !== null) {
@@ -295,7 +290,7 @@ function renderPanel(
 // ⛔ **多行组照写行名**(快捷键两行、备份那节):那里行名是「这一行是哪一样」的唯一读法。
 // ⇒ 判据是「**这一组有几行**」,不是「读着重不重复」—— 备份那节的组名与首行同为「备份」,
 // 623 摘过一次又照图退回来了(理由记在 backup.ts 那行旁边)。
-function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null, show: (cat: SettingsCat) => void): void {
+function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null): void {
   if (cat === "hotkeys") {
     const cmd = hotkeys.summon_command;
     pane.append(
@@ -327,22 +322,13 @@ function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null,
       generalSect(t("settings.compressTitle"), t("settings.compressSub"), buildCompressRow(), { more: t("settings.compressMore") }),
       generalSect(t("settings.aliasTitle"), t("settings.aliasSub"), buildAliasRow(), { more: t("settings.aliasMore") }),
       generalSect(t("reminder.title"), t("reminder.sub"), buildReminderRow(), { more: t("reminder.more", { days: DUE_SOON_DAYS }) }),
-      // `feedback-sect`:关于页那句「在『意见反馈』里告诉我」点过来落在这儿(W4 Q11 / WD-33)。
-      generalSect(t("settings.feedbackTitle"), t("settings.feedbackSub"), buildFeedbackRow(), { cls: "feedback-sect", below: true }),
     );
     return;
   }
 
   if (cat === "about") {
-    // 版本 / 链接 / 诊断,整节住 src/about.ts。「意见反馈」那几个字点了跳到通用页那一节(WD-33)。
-    buildAboutPane(pane, probeUrl, () => {
-      show("general");
-      const sect = pane.parentElement?.querySelector<HTMLElement>(".feedback-sect");
-      const mail = pane.parentElement?.querySelector<HTMLElement>(".feedback-mail");
-      if (!sect || !mail) throw new Error("通用页缺「意见反馈」那一节(buildPane 漂移?)");
-      sect.scrollIntoView({ block: "start" });
-      mail.focus();
-    });
+    // 版本 / 链接 / 诊断,整节住 src/about.ts。
+    buildAboutPane(pane, probeUrl);
     return;
   }
 
@@ -376,23 +362,11 @@ function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null,
 
 /** 通用页的一节(898 B2):把节名放进 `body` 那一行的行首、说明放到行下(`.hkset-desc`,排在这一行自己原有的
  *  那格 —— 字号范围 / 本机编号 —— 之前),`more` 收进行下的「说明」折叠。`body` = 各 build*Row 的产物(一行本身,
- *  或「行 + 行下那句结果」的包装)。节名仍是 h2(读屏按标题跳节;`cls` 给落点认人用)。 */
-function generalSect(
-  title: string,
-  sub: string,
-  body: HTMLElement,
-  opts: { more?: string; cls?: string; below?: boolean } = {},
-): HTMLElement {
-  const name = el("h2", `settings-title settings-sect hkset-name${opts.cls ? ` ${opts.cls}` : ""}`, title);
+ *  或「行 + 行下那句结果」的包装)。节名仍是 h2(读屏按标题跳节)。 */
+function generalSect(title: string, sub: string, body: HTMLElement, opts: { more?: string } = {}): HTMLElement {
+  const name = el("h2", "settings-title settings-sect hkset-name", title);
   const desc = el("div", "hkset-desc", sub);
   const sect = el("div", "settings-item", "");
-  // `below`:这一节的那一行自己有名字(意见反馈:行首就是地址本身)⇒ 节名与说明另起一行,原来那一行排在它下面。
-  if (opts.below) {
-    const head = el("div", "hkset-row settings-item-head", "");
-    head.append(name, desc);
-    sect.append(head, body);
-    return sect;
-  }
   const line = body.classList.contains("hkset-row") ? body : body.querySelector<HTMLElement>(".hkset-row");
   if (!line) throw new Error(`通用页「${title}」那一节没有 .hkset-row(build*Row 漂移?)`);
   line.prepend(name);
@@ -425,7 +399,7 @@ function buildExportRow(): HTMLElement {
       })
       .catch((e) => {
         msg.className = "hkset-msg err";
-        msg.textContent = errText(e);
+        putErr(msg, errText(e));
       })
       .finally(() => {
         run.disabled = false;
@@ -434,50 +408,6 @@ function buildExportRow(): HTMLElement {
   row.append(el("div", "hkset-name", t("export.title")), el("div", "hkset-desc", t("export.sub")), run);
   wrap.append(row, msg);
   return wrap;
-}
-
-// ---- 意见反馈(国内上架 17)----
-//
-// ⭐ **它的来历是上架硬门槛**:OPPO《包体测试FAQ》原文「所有应用都必须设置显著有效的客服
-// 反馈渠道」,且须在**应用功能界面内**,「而非仅展示在隐私政策链接或用户协议链接内」。
-// 那道门管的是国内安卓商店,桌面这端不在其内 —— 但此前桌面**一个联系方式都没有**,
-// 三端说同一句话才是对的,故一并做(手机那半在 android/index.html 的 #settings-pane)。
-//
-// ⭐ W4 Q11 / WD-33(用户 2026-11-06 拍「全取推荐」)**推翻了此前「不做成 mailto 链接」那条**:
-// 走查里人点地址本身没反应(诊断区还叫人「贴进反馈邮件」),于是地址做成链接,点了走壳的打开外链那条路
-// (opener 插件,`mailto:` 在它的默认放行里)拉起写信。原先担心的两件照旧成立、换了接法:
-// ①没配默认邮件程序的机器:Windows 自己弹「你要用什么打开」那一问(W4 D2 走查实例上实测,opener 不报错);
-//   opener 真报错的那种在行下照实说一句(⛔ 不是静默什么都不发生)。两种情况复制钮都还在;
-// ②会拉起一个程序 ⇒ 那正是点地址的人要的。
-// ⚠ 按 623「单行组不写行名」:这一组只有一行,节名那句已经是这一格的名字,
-// 故行里那枚 `.hkset-name` 放的是**地址本身**,不是再说一遍「邮箱」。
-// ⚠ 零新 CSS:`.hkset-name` 左、复制钮吃 `.hkset-row > :not(...)` 那条自动外边距靠右
-// ——⛔ 别往这一行里再加第二个控件,那条规则会把空隙均分给两个(它自己的注释里写着)。
-// ⚠ 898 B2 重排通用页时这一节**刻意没把地址行并到节名那一行**(`generalSect` 的 `below`):说明那句写的是
-// 「发邮件到下面这个地址」,地址得真在它下面。
-//
-// ⚠ 地址在两端各有一份出处(这里 + android/index.html 那个 input 的 value),
-// **刻意没做成共享常数** —— 两棵前端树今天本来就不共享代码(仓根 `shared/` 那笔还在 backlog),
-// 为一个邮箱地址开那条路不值。改地址时两处一起改,外加政策页那几处。
-const FEEDBACK_MAIL = "3069848@qq.com";
-
-function buildFeedbackRow(): HTMLDivElement {
-  const line = document.createElement("div");
-  line.className = "hkset-row";
-  const msg = el("p", "hkset-msg", "");
-  const mail = el("a", "hkset-name about-link feedback-mail", FEEDBACK_MAIL) as HTMLAnchorElement;
-  mail.href = `mailto:${FEEDBACK_MAIL}`;
-  mail.title = t("settings.feedbackMailTitle");
-  mail.addEventListener("click", (e) => {
-    e.preventDefault(); // 裸 href 会把 webview 自己导走 —— 交给系统(同关于页那几条链接)
-    setMsg(msg, "", "");
-    void openUrl(`mailto:${FEEDBACK_MAIL}`).catch((err) => setMsg(msg, t("settings.feedbackMailFailed", { error: errText(err) }), "err"));
-  });
-  // copyButton 自带「已复制 / 复制失败」闪回;行下那句只给「拉不起写信」用。
-  line.append(mail, copyButton(FEEDBACK_MAIL, "hkset-change"));
-  const wrap = document.createElement("div");
-  wrap.append(line, msg);
-  return wrap as HTMLDivElement;
 }
 
 // ---- 空间(W4 Q6 ★①)----
@@ -1092,6 +1022,6 @@ function el(tag: string, cls: string, text: string): HTMLElement {
 }
 
 function setMsg(msg: HTMLElement, text: string, kind: "ok" | "err" | ""): void {
-  msg.textContent = text;
+  putErr(msg, text);
   msg.className = "hkset-msg" + (kind ? " " + kind : "");
 }

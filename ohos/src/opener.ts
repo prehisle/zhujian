@@ -1,6 +1,6 @@
 // **鸿蒙那一份 `@tauri-apps/plugin-opener`**(W5 A54)。`ohos/vite.config.ts` 的 opener 接缝把
 // 共用前端(`android/src/**`、`shared/**`)里所有 `import … from "@tauri-apps/plugin-opener"` 改指到
-// 本文件 ⇒ 「关于」三行、长文里的链接、意见反馈那一框 —— 共用前端那几处 `openUrl(...)` 一行不改。
+// 本文件 ⇒ 「关于」三行、长文里的链接、反馈那一页的邮箱 —— 共用前端那几处 `openUrl(...)` 一行不改。
 //
 // ⭐ **为什么不能用真插件**:它的 Rust 那半在这一端编译目标是 linux、去调 `xdg-open`,鸿蒙上没有这个
 // 程序,`openUrl` 恒错(平台事实②,651 真机实撞 `os error 2`)。拉起浏览器 / 邮件只有 ArkTS 够得着

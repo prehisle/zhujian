@@ -84,7 +84,7 @@ import { dropEmptyChecklistLines, wireChecklistInput } from "./checklist-input";
 import "./board.css";
 import { arrowWalk, el, GLIDE, holdKeyboard, onDragTarget, trapTab } from "./dom";
 import { isTabKey, MOD } from "./keys";
-import { errDetail, errText } from "./err";
+import { errBox, errDetail, errText, putErr } from "./err";
 
 // 跨视图「跳到这张任务卡」通道(搜索命中任务 → 跳看板并高亮)。模块级——
 // 发起方先 focusTask(id) 再 navigate("board")。看板 load() 里、**seq 守卫之后**(确认是
@@ -372,7 +372,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // renderError(整版错误页)只留给「读取失败」。新一次操作入口先清旧错,横幅本身
   // 可点「知道了」收起。
   function showOpError(msg: string): void {
-    opErrMsg.textContent = msg;
+    putErr(opErrMsg, msg);
     opErrBar.hidden = false;
   }
   function clearOpError(): void {
@@ -1118,7 +1118,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       return ok;
     },
     showErr: (el, msg) => {
-      el.textContent = msg;
+      putErr(el, msg);
     },
     onDeadMount: (failed, why) => {
       // 部分失败先记账(活的看板 mount 用 op-err 横幅当场亮出来;不在场就过桥给
@@ -2296,7 +2296,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       const imgErr = el("p", { className: "img-err", hidden: true });
       const strip = imageStrip(item.id, { editable: true });
       const onImgErr = (e: unknown) => {
-        imgErr.textContent = errText(e);
+        putErr(imgErr, errText(e));
         imgErr.hidden = false;
       };
       const afterAttach = () => {
@@ -2338,7 +2338,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         } catch (e) {
           // 竞态下编辑器可能已被重画拆走:错误必须落在还看得见的地方(op-err 横幅),
           // 附草稿不无声(codex P1 审 H3)。
-          if (err.isConnected) err.textContent = errText(e);
+          if (err.isConnected) putErr(err, errText(e));
           else showOpError(t("board.renameFailed", { title: item.title, err: errDetail(e), draft: input.value }));
           saving = false;
           return;
@@ -3064,7 +3064,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   function renderError(message: string): void {
     renderCentered(
       el("div", { className: "big", textContent: t("board.loadFailed") }),
-      el("div", { className: "err-box", textContent: message }),
+      errBox("err-box", message, "div"),
       el("button", { className: "act ghost", textContent: t("board.retry"), onclick: () => void load() }),
     );
   }

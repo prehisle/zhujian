@@ -11,7 +11,7 @@
 // 2. **列表来自 SAF,不来自 core**:core 那边的 `list_backups` 列的是中转区(正常是空的),
 //    显示它等于骗人。列表 = Kotlin 列 tree 子项,⛔ 只有盘上事实,没有「有效」这一格。
 // 3. ⛔ **没有恢复入口**:手机上出得了备份、还原要拿到桌面上(§17.2 的边界,必须进 UI)。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 
 import { listSpaces, spaceLabel, type SpaceInfo } from "./api";
 import { t } from "./i18n";

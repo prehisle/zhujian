@@ -19,7 +19,7 @@ fn folder(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn bare(name: &str) -> Result<&str, String> {
     if name.is_empty() || name.starts_with('.') || name.contains(['/', '\0']) {
-        return Err(format!("这不是一个文件名:{name}"));
+        return Err(format!("这不是一个文件名:「{name}」"));
     }
     Ok(name)
 }
@@ -30,7 +30,7 @@ pub fn ios_backup_put(app: AppHandle, name: String) -> Result<(), String> {
     let from = Path::new(&app.state::<BackupOutbox>().0).join(bare(&name)?);
     let to = folder(&app)?.join(&name);
     if to.exists() {
-        return Err(format!("文件夹里已经有一份同名的:{name}"));
+        return Err(format!("文件夹里已经有一份同名的:「{name}」"));
     }
     fs::rename(from, to).map_err(|e| e.to_string())
 }

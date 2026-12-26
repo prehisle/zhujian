@@ -14,7 +14,7 @@
 //
 // currentSpace 影子(后端 foreground 的镜像)也在此:main.ts 切换/对账时写入,
 // 所有读方(包括 main.ts 的判弃逻辑)从这里取。
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../../shared/ipc";
 import { t } from "./i18n";
 import type { Board, BoardColumn } from "./columns";
 

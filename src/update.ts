@@ -6,11 +6,11 @@
 import { check, type Update, type DownloadEvent } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from "../shared/ipc";
 import { t } from "./i18n";
 import "./update.css";
 import { elText as el, btn } from "./dom";
-import { errDetail } from "./err";
+import { errDetail, putErr } from "./err";
 
 let banner: HTMLDivElement | null = null;
 // 当前待处理的 Update:banner 收起时 close() 释放后端 resource。
@@ -80,7 +80,7 @@ async function run(update: Update, msg: HTMLElement, acts: HTMLElement): Promise
     });
     await relaunch();
   } catch (e) {
-    msg.textContent = t("update.failed", { err: errDetail(e) });
+    putErr(msg, t("update.failed", { err: errDetail(e) }));
     acts.appendChild(btn(t("update.close"), "hbtn", dismiss));
   }
 }
