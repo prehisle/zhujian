@@ -75,6 +75,8 @@ Var UpdateMode
 Var NoShortcutMode
 Var WixMode
 Var OldMainBinaryName
+; zhujian: 1 = 装着的是换图标(0.2.51)以前的版本。见 Section Install 两处
+Var IconStale
 
 ; zhujian:装 / 更新 / 卸载前要先关掉正开着的朱简,只认从 $INSTDIR(或上次装的那个位置)跑起来的那一只。
 ; ⛔ 别换回 Tauri 的 CheckIfAppIsRunning:它按文件名找、按文件名杀,而 app.exe 这名字别家也在用 ——
@@ -693,6 +695,10 @@ SectionEnd
 Section Install
   SetOutPath $INSTDIR
 
+  ReadRegStr $R0 SHCTX "${UNINSTKEY}" "DisplayVersion"
+  nsis_tauri_utils::SemverCompare "0.2.51" "$R0"
+  Pop $IconStale
+
   !ifmacrodef NSIS_HOOK_PREINSTALL
     !insertmacro NSIS_HOOK_PREINSTALL
   !endif
@@ -785,6 +791,15 @@ Section Install
   ${If} $PassiveMode = 1
   ${OrIf} ${Silent}
     Call CreateOrUpdateDesktopShortcut
+  ${EndIf}
+
+  ; zhujian: Windows 按路径记着图标,应用里更新到换了图标的版本,桌面、任务栏上还是旧的那枚,要跟它说一声。这一声得由 64 位的程序说、
+  ; 说完还得活几秒(本安装程序是 32 位的,说了 Win10 的桌面、Win11 的任务栏都不理)⇒ 请刚装好的 app 代说,说完自己退。
+  ; 图标没变的不说:它会让桌面上所有图标重画一遍。⛔ 别的装法也别说:那时快捷方式刚重写过,英文系统上还换了名字,
+  ; 任务栏上那枚会变成一张白纸(#42 量过)。
+  ${If} $UpdateMode = 1
+  ${AndIf} $IconStale = 1
+    Exec '"$INSTDIR\${MAINBINARYNAME}.exe" --redraw-icons'
   ${EndIf}
 
   !ifmacrodef NSIS_HOOK_POSTINSTALL

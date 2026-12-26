@@ -3429,6 +3429,18 @@ fn launched_with(arg: &str) -> bool {
     std::env::args().any(|a| a == arg)
 }
 
+/// 安装程序带着它起一下 app:替它跟 Windows 说一声「图标换了」,说完就退(installer.nsi 的 IconStale)。
+#[cfg(windows)]
+const REDRAW_ICONS_ARG: &str = "--redraw-icons";
+
+/// 桌面、任务栏的图标 Windows 按路径记着,换了也不重画。说完就退的话,Win11 的任务栏收不到 ⇒ 多活几秒。
+#[cfg(windows)]
+fn redraw_icons() {
+    use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_ASSOCCHANGED, SHCNF_IDLIST};
+    unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None) };
+    std::thread::sleep(std::time::Duration::from_secs(5));
+}
+
 /// 这一份是不是微软商店装的(只有 Windows 有这种装法)。哪几样不同见 `ms_store.rs`;前端据此不自己查新版。
 #[tauri::command]
 fn from_ms_store() -> bool {
@@ -4360,6 +4372,10 @@ extern "C" {
 }
 
 pub fn run() {
+    #[cfg(windows)]
+    if launched_with(REDRAW_ICONS_ARG) {
+        return redraw_icons();
+    }
     // Linux 真机冒烟(progress-log 394):Tauri 的命令跑在异步运行时线程上,而 tao 的
     // `current_monitor()` 是**直接 GDK/Xlib 调用、不经事件循环转发**(同文件里 `set_size` /
     // `set_position` / `maximize` 都走 tao 的 window_requests_tx 转给主线程,`is_minimized`
