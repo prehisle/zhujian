@@ -56,7 +56,9 @@ if (sim) {
   console.log(`\n✔ 模拟器用的包:${app}`);
 } else {
   run("npm", ["run", "build"], iosRoot);
-  run("cargo", ["build", "--release", "--lib", "--target", TARGET], crateDir, { DEVELOPER_DIR });
+  // 里头的 C(sqlite、ring)照最低系统版本编;不给就按这份 Xcode 的最新系统编,老系统上可能一用到新函数就崩(打包那条路由 Xcode 自己给)
+  const IPHONEOS_DEPLOYMENT_TARGET = JSON.parse(readFileSync(join(crateDir, "tauri.conf.json"), "utf8")).bundle.iOS.minimumSystemVersion;
+  run("cargo", ["build", "--release", "--lib", "--target", TARGET], crateDir, { DEVELOPER_DIR, IPHONEOS_DEPLOYMENT_TARGET });
   const lib = join(crateDir, "target", TARGET, "release", "libapp_lib.a");
   if (readFileSync(lib).includes("PROBE listening")) die("真机那一支里带着走查口子");
   console.log(`\n✔ 真机那一支编得过(没签名、没打包):${lib}`);

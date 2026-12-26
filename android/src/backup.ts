@@ -253,7 +253,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
       .then(() => {
         ceremonyOpen = false;
         // 161 / W4 A32(WM-24):核对通过这一下要看得见 —— 此前那句排在主钮和一段长说明下面,像什么都没发生。
-        void refresh().then(() => showBar(saf.PICKS_FOLDER ? t("backup.ceremonyDone") : t("backup.ceremonyDoneFiles"), true));
+        void refresh().then(() => showBar(t("backup.ceremonyDone"), true));
       })
       .catch((e) => {
         b.disabled = false;
@@ -270,7 +270,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
   body.append(
     el("p", "fine", t("backup.ceremonyIntro")),
     codeBox,
-    el("p", "fine warn-ink", saf.PICKS_FOLDER ? t("backup.ceremonyWarn") : t("backup.ceremonyWarnFiles")),
+    el("p", "fine warn-ink", t("backup.ceremonyWarn")),
     row,
     acts,
     msg,

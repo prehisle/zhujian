@@ -10,6 +10,7 @@
 		02BD2D1CE948C0DD6F3DE6C3 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0623372F8BFF4BAB31914508 /* Metal.framework */; };
 		46609EC1A84F45BE6AC00F84 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FD2A8EF2ADE076D05FCBDF88 /* WebKit.framework */; };
 		4852A6DA0BF481B3ADEE885F /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EF0FE4C5AA52636E4FB6C08E /* MetalKit.framework */; };
+		604BE139F74570B3867A303E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1523A6DF2BBBE28CFAB1CED0 /* PrivacyInfo.xcprivacy */; };
 		A2146B99440DD6A6DE399832 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE7934109FE39E80095599AF /* UIKit.framework */; };
 		A3F3A76198CA7BDB1DF8A901 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = DC83C5C3C85ED161E413765A /* assets */; };
 		B45F73046342A7773C90BFEE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = BA2CB93F7D400F4CB065E6C8 /* InfoPlist.strings */; };
@@ -26,6 +27,7 @@
 		048089D3A714C60F3DEAA0AE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		0623372F8BFF4BAB31914508 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		0954CCC2FF3DE83459D5389F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		1523A6DF2BBBE28CFAB1CED0 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		17D66F9175871BF9512EB530 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		25F748BCA03DEAAC7BD1FD57 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		2A4E75E2B7851502F1FCCB82 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
@@ -129,6 +131,7 @@
 			isa = PBXGroup;
 			children = (
 				0954CCC2FF3DE83459D5389F /* Info.plist */,
+				1523A6DF2BBBE28CFAB1CED0 /* PrivacyInfo.xcprivacy */,
 				30D5FD6FD0895269F0620A04 /* zhujian-ios_iOS.entitlements */,
 				BA2CB93F7D400F4CB065E6C8 /* InfoPlist.strings */,
 			);
@@ -222,6 +225,7 @@
 				DFEC2424243779D3808C64D1 /* Assets.xcassets in Resources */,
 				B45F73046342A7773C90BFEE /* InfoPlist.strings in Resources */,
 				BCFFC391476E439F5AA7602E /* LaunchScreen.storyboard in Resources */,
+				604BE139F74570B3867A303E /* PrivacyInfo.xcprivacy in Resources */,
 				A3F3A76198CA7BDB1DF8A901 /* assets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
