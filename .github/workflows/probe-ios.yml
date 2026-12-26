@@ -1,0 +1,63 @@
+# iPhone 版的壳(ios/)编一遍、在模拟器里走一遍。推到 probe/ios* 上跑,看完就删那条分支。
+# 推到 probe/ios-dev = 只编真机那一支(不走查)。
+name: probe-ios
+on:
+  push:
+    branches: ["probe/ios*"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    if: github.ref_name != 'probe/ios-dev'
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: build
+        run: bash probe/syncd.sh > syncd-build.log 2>&1 & bash probe/build.sh 2>&1 | tee build.log; wait; test -s app/zhujian-sim.zip && test -s app/zhujian-syncd
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sim-app
+          path: |
+            app
+            build.log
+            syncd-build.log
+  walk:
+    name: walk-${{ matrix.w }}
+    needs: build
+    strategy:
+      fail-fast: false
+      max-parallel: 4   # 苹果机器同时只给五台上下,排不上一刻钟就作废
+      matrix:
+        include:
+          - { w: zh, os: macos-26 }
+          - { w: pad, os: macos-15 }
+          - { w: en, os: macos-15 }
+          - { w: pair, os: macos-15 }
+          - { w: gesture, os: macos-15 }
+          - { w: photo, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            probe
+            scripts/lib
+      - uses: actions/download-artifact@v8
+        with:
+          name: sim-app
+          path: probe
+      - name: walk
+        run: cd probe && bash walkall.sh ${{ matrix.w }} 2>&1 | tee walkall.log
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: walk-${{ matrix.w }}
+          path: |
+            probe/out
+            probe/walkall.log

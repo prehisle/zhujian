@@ -1,0 +1,30 @@
+# 苹果自己的界面测试(XCUITest)当手指用:任何装着的应用都点得到,能从屏幕最左边划、能按住再拖。
+name: ZJFinger
+options:
+  bundleIdPrefix: app.zhujian.probe
+  deploymentTarget:
+    iOS: "16.4"
+settings:
+  base:
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: NO
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host]
+  Finger:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Finger]
+    dependencies:
+      - target: Host
+schemes:
+  Finger:
+    build:
+      targets:
+        Host: all
+        Finger: [test]
+    test:
+      targets: [Finger]
