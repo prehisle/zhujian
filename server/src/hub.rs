@@ -148,8 +148,9 @@ pub type RosterInflight = Arc<AtomicUsize>;
 pub(crate) const MAX_ROSTER_INFLIGHT: usize = 4;
 
 /// 旧客户端受限时 account_throttled 的人话(§6:现有状态面至少一条可见错误;客户端
-/// human_err 兜底会显它)。声明 `account_status_v1` 的新客户端改收 AccountStatusV1。
-const THROTTLE_MSG: &str = "账户本月高速额度已用尽,同步降速中(升级客户端可见详情)";
+/// human_err 兜底会显它,前面带「服务器拒绝:」)。声明 `account_status_v1` 的新客户端改收 AccountStatusV1。
+/// 两种语言写在一起:服务器不知道那台显示的是哪一种。
+const THROTTLE_MSG: &str = "这个月同步的量超了:会慢一些,不会断,下个月恢复 / Over this month's allowance: slower, never cut off, back to normal next month";
 
 /// **主动(无编号)`Err` 推送的唯一构造点**(367)。
 ///
