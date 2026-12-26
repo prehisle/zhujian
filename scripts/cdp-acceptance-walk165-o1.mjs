@@ -9,8 +9,9 @@
 //  S0  壳那半(ArkTS 挂的 `__zhujianOpener.open`)不在 = 包不对 ⇒ NOT-RUN;页面那半(`ohos/src/opener.ts` 挂的
 //      `__zhujianOpenerDone`)不在 = opener 接缝没接上 ⇒ FAIL(阴性刀:拿掉 `ohos/vite.config.ts` 里的 `opener()`,
 //      S0 / S2 / S3 一起红,S3 读到的正是真插件那句 `No such file or directory (os error 2)` —— 平台事实②)。
-//  S1  A54:设置 →「关于」里三行是可点的链接(`a.about-link`,有下划线、手形),地址 = 官网 / 源码仓 / 官网/changelog.html。
-//  S2  A54:真点三行,每点一下桥恰收到一发、地址就是那一行的;页面不导航、顶上不报错。
+//  S1  A54:设置 →「关于」里五行是可点的链接(`a.about-link`,有下划线、手形),地址 = 官网 / 源码仓 / 官网/changelog.html /
+//      官网/docs/ / 工信部备案查询(值格摆的是备案号,只有国内渠道有这一行)。
+//  S2  A54:真点五行,每点一下桥恰收到一发、地址就是那一行的;页面不导航、顶上不报错。
 //  S3  不静默:桥回「没成」(造 16000019 = 没有能接的应用)⇒ 顶上错误条带原话出来(⛔ 不许点了没反应)。
 //  S4  (`--real` 才跑)不包桥真点「更新日志」⇒ 前台换成系统浏览器(`aa dump -l`);跑完从图标拉回本 app。
 //
@@ -86,16 +87,17 @@ async function main() {
     await sleep(1200);
   }
 
-  // S1 —— 三行是链接
+  // S1 —— 五行是链接
   const rows = await ev(`[...document.querySelectorAll("#about a.about-link")].map((a) => { const cs = getComputedStyle(a); return { text: a.textContent, href: a.getAttribute("href"), td: cs.textDecorationLine, cur: cs.cursor }; })`);
   const hrefs = rows.map((r) => r.href);
   step(
-    "S1 A54「关于」里官网 / 源码 / 更新日志 / 用户指南四行是可点的链接",
-    rows.length === 4 &&
+    "S1 A54「关于」里官网 / 源码 / 更新日志 / 用户指南 / 备案号五行是可点的链接",
+    rows.length === 5 &&
       /^https:\/\/zhujian\.(cool|app)$/.test(hrefs[0]) &&
       hrefs[1] === "https://github.com/prehisle/zhujian" &&
       hrefs[2] === `${hrefs[0]}/changelog.html` &&
-      hrefs[3] === `${hrefs[0]}/docs/` && // 应用评审二轮 M11:第四行「用户指南」(本改动只在安卓真机验过,鸿蒙这一格待复跑)
+      hrefs[3] === `${hrefs[0]}/docs/` && // 应用评审二轮 M11:第四行「用户指南」
+      hrefs[4] === "https://beian.miit.gov.cn/" && // #129:备案号那一行
       rows.every((r) => r.td.includes("underline") && r.cur === "pointer"),
     rows,
   );
@@ -106,10 +108,10 @@ async function main() {
       setTimeout(() => window.__zhujianOpenerDone(r ? { id, ok: false, code: r.code, message: r.message } : { id, ok: true }), 0); } };
     return window.__zhujianOpener !== window.__zjO1Real; })()`);
   try {
-    // S2 —— 真点三行
+    // S2 —— 真点五行
     const href0 = await ev("location.href");
     const got = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const c = await center(`#about a.about-link:nth-of-type(${i + 1})`);
       if (!c) return { error: `找不到「关于」第 ${i + 1} 行链接` };
       const n0 = await ev("window.__zjO1Got.length");
@@ -118,7 +120,7 @@ async function main() {
       got.push(await ev(`window.__zjO1Got.slice(${n0})`));
     }
     step(
-      "S2 A54 真点四行:每点一下桥恰收到一发、就是那一行的地址",
+      "S2 A54 真点五行:每点一下桥恰收到一发、就是那一行的地址",
       got.every((g, i) => g.length === 1 && g[0] === hrefs[i]),
       got,
     );
@@ -153,7 +155,11 @@ async function main() {
     await sleep(2000);
   }
 
-  hdc("uitest uiInput keyEvent Back"); // 收起设置面
+  // 收起设置面:「关于」是二级页(906),要按两下;看着关干净再走 ⇒ 接着再跑一趟也成立,也不会多按一下退到桌面。
+  for (let i = 0; i < 3 && (await ev(`["set-about", "settings-pane"].some((id) => !document.getElementById(id).hidden)`)); i++) {
+    hdc("uitest uiInput keyEvent Back");
+    await sleep(900);
+  }
   return { pass: steps.every((x) => x.ok), steps };
 }
 

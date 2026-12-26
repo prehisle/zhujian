@@ -92,7 +92,7 @@ export type KeyboardHold = { release(restoreFocus?: boolean): void };
 export function holdKeyboard(
   overlay: HTMLElement,
   panel: HTMLElement,
-  opts: { onEscape: (e: KeyboardEvent) => void; focus?: HTMLElement | null },
+  opts: { onEscape: (e: KeyboardEvent) => void; focus?: HTMLElement | null; preventScroll?: boolean },
 ): KeyboardHold {
   const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   holders.push(panel);
@@ -111,7 +111,9 @@ export function holdKeyboard(
   };
   document.addEventListener("keydown", onTab, true);
   overlay.addEventListener("keydown", onKey);
-  (opts.focus ?? focusables(panel)[0])?.focus();
+  // ⚠ WebKit(苹果电脑、Linux)拿到焦点后**隔一拍**才「滚到它」⇒ 开完紧接着自己滚去别处的浮层(反馈框把新回信摆到眼前)会被它滚回来,
+  //   那种传 `preventScroll`。Chromium 是当场滚,看不出来。
+  (opts.focus ?? focusables(panel)[0])?.focus({ preventScroll: opts.preventScroll });
   let released = false;
   return {
     release(restoreFocus = true) {

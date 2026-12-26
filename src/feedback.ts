@@ -267,7 +267,7 @@ export function openFeedback(): void {
   paintPics();
   paintList();
   document.body.append(overlay);
-  hold = holdKeyboard(overlay, panel, { focus: text, onEscape: close });
+  hold = holdKeyboard(overlay, panel, { focus: text, preventScroll: true, onEscape: close }); // 下面 showNew 要自己滚
   window.addEventListener("keydown", onEsc, true);
   showNew();
   void askReplies(BASE).then((got) => got && gotReply(), () => box?.list(t("feedback.askFailed")));
