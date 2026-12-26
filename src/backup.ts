@@ -12,7 +12,7 @@
 //    所有者,而系统剪贴板我们清不干净。要抄就手抄。
 // 3. **失败要摊开**:成功几个、失败几个、每个为什么;有 fatal 时「剩下的根本没跑」
 //    与「跑了但失败」必须显著区分(§6.3)。⛔ 别把它们收成一句「备份失败」。
-import { invoke } from "../shared/ipc";
+import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import { copyButton } from "./clipboard";

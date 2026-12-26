@@ -10,7 +10,7 @@
 // ⭐ 崩溃弹框(C9,lib.rs `install_panic_dialog_hook`)那枚「复制诊断信息」抄的也是**这一份**:
 // 开机时 notebook 窗拼一次递给壳(`bootCrashDiag`),这一页每拿到一段新结果再递一次;壳在
 // 崩的那一刻把它 + 那次崩溃的原话与位置一起放进剪贴板。⛔ 别在 Rust 侧另拼一份。
-import { invoke } from "../shared/ipc";
+import { invoke } from "./ipc";
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { buildStamp, formatBuiltAt } from "../shared/build-stamp";

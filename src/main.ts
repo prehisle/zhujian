@@ -1,5 +1,5 @@
 import { invoke, invokeInSpace, mirrorSpace, spaceLabel, listSpaces, dotClass, MAIN_SPACE } from "./space";
-import { invoke as rawInvoke } from "../shared/ipc";
+import { invoke as rawInvoke } from "./ipc";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { LogicalSize, PhysicalPosition } from "@tauri-apps/api/dpi";
 import { getCurrentWindow } from "@tauri-apps/api/window";

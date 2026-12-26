@@ -10,6 +10,7 @@ import { btn, elText as el, holdKeyboard, type KeyboardHold } from "./dom";
 import { errDetail, errText, onTell } from "./err";
 import { closeHistoryDialog } from "./history-panel";
 import { currentLang, t } from "./i18n";
+import { invoke } from "./ipc";
 import { pasteImage } from "./item-images";
 import { MOD, modDown } from "./keys";
 import { currentSpaceId } from "./space";
@@ -137,7 +138,7 @@ export function openFeedback(): void {
   // 现场在开框那一刻抄下来就不动了:摆给人看的与发出去的是同一份,在这框里点的几下也不混进去。
   const pre = el("pre", "", "…");
   const scene = getVersion()
-    .then((version) => gatherScene({ version, space: currentSpaceId(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentZoomPercent()}%`, official: OFFICIAL_SERVERS.map((s) => s.url) }))
+    .then((version) => gatherScene({ version, space: currentSpaceId(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentZoomPercent()}%`, official: OFFICIAL_SERVERS.map((s) => s.url), invoke }))
     .then((s) => (pre.textContent = s));
   const check = el("input", "");
   check.type = "checkbox";

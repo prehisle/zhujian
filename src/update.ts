@@ -6,7 +6,7 @@
 import { check, type Update, type DownloadEvent } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
-import { invoke } from "../shared/ipc";
+import { invoke } from "./ipc";
 import { t } from "./i18n";
 import "./update.css";
 import { elText as el, btn } from "./dom";

@@ -6,7 +6,7 @@
 // 119 起空间影子 + sinvoke + 业务命令包装上抬到 src/api.ts(全功能底座的调用层,
 // 单一真相源);本文件只剩视图编排,业务调用一律走 api 包装——**app 级/空间管理命令
 // 除外**(join_space/activate_space/create_space 等,豁免清单见 api.ts 文件头)。
-import { invoke } from "../../shared/ipc";
+import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { applyStaticI18n, currentLangChoice, initLang, setLangChoice, t, type LangChoice } from "./i18n";

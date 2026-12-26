@@ -10,6 +10,7 @@ import { SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
 import { errDetail, errText } from "./err";
 import { currentLang, t } from "./i18n";
 import { openPicker } from "./images";
+import { invoke } from "./ipc";
 import { currentTextSize } from "./textsize";
 import { $, actionBar, esc, showBar, showError } from "./ui";
 
@@ -84,7 +85,7 @@ export function loadFeedback(): void {
   $("fb-pre").textContent = "…";
   $("fb-pre").closest("details")!.open = false;
   const mine = (scene = getVersion().then((version) =>
-    gatherScene({ version, space: getCurrentSpace(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentTextSize()}%`, official: SYNC_SERVERS.map((s) => s.url) }),
+    gatherScene({ version, space: getCurrentSpace(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentTextSize()}%`, official: SYNC_SERVERS.map((s) => s.url), invoke }),
   ));
   void mine.then((s) => {
     if (scene === mine) $("fb-pre").textContent = s; // 走开又回来、上一趟才抄完的:摆的仍是这一趟的

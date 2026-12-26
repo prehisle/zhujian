@@ -5,7 +5,7 @@
 // 310 第③笔:自 main.ts 纯搬迁成模块(initX(Deps) 的形,面内控件与事件桥监听全在
 // initSync 里挂——main.ts 在模块体同一同步 tick 内调用,先于任何事件派发,启动期
 // 事件不丢);空间切换编排与事件代次账本仍住 main.ts,经 Deps 注入。行为零改动。
-import { invoke } from "../../shared/ipc";
+import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
 // **平台接缝**(OH-d/D3):扫码的实现按端分,由 vite 换成各自那份 `platform.ts`
 // (安卓 125 起 = 页面自己开相机认码;鸿蒙 658 起 = Scan Kit 系统扫码页,此前 `HAS_SCANNER` 为 false、

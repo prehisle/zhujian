@@ -4,7 +4,6 @@
 // 只在三种时候往外连:人点「发送」;发过、还没等到回信的,每天自动问一次;有这样的几条时打开反馈那一页,也问一次。
 
 import { buildStamp, formatBuiltAt } from "./build-stamp";
-import { invoke } from "./ipc";
 import { cut, scrub, trail } from "./trail";
 
 /** 本机记着的一条。`id` 是这台自己起的一串随机数,拿它才问得到回信 ⇒ 别印进任何给别人看的地方。 */
@@ -152,15 +151,22 @@ type SyncInfo = {
 };
 
 /** 跟着走的那份「现场」。**摆给人看的就是发出去的这一份**,两处别各拼各的。每行打头那个词两种界面语言同一套(同 trail.ts)。
- *  `official` = 这一端认得的官方服务器:连的是它们才写出来,别的一律只写 other server —— 多半是人自己搭的,那是别人家的地址。 */
-export async function gatherScene(o: { version: string; space: string; ui: string; official: readonly string[] }): Promise<string> {
+ *  `official` = 这一端认得的官方服务器:连的是它们才写出来,别的一律只写 other server —— 多半是人自己搭的,那是别人家的地址。
+ *  `invoke` 由各端递进来(shared/ 里不引外部包,见 ipc.ts 头注)。 */
+export async function gatherScene(o: {
+  version: string;
+  space: string;
+  ui: string;
+  official: readonly string[];
+  invoke: <T>(cmd: string, args: { spaceId: string }) => Promise<T>;
+}): Promise<string> {
   const steps = trail(); // 先抄下来:下面自己问的那两句不算
   const b = buildStamp();
   const uad = (navigator as { userAgentData?: { getHighEntropyValues(h: string[]): Promise<{ platform?: string; platformVersion?: string }> } }).userAgentData;
   const os = uad ? await uad.getHighEntropyValues(["platformVersion"]).then((v) => ` | ${v.platform} ${v.platformVersion}`, () => "") : "";
   const line = (k: string, v: string): string => `${k.padEnd(7)}${v}`;
   const ask = <T>(cmd: string, tell: (v: T) => string): Promise<string> =>
-    invoke<T>(cmd, { spaceId: o.space }).then(tell, (e: unknown) => scrub(String(e)));
+    o.invoke<T>(cmd, { spaceId: o.space }).then(tell, (e: unknown) => scrub(String(e)));
   return [
     line("app", `${o.version} (${b.commit}${b.dirty ? "+" : ""}, ${formatBuiltAt(b.at)})`),
     line("system", `${navigator.userAgent}${os}`),

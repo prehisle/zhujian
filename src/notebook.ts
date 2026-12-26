@@ -1,5 +1,5 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { invoke as rawInvoke } from "../shared/ipc";
+import { invoke as rawInvoke } from "./ipc";
 import { readText as readClipboardText } from "@tauri-apps/plugin-clipboard-manager";
 import { listen } from "@tauri-apps/api/event";
 import { exit } from "@tauri-apps/plugin-process";

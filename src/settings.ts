@@ -7,7 +7,7 @@
 // ⭐ **445:左栏分类 + 右栏内容两栏**(444 那轮拍板「分两步走」的第二步;444 做的是第一步 =
 // 行的形,纯 CSS)。此前 6 节 30 多行控件全在同一个滚动流里,要改备份落点得滚过热键 /
 // 外观 / 语言 / 字号 / 别名(444 实测面板整高 2546px,而它之前是 6649px)。
-import { invoke } from "../shared/ipc";
+import { invoke } from "./ipc";
 import { buildBackupSection, closeBackupSection, escapeBackupCeremony, noteFold } from "./backup";
 import { buildAboutPane, GUIDE_URL } from "./about";
 import { exportMarkdown } from "./export-md";

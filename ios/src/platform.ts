@@ -3,7 +3,7 @@
 //
 // ⛔ 「还没有」的一律写成构建期就不在(`HAS_xxx = false` ⇒ 那块界面整个不渲染),别写成点了没反应 ——
 // 理由在安卓那份的头注。给 iPhone 补上其中一样时,改的是这个文件和 `src-tauri/src/native.rs`。
-import { invoke } from "../../shared/ipc";
+import { invoke } from "../../android/src/ipc";
 import * as phone from "../../android/src/platform";
 
 /** 界面字号:桥在壳的开场脚本里(`src-tauri/src/lib.rs` 的 `__zhujianTextSize`)。 */

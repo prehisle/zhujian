@@ -26,7 +26,7 @@
 // 加一枚 `HAS_SELF_UPDATE` 布尔位,就是同一件事两个开关(「停止扩张线」要防的)。挪过来后
 // **一根轴管到底**:哪个渠道禁自升级,让那个渠道自己的 `checkUpdate` 返回 null 即可
 // (`channel.cn.ts` / `channel.play.ts` 正是这么做的)。
-import { invoke } from "../../shared/ipc";
+import { invoke } from "./ipc";
 
 /** 安卓更新清单里的一条(`android.json` 与 `tauri.conf.json` 同源)。 */
 export type MobileUpdate = { version: string; versionCode: number; notes: string; url: string };

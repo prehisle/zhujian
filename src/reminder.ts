@@ -24,7 +24,7 @@
 // 强制立即判定(detail.now 可注入「现在几点」,免依赖墙钟),判定完成广播
 // zhujian:due-remind-done(detail.body:string|null,null = 到点无事)。真通知在系统面,
 // e2e 断言的是这条缝 + 水位;通知管道本身由「试一条」按钮人工验。
-import { invoke } from "../shared/ipc";
+import { invoke } from "./ipc";
 import { isPermissionGranted, requestPermission } from "@tauri-apps/plugin-notification";
 import { invokeInSpace, listSpaces, spaceLabel } from "./space";
 import { dueAttentionState, dueSummaryFullLabel, isDueSoon, localToday, type TaskItem } from "./tasktime";
