@@ -16,9 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { w: zh, os: macos-26 }
-          - { w: pad, os: macos-15 }
-          - { w: en, os: macos-15 }
+          - { w: gesture, os: macos-15 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 80
     steps:

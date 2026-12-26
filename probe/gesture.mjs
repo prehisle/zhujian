@@ -85,8 +85,39 @@ const id = await step("播一条清单", async () => {
 });
 const box = (i) => ev(`const r=document.querySelectorAll('#timeline article.card .ckbox')[${i}].getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]`);
 const content = async () => (await inv("list_timeline")).find((x) => x.id === id).content;
-await step("真手指勾第一枚", async () => { const a = await box(0); hand(a[0], a[1]); await sleep(900); const c = await content(); if (!/- \[x\] 叫搬家公司/.test(c)) throw new Error(c); return c; });
+// 页面自己看见的那几下记下来:机器慢的时候「点一下」到了页面里会隔成「按住」(方框按住 = 拖),那一下就不算勾。
+const LONG = 380; // carddrag.ts 的 LONG_PRESS_MS
+await ev(`window.__ev=[]; for (const n of ["pointerdown","pointerup","pointercancel","click","visibilitychange"]) document.addEventListener(n, e=>window.__ev.push([n, Math.round(performance.now()), Math.round(e.timeStamp)]), true); return 1`);
+for (const want of [true, false, true]) await step(`真手指${want ? "勾上" : "去掉"}第一枚`, async () => {
+  let c = "";
+  for (let k = 0; k < 3; k += 1) {
+    await ev(`window.__ev.length=0; return 1`);
+    const a = await box(0); hand(a[0], a[1]); await sleep(900);
+    c = await content();
+    const seen = await ev(`return window.__ev`);
+    log("     页面看见的:", seen);
+    if (/- \[x\] 叫搬家公司/.test(c) === want) return c.split("\n")[1];
+    const down = seen.find((x) => x[0] === "pointerdown"), up = seen.find((x) => x[0] === "pointerup");
+    if (!(down && up && up[1] - down[1] >= LONG)) break; // 不是「被隔成按住」⇒ 那就是真没勾上
+    log("     这一下在页面里隔成了按住,再点一次");
+  }
+  throw new Error(c);
+});
 shot("checked");
+// 按得慢一点的人:按住半秒多、没挪就松手,照样要勾得上(ckdrag.ts 头注③;安卓上靠松手后那一记 click)
+await step("按住方框没挪就松手,照样勾得上", async () => {
+  const rows = [];
+  for (const s of [0.45, 0.6, 0.9]) {
+    const before = await content();
+    await ev(`window.__ev.length=0; return 1`);
+    const a = await box(4); hand(a[0], a[1], s); await sleep(900);
+    const seen = await ev(`return window.__ev`);
+    rows.push([s, (await content()) !== before, seen.map((x) => x[0] + "@" + x[1]).join(" ")]);
+    log("     按住", s, "秒:", rows.at(-1));
+  }
+  if (rows.some((r) => !r[1])) throw new Error("有几档没勾上:" + JSON.stringify(rows.map((r) => [r[0], r[1]])));
+  return rows.map((r) => [r[0], r[1]]);
+});
 await step("按住方框 0.7 秒再拖到最后", async () => {
   const before = await content(); const a = await box(1), z = await box(4);
   hand(a[0], a[1], a[0], z[1] + 14, 0.7);
