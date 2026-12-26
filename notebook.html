@@ -167,7 +167,7 @@
         white-space: nowrap;
       }
       .brand .seal {
-        /* 与应用/托盘图标同一枚印:朱砂圆角方印 + 镂空墨滴(evenodd 挖空透底)。 */
+        /* 与应用图标同一枚:朱砂方印 + 一滴墨,母版 shared/icon.svg(这里挖空透底,深浅两档都合适)。 */
         width: 15px; height: 15px;
         flex: none;
         display: block;
@@ -455,7 +455,7 @@
          「朱简」logo 行 + 各视图 header(常规标题栏位置)。 -->
     <aside class="sidebar">
       <button id="sidebar-toggle" class="sb-toggle" aria-label="折叠侧栏" data-i18n-aria-label="shell.collapseSidebar">«</button>
-      <div class="brand" data-tauri-drag-region><svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--seal)" fill-rule="evenodd" d="M7 0h10a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7Zm5 4.5c2.6 3.7 4.2 6.1 4.2 8.7a4.2 4.2 0 1 1-8.4 0c0-2.6 1.6-5 4.2-8.7Z"/></svg><span data-i18n="common.appName">朱简</span></div>
+      <div class="brand" data-tauri-drag-region><svg class="seal" viewBox="0 0 24 24" aria-hidden="true"><path fill="var(--seal)" fill-rule="evenodd" d="M7 0h10a7 7 0 0 1 7 7v10a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7V7a7 7 0 0 1 7-7Zm5 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z"/></svg><span data-i18n="common.appName">朱简</span></div>
       <!-- 空间切换(97 多空间):当前空间名 + 菜单(切换/新建/改名)。逻辑在 notebook.ts。
            358 起壳层静态文案挂 data-i18n 族属性、启动 applyStaticI18n 覆写;markup 保留
            中文原文防首帧闪,原文与 zh 字典逐字相等由 check-i18n-drift 核。 -->

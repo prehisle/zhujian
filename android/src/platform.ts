@@ -95,9 +95,9 @@ export function notifyPermissionGranted(): Promise<boolean> {
 }
 
 /**
- * 通知栏小图标 = `res/drawable/ic_stat_zhujian.xml`(单色朱字骨架),`iconColor` = 应用图标那枚
+ * 通知栏小图标 = `res/drawable/ic_stat_zhujian.xml`(只有那滴墨),`iconColor` = 应用图标那枚
  * 朱红(与 `values/ic_launcher_background.xml` 逐字同值),Android 12+ 拿它画小图标那枚圆形徽章
- * ⇒ 合起来正是应用图标「朱红底 + 白朱」的关系。⛔ **不给就落系统的 ⓘ**(`ic_dialog_info`),
+ * ⇒ 合起来正是应用图标「朱红底、白墨滴」的关系。⛔ **不给就落系统的 ⓘ**(`ic_dialog_info`),
  * 而那是**安静的**:名字打错 / drawable 没进包都只是回到 ⓘ,不报任何错。
  *
  * ⭐ **刻意逐条带,不走 `tauri.conf.json` 的 `plugins.notification`** —— 官方文档教的是后者,

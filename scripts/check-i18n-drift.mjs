@@ -29,7 +29,7 @@
 //  ⑥ 分片形状闸:一键一行、双引号——不合形即红(否则本门禁解析不了 = 安静的绿);
 //     分片文件必须逐一 import 进 locales/index.ts 并 spread(漏一半即红)。内联字典同形,
 //     另加「标记恰一对」(找不到 / 多一对一律抛,别猜边界)。
-//  ⑦ SHELL_REGISTRY:壳里刻意不进字典的 CJK(字体名、印文),**逐值带命中处数**签字——
+//  ⑦ SHELL_REGISTRY:壳里刻意不进字典的 CJK(字体名),**逐值带命中处数**签字——
 //     只写值不写数就等于「这个字随便哪儿出现都放行」,那是给自己开的后门。
 //  ⑧ 工程内 *.css 不许出现注释外 CJK(今天 0 处,出现即红)。
 //  ⑨ CROSS_END_KEYS:两端必须说同一句话的键(筛选 pill 那族——check-filter-parity 的
@@ -98,13 +98,10 @@ const EN_CJK_REGISTRY = [
 
 /**
  * ⑦:壳里刻意不进字典的 CJK。**必须带命中处数**——只签字不数数等于「这个字随便哪儿
- * 出现都放行」,而「朱」在这份文件里既是印文也是正文(朱简 / 朱砂 / 朱墨),那样的登记
- * 会把三处真文案一起放走。故值取到能唯一定位的上下文,并逐条恰等对数。
+ * 出现都放行」。故值取到能唯一定位的上下文,并逐条恰等对数。
  */
 const SHELL_REGISTRY = [
   { file: "site/index.html", value: '"楷体"', count: 1, why: "--font-brush 字体栈里的字体名 —— 是 CSS 值不是文案;三份令牌表逐字对齐由 check-theme-drift 核" },
-  { file: "site/index.html", value: ">朱</text>", count: 2, why: "朱砂方印的印文(单字印 + 双字印各一)。印是品牌标记,两档都是这一个字" },
-  { file: "site/index.html", value: ">简</text>", count: 1, why: "同上,双字印的第二字" },
 ];
 
 /**
@@ -820,7 +817,7 @@ function main() {
     );
   }
   console.log(
-    `  诊断豁免 ${diagTotal} 串(throw/console,与「Rust 侧不翻」同线);跨端同名同值键 ${CROSS_END_KEYS.length} 枚;壳内签字 ${SHELL_REGISTRY.length} 处(字体名 / 印文,带处数);挂账 0(360 起三个工程判据相同,账本已退役)。`,
+    `  诊断豁免 ${diagTotal} 串(throw/console,与「Rust 侧不翻」同线);跨端同名同值键 ${CROSS_END_KEYS.length} 枚;壳内签字 ${SHELL_REGISTRY.length} 处(字体名,带处数);挂账 0(360 起三个工程判据相同,账本已退役)。`,
   );
   console.log(
     "  ⚠ 诚实边界:Rust 侧(core/两壳)不在扫描面 —— 后端错误经 String(e) 透传仍是中文;拼接出来的动态文案与变量传 t() 的键静态核不了(后者按 DYNAMIC_T 恰等计数);三份字典的**其余**键值不互相对账(只 CROSS_END_KEYS 那几枚);e2e/CDP 资产刻意钉 zh 不扫;官网 markup 是中文那一份 —— 爬虫与首帧拿到的都是它(已接受)。",

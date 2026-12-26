@@ -165,7 +165,7 @@
       }
       .brand svg { width: 30px; height: 30px; border-radius: var(--radius-sm); }
       .brand svg rect { fill: var(--seal); }
-      .brand svg text { fill: var(--raised); font-family: var(--font-brush); font-weight: 700; }
+      .brand svg path { fill: var(--raised); }
       .topnav { margin-left: auto; display: flex; align-items: center; gap: 22px; }
       .topnav a { text-decoration: none; color: var(--ink-soft); font-size: var(--fs-15); }
       .topnav a:hover { color: var(--ink); }
@@ -248,7 +248,7 @@
   <body>
     <header class="topbar">
       <div class="wrap">
-        <a class="brand" href="/"><svg viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="25%" /><text x="50" y="50" text-anchor="middle" dominant-baseline="central" font-size="58">朱</text></svg><span class="brand-word">朱简</span></a>
+        <a class="brand" href="/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="7" fill="#B3402B"/><path fill="#F3EEE3" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z"/></svg><span class="brand-word">朱简</span></a>
         <nav class="topnav">
           <a href="/privacy.html">隐私政策</a>
           <a href="/privacy-rights.html" aria-current="page">隐私权利</a>

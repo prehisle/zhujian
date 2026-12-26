@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headlessChrome } from "./lib/headless-chrome.mjs";
+import { ICON_SVG } from "./lib/icon.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
@@ -65,7 +66,7 @@ function page(c) {
   }
   .col { position: absolute; left: 80px; top: 72px; bottom: 72px; width: ${hero ? 500 : 1040}px; display: flex; flex-direction: column; }
   .brand { display: flex; align-items: center; gap: 16px; font-family: "Zhujian WenKai"; font-size: 30px; font-weight: 700; letter-spacing: 0.06em; }
-  .seal { width: 52px; height: 52px; border-radius: 25%; background: #b3402b; color: #fdf6ee; display: grid; place-items: center; font-size: 32px; transform: rotate(-4deg); }
+  .brand svg { width: 52px; height: 52px; }
   .body { margin-top: auto; }
   .kicker { font-size: 26px; color: #b3402b; letter-spacing: 0.08em; margin-bottom: 18px; }
   h1 { font-family: "Zhujian WenKai"; font-weight: 700; font-size: ${titleSize(c)}px; line-height: 1.22; letter-spacing: ${c.lang === "en" ? "0" : "0.03em"}; text-wrap: balance; }
@@ -77,7 +78,7 @@ function page(c) {
   .shot img { display: block; width: 1100px; }
 </style></head><body>
   <div class="col">
-    <div class="brand"><span class="seal">朱</span>${esc(c.brand)}</div>
+    <div class="brand">${ICON_SVG}${esc(c.brand)}</div>
     <div class="body">
       ${c.kicker ? `<div class="kicker">${esc(c.kicker)}</div>` : ""}
       <h1>${titleHtml(c)}</h1>

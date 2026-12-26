@@ -367,8 +367,8 @@ const SUITES = {
       { n: "㉒ BIND 绑定表被改成读不懂的形状", expect: "BIND 表里有看不懂的项",
         edits: [["site/index.html", '{ "data-i18n-title": "title"', "{ title: \"title\""]],
         note: "官网支持哪几个 data-i18n-* 是从这张表读的;读不动就抛,不退回默认三条" },
-      { n: "㉓ 壳内签字处数漂移(印文多一处)", expect: "SHELL_REGISTRY 处数漂移",
-        edits: [["site/index.html", ">朱</text>", ">简</text>"]] },
+      { n: "㉓ 壳内签字处数漂移(字体名多一处)", expect: "SHELL_REGISTRY 处数漂移",
+        edits: [["site/index.html", '"楷体"', '"楷体", "楷体"']] },
       // 官网生成出来的**英文页**(--with-chrome 才跑;2c 起语言由网址定、字由生成器烤进去):静态门禁核不了
       // 「英文页在真浏览器里显出来的是什么」,这两刀打在补这一格的对拍工装上。刀直接改产物 = 模拟生成器烤坏了。
       { n: "㉔ 英文页有一处没烤成英文", expect: "屏幕上「", tool: "xcheck",

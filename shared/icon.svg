@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- 应用图标的母版:朱砂方印,中间一滴墨。改形、改色只改这里,再跑 node scripts/icons.mjs(各平台、各商店的图都由它出)。
+       另有三处要手抄同一条墨滴路径:notebook.html 侧栏左上角、site/index.html 的 #seal、安卓通知小图标 ic_stat_zhujian.xml。 -->
+  <rect width="24" height="24" rx="7" fill="#B3402B"/>
+  <path fill="#F3EEE3" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z"/>
+</svg>

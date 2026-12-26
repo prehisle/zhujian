@@ -192,10 +192,8 @@
         z-index: 1;
       }
 
-      /* ── 朱砂方印(白文)· 内联 SVG 的样式钩子 ───────────────── */
+      /* ── 朱砂方印 ──────────────────────────────────────────── */
       .seal-mark { display: block; }
-      .seal-mark rect { fill: var(--seal); }
-      .seal-mark text { fill: var(--raised); font-family: var(--font-display); font-weight: 700; }
 
       /* ── 顶栏 ──────────────────────────────────────────────── */
       .topbar {
@@ -1314,7 +1312,7 @@
         flex-wrap: wrap;
       }
       .foot-sign { display: flex; align-items: center; gap: 18px; }
-      .foot-sign svg { width: 56px; height: 56px; border-radius: var(--radius-md); box-shadow: 0 6px 16px -8px rgba(40,30,18,.5); transform: rotate(-4deg); }
+      .foot-sign svg { width: 56px; height: 56px; border-radius: var(--radius-lg); box-shadow: 0 6px 16px -8px rgba(40,30,18,.5); }
       .foot-sign .word { font-family: var(--font-display); }
       .foot-sign .word b { font-size: var(--fs-24); font-weight: 700; letter-spacing: 0.08em; display: block; }
       .foot-sign .word span { font-size: var(--fs-13); color: var(--ink-faint); letter-spacing: 0.12em; }
@@ -1392,26 +1390,18 @@
   </head>
 
   <body>
-    <!-- 复用的朱砂方印(白文·单字「朱」)。SVG symbol,多处 <use> -->
+    <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-      <symbol id="seal-zhu" viewBox="0 0 100 100">
-        <rect width="100" height="100" rx="14" style="fill:var(--seal)" />
-        <text x="50" y="54" text-anchor="middle" dominant-baseline="central" font-size="64"
-          style="fill:var(--raised);font-family:var(--font-display);font-weight:700">朱</text>
-      </symbol>
-      <symbol id="seal-zhujian" viewBox="0 0 100 100">
-        <rect width="100" height="100" rx="14" style="fill:var(--seal)" />
-        <text x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="42"
-          style="fill:var(--raised);font-family:var(--font-display);font-weight:700">朱</text>
-        <text x="50" y="72" text-anchor="middle" dominant-baseline="central" font-size="42"
-          style="fill:var(--raised);font-family:var(--font-display);font-weight:700">简</text>
+      <symbol id="seal" viewBox="0 0 24 24">
+        <rect width="24" height="24" rx="7" style="fill:var(--seal)" />
+        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
       </symbol>
     </svg>
 
     <header class="topbar">
       <div class="wrap">
         <a class="brand" href="/en/" aria-label="Zhujian home" data-i18n-aria-label="nav.brandAria">
-          <svg class="seal-mark" viewBox="0 0 100 100"><use href="#seal-zhu" /></svg>
+          <svg class="seal-mark" viewBox="0 0 24 24"><use href="#seal" /></svg>
           <span data-i18n="nav.brand">Zhujian</span>
         </a>
         <nav class="nav">
@@ -1537,7 +1527,7 @@ Linux    ~/.local/share/app.zhujian.notebook/notebook.sqlite3</pre>
     <footer class="foot">
       <div class="wrap">
         <div class="foot-sign">
-          <svg class="seal-mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#seal-zhujian" /></svg>
+          <svg class="seal-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#seal" /></svg>
           <div class="word">
             <b data-i18n="nav.brand">Zhujian</b>
             <span data-i18n="foot.tagline">ZHUJIAN · PAPER AND CINNABAR</span>
