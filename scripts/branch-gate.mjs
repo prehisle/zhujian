@@ -199,7 +199,7 @@ function sweep({ quiet = false, includeCurrent = false } = {}) {
 //   ③这份清单是白名单式的反面 —— 漏列一个真产品目录 = 那类改动从此不走闸,⛔ 新增一只 crate / 一棵前端树时必须回来加一行(同 `export-public.mjs` 的 ALLOW)。
 const GATED_PATHS = [
   "core/", "src/", "e2e/", "src-tauri/", "mobile/", "sync-proto/", "server/",
-  "android/src/", "android/src-tauri/", "ohos/", "index.html", "notebook.html",
+  "android/src/", "android/src-tauri/", "ohos/", "ios/", "index.html", "notebook.html",
   // 544 补:与 `android/src/` 同一棵前端树,此前漏列(543 只改它就没走闸)。
   "android/index.html",
   // ⭐ `.github/` 在里头不是因为它是产品面:改了 CI 自己的定义,就该让 CI 当场证明它还会跑 ——
@@ -731,13 +731,13 @@ function assertMobileBackupOffAndCaptureQuery() {
 // ── 手机前端写剪贴板只走平台接缝 `writeClipboard`(doc-slimming 格③第八条:rules/mobile.md 的 ⛔ 换成机制)──
 // 696:`navigator.clipboard.writeText` 在安卓 WebView 上随版本而定 —— Chrome 110 恒拒(带真手势也拒)、151 可用
 // ⇒ 失灵的样子是「点了报复制失败」,在新机器上复现不出来。接缝在两份 `platform.ts`(安卓走插件、鸿蒙走 Web API)。
-// 面 = 手机前端会打进包的三处:`android/src`、`ohos/src`(鸿蒙覆盖层)、`shared/`(两端共用的纯逻辑);只豁免两份 `platform.ts`。
+// 面 = 手机前端会打进包的四处:`android/src`、`ohos/src` 与 `ios/src`(两只壳的覆盖层)、`shared/`(两端共用的纯逻辑);只豁免安卓、鸿蒙两份 `platform.ts`。
 // ⚠ 诚实边界:①纯文本扫描,先剥注释(几处注释里自己就提到这个名字);②只认 `navigator.clipboard` 这个写法,
 //   换名取别名(`const n = navigator; n.clipboard`)、`document.execCommand("copy")` 不在面内;③桌面 `src/` 不在面内(WebView2 上 Web API 可用)。
 // ⛔ 不是新开门禁(停止扩张线):一个字面量。
 function assertMobileClipboardViaSeam() {
   const SEAMS = new Set(["android/src/platform.ts", "ohos/src/platform.ts"]);
-  const files = execFileSync("git", ["-C", repoRoot, "ls-files", "--", "android/src", "ohos/src", "shared"], { encoding: "utf8" })
+  const files = execFileSync("git", ["-C", repoRoot, "ls-files", "--", "android/src", "ohos/src", "ios/src", "shared"], { encoding: "utf8" })
     .split("\n")
     .filter((f) => /\.(ts|tsx|js|mjs)$/.test(f) && !SEAMS.has(f));
   const bad = [];

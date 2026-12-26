@@ -95,6 +95,7 @@ import { capturePhoto, composeImages, compressImagesOn, PICK_MAX, pickImages, se
 import { INPUT_DEBOUNCE_MS } from "./timing";
 // **平台接缝**(OH-d/D3):只在安卓壳里存在的那三条命令。鸿蒙那端由 vite 换成另一份实现。
 import { HAS_BROWSER, HAS_NOTIFICATION, HAS_SAF_BRIDGE, HAS_TEXT_ZOOM, notifyPermissionGranted, notifyPermissionOk, takeDeepLink, takeSharedText, writeClipboard } from "./platform";
+import { PICKS_FOLDER } from "./saf";
 // **渠道接缝**(651):这份包发给谁 —— 鸿蒙那端同样由 vite 换成国内渠道那份。
 import { checkUpdate, ICP_FILING, PRIVACY_URL, SITE_URL, SYNC_DEFAULT_URL, type MobileUpdate } from "./channel";
 import { initDueReminder, reminderCfg, saveReminderCfg, sendTestNotification } from "./reminder";
@@ -4633,6 +4634,8 @@ async function init() {
   // 165 / W5 A34(WM-07):同步第一屏那句指去「设置 → 备份」—— 没有备份这条路的端(鸿蒙,HAS_SAF_BRIDGE = false)上
   // 那是一句指错路的话,换成这一端的那句(同上面 data-needs 那张表:构建期常数,⛔ 不是运行期探测)。
   if (!HAS_SAF_BRIDGE) $("sync-intro").textContent = t("sync.introOffNoBackup");
+  // iPhone 的备份文件夹跟着应用一起删 ⇒「已经放进文件夹的不会跟着没」那半句在它上面不成立。
+  if (!PICKS_FOLDER) $("backup-foot-code").textContent = t("backup.footCodeFiles");
   // 651:首启隐私政策告知。⭐ **位置是有讲究的** —— 语言已经生效(告知要说用户那门
   // 话),而后面每一件会碰数据或联网的事(装配空间 / 查更新)都还没开始。
   await privacyGate();

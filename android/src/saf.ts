@@ -15,8 +15,12 @@
 //     并在**同一刻**把它从 resolver 表里移除;迟到的回调再来查不到表就丢掉,
 //     ⛔ 不许重新建一格(三弹 / 四弹 M:只改状态字不清表,泄漏与二次结算一个都没解决)。
 
+import { invoke } from "@tauri-apps/api/core";
 import { t } from "./i18n";
 import { errDetail } from "./err";
+
+/** 这一端的备份文件夹要不要人去挑。iPhone 那份是 false:固定放在「文件」应用里「朱简」那个文件夹。 */
+export const PICKS_FOLDER: boolean = true;
 
 /**
  * 应答宽限与轮询间隔。⚠ **刻意不进 `timing.ts`**:那份是 ui-guidelines §2.4 那张表的代码
@@ -143,12 +147,12 @@ export function startupState(): SafStartup {
 
 /**
  * 把 Rust 算的 outbox 期望值交给壳**当场比对**(§17.5 那道运行时相等闸)。
- * 回空串 = 相等;回字符串 = 拒的理由 —— ⛔ 那时**一趟 transfer 都不许起**。
+ * 回空串 = 相等(没有桥的端没有这回事,也回空串);回字符串 = 拒的理由 —— ⛔ 那时**一趟 transfer 都不许起**。
  */
-export function expectOutbox(path: string): string {
+export async function outboxProblem(): Promise<string> {
   const b = bridge();
-  if (!b) return t("backup.noBridge");
-  return b.expectOutbox(path);
+  if (!b) return "";
+  return b.expectOutbox(await invoke<string>("backup_outbox_dir"));
 }
 
 /** 挑落点。⛔ 不设超时(选择器可以开着好几分钟);进程被杀就永远不回话,那时靠重开面问状态。 */

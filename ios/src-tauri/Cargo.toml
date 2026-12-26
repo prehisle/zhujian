@@ -1,0 +1,43 @@
+[package]
+name = "zhujian-ios"
+version = "0.1.0"
+description = "朱简 iPhone 端的薄壳 —— 数据层与同步在 zhujian-core,空间协调器与命令面在 zhujian-mobile"
+authors = ["prehisle"]
+license = ""
+edition = "2021"
+# 与 path 依赖 zhujian-core 对齐。
+rust-version = "1.89"
+
+# 沿用「sibling crate 不建 workspace」纪律(各自 target/ 与 Cargo.lock);本 lock 也归 scripts/check-lock-drift.mjs 管。
+
+[lib]
+name = "app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# 走查口子(`src/probe.rs`):电脑往 127.0.0.1:9777 发一段脚本,在页面里跑完还回来。
+# ⛔ 默认关,交给别人的包一律不带(同鸿蒙壳 `c4-harness` 的理由:忘了关这件事在产物里就不存在)。
+probe = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-clipboard-manager = "2"
+zhujian-mobile = { path = "../../mobile" }
+ulid = "1"
+# rustls 0.23 须恰好一个加密提供者:壳在 run() 开头装上(与安卓、鸿蒙两只壳同一条)。
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-ui-kit = "0.3"
+objc2-core-foundation = "0.3"
+block2 = "0.6"

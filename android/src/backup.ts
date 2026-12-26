@@ -128,7 +128,7 @@ async function refresh(): Promise<void> {
     // Rust 算的 outbox 与 Kotlin 自己算的不等 ⇒ **一趟 transfer 都不许起**。
     // ⛔ 早先那版是 `void invoke(...).then(...)` —— 那是**竞态**:用户在 promise 落定之前
     // 点「备份」,壳侧 `preflight` 只会回一句「还没核对安装形态」,把一件确定的事说成含糊的。
-    const outboxProblem = saf.hasBridge() ? saf.expectOutbox(await invoke<string>("backup_outbox_dir")) : "";
+    const outboxProblem = await saf.outboxProblem();
     const st = await invoke<Status>("backup_status");
     render(body, st, outboxProblem);
   } catch (e) {
@@ -253,7 +253,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
       .then(() => {
         ceremonyOpen = false;
         // 161 / W4 A32(WM-24):核对通过这一下要看得见 —— 此前那句排在主钮和一段长说明下面,像什么都没发生。
-        void refresh().then(() => showBar(t("backup.ceremonyDone"), true));
+        void refresh().then(() => showBar(saf.PICKS_FOLDER ? t("backup.ceremonyDone") : t("backup.ceremonyDoneFiles"), true));
       })
       .catch((e) => {
         b.disabled = false;
@@ -270,7 +270,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
   body.append(
     el("p", "fine", t("backup.ceremonyIntro")),
     codeBox,
-    el("p", "fine warn-ink", t("backup.ceremonyWarn")),
+    el("p", "fine warn-ink", saf.PICKS_FOLDER ? t("backup.ceremonyWarn") : t("backup.ceremonyWarnFiles")),
     row,
     acts,
     msg,
@@ -329,6 +329,10 @@ function fitCode(box: HTMLTextAreaElement): void {
  */
 function dirBlock(tree: saf.SafTree): HTMLElement {
   const wrap = document.createElement("div");
+  if (!saf.PICKS_FOLDER) {
+    wrap.append(el("h3", "bkup-h", t("backup.dirName")), el("p", "fine", t("backup.dirFiles")), el("p", "fine", t("backup.dirFilesAdvice")));
+    return wrap;
+  }
   const row = el("div", "row", "");
 
   if (!tree.configured) {

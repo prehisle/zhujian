@@ -40,6 +40,12 @@ export const backup = defineMessages({
   "backup.dirGone": { zh: "落点没了(授权被撤销、文件夹被删,或 U 盘 / SD 卡拔了)。请重新挑一个文件夹。", en: "The folder is gone (permission revoked, folder deleted, or the drive was removed). Please pick one again." },
   "backup.dirCancelled": { zh: "没有挑文件夹。", en: "No folder was picked." },
   "backup.dirAdvice": { zh: "挑网盘的同步文件夹或 U 盘最好。放在这台设备自己身上的文件夹挡得住误删,但设备丢了 / 坏了,备份跟着一起没。", en: "A cloud-sync folder or a USB drive is best. A folder on the device itself protects against accidental deletion, but not against losing or breaking the device." },
+  // iPhone:不用挑,固定在「文件」应用里那一个文件夹。⛔「删掉朱简它也跟着没」这句别省 —— 安卓那边的文件夹卸了还在。
+  "backup.ceremonyWarnFiles": { zh: "这串码只存在这台设备上。删掉朱简,它就没了;到那时,你拷到别处的备份没抄下码就永远打不开。", en: "This code is stored only on this device. Deleting Zhujian erases it; after that, any backups you copied elsewhere can never be opened unless you wrote the code down." },
+  "backup.footCodeFiles": { zh: "备份码保存在这台设备上(明文),删掉朱简会把它抹掉,抄下来的那份就是唯一的了。", en: "The backup code is stored on this device in plain text and is erased if you delete Zhujian, leaving your written copy as the only one." },
+  "backup.ceremonyDoneFiles": { zh: "备份码已保存。", en: "Backup code saved." },
+  "backup.dirFiles": { zh: "在系统的「文件」应用里:我的 iPhone(iPad)› 朱简。", en: "In the Files app: On My iPhone (or iPad) › Zhujian." },
+  "backup.dirFilesAdvice": { zh: "删掉朱简,这个文件夹会跟着一起删;设备丢了 / 坏了,里面的备份也一起没。稳妥些:在「文件」里把它们拷一份到 iCloud 云盘,或拷到电脑上。", en: "Deleting Zhujian deletes this folder too, and losing or breaking the device loses the backups in it. To be safer, copy them to iCloud Drive or a computer from the Files app." },
 
   // ---- ④ 立即备份 ----
   "backup.runName": { zh: "立即备份", en: "Back up now" },

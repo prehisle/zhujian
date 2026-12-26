@@ -52,6 +52,7 @@ const LOCK_DIRS = [
   "sync-proto",
   "android/src-tauri",
   "ohos/src-tauri",
+  "ios/src-tauri",
   "mobile",
 ];
 
@@ -91,7 +92,7 @@ for (const name of WATCH) {
 // `npm ci`(npm 会一直重试同一个 502 —— 桌面三平台各卡满 16 分钟才失败)。
 // 本地装包用什么源是 `.npmrc` 的事,**不该由 lock 替所有人决定**。
 // 这颗雷从 npmmirror 上线起就一直装填着,只是此前它没坏过;318 之后仍是零防护,故补此闸。
-const NPM_LOCKS = ["package-lock.json", "android/package-lock.json", "ohos/package-lock.json"];
+const NPM_LOCKS = ["package-lock.json", "android/package-lock.json", "ohos/package-lock.json", "ios/package-lock.json"];
 const OFFICIAL = "registry.npmjs.org";
 
 let srcDrift = false;

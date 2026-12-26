@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "与安卓壳同一份最小权限面",
+  "windows": ["main"],
+  "permissions": ["core:default", "opener:default", "notification:default", "clipboard-manager:allow-write-text"]
+}

@@ -1,0 +1,3 @@
+CFBundleDisplayName = "Zhujian";
+NSCameraUsageDescription = "To scan the pairing code shown on your other device.";
+NSLocalNetworkUsageDescription = "To sync directly with your own devices on the same Wi-Fi.";

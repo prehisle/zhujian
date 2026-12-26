@@ -200,6 +200,21 @@ jobs:
       #    那一条,改了那句这里自动跟着。
       - run: cd android && npm run build
 
+  # iPhone 版编得过(真机那一支,不签名、不打包;约 6 分钟)。只在夜跑与手动那趟跑:苹果机器要排队,闸分支等不起。
+  # 手机前端、core、mobile 一改它就可能编不过,而开发机是 Windows,只有这里看得见。⛔ `macos-26` 写死:Xcode 27 那种机器另说。
+  ios:
+    if: github.repository == 'prehisle/zhujian' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    name: iPhone 版编得过
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - run: (cd android && npm ci) && (cd ios && npm ci && npx tsc --noEmit)
+      - run: node scripts/build-ios.mjs
+
   # ⭐ 542(用户点名「每日构建测试、保存通过后的版本」):全矩阵绿了才构建存档 —— 同一趟、同一个 sha(此前 `nightly.yml` 的
   #    build 与 test 并列、红树的包照样存档,542 起它退役,构建挪到这里挂在三根裁决后面)。
   # ⛔ `needs` 三格都要列:`gates` 是 reusable preflight(内部 540 那格 `all-green` 逐格汇总),`linux-e2e` / `android-frontend`
