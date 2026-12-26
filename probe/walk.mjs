@@ -29,7 +29,7 @@ const step = async (name, f) => {
     log(`RED  ${name}`, `${String(e?.stderr ?? "")}${String(e?.stdout ?? "")}${e?.stack ?? e}`.slice(0, 1200));
     try { await shot(`red-${fails.length}`); } catch {}
     // 收掉还开着的层,免得后面十几步跟着红
-    try { await ev(`for(let i=0;i<4;i++) window.__zhujianHandleBack(); return 1`); await sleep(600); } catch {}
+    try { await home(); } catch {}
   }
 };
 
@@ -78,6 +78,8 @@ const ev = async (js) => {
   if (!o.ok) throw new Error(o.e);
   return o.v;
 };
+/** 一层一层退到底。⛔ 别连着按几下:返回是异步落地的,前一下没落完,后几下会被并掉,只退了一层 —— 紧跟着点「设置」就把还开着的设置关上了。 */
+const home = async () => { for (let i = 0; i < 8; i += 1) { if (!(await ev(`return window.__zhujianHandleBack() === true`))) return; await sleep(700); } };
 const until = async (js, what, ms = 15000) => {
   let last;
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) {
@@ -239,7 +241,7 @@ for (const [name, sel] of [["search", "#search-toggle"], ["topics", "#topics-tog
     return ask(VIEW);
   });
   await shot(`pane-${name}`);
-  await ev(`for(let i=0;i<3;i++) window.__zhujianHandleBack(); return 1`).catch((e) => log("back", String(e)));
+  await home().catch((e) => log("back", String(e)));
   await sleep(500);
 }
 await step("回到随记", async () => {
@@ -258,7 +260,7 @@ await step("应用里选相反的明暗", async () => {
   return ev(`return {theme:document.documentElement.dataset.theme, bg:getComputedStyle(document.body).backgroundColor}`);
 });
 await shot("manual-opposite");
-await ev(`for(let i=0;i<3;i++) window.__zhujianHandleBack(); return 1`).catch(() => {});
+await home().catch(() => {});
 
 // ---- 换明暗、重开 ----
 await step("跟着系统换明暗", async () => {
@@ -330,7 +332,7 @@ await step("备份放进「文件」里的朱简,验得开", async () => {
   const files = sh("find", [root + "/Documents", "-type", "f"]).split(root).join(".");
   if (!/Documents\/zhujian-.*\.zjbak/.test(files)) throw new Error("文件夹里没有:" + files);
   const left = sh("find", [root + "/Library", "-name", "*.zjbak"]).split(root).join(".");
-  await ev(`for(let i=0;i<4;i++) window.__zhujianHandleBack(); return 1`);
+  await home();
   return { files, 中转区剩下: left || "没有" };
 });
 
@@ -345,7 +347,7 @@ await step("标题底下就是 💬:点标题开的是这张卡,点 💬 开的�
   await until(`!!${C} && !!${C}.querySelector(".cm-badge")`, "徽章出来");
   const out = {};
   for (const where of ["title", "badge"]) {
-    await ev(`for(let i=0;i<3;i++) window.__zhujianHandleBack(); return 1`); await sleep(900);
+    await home(); await sleep(900);
     // 宽屏的看板一开停在「进行中」,「待办」那一栏在左边屏外 ⇒ 横着也要滚过去。
     // 刚重载完它自己还要滚一次、机器慢时来得晚 ⇒ 滚到连着两眼都停在屏里为止,最多 15 秒。
     for (let k = 0, still = 0; k < 16 && still < 2; k += 1) {
@@ -358,7 +360,7 @@ await step("标题底下就是 💬:点标题开的是这张卡,点 💬 开的�
     out[where] = await ev(`return !document.getElementById("comments-scrim").hidden ? "留言" : ${C}.querySelector(".panel") ? "这张卡" : "没反应"`);
     await shot(`tap-${where}`);
   }
-  await ev(`for(let i=0;i<3;i++) window.__zhujianHandleBack(); return 1`);
+  await home();
   if (out.title !== "这张卡" || out.badge !== "留言") throw new Error(JSON.stringify(out));
   return out;
 });
@@ -375,7 +377,7 @@ await step("卡片菜单里点复制,系统剪贴板里就是那句", async () =
   let got = "";
   for (let k = 0; k < 8; k += 1) { await sleep(700); got = sim("pbpaste", U); if (got.trim() === want) break; }
   if (got.trim() !== want) throw new Error(`想要「${want}」,剪贴板里是「${got}」`);
-  await ev(`for(let i=0;i<3;i++) window.__zhujianHandleBack(); return 1`);
+  await home();
   return got;
 });
 await step("通知:试一条,系统先问一句,点允许以后弹得出来", async () => {
@@ -393,7 +395,7 @@ await step("通知:试一条,系统先问一句,点允许以后弹得出来", as
     msg = await said(); if (msg) break;
   }
   sim("io", U, "screenshot", "--type=png", `${OUT}/notif-1.png`); await sleep(1500); sim("io", U, "screenshot", "--type=png", `${OUT}/notif-2.png`);
-  await ev(`for(let i=0;i<4;i++) window.__zhujianHandleBack(); return 1`);
+  await home();
   // 横幅盖着右上角的「设置」好几秒,这时点「设置」点到的是横幅(页面里的 elementFromPoint 看不见它)⇒ 往上划掉,再截一张看它真走了
   hand.swipe(SIZE[0] / 2, 72, SIZE[0] / 2, 6, 0.15); await sleep(6000); await shot("notif-gone");
   if (!msg) throw new Error("一直没有回话(没点着「允许」?)");
@@ -426,7 +428,7 @@ await step("反馈:设置最上面那行;写字、发送、看回信", async () 
   await tap(".set-first .set-row"); await until(`!!document.querySelector("#fb-list .fb-reply")`, "取回回信"); await sleep(900); await shot("feedback-reply");
   const eye = await ev(`const e=document.querySelector("#fb-list .fb-reply"), r=e.getBoundingClientRect(); return [[r.x+6,r.y+4],[r.right-6,r.bottom-4]].every(([x,y])=>{const t=document.elementFromPoint(x,y);return !!t&&(e===t||e.contains(t))})`);
   const sent = await ev(`return window.__sent.map(s=>s.url.replace(/^.*zhujian/,"zhujian")+" "+s.body.length)`);
-  await ev(`for(let i=0;i<4;i++) window.__zhujianHandleBack(); localStorage.removeItem("zhujian.feedback"); localStorage.removeItem("zhujian.feedback-asked"); return 1`);
+  await home(); await ev(`localStorage.removeItem("zhujian.feedback"); localStorage.removeItem("zhujian.feedback-asked"); return 1`);
   if (!eye) throw new Error("回信没摆到眼前");
   return { kb, sent };
 });
@@ -438,7 +440,7 @@ await step("关于里点官网,交给浏览器", async () => {
   await sleep(6000); await shot("safari");
   sim("launch", U, ID); await sleep(3000);
   const err = await ev(`const e=document.querySelector(".error"); return e && !e.hidden ? e.innerText : ""`);
-  await ev(`for(let i=0;i<4;i++) window.__zhujianHandleBack(); return 1`);
+  await home();
   if (err) throw new Error(err);
 });
 
