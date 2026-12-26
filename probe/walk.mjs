@@ -404,7 +404,8 @@ await step("反馈:设置最上面那行;写字、发送、看回信", async () 
     window.__sent.push({url,body:String(o.body)}); const ids=url.endsWith("/replies")?JSON.parse(o.body).ids:null;
     return new Promise(r=>setTimeout(()=>r(new Response(ids?JSON.stringify(Object.fromEntries(ids.map(i=>[i,{at:Date.now(),text:${JSON.stringify(Z ? "修好了,下一版就有。" : "Fixed in the next version.")}}]))):"{}")),500)) };
     localStorage.removeItem("zhujian.feedback"); localStorage.removeItem("zhujian.feedback-asked"); return 1`);
-  await tap("#settings-toggle"); await sleep(600); await shot("settings-top");
+  await sleep(1500); // 上一步连按了四下返回,那几下是异步落地的:紧跟着点「设置」会被它们收掉
+  await tap("#settings-toggle"); await until(`!document.getElementById("settings-pane").hidden`, "设置页开着"); await sleep(600); await shot("settings-top");
   const first = await ev(`return document.querySelector("#settings-pane .set-row").innerText.trim()`);
   if (first !== (Z ? "反馈" : "Feedback")) throw new Error("最上面那行是:" + first);
   await tap(".set-first .set-row"); await sleep(900); await shot("feedback");

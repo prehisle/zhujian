@@ -1,0 +1,45 @@
+# 只跑点名的几格,拿以前某一趟编好的包。改下面 w 那一行(哪几格)和 RUN(哪一趟的包),推到 probe/one-ios 上跑,看完就删那条分支。
+# shots-phone / shots-pad = 拍 App Store 的原图。
+name: probe-ios-one
+on:
+  push:
+    branches: ["probe/one-ios"]
+permissions:
+  contents: read
+  actions: read
+env:
+  RUN: "51976013878"
+jobs:
+  one:
+    name: one-${{ matrix.w }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { w: zh, os: macos-26 }
+          - { w: pad, os: macos-15 }
+          - { w: en, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            probe
+            scripts/lib
+      - uses: actions/download-artifact@v8
+        with:
+          name: sim-app
+          path: probe
+          run-id: ${{ env.RUN }}
+          github-token: ${{ github.token }}
+      - name: walk
+        run: cd probe && bash walkall.sh "${{ matrix.w }}" 2>&1 | tee walkall.log
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: one-${{ matrix.w }}
+          path: |
+            probe/out
+            probe/walkall.log
