@@ -200,11 +200,11 @@ jobs:
       - run: cd android && npm run build
 
   # iPhone 版编得过(真机那一支,不签名、不打包;约 6 分钟)。只在夜跑与手动那趟跑:苹果机器要排队,闸分支等不起。
-  # 手机前端、core、mobile 一改它就可能编不过,而开发机是 Windows,只有这里看得见。⛔ `macos-26` 写死:Xcode 27 那种机器另说。
+  # 手机前端、core、mobile 一改它就可能编不过,而开发机是 Windows,只有这里看得见。⛔ 机器写死:Xcode 27 那种另说;`macos-26` 常常一刻钟都排不上(排不上就作废),`macos-15` 上也有 Xcode 26。
   ios:
     if: github.repository == 'prehisle/zhujian' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     name: iPhone 版编得过
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

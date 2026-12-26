@@ -25,7 +25,7 @@ const die = (msg) => {
 };
 const extra = process.argv.slice(2).filter((a) => a !== "--sim");
 if (extra.length) die(`不认识的参数:${extra.join(" ")}`);
-if (process.platform !== "darwin") die("iPhone 版只能在 Mac 上编(GitHub 的 macos-26,或那台 Mac)。");
+if (process.platform !== "darwin") die("iPhone 版只能在 Mac 上编(GitHub 的 macos-15 / macos-26,或那台 Mac)。");
 
 const run = (cmd, args, cwd, env = {}) => {
   console.log(`\n$ ${cmd} ${args.join(" ")}   (${cwd.replace(repoRoot, ".") || "."})`);
