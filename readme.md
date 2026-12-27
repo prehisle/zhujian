@@ -4,7 +4,7 @@
 
 朱简是一个记想法、管待办的工具。想到什么,先记进随记;要做的事转成待办,一步步推到完成。数据存在你自己的设备上,不联网也照常用。
 
-![朱简的任务看板:待办 / 进行中 / 待确认 / 已完成四列](site/shots/desktop-board.png)
+![朱简的任务看板:待办 / 进行中 / 待确认 / 已完成四列](site/shots/desktop-board.webp)
 
 - **下载**:Windows 与 Android 是正式版,在 [zhujian.app](https://zhujian.app);鸿蒙版在[华为应用市场](https://appgallery.huawei.com/app/detail?id=C6917614407069105862);macOS 与 Linux 是尝鲜版。
 - **免费使用 · 开源(MIT)** · 不用注册。

@@ -241,6 +241,10 @@ class Cdp {
   }
   async shot(outPath) {
     await this.send("Page.enable");
+    // 隐藏入参:真鼠标恰好停在窗口那块地方时,页面照样画悬停态(列头冒出「复制」、卡片描红边)⇒ 同一棵树两趟两张图。
+    // 截之前把指针挪到左上角,等悬停的过渡走完。
+    await this.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 1 });
+    await new Promise((r) => setTimeout(r, 300));
     // --scale N:按 N 倍重新栅格化再截(官网配图要 1.5 倍,裁图再放大 2 倍也不糊);默认 1 = 窗口原样。
     const params = { format: "png" };
     if (SCALE !== 1) {
