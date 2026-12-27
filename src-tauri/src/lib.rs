@@ -4334,17 +4334,20 @@ fn panic_body(info: &std::panic::PanicHookInfo<'_>) -> String {
         .unwrap_or_else(|| "未知错误".to_string())
 }
 
+/// 打不开的时候点不到应用里的「反馈」,邮箱得写在弹框上。和反馈框底下那行(`src/feedback.ts` 的 `MAIL`)同一个。
+const FEEDBACK_MAIL: &str = "3069848@qq.com";
+
 /// 弹框的标题与正文(两档,见 `install_panic_dialog_hook`)。⛔ 正文里不许出现源码位置。
 fn crash_dialog_text(started: bool, body: &str) -> (&'static str, String) {
     if started {
         (
             "朱简遇到了一个问题",
             "刚才有一步没有做完。如果窗口随后关掉了,重新打开朱简就好。\n\n\
-             反复出现的话,点「复制诊断信息」,把它贴进反馈邮件。"
+             反复出现的话,点「复制诊断信息」,重新打开朱简,贴进左下角的「反馈」里。"
                 .to_string(),
         )
     } else {
-        ("朱简无法启动", format!("{body}\n\n需要帮忙的话,点「复制诊断信息」,把它贴进反馈邮件。"))
+        ("朱简无法启动", format!("{body}\n\n需要帮忙的话,点「复制诊断信息」,发邮件到 {FEEDBACK_MAIL}。"))
     }
 }
 
@@ -5240,9 +5243,12 @@ mod tests {
         let (title, text) = crash_dialog_text(true, "index out of bounds");
         assert_eq!(title, "朱简遇到了一个问题");
         assert!(!text.contains("index out of bounds") && !text.contains(".rs"), "运行中那档正文只留人话:{text}");
+        assert!(text.contains("「反馈」"), "运行中那档指到应用里的反馈:{text}");
         let (title, text) = crash_dialog_text(false, "库版本 v99 比本程序新");
         assert_eq!(title, "朱简无法启动");
         assert!(text.starts_with("库版本 v99 比本程序新"), "启动期那档正文是原话:{text}");
+        assert!(text.contains(FEEDBACK_MAIL), "打不开的时候要写得出往哪发:{text}");
+        assert!(include_str!("../../src/feedback.ts").contains(&format!("const MAIL = \"{FEEDBACK_MAIL}\"")), "两处邮箱对不上了");
 
         let r = crash_report("朱简 v1.2.3\n构建 abc", true, "boom", Some("src/lib.rs:9"), Some("tokio-runtime-worker"));
         assert!(r.starts_with("朱简 v1.2.3\n构建 abc\n"), "「关于」那份在前:{r}");

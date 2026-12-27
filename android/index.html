@@ -1778,6 +1778,8 @@
       /* 434:折叠区只要一点间距。⛔ 刻意不给 summary 单开颜色/字号规则 —— 复用既有的
          `.fine`,不给 contrast 那道门禁新增一个没人核过的签名。 */
       .gate details { margin-top: 14px; }
+      .gate .gate-help { margin-top: 24px; }
+      .gate-mail { user-select: text; -webkit-user-select: text; }
 
       /* 651 首启隐私告知:压在启动闸之上(两者可能同时在场,同 z-index 时靠 DOM 次序
          决胜太脆);同意过的设备由头里那段内联脚本置的 data-privacy 撤掉整页。
@@ -3499,6 +3501,8 @@
             <p id="gate-msg-reset" class="gate-msg"></p>
           </details>
         </div>
+        <!-- 卡在这一页就点不到「反馈」:邮箱写在这儿,长按能抄走。和反馈页 #feedback-mail 同一个地址。 -->
+        <p class="gate-help"><span data-i18n="shell.gateHelp">还是打不开,就把上面的技术详情发邮件给我:</span> <b class="gate-mail">3069848@qq.com</b></p>
       </div>
     </div>
 

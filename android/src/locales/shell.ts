@@ -153,6 +153,7 @@ export const shell = defineMessages({
   // 434:四个封锁页共用这一句。⛔ 它下面那段是 core 原样吐的诊断串(中文 + 英文 SQLite
   // 原文混排、路径可能印两遍),刻意不翻也不美化 —— 它的受众是排查的人,不是用户。
   "shell.gateDetail": { zh: "技术详情(排查时抄给开发者)", en: "Technical details (copy these when reporting a problem)" },
+  "shell.gateHelp": { zh: "还是打不开,就把上面的技术详情发邮件给我:", en: "Still stuck? Email me the technical details above:" },
   "shell.viewerAria": { zh: "图片查看", en: "Image viewer" },
   "shell.delete": { zh: "删除", en: "Delete" },
   "shell.scanHint": { zh: "对准电脑「添加设备」出示的二维码", en: "Point at the QR code shown by Add device on the computer" },

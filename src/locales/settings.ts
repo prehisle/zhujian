@@ -163,7 +163,7 @@ export const settings = defineMessages({
   "settings.linkPrivacy": { zh: "隐私政策", en: "Privacy" },
   "settings.linkRights": { zh: "隐私权利", en: "Your rights" },
   "settings.diagTitle": { zh: "诊断", en: "Diagnostics" },
-  "settings.diagSub": { zh: "出了问题时用。最下面那一行会把这一页的版本、本机库和网络自检结果抄成一段文字,贴进反馈邮件就行。", en: "For when something goes wrong. The last row copies the version, local database and network check on this page as one block of text — paste it into your feedback email." },
+  "settings.diagSub": { zh: "出了问题时用。最下面那一行会把这一页的版本、本机库和网络自检结果抄成一段文字,贴进「反馈」或邮件里就行。", en: "For when something goes wrong. The last row copies the version, local database and network check on this page as one block of text — paste it into Feedback or an email." },
   "settings.diagDb": { zh: "本机库(当前空间)", en: "Local database (current space)" },
   "settings.diagMigration": { zh: "迁移版本", en: "Schema version" },
   "settings.diagItems": { zh: "条目数", en: "Entries" },
