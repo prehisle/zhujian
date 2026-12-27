@@ -208,6 +208,8 @@ function diff(a, b) {
   }
   return bad;
 }
+// 缩略图是界面画到哪张现做哪张的本机派生表(0032):两次取数之间正好做了一张,就多一行 ⇒ 只许多,不许少。
+const beyondThumbs = (bad) => bad.filter(({ t, onlyX }) => !(t === "item_image_thumb" && onlyX.length === 0));
 const brief = (bad) => bad.map(({ t, onlyX, onlyY }) => `${t}(左多 ${onlyX.length} / 右多 ${onlyY.length})\n      左:${(onlyX[0] ?? "").slice(0, 220)}\n      右:${(onlyY[0] ?? "").slice(0, 220)}`).join("\n    ");
 const counts = (f) => ["items", "topics", "item_comment", "item_image", "board", "board_column", "oplog"].map((t) => `${t} ${f[t]?.length ?? 0}`).join(" · ");
 const integrity = (p) => {
@@ -410,7 +412,7 @@ try {
   check("新版引擎确实换了", A.sqlite !== B.sqlite, `${B.sqlite} → ${A.sqlite}`);
   check("库结构版本没变", infoA.user_version !== undefined, `user_version ${infoA.user_version}`);
   const after = fingerprint(A.db, { everything: true });
-  const d1 = diff(before, after);
+  const d1 = beyondThumbs(diff(before, after));
   check("升级前后每张表逐行相同", d1.length === 0, d1.length ? brief(d1) : counts(after));
   check("库完整性检查", integrity(A.db) === "ok", integrity(A.db).slice(0, 200));
   const v1 = await A.invoke("backup_verify", { path: oldBak });
@@ -448,7 +450,7 @@ try {
   await A.kill();
   const beforeBack = fingerprint(A.db, { everything: true });
   await A.start(OLD);
-  const d2 = diff(beforeBack, fingerprint(A.db, { everything: true }));
+  const d2 = beyondThumbs(diff(beforeBack, fingerprint(A.db, { everything: true })));
   check("新版写过的库,退回旧版也打得开、逐行相同", d2.length === 0, d2.length ? brief(d2) : "");
   const v3 = await A.invoke("backup_verify", { path: newBak });
   check("新版的备份旧版也验得过", v3.plain_bytes === v2.plain_bytes);
