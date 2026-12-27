@@ -79,7 +79,9 @@ export async function openSession(wsUrl, { timeoutMs = 15000 } = {}) {
   const evaluate = async (expression, { awaitPromise = true } = {}) => {
     const r = await send("Runtime.evaluate", { expression, awaitPromise, returnByValue: true });
     if (r.exceptionDetails) {
-      throw new Error(`页面内抛了:${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`);
+      const { exception, text } = r.exceptionDetails;
+      // 壳的命令拒绝时抛的是一句字符串,没有 description ⇒ 不读 value 就只剩一句「Uncaught (in promise)」。
+      throw new Error(`页面内抛了:${exception?.description ?? exception?.value ?? text}`);
     }
     return r.result?.value;
   };
