@@ -152,18 +152,22 @@ type SyncInfo = {
 
 /** 跟着走的那份「现场」。**摆给人看的就是发出去的这一份**,两处别各拼各的。每行打头那个词两种界面语言同一套(同 trail.ts)。
  *  `official` = 这一端认得的官方服务器:连的是它们才写出来,别的一律只写 other server —— 多半是人自己搭的,那是别人家的地址。
+ *  `os` = 页面自己说不出真的系统版本时去问谁(苹果和 Linux 的网页部件只报一个冻住的旧号);问得到的那些系统用不上它。
  *  `invoke` 由各端递进来(shared/ 里不引外部包,见 ipc.ts 头注)。 */
 export async function gatherScene(o: {
   version: string;
   space: string;
   ui: string;
   official: readonly string[];
+  os?: () => Promise<string>;
   invoke: <T>(cmd: string, args: { spaceId: string }) => Promise<T>;
 }): Promise<string> {
   const steps = trail(); // 先抄下来:下面自己问的那两句不算
   const b = buildStamp();
   const uad = (navigator as { userAgentData?: { getHighEntropyValues(h: string[]): Promise<{ platform?: string; platformVersion?: string }> } }).userAgentData;
-  const os = uad ? await uad.getHighEntropyValues(["platformVersion"]).then((v) => ` | ${v.platform} ${v.platformVersion}`, () => "") : "";
+  const os = uad
+    ? await uad.getHighEntropyValues(["platformVersion"]).then((v) => ` | ${v.platform} ${v.platformVersion}`, () => "")
+    : o.os ? ` | ${await o.os().catch((e: unknown) => scrub(String(e)))}` : "";
   const line = (k: string, v: string): string => `${k.padEnd(7)}${v}`;
   const ask = <T>(cmd: string, tell: (v: T) => string): Promise<string> =>
     o.invoke<T>(cmd, { spaceId: o.space }).then(tell, (e: unknown) => scrub(String(e)));

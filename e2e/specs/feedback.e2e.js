@@ -147,6 +147,8 @@ describe("反馈(#154)", () => {
     expect(lines).toEqual(cases.map((c) => c[1]));
     expect(scene).toMatch(/^app +\d+\.\d+\.\d+ \(/);
     expect(scene).toMatch(/^db +SQLite /m);
+    // 系统那行要有真的系统版本:Linux 上页面自己说不出是哪家,由壳报
+    expect(scene).toMatch(process.platform === "linux" ? /^system .*\| .+, (X11|Wayland) .+, installed, WebKit 2\.\d+/m : /^system .*\| Windows \d+/m);
     expect(scene).toContain("tap button"); // 点过侧栏那几下
     await shut();
   });

@@ -4230,6 +4230,29 @@ fn db_info(space_id: String, spaces: State<'_, Spaces>) -> Result<DbInfo, String
     })
 }
 
+/// 反馈带的「系统」那一行的后半截(#154)。苹果电脑和 Linux 上,页面自己只给得出一个冻住的旧号(macOS 恒报 10_15_7)或者
+/// 干脆不说是哪家 ⇒ 真的系统与网页部件版本由壳报。Windows 的页面自己问得到(`shared/feedback.ts`),没有这条。
+#[cfg(not(windows))]
+#[tauri::command]
+fn os_version() -> Result<String, String> {
+    let webkit = tauri::webview_version().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    let os = {
+        let out = std::process::Command::new("/usr/bin/sw_vers").arg("-productVersion").output().map_err(|e| e.to_string())?;
+        format!("macOS {}", String::from_utf8_lossy(&out.stdout).trim())
+    };
+    #[cfg(target_os = "linux")]
+    let os = {
+        let rel = std::fs::read_to_string("/etc/os-release").map_err(|e| e.to_string())?;
+        let name = rel.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).unwrap_or("Linux").trim_matches('"').to_string();
+        let shell = if on_wayland() { "Wayland" } else { "X11" };
+        let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_else(|_| "?".into());
+        let pack = if std::env::var_os("APPIMAGE").is_some() { "AppImage" } else { "installed" };
+        format!("{name}, {shell} {desktop}, {pack}")
+    };
+    Ok(format!("{os}, WebKit {webkit}"))
+}
+
 /// 诊断「网络自检」:真跑同步用的那套密码学与连接路径(core `transport::net_probe`),
 /// 六项不短路、红哪项报哪项。结果同时进日志,用户交来的日志里也看得到。
 #[tauri::command]
@@ -5135,6 +5158,8 @@ pub fn run() {
             export_markdown,
             set_crash_diag,
             db_info,
+            #[cfg(not(windows))]
+            os_version,
             net_probe,
             backup_list,
             backup_verify,

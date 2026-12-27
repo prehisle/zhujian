@@ -138,7 +138,7 @@ export function openFeedback(): void {
   // 现场在开框那一刻抄下来就不动了:摆给人看的与发出去的是同一份,在这框里点的几下也不混进去。
   const pre = el("pre", "", "…");
   const scene = getVersion()
-    .then((version) => gatherScene({ version, space: currentSpaceId(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentZoomPercent()}%`, official: OFFICIAL_SERVERS.map((s) => s.url), invoke }))
+    .then((version) => gatherScene({ version, space: currentSpaceId(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentZoomPercent()}%`, official: OFFICIAL_SERVERS.map((s) => s.url), os: () => invoke<string>("os_version"), invoke }))
     .then((s) => (pre.textContent = s));
   const check = el("input", "");
   check.type = "checkbox";
