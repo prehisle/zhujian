@@ -41,6 +41,9 @@ const EXCLUDE = [
   // 直连,`android-release.yml` / `android-nightly.yml`)⇒ 不排掉的话**每一个 CI 发出去的
   // 安卓包都自报脏**,这一格就恒被忽略、等于没有。它只决定 gradle 去哪儿下载自己。
   ":(exclude)**/gradle-wrapper.properties",
+  // 同一族:在 Linux 上打安卓包,Tauri 的命令行会先把它标成可执行(仓里存的是 Windows 提交上去的 100644)
+  // ⇒ 内容一个字没动,`git status` 照样算改过。它只是把 gradle 叫起来的那支脚本。
+  ":(exclude)**/gradlew",
   // 给 agent 读的规矩与 skill;没有任何构建步骤读 `.claude/`。⚠ 第三方 skill 常以未跟踪
   // 目录的形态躺在这儿(本轮开工时就躺着一个),不排掉的话它会把每一只包染成脏。
   ":(exclude).claude",
@@ -82,7 +85,10 @@ export function buildStamp() {
   if (!/^[0-9a-f]{12}$/.test(commit)) {
     throw new Error(`git 回的 commit 不合形:${JSON.stringify(commit)}(期望 12 位十六进制)`);
   }
-  return { commit, dirty: git(["status", "--porcelain", "--", ".", ...EXCLUDE]) !== "", at: builtAt() };
+  const changed = git(["status", "--porcelain", "--", ".", ...EXCLUDE]);
+  // 印出是哪几份:云端那只安卓包就是没人看得见这一行,从加了身份戳起一直自报「含未提交改动」。
+  if (changed) console.log(`构建身份戳:这棵树有没提交的改动,「关于」里会写明 ——\n${changed}`);
+  return { commit, dirty: changed !== "", at: builtAt() };
 }
 
 /**
