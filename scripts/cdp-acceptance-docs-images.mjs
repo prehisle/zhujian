@@ -104,7 +104,8 @@ const armPicker = (n, hold = false, wide = false) =>
           const g = c.getContext("2d");
           g.fillStyle = "hsl(" + (i * 97) % 360 + ",60%,50%)";
           g.fillRect(0, 0, c.width, c.height);
-          const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+          // ⛔ 别用 toBlob:内核趁空闲才编,页面一静要等 4–13 秒(#158)
+          const blob = await (await fetch(c.toDataURL("image/png"))).blob();
           dt.items.add(new File([blob], "pick" + i + ".png", { type: "image/png" }));
         }
         input.files = dt.files;

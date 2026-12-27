@@ -74,6 +74,27 @@ export function setCompressImages(on: boolean): void {
 
 const UPLOAD_MAX_SHORT = 1920; // 4000×3000 的照片 → 2560×1920,与 147 之前那版对照片的结果一样
 const UPLOAD_HEAVY_BYTES = 1_500_000; // ~1.5MB:尺寸内但比这肥的 JPEG 照片也压
+
+/** canvas → JPEG。⚠ 内核是**趁页面空闲**一小段一小段编的,而安卓网页部件上页面一静下来就不再给空闲
+ *  ⇒ 干等到它自己的保底时限:一张照片恒 4 秒多、偶尔 13 秒,真正干活只要 0.3 秒(#158,vivo / Chrome 159 量的)。
+ *  编的时候一直要着帧,空闲就一直有。桌面没有这一档(几十毫秒),⛔ 不用照抄过去。 */
+function encodeJpeg(c: HTMLCanvasElement): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    let going = true;
+    const tick = (): void => {
+      if (going) requestAnimationFrame(tick);
+    };
+    tick();
+    c.toBlob(
+      (b) => {
+        going = false;
+        resolve(b);
+      },
+      "image/jpeg",
+      0.85,
+    );
+  });
+}
 async function downsampleForUpload(file: File): Promise<File> {
   if (!compressImagesOn() || !file.type.startsWith("image/")) return file;
   const url = URL.createObjectURL(file);
@@ -97,7 +118,7 @@ async function downsampleForUpload(file: File): Promise<File> {
     const ctx = c.getContext("2d");
     if (!ctx) return file;
     ctx.drawImage(img, 0, 0, w, h);
-    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.85));
+    const blob = await encodeJpeg(c);
     if (!blob || blob.size >= file.size) return file; // 编码失败 / 缩后反更大:放行原图
     return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
   } catch {

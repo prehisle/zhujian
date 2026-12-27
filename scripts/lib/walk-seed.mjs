@@ -168,7 +168,7 @@ export function walkSeedScript(lang, { spaceId, captureCmd }) {
     d.setDate(d.getDate() + n);
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   };
-  const png = (w, h, color, label) => new Promise((ok, bad) => {
+  const png = (w, h, color, label) => {
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const g = c.getContext("2d");
@@ -178,14 +178,8 @@ export function walkSeedScript(lang, { spaceId, captureCmd }) {
     const fs = Math.min(w, h) / 3;
     g.font = "bold " + fs + "px sans-serif"; g.fillText(label, w / 2, h / 2 - fs * 0.2);
     g.font = (fs / 4) + "px sans-serif"; g.fillText(w + "×" + h, w / 2, h / 2 + fs * 0.55);
-    c.toBlob((b) => {
-      if (!b) return bad(new Error("toBlob 返回空"));
-      const r = new FileReader();
-      r.onload = () => ok(String(r.result).split(",")[1]);
-      r.onerror = () => bad(r.error);
-      r.readAsDataURL(b);
-    }, "image/png");
-  });
+    return c.toDataURL("image/png").split(",")[1]; // ⛔ 别用 toBlob:内核趁空闲才编,页面一静要等 4–13 秒(#158)
+  };
 
   const backdate = [];
   const ids = {};

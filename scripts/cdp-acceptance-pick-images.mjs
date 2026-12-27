@@ -95,8 +95,9 @@ function chunk(type, data) {
 }
 /** w×h 的 RGBA PNG。`noisy` 时逐像素铺伪随机字节 —— 降采样那步要的是「JPEG 重编码后
  *  **更小**」,纯色 PNG 只有几十 KB、重编码反而更大,`downsampleForUpload` 会按设计
- *  放行原图,那一步就永远验不到(第一版真栽在这)。 */
-function makePng(w, h, [r, g, b], noisy = false) {
+ *  放行原图,那一步就永远验不到(第一版真栽在这)。
+ *  `level` = 0 时纯色也不压,同样是「重编码后更小」,而解码、重编码都快。 */
+function makePng(w, h, [r, g, b], noisy = false, level = 6) {
   const raw = Buffer.alloc((w * 4 + 1) * h);
   let seed = 0x2545f491;
   for (let y = 0; y < h; y++) {
@@ -127,7 +128,7 @@ function makePng(w, h, [r, g, b], noisy = false) {
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
+    chunk("IDAT", deflateSync(raw, { level })),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }
@@ -140,6 +141,8 @@ async function seed() {
     // 长边 2600:147 之前默认按长边 > 2560 必压;147 起默认不压 ⇒ 必须原样入库。噪声保证
     // 旧版重编码后真的更小(否则旧版也放行原图,④ 在旧代码上同样是绿的,验不出东西)。
     ["s3.png", makePng(2600, 1000, [0, 0, 0], true)],
+    // 短边过 1920 ⇒ 「压缩大图」开着时必压(⑨ 用)。
+    ["s4.png", makePng(2400, 2000, [90, 140, 90], false, 0)],
   ];
   for (let i = 1; i <= PICK_MAX + 1; i++) files.push([`m${i}.png`, makePng(8, 8, [i * 20, 90, 90])]);
   for (const [name, buf] of files) writeFileSync(join(dir, name), buf);
@@ -562,6 +565,24 @@ const main = async () => {
     }, 8000);
     step("⑧ 移除后:大图收了、暂存条剩 1 张", !!after8, JSON.stringify(after8));
     // 收尾:最后那张也摘掉,别把状态漏给 ⑥⑦(它们的断言按「暂存条是空的」写)。
+    await evalJs(`(() => { document.querySelectorAll("#compose-thumbs .cthumb-del").forEach((b) => b.click()); return "cleared"; })()`);
+
+    // ---- ⑨ 「压缩大图」开着:三张要压的图几秒内就位(#158)--------------------------------
+    // 内核趁页面空闲才编 JPEG,而安卓网页部件上页面一静就不给空闲 ⇒ 改前每张干等 4–13 秒;
+    // 编的时候一直要着帧 = 每张零点几秒。
+    const COMPRESS = "zhujian.compress-images";
+    const hadCompress = await evalJs(`localStorage.getItem("${COMPRESS}")`);
+    await evalJs(`localStorage.setItem("${COMPRESS}", "on")`);
+    const c9 = await openChooser(`document.getElementById("compose-addimg").click()`);
+    const t9 = Date.now();
+    await c9.setFiles([S["s4.png"], S["s4.png"], S["s4.png"]]);
+    const ready9 = await until(async () => {
+      const n = await evalJs(`document.querySelectorAll("#compose-thumbs .cthumb:not(.pending)").length`);
+      return n === 3 ? n : 0;
+    }, 60000);
+    const ms9 = Date.now() - t9;
+    step("⑨ 开着「压缩大图」加三张大图:5 秒内都就位", ready9 === 3 && ms9 < 5000, `${ready9 ?? "没"} 张 · ${ms9} ms`);
+    await evalJs(hadCompress === null ? `localStorage.removeItem("${COMPRESS}")` : `localStorage.setItem("${COMPRESS}", ${JSON.stringify(hadCompress)})`);
     await evalJs(`(() => { document.querySelectorAll("#compose-thumbs .cthumb-del").forEach((b) => b.click()); return "cleared"; })()`);
 
     // ---- ⑥ compose「拍照」:capture=environment + accept=image/*,且不是多选 ----

@@ -85,7 +85,8 @@ const armPicker = (n) =>
           const c = document.createElement("canvas");
           c.width = c.height = 48;
           c.getContext("2d").fillRect(0, 0, 48, 48);
-          const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+          // ⛔ 别用 toBlob:内核趁空闲才编,页面一静要等 4–13 秒(#158)
+          const blob = await (await fetch(c.toDataURL("image/png"))).blob();
           dt.items.add(new File([blob], "pick" + i + ".png", { type: "image/png" }));
         }
         input.files = dt.files;
