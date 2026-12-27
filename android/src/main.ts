@@ -6,6 +6,7 @@
 // 119 起空间影子 + sinvoke + 业务命令包装上抬到 src/api.ts(全功能底座的调用层,
 // 单一真相源);本文件只剩视图编排,业务调用一律走 api 包装——**app 级/空间管理命令
 // 除外**(join_space/activate_space/create_space 等,豁免清单见 api.ts 文件头)。
+import "./old-webview"; // ⛔ 恒在第一行:下面任何一个模块都可能用到它补的方法
 import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
@@ -2436,7 +2437,8 @@ $("compose-doc").addEventListener("click", () => {
   function setNavH(): void {
     root.style.setProperty("--nav-h", `${nav.offsetHeight}px`);
   }
-  new ResizeObserver(setNavH).observe(nav);
+  // 看外框:让给手势条 / 系统按键的那一截是内边距,只看内容框时它变了不响(中途把导航换成三个键,＋ 就压在底栏上)。
+  new ResizeObserver(setNavH).observe(nav, { box: "border-box" });
   setNavH();
 
   // 层内点空白也聚焦输入(此前只有 textarea 本体响);按钮/缩略图不抢。
@@ -3263,7 +3265,7 @@ $("bottombar").addEventListener("click", (e) => {
 //  ①底栏让位:键盘一起视口就真缩(837 → 523),`bottom:0` 的底栏跟着浮到键盘上沿,压住面板里贴着
 //    它的输入框(设置页「本机别名」压掉 9.6px);而输入框仍算「在视口里」,浏览器不滚 ⇒ 只能让底栏走开。
 //    用 visibility 而非 display:底栏实高不变 ⇒ `--nav-h` 不跳、悬浮 ＋ 不跟着掉下来。
-//  ②底部层(捕获 / 编辑 / 留言)收掉底边那段 `env(safe-area-inset-bottom)`:手势条此刻压在键盘底下,
+//  ②底部层(捕获 / 编辑 / 留言)收掉底边那段 `--sab`:手势条此刻压在键盘底下,
 //    ArkWeb 却照样报它的高 ⇒ 「记下」那排钮与键盘之间白空一截。安卓原生侧收键盘 inset 时已把它归零
 //    (`MainActivity.applyImeInsets()`),那边这条是空操作。
 // ⭐ 两个条件缺一不可:

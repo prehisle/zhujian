@@ -59,6 +59,9 @@ function channelSeam(file: string): Plugin {
 // 从局域网访问 dev server(探针工程同款)。
 export default defineConfig({
   clearScreen: false,
+  // 安卓 11 出厂带的网页部件就是 Chrome 83,国内手机多半更新不了 ⇒ 语法照它打包;缺的方法在 src/old-webview.ts。
+  // ⚠ index.html 里那段样式不过打包工具:只在新部件上认的简写(`inset`、`*-inline`、`*-block`、`aspect-ratio`)⛔ 别写。
+  build: { target: "chrome83" },
   // 构建身份戳(701),与桌面同一份注入器。⛔ 别以为「手机端反正有更新条」就不需要它:
   // 用户那台 vivo 从此跑的是没发版的包,versionName 分不出轮次(与桌面同病)。
   define: buildStampDefine(),

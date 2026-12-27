@@ -38,6 +38,9 @@ class MainActivity : TauriActivity() {
   //    万一还是 0,前端那段就不覆盖 `--sat`、退回 env() = 与改前同(⛔ 不写 0 进去)。
   @Volatile private var statusBarTopPx = 0
 
+  // 屏幕底部系统那三个键(返回 / 主页 / 最近)的高,设备 px,同上缓存、`SystemBars.keysInset()` 读走。手势导航的机器上是 0。
+  @Volatile private var keysBottomPx = 0
+
   // 软键盘让位的原生半截(⛔ 这一格没有它,前端怎么写都够不着 —— 2026-08-28 实测)。
   //
   // 病根:`enableEdgeToEdge()` 之后窗口不再为输入法收缩(窗口属性里 `sim={adjust=resize}` 仍在,
@@ -59,12 +62,25 @@ class MainActivity : TauriActivity() {
   //
   // ⭐ **643 起它还捎带一格:状态栏那一格的真值**(用户面 83)。⛔ 别把这一格也做成 padding ——
   // 那会把顶栏的纸面底色从状态栏底下抽走(今天它是画到状态栏底下的,状态栏文字压在纸上)。
-  // 只把数字交出去,让位由前端那条 `--sat` 做。⇒ 一份 inset 监听,两格各取所需。
+  // 只把数字交出去,让位由前端那条 `--sat` 做。⇒ 一份 inset 监听,各取所需。
+  //
+  // ⭐ **系统那三个键**(2026-12-26,安卓 11 / 12 模拟器):窗口铺满全屏之后它们直接盖在底栏上,点「看板」等于按「主页」。
+  // 网页部件自己要到 144 版才报这一段(上面那张版本表)⇒ 也由这里交数字,前端写进 `--keys`。取 `tappableElement`
+  // 而不是 `navigationBars`:要躲的是「点得着的键」,手势条不算(躲它前端另有一套,879)。手机横放时三个键在屏幕侧边,
+  // 那两侧没有东西要画到键底下 ⇒ 直接让内容视图缩进去。键盘起着时底下那一格归 0:键盘已经把内容顶上去了。
   private fun applyWindowInsets() {
     val content = findViewById<android.view.View>(android.R.id.content)
+    var keysWas = 0
     androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
       val ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())
-      v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, ime.bottom)
+      val keys = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.tappableElement())
+      v.setPadding(keys.left, v.paddingTop, keys.right, ime.bottom)
+      keysBottomPx = if (ime.bottom > 0) 0 else keys.bottom
+      // 中途在系统设置里换导航方式(手势 / 三个键),vivo 不重建这一页,窗口大小又没变 ⇒ 页面自己不会重取,叫它一声
+      if (keys.bottom != keysWas) {
+        keysWas = keys.bottom
+        evalInWebView("window.dispatchEvent(new Event('resize'))")
+      }
       statusBarTopPx = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
       androidx.core.view.WindowInsetsCompat.Builder(insets)
         .setInsets(androidx.core.view.WindowInsetsCompat.Type.ime(), androidx.core.graphics.Insets.NONE)
@@ -91,6 +107,10 @@ class MainActivity : TauriActivity() {
      *  ⛔ 别改成「返回 CSS px」—— 换算要的那个比值只有页面里才知道(textZoom / 缩放都影响)。 */
     @android.webkit.JavascriptInterface
     fun topInset(): Int = statusBarTopPx
+
+    /** 屏幕底部系统那三个键的高,设备 px,写进 `--keys`。 */
+    @android.webkit.JavascriptInterface
+    fun keysInset(): Int = keysBottomPx
   }
 
   // 冷启首帧的底色(161 / W4 A35,WM-18)。选了「暗」,冷启先闪约 0.6 秒整屏纯白(「亮」档也是先白再米色)——

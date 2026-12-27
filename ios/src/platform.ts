@@ -52,5 +52,36 @@ window.addEventListener(
 const style = document.createElement("style");
 style.textContent =
   "html{-webkit-touch-callout:none}img,a{-webkit-user-drag:none}" +
-  "#viewer{-webkit-touch-callout:default}#viewer img{-webkit-user-drag:auto}";
+  "#viewer{-webkit-touch-callout:default}#viewer img{-webkit-user-drag:auto}" +
+  // iOS 17 及更老自带的样式给每枚钮左右各留一个字宽(18 起和 Chrome 一样是 6px)⇒ 右下角 56px 的「＋」被撑成椭圆、字歪在一边。
+  // 照 Chrome 的数写死;带类名、带 id 的规则照旧盖过它。过滤框左边那枚放大镜也是它自带的,占掉的正是提示字的地方。
+  "button{padding:1px 6px}input::-webkit-search-decoration{-webkit-appearance:none}";
 document.head.append(style);
+
+// iOS 17 及更老:手指点下去,系统在指头周围另挑一枚**更小的**钮来收这一下 ⇒ 点有留言的卡的标题正中,开成了留言
+// (16.4 / 17.5 模拟器;18 起没有这回事)。样式拦不住(`:active`、`cursor` 四种写法都试过)⇒ 抬手那一刻记下指头底下真正是什么:
+// 是卡上的字,就把这一下还给字。
+let words: Element | null = null;
+let lifted = 0;
+window.addEventListener(
+  "touchend",
+  (e) => {
+    const t = e.changedTouches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    words = el !== null && el.closest(".card .content") !== null && el.closest("button, a") === null ? el : null;
+    lifted = e.timeStamp;
+  },
+  { capture: true, passive: true },
+);
+window.addEventListener(
+  "click",
+  (e) => {
+    const el = words;
+    words = null;
+    if (el === null || !e.isTrusted || e.timeStamp - lifted > 600 || (e.target as Element).closest("button, a") === null) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  },
+  true,
+);

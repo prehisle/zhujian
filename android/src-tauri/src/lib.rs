@@ -87,7 +87,8 @@ pub fn run() {
         .install_default()
         .expect("rustls CryptoProvider 已被安装过(依赖漂移?)");
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_log::Builder::new().build())
+        // ⛔ 级别要写死:插件默认是最细那档,老网页部件上每开一次页,光解析页面就往系统日志和日志文件里写六万多行。
+        .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         // 106「下载」跳系统浏览器(android 忽略 openWith 参数);capability 用
         // opener:default——㊾ 踩过 allow-open-url 配空 scope 拒所有 URL 的坑。
         .plugin(tauri_plugin_opener::init())

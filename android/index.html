@@ -49,14 +49,18 @@
          映的是**挖孔**不是状态栏,没挖孔的机器上恒 0(桥在 MainActivity.kt 的 `topInset()`,
          值是**设备 px**,这里按 devicePixelRatio 换算成 CSS px)。
          桥不在(鸿蒙 / 桌面浏览器里开这页)就整段跳过,`--sat` 留在 :root 那个 env() 默认值上。
-         ⚠ 旋转 / 分屏会改状态栏高度 ⇒ 挂 resize 重取(⛔ 别只在启动取一次)。 -->
+         ⚠ 旋转 / 分屏会改状态栏高度 ⇒ 挂 resize 重取(⛔ 别只在启动取一次)。
+         屏幕底部那三个系统键(返回 / 主页 / 最近)同一条路,写进 `--keys`:它们盖住的正是底栏那一排,不让位就点不到
+         「看板」、点下去是回桌面(2026-12-26 安卓 11 / 12 模拟器)。手势导航的机器上恒 0。键盘起着时也是 0,收了会再 resize 一次。 -->
     <script>
       (function () {
         var b = window.__zhujianSystemBars;
         if (!b || !b.topInset) return;
         var apply = function () {
+          var s = document.documentElement.style;
           var px = b.topInset();
-          if (px > 0) document.documentElement.style.setProperty("--sat", px / devicePixelRatio + "px");
+          if (px > 0) s.setProperty("--sat", px / devicePixelRatio + "px");
+          s.setProperty("--keys", b.keysInset() / devicePixelRatio + "px");
         };
         apply();
         window.addEventListener("resize", apply);
@@ -74,6 +78,10 @@
            ⇒ 这里只是**默认值**:安卓壳里那段内联脚本会拿原生的状态栏 inset 真值把它覆盖掉;
            鸿蒙 / 浏览器里没有那条桥,就照旧退回 env()(与改前逐位相同)。 */
         --sat: env(safe-area-inset-top);
+        /* 底边让位:手势条那段(`env`,安卓的网页部件要到 144 版才报,之前恒 0)与系统三个键那段(原生下发,见上面的脚本)取大的。
+           要让开屏幕底边的都用这一个,⛔ 别再直接写 `env(safe-area-inset-bottom)`。 */
+        --keys: 0px;
+        --sab: max(env(safe-area-inset-bottom, 0px), var(--keys));
         --paper: #f3eee3;
         --raised: #faf6ec;
         --raised-edge: #f0eadd;
@@ -214,6 +222,10 @@
         unicode-range: U+2018-201F;
       }
       * { box-sizing: border-box; }
+      /* 90 版以前的网页部件,手指点一下钮也画一圈橙色的焦点框(新的只在用键盘走到它时才画)⇒ 照新的来。
+         两条不能并成一条:86 版以前连 `:focus-visible` 都不认,认不得的选择器会让整条作废。 */
+      :focus:not(:focus-visible) { outline: none; }
+      @supports not selector(:focus-visible) { :focus { outline: none; } }
       /* hidden 属性只是 UA 样式表里的普通 display:none,任何作者 display(.update 的
          flex、#scan 的 flex)都会压过它——必须 !important 钉回,否则「hidden 却在屏上」
          (107 审查抓出;当时的既有同类患是恢复码那块 `.code`,那一屏已整个拆掉)。 */
@@ -225,7 +237,7 @@
         margin: 0;
         /* 顶部 padding 归零:安全区上移给 sticky header 自己吃(见 header)。
            底边留出固定工具行(120)的高度。 */
-        padding: 0 14px calc(var(--nav-clear) + env(safe-area-inset-bottom));
+        padding: 0 14px calc(var(--nav-clear) + var(--sab));
         background: var(--paper);
         color: var(--ink);
         font: var(--fs-15)/1.6 var(--font-sans);
@@ -244,7 +256,7 @@
         padding: calc(10px + var(--sat)) 16px 8px;
         /* 775:条照旧满幅,条里的东西对齐内容列(见 #filterbar 那组规则头上)。% 按 body 内容盒算,
            而顶栏靠 -14px 外边距铺到了屏边 ⇒ 补回那 28px。窄屏上这个数是负的 ⇒ 落回 16px,手机零变化。 */
-        padding-inline: max(16px, calc((100% + 28px - var(--content-max)) / 2));
+        padding-left: max(16px, calc((100% + 28px - var(--content-max)) / 2)); padding-right: max(16px, calc((100% + 28px - var(--content-max)) / 2));
         background: var(--paper-veil);
         backdrop-filter: blur(6px);
         border-bottom: 1px solid var(--line);
@@ -274,7 +286,7 @@
       /* 900(应用评审二轮 M6 ①):英文档四枚导航词比中文宽出一截(203 对 164),360 宽上空间徽章只剩 58、四个字的空间名
          缩成两个字加省略号。英文档每枚左右各收 2px(6 → 4),省下的 16 全归徽章(四个汉字的名字正好放得下)。
          词与词之间仍隔 8,触区照旧(那层 halo 本来就不横向外扩,四枚一向是首尾相接的)。中文档不动。 */
-      :root:lang(en) .head-acts .ghost { padding-inline: 4px; }
+      :root:lang(en) .head-acts .ghost { padding-left: 4px; padding-right: 4px; }
       /* 顶栏四枚一律是词(ui-consistency M11):此前「设置」是一枚齿轮图标、另三枚是词,
          同一排两种语汇;这一端的导航全是词(底栏四枚也是),孤例归队。⚠ 换成词多占 8px
          (130% 字号档 15px),360 宽 + 四字空间名下徽章仍有 5px 余量不省略;更长的名字
@@ -479,7 +491,7 @@
         background: var(--raised);
         border-top: 1px solid var(--line);
         border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+        padding: 12px 14px calc(12px + var(--sab));
         box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.18);
         transform: translateY(110%); /* 收起态:滑到屏下 */
         transition: transform 0.22s ease, box-shadow 0.22s ease;
@@ -511,7 +523,7 @@
       #date-scrim,
       #more-scrim,
       #edit-scrim {
-        position: fixed; inset: 0; z-index: 13;
+        position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 13;
         background: rgba(0, 0, 0, 0.35);
       }
       /* 悬浮 ＋ 钮:右下角,坐在底栏上方;平时唯一的捕获入口(捕获中隐去)。 */
@@ -693,7 +705,7 @@
          与捕获 / 编辑 / 选日期同一座底部层(`.compose` 那身几何,宽屏上跟着变浮窗)。一行一项、左对齐、行高 52(≥ 48 触区),
          行间一条细线;「删除」那一段在最底下,上面隔一条粗一档的线 + 一截空。朱砂字 = 撤回 / 删除(同此前 `.acts button.warn`)。
          手机横放时可见区比菜单矮 ⇒ kbsheet 按可见区夹高、层里滚。左右内边距收掉(行自己带),按下去的底色才铺得满行。 */
-      .moresheet { overflow-y: auto; overscroll-behavior: contain; padding-inline: 0; padding-top: 6px; }
+      .moresheet { overflow-y: auto; overscroll-behavior: contain; padding-left: 0; padding-right: 0; padding-top: 6px; }
       .ms-item {
         display: flex; align-items: center; width: 100%; min-height: 52px; padding: 0 20px;
         border: 0; border-top: 1px solid var(--line); background: none;
@@ -721,7 +733,7 @@
       }
       /* 同 .compose.open:开态就贴视口底,键盘由原生 ime inset 从视口那头让位。 */
       .cmsheet.open { transform: translateY(0); }
-      #comments-scrim { position: fixed; inset: 0; z-index: 13; background: rgba(0, 0, 0, 0.35); }
+      #comments-scrim { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 13; background: rgba(0, 0, 0, 0.35); }
       /* 悬浮 ＋ 在遮罩之下,留着只是个灰疙瘩:留言层开着就让位(同 body.pane-open)。 */
       body.cm-open #capture-fab { display: none !important; }
       .cm-head {
@@ -757,7 +769,7 @@
       .cm-more { display: block; width: 100%; border: none; background: none; color: var(--seal-ink); font-size: var(--fs-13); padding: 10px 0; }
       .cm-compose {
         display: flex; align-items: flex-end; gap: 8px;
-        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        padding: 10px 14px calc(10px + var(--sab));
         border-top: 1px solid var(--line);
       }
       html.kb-up .cm-compose { padding-bottom: 10px; } /* 同 .compose 那条 */
@@ -848,7 +860,7 @@
         font-size: var(--fs-14); font-family: var(--font-sans);
         border-radius: var(--radius-pill); padding: 4px 14px;
       }
-      .error .bar-act::before { content: ""; position: absolute; inset: -12px -10px; }
+      .error .bar-act::before { content: ""; position: absolute; top: -12px; right: -10px; bottom: -12px; left: -10px; }
       /* 回执 / 中性条上的动作钮(「撤销」)跟着条身的字色走(907 T10):描边 + 字都是纸色,明暗两档与条身同翻。 */
       .error.notice .bar-act, .error.neutral .bar-act { border-color: var(--paper); color: var(--paper); }
       /* 错误那句话末尾的「下一步」(用户面 126,err.ts errHtml):嵌在文字流里的一枚文字链,
@@ -858,7 +870,7 @@
         position: relative; display: inline; padding: 0; border: 0; background: none;
         font: inherit; color: inherit; text-decoration: underline; text-underline-offset: 2px;
       }
-      .err-next::before { content: ""; position: absolute; inset: -12px -10px; }
+      .err-next::before { content: ""; position: absolute; top: -12px; right: -10px; bottom: -12px; left: -10px; }
 
       /* 更新条(106):有新版才出现,提示式——「下载」跳系统浏览器,装不装用户定。
          同为 fixed(ui-audit P0 #3):它启动后异步出现,原先把 compose 和整轴顶下去、
@@ -891,7 +903,7 @@
       /* FAB 让位的两个态(面板/留言层)条跟着落回底栏上沿——抬升条件与 FAB 的
          CSS 显隐保持同一份判据,免得面板视图里它独自悬在半空。 */
       body.pane-open .update,
-      body.cm-open .update { bottom: calc(var(--nav-clear) + env(safe-area-inset-bottom)); }
+      body.cm-open .update { bottom: calc(var(--nav-clear) + var(--sab)); }
       .update .go {
         border: none; border-radius: var(--radius-pill);
         background: var(--seal); color: var(--on-seal);
@@ -902,14 +914,14 @@
          (此前是原生画面垫在 WebView 底下、整页挖成透明);没出画面之前是黑底。 */
       body.scanning > :not(#scan) { visibility: hidden; }
       #scan {
-        position: fixed; inset: 0; z-index: 10;
+        position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 16px; background: #000; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
       }
       #scan > * { position: relative; } /* 框和字在画面之上 */
-      #scan > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      #scan > video { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
       #scan .scan-frame {
-        width: min(68vw, 300px, 50vh); aspect-ratio: 1; /* 50vh:横放时框、字、钮三样要一屏放得下 */
+        width: min(68vw, 300px, 50vh); height: min(68vw, 300px, 50vh); /* 50vh:横放时框、字、钮三样要一屏放得下 */
         border: 2px solid rgba(255, 255, 255, 0.9); border-radius: var(--radius-lg);
         box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.35);
       }
@@ -1312,10 +1324,10 @@
          放大后单指拖拽,返回键也能关(history 层)。touch-action:none 把手势从
          WebView 手里接过来。z 低于封锁页(20)、高于扫码层之外的一切。 */
       #viewer {
-        position: fixed; inset: 0; z-index: 15; overflow: hidden;
+        position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 15; overflow: hidden;
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 10px; background: rgba(0, 0, 0, 0.88);
-        padding: calc(10px + var(--sat)) 0 calc(16px + env(safe-area-inset-bottom));
+        padding: calc(10px + var(--sat)) 0 calc(16px + var(--sab));
         touch-action: none; -webkit-user-select: none; user-select: none;
         transition: opacity 0.12s ease; /* 撤销待关时用这个快档把整层平滑拉回来 */
       }
@@ -1331,7 +1343,7 @@
          图顶进状态栏、「图2 · 2/9」那行落进手势条。36 = 上 10 + 间距 10 + 下 16(本层 padding / gap);说明那一行
          按 1.5em 算(13px × 行高 1.6 ≈ 21,随界面字号一起放大)。竖放时这道封顶比 88vh 宽松,样子不变。 */
       #viewer img {
-        max-width: 100vw; max-height: min(88vh, calc(100vh - var(--sat) - env(safe-area-inset-bottom) - 36px - 1.5em));
+        max-width: 100vw; max-height: min(88vh, calc(100vh - var(--sat) - var(--sab) - 36px - 1.5em));
         object-fit: contain; will-change: transform;
       }
       #viewer .cap { color: #fff; opacity: 0.85; font-size: var(--fs-13); transition: opacity 0.15s; }
@@ -1745,9 +1757,9 @@
 
       /* 启动闸封锁页(工序 6):严格 catalog 不过时全屏盖住一切,是唯一可见面。 */
       .gate {
-        position: fixed; inset: 0; z-index: 20;
+        position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20;
         background: var(--paper);
-        padding: calc(28px + var(--sat)) 20px calc(24px + env(safe-area-inset-bottom));
+        padding: calc(28px + var(--sat)) 20px calc(24px + var(--sab));
         overflow: auto;
       }
       .gate h2 { color: var(--seal); font-size: var(--fs-16); margin: 0 0 12px; }
@@ -1792,7 +1804,7 @@
          几何恒定、远离一切单拍控件,顺手把确认按钮触区做到 ≥44px。 */
       #confirmbar {
         position: fixed; left: 10px; right: 10px; z-index: 17;
-        bottom: calc(var(--nav-clear) + env(safe-area-inset-bottom));
+        bottom: calc(var(--nav-clear) + var(--sab));
         display: flex; align-items: center; gap: 10px;
         background: var(--raised); border: 1px solid var(--seal-line);
         border-radius: var(--radius-lg); padding: 10px 12px;
@@ -2121,10 +2133,11 @@
         border-top: 1px solid var(--line);
         /* 下沿 = max(6, 安全区 − 12)(879,用户拍图「底栏到屏底一段空白不合理、安卓上没有」):安卓 WebView 这里报 0 ⇒ 仍是 6,
            一像素不动;鸿蒙 ArkWeb 报手势条那 29 ⇒ 此前 6 + 29 = 35,字下面空出一大截。收到 17:44 高的钮的字底离屏底约 30,
-           手势条(约屏底 14 处)与字之间仍隔着一截,不叠。⛔ 别收到 6 —— 那样字压到手势条上、钮的触区整块落进系统上滑回桌面的起手区。 */
-        padding: 6px 8px max(6px, calc(env(safe-area-inset-bottom) - 12px));
+           手势条(约屏底 14 处)与字之间仍隔着一截,不叠。⛔ 别收到 6 —— 那样字压到手势条上、钮的触区整块落进系统上滑回桌面的起手区。
+           系统那三个键是点得着的,一像素都不能叠 ⇒ 整段让出来,不减那 12。 */
+        padding: 6px 8px max(6px, calc(var(--sab) - 12px), var(--keys));
         /* 775:同顶栏 —— 条满幅,四枚钮只在内容列那么宽里排开(fixed 的 % 按视口算)。 */
-        padding-inline: max(8px, calc((100% - var(--content-max)) / 2));
+        padding-left: max(8px, calc((100% - var(--content-max)) / 2)); padding-right: max(8px, calc((100% - var(--content-max)) / 2));
       }
       #bottombar button {
         border: none; background: none; color: var(--ink-soft);
@@ -2178,7 +2191,7 @@
         /* 上面那枚「扫码连接电脑」在宽屏上靠左、不撑满 ⇒ 跟在它底下的这一句也靠左(手机上钮占满一行,它居中)。 */
         .sync .fine.sync-get { text-align: left; }
         /* 首启告知页、政策全文、启动闸封锁页也收成同一个阅读宽(平板打开后看见的第一页,此前那枚钮横贯整屏)。 */
-        .gate { padding-inline: max(20px, calc(50% - 360px)); }
+        .gate { padding-left: max(20px, calc(50% - 360px)); padding-right: max(20px, calc(50% - 360px)); }
         /* 回收站 / 归档 / 搜索是卡片列表,不是表单(tablet-plan 格 5):用整根框、列表跟随记同一套分栏(panes.ts)。
            面头那一行里只有搜索框会被拉长 ⇒ 它收回 720、靠左。 */
         #trash-pane, #sealed-pane, #search-pane { max-width: var(--content-max); }
@@ -2227,7 +2240,7 @@
       /* 屏底没有栏了:悬浮 ＋、更新条、确认条、页面底边一律只离屏底 16(+ 手势条那段安全区)。改写的是那两枚令牌本身
          (`:root` 里那两条的头注),吃它们的五处一个字不用动。根上仍挂着 main.ts 量的那份 `--nav-h`(导航此刻在顶栏里的高),
          body 这一层盖住它 —— 自定义属性就近继承。 */
-      body.widescreen { --nav-h: env(safe-area-inset-bottom, 0px); --nav-clear: 16px; }
+      body.widescreen { --nav-h: var(--sab); --nav-clear: 16px; }
 
       /* 看板 = 宽屏 ∧ 任务面(tablet-plan 格 2;用户拍 ③「放不下全部列就均匀折成几排」)。宽屏排法的一部分,但**挂在
          `body.board` 上、不进上面那段 `@media`**:这个类由 main.ts::projectTimeline 投影时挂(读的就是上面那面 `--wide`
@@ -2254,7 +2267,7 @@
         display: flex; flex-direction: row; align-items: stretch; gap: 12px;
         overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
         scroll-snap-type: x mandatory; scrollbar-width: none;
-        height: max(160px, calc(100vh - var(--board-top) - var(--nav-clear) - env(safe-area-inset-bottom, 0px)));
+        height: max(160px, calc(100vh - var(--board-top) - var(--nav-clear) - var(--sab)));
         padding-bottom: 0;
       }
       body.board #timeline::-webkit-scrollbar { display: none; }
@@ -2343,11 +2356,11 @@
       }
       body.chrome-hidden.board:not(.pane-open) #timeline {
         margin-top: calc(var(--sat) + 8px - var(--board-top));
-        height: max(160px, calc(100vh - var(--sat) - 8px - var(--nav-clear) - env(safe-area-inset-bottom, 0px)));
+        height: max(160px, calc(100vh - var(--sat) - 8px - var(--nav-clear) - var(--sab)));
       }
       body.chrome-hidden.chrome-peek-on.board:not(.pane-open) #timeline {
         margin-top: calc(var(--sat) + 36px - var(--board-top));
-        height: max(160px, calc(100vh - var(--sat) - 36px - var(--nav-clear) - env(safe-area-inset-bottom, 0px)));
+        height: max(160px, calc(100vh - var(--sat) - 36px - var(--nav-clear) - var(--sab)));
       }
       /* 随记的日期节头照旧吸顶,只是吸到状态栏下(看板列头吸的是列顶,`body.board #timeline .tl-sec` 那条特异性更高,不受这条管)。 */
       body.chrome-hidden:not(.pane-open) .timeline .tl-sec { top: calc(var(--sat) - 1px); }
@@ -2373,7 +2386,7 @@
       body.widescreen .error,
       body.widescreen #confirmbar,
       body.widescreen .update {
-        left: 0; right: 0; margin-inline: auto; width: fit-content; max-width: min(560px, calc(100% - 176px));
+        left: 0; right: 0; margin-left: auto; margin-right: auto; width: fit-content; max-width: min(560px, calc(100% - 176px));
       }
       /* 回执(成功 / 中性两档)落到屏底居中(同安卓 Snackbar):不压列头,也不压筛选条(做完一件事最常点的地方,165 / W5 A31
          的由头仍在)。两种情况退回上方(上面那条 `.error.notice` 的位置,照样收窄):
@@ -2382,7 +2395,7 @@
          (确认条等第二拍时同步推来一句「已重新连上」)。错误条(红)照旧贴顶:写在弹层开着时也要读得到。 */
       html:not(.kb-locked) body.widescreen:not(.confirm-up) .error.notice,
       html:not(.kb-locked) body.widescreen:not(.confirm-up) .error.neutral {
-        top: auto; bottom: calc(var(--nav-clear) + env(safe-area-inset-bottom, 0px));
+        top: auto; bottom: calc(var(--nav-clear) + var(--sab));
       }
 
       /* 浮窗 = 高屏(tablet-plan 格 4;789 立的形,用户 9-30 拍 ④A):记一笔 / 编辑 / 留言三座从屏底升起改成屏中浮窗。
@@ -2401,21 +2414,21 @@
          ⛔ 这里别给它写横向 margin,705 的闸拦着)。打字处给足高度:编辑层那条住在上面那层条件里、记一笔那条在本段末(理由各在那儿)。 */
       body.tallscreen .compose,
       body.tallscreen .cmsheet {
-        top: 0; bottom: 0; height: fit-content; margin-block: auto;
+        top: 0; bottom: 0; height: fit-content; margin-top: auto; margin-bottom: auto;
         max-width: 640px;
         border: 1px solid var(--line); border-radius: var(--radius-lg);
         box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
         transform: translateY(16px); opacity: 0; pointer-events: none;
         transition: transform 0.22s ease, opacity 0.22s ease;
       }
-      body.tallscreen .cmsheet { margin-inline: auto; }
+      body.tallscreen .cmsheet { margin-left: auto; margin-right: auto; }
       /* 浮窗不贴屏底 ⇒ 底边那段手势条安全区不用再让(两层各自的底边距本来都加着它)。 */
       body.tallscreen .compose,
       body.tallscreen .cm-compose { padding-bottom: 12px; }
       body.tallscreen .compose.open,
       body.tallscreen .cmsheet.open { transform: none; opacity: 1; pointer-events: auto; }
       /* 记一笔那一座竖向靠顶栏下沿(165 / W5 A53,由头在本段头注)。 */
-      body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet) { top: calc(var(--head-h, 0px) + 16px); margin-block: 0 auto; overflow-y: auto; }
+      body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet) { top: calc(var(--head-h, 0px) + 16px); margin-top: 0; margin-bottom: auto; overflow-y: auto; }
       /* 记一笔浮窗的写字框给足三行(165 / W5 A53,由头写在上面「宽屏」那段 @media 里编辑层那条的头注):挂在类上,键盘起着也不缩。 */
       body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet) textarea { min-height: 6em; }
       /* 宽屏上月历不跟着内容列撑满(七格摊开每格一百多宽,数字散成一片):手机横放的底部层、平板的浮窗都收到 400。 */
@@ -2470,7 +2483,7 @@
          ⚠ halo 画在钮的内容之上 ⇒ 父标签上那枚展开箭头(`.fcaret`,点它不筛选、只翻子标签)
          得自己浮到 halo 上面,否则点箭头会被 halo 截成「点了这枚标签」。
          ⛔ 过滤框(`.ftext`)是 input,伪元素挂不上,仍是 30px。 */
-      .fstages, .fkinds, .ftopics { padding-block: 4px; margin-block: -4px; }
+      .fstages, .fkinds, .ftopics { padding-top: 4px; padding-bottom: 4px; margin-top: -4px; margin-bottom: -4px; }
       .fpill, .fexpand { position: relative; }
       .fpill::after, .fexpand::after { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
       /* 灵感面 main.ts 清空 #filter-stages → :empty 隐整行(同 .fkinds 的形)。 */
@@ -2595,7 +2608,7 @@
       body.board #filterbar.tags-open .ftext { margin-left: auto; }
       .fspacer { flex: 1 0 0; height: 30px; }
       body:not(.board) #filterbar.tags-open:not(.tags-fit) .fmain {
-        position: relative; overflow: hidden auto; max-height: 40vh; padding-block: 4px; margin-block: -4px;
+        position: relative; overflow: hidden auto; max-height: 40vh; padding-top: 4px; padding-bottom: 4px; margin-top: -4px; margin-bottom: -4px;
       }
       body:not(.board) #filterbar.tags-open:not(.tags-fit) .ftopics { overflow: visible; max-height: none; }
       body:not(.board) #filterbar.tags-open:not(.tags-fit) .ftext { position: absolute; right: 0; z-index: 1; }
@@ -2653,7 +2666,7 @@
         position: relative; display: inline; padding: 0; border: 0; background: none;
         font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 2px;
       }
-      .inline-link::before { content: ""; position: absolute; inset: -12px -6px; }
+      .inline-link::before { content: ""; position: absolute; top: -12px; right: -6px; bottom: -12px; left: -6px; }
       /* 反馈那一页(#154,feedback.ts)。文本框照记一笔那只的字(衬线 16),外面多一圈框 —— 它不在底部层里。 */
       .fb-text {
         display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; resize: none;

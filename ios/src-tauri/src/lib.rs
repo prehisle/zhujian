@@ -89,7 +89,7 @@ pub fn run() {
         .expect("rustls CryptoProvider 已被安装过(依赖漂移?)");
     let builder = tauri::Builder::default()
         .manage(Link(Mutex::new(None)))
-        .plugin(tauri_plugin_log::Builder::new().build())
+        .plugin(tauri_plugin_log::Builder::new().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
