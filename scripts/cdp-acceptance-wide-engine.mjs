@@ -49,7 +49,7 @@ const STATE = `(() => {
   const root = getComputedStyle(document.documentElement), head = document.querySelector("body > header");
   const R = (el) => { const b = el.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b: Math.round(b.bottom) }; };
   const fab = document.getElementById("capture-fab");
-  // 屏底此刻要让开多少(手势条或系统三个键,index.html 的 `--sab`)—— ＋ 离屏底 = 16 + 它
+  // 屏底此刻要让开多少(手势条或系统三个键,index.html 的 --sab)—— ＋ 离屏底 = 16 + 它
   const probe = document.createElement("div"); probe.style.cssText = "position:fixed;height:var(--sab)";
   document.body.append(probe); const sab = Math.round(probe.getBoundingClientRect().height); probe.remove();
   return { W: innerWidth, sab, H: innerHeight, engine: navigator.userAgent.match(/(?:Chrome|ArkWeb)\\/[\\d.]+/g),

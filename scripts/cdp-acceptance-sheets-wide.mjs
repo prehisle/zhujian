@@ -105,7 +105,8 @@ const SHEETS = {
   edit: { el: "edit-sheet", act: "edit", ready: `document.getElementById("edit-sheet").classList.contains("open")` },
   comments: {
     el: "comments-sheet",
-    act: "comment",
+    act: "more", // 906 起「写留言」在「更多…」那一层里
+    item: "comment",
     ready: `document.getElementById("comments-sheet").classList.contains("open") && document.querySelectorAll("#comments-sheet .cm-item").length > 0`,
   },
 };
@@ -118,6 +119,10 @@ async function openSheet(kind) {
       c.querySelector(".body").dispatchEvent(new MouseEvent("click", { bubbles: true })); return true; })()`);
     await waitFor(`!!document.querySelector('#timeline .panel [data-pact="${k.act}"]')`, `操作面上的「${k.act}」`);
     await ev(`document.querySelector('#timeline .panel [data-pact="${k.act}"]').click(), true`);
+    if (k.item) {
+      await waitFor(`!!document.querySelector('#more-list [data-more-act="${k.item}"]')`, `更多里的「${k.item}」`);
+      await ev(`document.querySelector('#more-list [data-more-act="${k.item}"]').click(), true`);
+    }
   }
   await waitFor(k.ready, `开 ${kind}`);
   await sleep(450); // 0.22s 的过场 + 留言列表落位
