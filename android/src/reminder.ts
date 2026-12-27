@@ -95,16 +95,17 @@ async function digestBody(): Promise<string | null> {
   return me ? t("reminder.spaceLine", { name: spaceLabel(me), sum }) : sum;
 }
 
-async function notify(body: string): Promise<void> {
-  if (!(await notifyPermissionOk())) throw new Error(t("reminder.permDenied"));
-  showNotification(t("reminder.notifTitle"), body);
+/** 发一条。系统没许 = 答 false:那是要人去处置的状态,不是出错。 */
+async function notify(body: string): Promise<boolean> {
+  if (!(await notifyPermissionOk())) return false;
+  await showNotification(t("reminder.notifTitle"), body);
+  return true;
 }
 
 /** 设置面「试一条」:当场把今天的数发出去(没有就发「目前没有…」)——用户唯一能确认
- *  「通知在这台手机上真的显得出来」的路(勿扰 / 通知被系统关掉都是安静的)。不碰水位。 */
-export async function sendTestNotification(): Promise<void> {
-  const body = (await digestBody()) ?? t("reminder.testEmpty");
-  await notify(body);
+ *  「通知在这台手机上真的显得出来」的路(勿扰 / 通知被系统关掉都是安静的)。不碰水位。答 false = 系统没许。 */
+export async function sendTestNotification(): Promise<boolean> {
+  return notify((await digestBody()) ?? t("reminder.testEmpty"));
 }
 
 let checking = false; // 判定不重入:注入的 check 事件可能与定时拍重叠,水位读写要串行
@@ -131,7 +132,7 @@ async function check(nowOverride?: string): Promise<void> {
     document.dispatchEvent(new CustomEvent("zhujian:due-remind-done", { detail: { body } }));
     if (body === null) return; // 到点无事:今天不说话(之后补设截止的,明天到点才报)
     try {
-      await notify(body);
+      if (!(await notify(body))) console.error("截止提醒没发:系统没许通知");
     } catch (e) {
       console.error("截止提醒发送失败:", e);
     }

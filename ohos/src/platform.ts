@@ -61,7 +61,7 @@ export function notifyPermissionGranted(): Promise<boolean> {
 }
 
 /** 同上:不该被调到。⛔ **响亮**,别静默返回 —— 静默 = 用户以为发出去了。 */
-export function showNotification(_title: string, _body: string): void {
+export async function showNotification(_title: string, _body: string): Promise<void> {
   throw new Error("这一端没有系统通知(HAS_NOTIFICATION=false 却走到了发送路径)");
 }
 

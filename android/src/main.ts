@@ -2101,6 +2101,7 @@ document.addEventListener("visibilitychange", () => {
   void pullSharedText();
   void pullDeepLink(); // 回前台也取一次深链接(热启动 emit 可能丢,文件兜底)
   initUpdateThrottled(); // 后台切回也查一次新版(否则只有冷启动才提示;节流)
+  if (activePane === "set-remind") paintRemindPermission(); // 多半刚照那句红字去系统设置里开了通知回来
 });
 window.addEventListener("zhujian-share", () => void pullSharedText());
 window.addEventListener("zhujian-deeplink", () => void pullDeepLink());
@@ -3671,8 +3672,9 @@ function paintRemindPermission(): void {
   if (!HAS_NOTIFICATION || !reminderCfg().on) return;
   void notifyPermissionGranted().then((ok) => {
     const denied = t("reminder.permDenied");
-    if (!ok && reminderCfg().on) showRemindMsg(denied, true);
-    else if (ok && $("remind-msg").textContent === denied) showRemindMsg("", false); // 去系统设置开过了
+    // null = 系统还没问过他:到点或点「试一条」时自会弹框,⛔ 别先替系统说「没允许」。
+    if (ok === false && reminderCfg().on) showRemindMsg(denied, true);
+    else if (ok === true && $("remind-msg").textContent === denied) showRemindMsg("", false); // 去系统设置开过了
   });
 }
 
@@ -3719,9 +3721,10 @@ $("remind-test").addEventListener("click", () => {
   const btn = $("remind-test") as HTMLButtonElement;
   btn.disabled = true;
   sendTestNotification()
-    .then(() => {
-      showRemindMsg("", false);
-      showBar(t("reminder.testSent"), true);
+    .then((sent) => {
+      // 系统没许:与开页那一问逐字同一句 —— `paintRemindPermission` 认的就是它,去系统设置里开过了会自己收掉。
+      showRemindMsg(sent ? "" : t("reminder.permDenied"), !sent);
+      if (sent) showBar(t("reminder.testSent"), true);
     })
     .catch((e) => showRemindMsg(errText(e), true))
     .finally(() => {

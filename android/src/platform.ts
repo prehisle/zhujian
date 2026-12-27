@@ -30,7 +30,7 @@
 //    `ohos/src/platform.ts`(那一份逐条写明「这一端没有这条路」)。
 //    ⭐ 加新的端专属 `invoke` 时,把它加到这个文件里,**别直接写在业务模块里**。
 import { invoke } from "./ipc";
-import { isPermissionGranted, onAction, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { onAction, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { decodeQR } from "qr/decode.js";
 import { t } from "./i18n";
 
@@ -85,13 +85,20 @@ export const HAS_BROWSER = true;
  * 设置面那句人话说的就是这件事。
  */
 export async function notifyPermissionOk(): Promise<boolean> {
-  if (await isPermissionGranted()) return true;
+  if ((await notifyPermissionGranted()) === true) return true;
   return (await requestPermission()) === "granted";
 }
 
-/** 只问「现在许不许」,⛔ 不弹授权框(122):设置面每次打开都要照实画那一行,不能每开一次就要一次权限。 */
-export function notifyPermissionGranted(): Promise<boolean> {
-  return isPermissionGranted();
+/**
+ * 只问「现在许不许」,⛔ 不弹授权框(122):设置面每次打开都要照实画那一行,不能每开一次就要一次权限。
+ * true = 许;false = 不许,再要也不弹框了;null = 还没问过(或头一回没答应,还会再问一次)。
+ *
+ * ⛔ **别换成插件自己那个 `isPermissionGranted()`**:它只在页面载入时问过系统一次,之后一直答那个旧的。
+ * 没许之后照红字去系统设置里打开、再回到朱简:红字还挂着;「试一条」按下去就再也不回来(已经许了还去要,
+ * 插件的安卓那半不回话),到点的提醒跟着卡住,直到重开朱简(安卓 15)。反过来在系统设置里关掉了,它还答「许」(安卓 12)。
+ */
+export function notifyPermissionGranted(): Promise<boolean | null> {
+  return invoke<boolean | null>("plugin:notification|is_permission_granted");
 }
 
 /**
@@ -106,7 +113,7 @@ export function notifyPermissionGranted(): Promise<boolean> {
  * `invalid type: map, expected unit` ⇒ **app 启动即崩**(实测,progress-log 同号条)。
  * ⛔ 别看见「配置里更该住这个」就搬回去。
  */
-export function showNotification(title: string, body: string): void {
+export async function showNotification(title: string, body: string): Promise<void> {
   wireNotificationTap();
   sendNotification({ title, body, icon: "ic_stat_zhujian", iconColor: "#B3402B" });
 }
