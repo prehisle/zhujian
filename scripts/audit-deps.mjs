@@ -65,6 +65,17 @@ const ALLOWED = [
       "仓里没有 rust-toolchain 文件 ⇒ 坏的后端编不进来。修复只在 5.1.0,跨大版本,要等 spake2 / ed25519-dalek 那层一起动" +
       "(check-lock-drift 钉着三家一致)。⛔ 哪天任何一条构建换成 nightly,这条放行就得撤。",
   },
+  {
+    id: "RUSTSEC-2026-0724",
+    crate: "zbus",
+    locks: ["src-tauri/Cargo.lock", "android/src-tauri/Cargo.lock", "ios/src-tauri/Cargo.lock", "ohos/src-tauri/Cargo.lock"],
+    why:
+      "zbus 5.x 收到一条带着不认识的头字段的消息,就不再读那条连接(https://rustsec.org/advisories/RUSTSEC-2026-0724.html)" +
+      "—— 只是断连,不漏数据、不改数据。修复只在 >=6.9.0,跨大版本,要等带它进来的 rfd / notify-rust / opener / single-instance 四家动。" +
+      "⭐ 实际暴露:真用它的只有 Linux 桌面版(安卓 / iOS 编不进来,鸿蒙那份只是 opener 带着、系统里没有 D-Bus)," +
+      "连的是**本人的会话总线** ⇒ 能往上发消息的只有同一个用户自己跑的程序,它本来就能直接关掉朱简;" +
+      "真断了 = 通知 / 打开链接 / 选文件要重开一次应用。⛔ 哪天朱简在系统总线上挂服务,这条放行就得撤。",
+  },
 ];
 for (const a of ALLOWED) {
   if (a.anyLock ? !a.version || a.locks : !a.locks?.length) {
