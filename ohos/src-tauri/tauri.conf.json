@@ -1,6 +1,6 @@
 {
   "productName": "zhujian",
-  "version": "0.3.39",
+  "version": "0.3.40",
   "identifier": "app.zhujian.notebook",
   "build": {
     "frontendDist": "../dist",
