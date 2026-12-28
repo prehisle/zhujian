@@ -38,6 +38,7 @@ jobs:
           want=(
             "https://sync.zhujian.app/healthz|ok"
             "https://sync.zhujian.cool/healthz|ok"
+            "https://sync.zhujian.cool/pay/healthz|ok" # 收反馈的口也在这个进程里;境外那份接上正式的收款店以后再加(测试店一过期它就红)
             "https://zhujian.app/|朱简"
             "https://zhujian.cool/|朱简"
           )
