@@ -95,6 +95,7 @@ const READ = `(() => {
   const tl = document.getElementById("timeline");
   const out = [];
   for (const el of tl.children) {
+    if (el.matches(".teach-hint")) continue; // 新人那句提示(#124)挂在最末,不是日子
     if (el.matches("section.tl-group")) {
       const cols = el.querySelector(":scope > .tl-cols");
       out.push({ kind: "day", cards: el.querySelectorAll(".card").length,

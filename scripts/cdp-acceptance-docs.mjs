@@ -230,7 +230,11 @@ try {
   ok(await pane(), "⑧ 落在长文面");
 
   // ---- ⑨ 新建一篇,不点保存、直接关面 = 也落了(离开编辑器即落一版)---------------------------------------
+  await back(); // 从搜索点进来的:返回 = 回到搜索结果(159 A3),再按一次关面
+  await waitFor(`!document.getElementById("search-pane").hidden && !!document.querySelector('#search-results [data-hit-status="doc"]')`, "回搜索结果");
   await back();
+  await waitFor(`!document.body.classList.contains("pane-open")`, "搜索收了");
+  await click(`#bottombar [data-pane="docs"]`);
   await waitFor(`document.querySelectorAll("#docs-body .doc-card").length === 1`, "回列表");
   await click(`#docs-new`);
   await waitFor(`!!document.querySelector("#docs-body textarea.doc-area")`, "新建的编辑框");
