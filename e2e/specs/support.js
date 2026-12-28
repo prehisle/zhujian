@@ -133,6 +133,14 @@ export async function goShow(path) {
     await w.show();
     await w.setFocus();
   });
+  if (path !== "/index.html") return;
+  // 捕获页一载入就把窗缩回自己的宽(main.ts::fitWindow)。这扇窗要是刚被 goNotebook 撑到 1260,缩窗正好落在「驱动按旧布局算好点哪儿」
+  // 与「真点下去」之间时,那一下就点在窗边上:输入框丢了焦点,紧跟着的回车谁也收不到,看着像「记下没存进去」。
+  // compose-recovery 在 Linux CI 上这样红过(run 52211419519;照原样反复走 1484 遍撞出 4 遍)⇒ 等宽度下来了再把页面交还给用例。
+  await browser.waitUntil(async () => (await browser.execute(() => window.innerWidth)) < 1200, {
+    timeout: 5000,
+    timeoutMsg: "捕获页载入后窗宽一直没从随记页那么宽缩回来(fitWindow 没生效?)",
+  });
 }
 
 /** 把驱动切到**应用自己那只随记窗**上再开工(每支 spec 是新会话,开头叫一次就够)。
