@@ -106,7 +106,7 @@ Free to use, multi-device sync included, no in-app purchases.
 ### About your data
 
 - Your content lives on this device. Uninstalling on the phone clears it along with the app; on the desktop, uninstalling leaves the data folder and the backup key behind for you to remove by hand. Either way, keep your own backup first.
-- With sync off, the only place the app talks to is `zhujian.app`, to check for new versions.
+- With sync off, the only place the app talks to is `zhujian.app`, to check for new versions. The one exception is feedback, which goes to the author only when you write it and tap Send.
 - "Your data is not lost" means this software will not silently lose what you wrote (edits keep history, deletes go to the trash). It does not mean a dead disk can be recovered from — that takes a copy you keep yourself.
 
 ### About open source
