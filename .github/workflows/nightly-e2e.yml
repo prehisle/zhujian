@@ -1,74 +1,65 @@
 name: nightly-e2e
 
-# ⭐ 452 立(ci-plan 阶段 4):**Windows / WebView2 全量 e2e,定时夜跑**。
+# Windows / WebView2 全量界面测试,每天夜里在云端跑一遍(452 立;#75 从「跑不到底」修到真跑得通)。
+# WebView2 是生产渲染引擎,Linux 那趟(`ci.yml` 的 `linux-e2e`)替不了它;以前只能在开发机上由人跑,一趟好几分钟占着整台机器。
 #
-# 在此之前,这一趟**只在作者的 Windows 本机上由人跑**,而它正是规矩 5(「改了两端共用面,
-# 另一台的下一轮必须复跑」)降级之后**唯一还压在人身上的那一格** —— 450 把 Linux 那趟接上
-# per-push CI 之后,共用面的债就只剩它。447 量到的数摆在那儿:规矩 5 已触发 16 次,其中
-# **六轮是整轮零代码的纯复跑**,而每一趟 e2e 跑动期间**整台开发机动不了**(5:22–10:28)。
-#
-# ⛔ **它不是发版闸,和 `linux-e2e` 同一个道理**(450 判例,逐字照搬):
-#    `preflight.yml` 被两条 release tag 线用 `needs` 挂着、fail-closed,而这套 e2e 今天带着
-#    **三支未分诊的抖动**(backlog 测试与工装 19 `viewkeys` / 20 `inbox-manual` / 23 `capture`)
-#    ⇒ 塞进发版闸换来的只有「抖动挡住发版」。⚠ **这条与 `linux-e2e` 那条的理由不同,别抄串了**:
-#    那格是「WebKitGTK 判不了发版」,而**这一趟恰恰判得了发版**(WebView2 是生产渲染引擎)——
-#    挡着它的是**抖动**,不是资格。哪天 19/20/23 三条分诊完,这道判据要重读一遍。
-# ⛔ **dev-and-testing 分工表里「发版前最终 e2e = Windows 那台」那一行,本轮一个字没动** ——
-#    夜跑接管的是**日常那趟**(规矩 5 的债),不是发版那趟。
-#
-# ⚠ **诚实边界,别读大了**:cron 每天只跑一趟,验的是那一刻 `main` 的头 ⇒
-#    **一天里推了两次,只有最后那棵树被验过**。要立刻要一趟就手动
-#    `workflow_dispatch`(可选 `ref` = 任意分支)。
+# 边界:
+#   · 定时那趟验的是那一刻 `main` 的头;要立刻要一趟、或要验别的分支就手动 `gh workflow run nightly-e2e.yml --ref <分支>`(约 7–12 分钟)。
+#   · 它是警报不是发版闸:`preflight.yml` 被两条发版线用 `needs` 挂着,界面测试偶尔抖一下就会挡住发版 ⇒ ⛔ 别挪进去。
+#     发版前那一眼照旧要看(dev-and-testing「改了什么 → 必须跑什么」),只是换到这儿来看。
+#   · 跑的是 debug 壳 + vite 服着的前端,安装包、托盘、系统热键、真剪贴板这些它不管。
 
 permissions:
   contents: read
 
 on:
   workflow_dispatch:
-  # ⛔ **定时那条 452 立时就刻意关着,453 查清根因之后照旧关着,别顺手打开。**
-  #    **根因(453 定死,逐条读数在 ci-plan §4 阶段 4)**:托管 runner 的 WebView2 是
-  #    **151.0.4129.72**,而**它的加载器把 `--remote-debugging-port` 从
-  #    `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 里丢掉了** —— 字据是浏览器进程的命令行里
-  #    根本没有那个开关(开发机的 138 上同一形是 `YES port=9223`)。msedgedriver 151 照旧
-  #    在传它(artifact 里的 verbose 原话),所以它等了 60 秒拿不到 `DevToolsActivePort`。
-  #    ⛔ **这不是我们能修的**:唯一能把浏览器开关送进 WebView2 的通道是那个环境变量,
-  #    而 msedgedriver **自己会覆盖它**;caps 里的 `args` 被拼到 **app.exe 自己的命令行**上,
-  #    Tauri 不认也不转发。⇒ 修法只有「换一个运行时版本」,而固定版运行时不在 nuget 上、
-  #    下载 URL 带不可推导的 GUID(453 实查),在 CI 里不好自动化。
-  #    ⭐ 判据很硬:**一条明知会红的 cron 比没有更糟** —— 那正是 ci-plan 阶段 0
-  #    (私有仓 android-nightly 连红四晚没人看)治的病,而这条会每晚红一次、每晚烧 20 分钟
-  #    Windows runner,并且把「夜跑红了」这个信号提前训练成噪声。
-  #    ⭐ **打开它的判据(453 改写,两级)**:①先手动 dispatch 一趟,看**分诊那步**说
-  #    「调试口通了」没有 —— 它现在是一只**探子**,**6 分 41 秒**(453 实测 run `32341736475`)就答得出「Microsoft 修好没有」;
-  #    ②通了之后再跑到底、拿到**全量读数**(spec / 例数、零重试;⛔ 518 起这儿不写死那两个数,
-  #      理由见 backlog 测试与工装 31),那一天才把下面两行去掉。
-  # schedule:
-  #   # 每日 UTC 19:00(北京 03:00)—— 错开桌面 nightly 的 18:00 与安卓 nightly 的 18:30。
-  #   - cron: "0 19 * * *"
-
-concurrency:
-  group: nightly-e2e
-  cancel-in-progress: true
+  schedule:
+    # 每日 UTC 19:00(北京 03:00):错开 android-nightly 的 18:30 与 ci 的 19:30。
+    # ⛔ 真要连着红又修不动,就把这两行关掉:一条明知会红的定时任务比没有更糟,它把「夜里红了」训练成噪声。
+    - cron: "0 19 * * *"
 
 jobs:
-  # ⛔ **这道 `if` 是必须的,而且比 `ci.yml` 那道更要紧**:新 workflow 文件在私有工作仓里
-  # 默认就是 `active`(447 查过:当初「私有仓 workflow 已 disable 防双跑」是**逐条手动关**的,
-  # 关的是那几条已存在的),⇒ 不写这一句,这条 cron 每天夜里会在私有仓 `zhujian-dev` 上
-  # 白烧一趟 **Windows runner(10 倍计费)**。§6 拍板 = CI 跑在公开仓。
   windows-e2e:
+    # ⛔ 这道 `if` 是必须的:这份文件在私有工作仓里也有一份,不拦就每晚在那边白烧 Windows 机器(10 倍计费)。
     if: github.repository == 'prehisle/zhujian'
-    name: e2e(Windows / WebView2,生产渲染引擎)
+    name: e2e(Windows / WebView2 ${{ matrix.shard }}/5)
     runs-on: windows-latest
-    # 本机全量 5:26;托管 runner 上 cargo 慢 ≈6.5 倍、e2e 那条更贴墙钟(450 实测 Linux 慢 2.6 倍)。
-    # ⚠ 超时 = 红,而且是**判不出**那一档(日志里不会有汇总行)—— 那正是 440 那把尺的三态。
-    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    # 每台 6–12 分钟(缓存冷时慢些)。超时 = 红,而且是判不出的那一档(日志里没有汇总行)。
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
-      # ⭐ **这一步是本格的核心,而且它是 416 那一课的正传**(ci-plan §8-2 点名的那条):
-      # `msedgedriver` 必须与**这台机器上的 WebView2 运行时**配对,而 runner 镜像的版本会漂
-      # ⇒ ⛔ **绝不许把版本号钉死在仓里**。本机今天是 138.0.3351.121(驱动与运行时逐位相同),
-      # 那个数**只是本机的事实**,不是判据。
+      # 云端机器有四处和一台普通的 Windows 电脑不一样,不摆平就红一片,红得又都不像是机器的事:
+      #   ① 调试口。WebView2 从 150 起,管理员身份起的程序不再认 WEBVIEW2_* 环境变量,只认 HKLM 策略与程序自己用接口传的;
+      #      云端恰好都是管理员身份 ⇒ msedgedriver 靠环境变量传的 --remote-debugging-port 到不了浏览器,会话起不来
+      #      (「DevToolsActivePort file doesn't exist」;MicrosoftEdge/WebView2Feedback #5640、#5645,那边答「by design」)。
+      #   ② 屏幕只有 1024×768,主窗撑不到 spec 要的宽。
+      #   ③ 系统动画是关着的 ⇒ prefers-reduced-motion,走的是另一档样式。
+      #   ④ 真鼠标停在屏幕正中,压着窗口就等于一直悬停在某张卡上。
+      # ⛔ 别套 `run-on-desktop.ps1` 另起桌面:云端上那样起会话直接失败(开发机上才用它)。
+      - name: 把机器摆成一台普通的电脑
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $k = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Path $k -Force | Out-Null
+          New-ItemProperty -Path $k -Name "app.exe" -Value "--remote-debugging-port=0" -PropertyType String -Force | Out-Null
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type 'using System; using System.Runtime.InteropServices; public static class Spi { [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, IntPtr c, uint d); [DllImport("user32.dll")] public static extern bool SystemParametersInfo(uint a, uint b, ref int c, uint d); }'
+          [Spi]::SystemParametersInfo(0x1043, 0, [IntPtr]1, 0) | Out-Null   # SPI_SETCLIENTAREAANIMATION
+          [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(0, 0)
+          $anim = 0; [Spi]::SystemParametersInfo(0x1042, 0, [ref]$anim, 0) | Out-Null
+          $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host "屏幕 $($scr.Width)×$($scr.Height) · 系统动画 $anim · 鼠标 $([System.Windows.Forms.Cursor]::Position)"
+          if ($scr.Width -ne 1920 -or $anim -ne 1) { Write-Host "::error::机器没摆成(上面那行就是现状)"; exit 1 }
+
+      # `msedgedriver` 必须与**这台机器上的 WebView2 运行时**配对,而 runner 镜像的版本会漂 ⇒ ⛔ **绝不许把版本号钉死在仓里**。
       #
       # 三件事按顺序做,每一步都 fail-closed:
       #   ①问 registry 要 WebView2 运行时的 `pv`(三个可能的位置都问,一个都没有就停);
@@ -158,16 +149,12 @@ jobs:
         with:
           workspaces: src-tauri
 
-      # ⚠ **钉版本,理由与 `linux-e2e` 那格逐字相同**:`tauri-driver` 是我们自己的台架件
-      # (不解析它的输出),钉住它 = CI 与开发机跑的是同一个东西,而这一格存在的理由正是
-      # 「替开发机跑那趟」。2.0.6 = **Windows 那台开发机实测在用的版本**(`cargo install --list`)。
-      # ⛔ 别把它跟上面 msedgedriver 那条混起来 —— 那条必须跟着 runner 漂,方向相反。
+      # 钉版本:它是我们自己的台架件,钉住 = 云端与开发机跑的是同一个东西(`cargo install --list` 上的那个)。
+      # ⛔ 别跟上面 msedgedriver 那条混起来:那条必须跟着机器漂,方向相反。
       - name: tauri-driver(wdio.conf.js 认 ~/.cargo/bin/tauri-driver.exe)
         run: cargo install tauri-driver --locked --version 2.0.6
 
-      # ⭐ 与 `linux-e2e` 同形:`wdio.conf.js` 里写死了三条路径,在开发机上天然成立、
-      # 在 runner 上是**假设**。⚠ 那两条 `~/.cargo/bin` 认的是 node 的 `homedir()`,
-      # **不是 `CARGO_HOME`** —— 镜像哪天把 cargo 装到别处,现象是会话起不来那种红。
+      # `wdio.conf.js` 写死了三条路径,开发机上天然成立、云端上是假设。⚠ 那两条 `~/.cargo/bin` 认的是 node 的 `homedir()`,不是 `CARGO_HOME`。
       - name: 前置检查(wdio.conf.js 写死的三条路径)
         shell: bash
         run: |
@@ -183,274 +170,49 @@ jobs:
           cache: npm
       - run: npm ci
 
-      # ⚠ 这一步 `wdio.conf.js` 的 `onPrepare` 自己也会做一遍(增量,秒级)——**故意重复**,
-      # 判据与 `linux-e2e` 逐字相同:放在这儿,编译失败就红在这一步、看得见 rustc 原话;
-      # 埋在 e2e 里则表现为「日志里没有汇总行」⇒ 判不出。⛔ 别为「省一步」把它删掉。
-      # ⚠ 刻意**不**跑 `npm run build`:`cargo build` 不开 `custom-protocol` ⇒ 走 devUrl 那支,
-      #    `dist/` 缺席照样编得过(与 preflight 三格同口径)。
-      - name: 编 debug 壳(fast 形要它)
+      # `wdio.conf.js` 的 `onPrepare` 自己也会编一遍(增量,秒级)—— 故意重复:编译失败红在这一步,看得见 rustc 原话;
+      # 埋在界面测试里则是「日志里没有汇总行」= 判不出。不跑 `npm run build`:debug 壳走 devUrl,`dist/` 缺着也编得过。
+      - name: 编 debug 壳
         run: cd src-tauri && cargo build
 
-      # ⭐⭐ **分诊探针(452 第五趟加的,453 升档):把「app 起不来」和「驱动附不上」分开。**
-      # 第三、四趟都红在同一句 `session not created: DevToolsActivePort file doesn't exist`
-      # —— 那是 Chromium 系「浏览器进程没起来」的**通用症状**,而它盖住了两个完全不同的病:
-      #   ① app 这一侧根本没把 WebView2 拉起来(托盘 / 窗口 / 环境创建任一处);
-      #   ② WebView2 起来了,是 msedgedriver 那条附加调试口的路走不通。
-      # 两者在 wdio 的输出里**一模一样**,所以这里直接问 —— ⛔ 别再靠猜
-      # (⚠ 第四趟那个 `--no-sandbox` 的猜法已经被证伪了,理由不成立就撤掉了)。
-      #
-      # ⚠⚠ **453 把 452 那一版的话改准了,这一格值得单独记**:那一版跑 `app.exe` 20 秒、
-      #    看进程在不在,然后据此写下「WebView2 初始化在托管 runner 上没问题」。
-      #    ⛔ **它证明不了那句话** —— 一个 WebView2 创建**挂住**(不是失败)的进程,同样活得过
-      #    20 秒,而现场看起来一模一样。⇒「app 起不来 / WebView2 没问题」当时是**按不足的证据
-      #    排除的**,第一问因此改成**问调试口答不答话**(⭐ 这是 memory `test-negative-control`
-      #    那条「造不出行为测 → 缺的常是装配台不是观测面」的同族:观测面一直都在,只是没去问)。
-      #
-      # ⭐ **453 前两趟的读数摆在这儿当账(⛔ 别再重跑那几问)**:
-      #    - 第一趟 run `32336848886`:调试口 **开发机 ✓ 1.0s / runner ✗ 90.5s 不答话、进程还活着、
-      #      一个字没说**;msedgedriver 单独驱一次 **开发机 ✓ 0.7s / runner ✗ 60.2s**
-      #      (verbose 原话 `Failed to connect to msedge`)。
-      #    - 第二趟 run `32338229587`,**两格把方向整个扭过来了**:
-      #      ①**朱简在 runner 上是完整起来的** —— 进度阶梯:库文件 在 / 默认 EBWebView **在** /
-      #        `msedgewebview2.exe` **6 个** / 主窗口句柄 **590176、标题「朱简 · 捕获」** /
-      #        explorer **在**。⇒ ⛔ **「卡在 WebView2 创建之前」那句(第一趟据私有目录那一形
-      #        推的)不成立** —— 缺的**只是那个调试口**。
-      #      ②同一台上,**普通 Edge 有头形 1.0s 就答话**(headless 也 ✓)⇒ 有头没问题,
-      #        **⛔ 「托管 runner 跑不了有头浏览器」这条最坏的可能被排除了**。
-      #    ⭐ 并白捡一格从来没人看过的地面事实:**runner 的 WebView2 是 `151.0.4129.72`,
-      #      开发机是 `138.0.3351.121`** —— 差 13 个大版本。它不是缺陷(那一步本来就按 runner
-      #      的运行时取驱动),但它正是 §8-2/§8-3 那句「本机跑绿证明不了 CI 跑得过」的实体。
-      #
-      # **本趟(453 第三趟)只问两件事,而第一件里那格「浏览器进程的命令行」是决定性的**:
-      #   一问 = 朱简 + **私有**用户数据目录 + **固定**调试口 —— 挑这一形是因为它是唯一一处
-      #     **两台可以逐字对照**的(同样的开关、同一份源码:开发机 1.0s 答话 / runner 90s 不答话)。
-      #     ⭐ 同一刻直接问 **WebView2 浏览器进程的命令行里有没有 `--remote-debugging-port`**:
-      #       **有** ⇒ 开关传下去了,是 Chromium **拒绝**开这个口;
-      #       **没有** ⇒ **WebView2 加载器把它丢了** —— 两个方向完全不同,而在此之前没人分得开。
-      #     ⚠ 并补上第二趟漏的那格:那个私有目录**到底建出来没有**(建了 = 环境变量认了)。
-      #   二问 = 同一台上**普通 Edge**(与 WebView2 无关)给不给得起调试口,给/不给
-      #     `--user-data-dir` 各一次 —— 待验的因是「较新的 Chromium 拒绝在默认档案上开这个口」。
-      #     ⚠ 开发机(138)实测**两形都 ✓**,所以这一对照在 runner 上才有分辨力。
-      # ⚠ **453 预飞查实一格,别再走一遍**:把 `--user-data-dir` 塞进
-      #    `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` **不起作用**(那个目录根本不会被建出来)——
-      #    用户数据目录归 WebView2 加载器管;而 caps 里的 `args` 被 msedgedriver 拼到
-      #    **app.exe 自己的命令行**上(verbose 原话可见),Tauri 不认、也不会转给浏览器进程。
-      #    ⇒ **今天没有任何一条路能把浏览器开关从测试这一侧传进 WebView2**,别再找了。
-      # ⚠ 因**仍是假设**:读数要么坐实要么否掉,**否掉就照 452 立的规矩当场撤掉**。
-      # ⚠ 两问都**不判红**:这一步只负责把现场记进日志,判红仍归下面那道冒烟闸。
-      - name: 分诊:WebView2 起得来吗 / msedgedriver 附得上吗(不判红,只留现场)
-        shell: bash
-        continue-on-error: true
-        run: |
-          cat > "$RUNNER_TEMP/diag.mjs" <<'DIAGEOF'
-          import { spawn, spawnSync } from "node:child_process";
-          import { resolve } from "node:path";
-          import { existsSync, readFileSync } from "node:fs";
-
-          const app = resolve(process.cwd(), "src-tauri/target/debug/app.exe");
-          const tmp = process.env.RUNNER_TEMP;
-          const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-          const killTree = (pid) => {
-            if (pid) spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
-          };
-          const ps = (c) => String(spawnSync("powershell", ["-NoProfile", "-Command", c], { encoding: "utf8" }).stdout || "").trim();
-          async function ask(port) {
-            try {
-              const c = new AbortController();
-              const t = setTimeout(() => c.abort(), 2000);
-              const r = await fetch("http://127.0.0.1:" + port + "/json/version", { signal: c.signal });
-              clearTimeout(t);
-              return r.ok ? await r.json() : null;
-            } catch { return null; }
-          }
-
-          console.log("WebView2 运行时 = " + ps("(Get-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}').pv"));
-          console.log("(开发机是 138.0.3351.121,那一端这一形 1.0 秒就答话)");
-
-          console.log("");
-          console.log("──── 一问:朱简 + 私有用户数据目录 + 固定调试口 —— 这一形开发机 1.0s 就通 ────");
-          // ⭐ 挑这一形是因为它是**唯一一处两台可以逐字对照**的:同一个开关组合、同一份源码,
-          // 开发机(WebView2 138)1.0 秒答话,runner(151)90 秒不答话。
-          // ⚠ 453 第二趟漏了一格,本轮补上:**那个私有目录到底建出来没有** ——
-          //    建出来了 ⇒ 环境变量认了,是「调试口」这一件事没成;没建 ⇒ 连环境变量都没认,是另一类病。
-          const udf = resolve(tmp, "wv2-priv");
-          const PORT = 9223;
-          const p1 = spawn(app, [], {
-            env: {
-              ...process.env,
-              YS_DB_PATH: resolve(tmp, "diag-priv.sqlite3"),
-              WEBVIEW2_USER_DATA_FOLDER: udf,
-              WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + PORT,
-            },
-            stdio: ["ignore", "pipe", "pipe"],
-          });
-          let said = "";
-          p1.stdout.on("data", (d) => (said += d));
-          p1.stderr.on("data", (d) => (said += d));
-          let alive = true;
-          p1.on("exit", (c) => { alive = false; said += "\n(进程自己退了,退出码 " + c + ")"; });
-          const t0 = Date.now();
-          let v = null;
-          for (let i = 0; i < 45 && alive; i++) { await sleep(1000); v = await ask(PORT); if (v) break; }
-          const dt = ((Date.now() - t0) / 1000).toFixed(1);
-          console.log("   调试口:" + (v ? "✓ " + dt + "s 答话了 " + v.Browser : "✗ " + dt + "s 不答话(进程" + (alive ? "还活着" : "已经退了") + ")"));
-          console.log("   私有用户数据目录建出来了吗:" + (existsSync(udf) ? "✓ 在(环境变量认了)" : "✗ 不在(连环境变量都没认)"));
-          console.log("   同一刻的现场:主窗口 " + ps("$p=Get-Process -Id " + p1.pid + " -ErrorAction SilentlyContinue; if($p){[string]$p.MainWindowHandle}else{'GONE'}") +
-                      " · msedgewebview2 进程 " + ps("@(Get-Process msedgewebview2 -ErrorAction SilentlyContinue).Count"));
-          // ⭐⭐ **这一格才是决定性的**:直接看 WebView2 的**浏览器进程**命令行里有没有那个开关。
-          //   有 ⇒ 开关传下去了,是 Chromium **拒绝**开这个口(那才轮到「默认档案被拒」那类解释);
-          //   没有 ⇒ **WebView2 加载器把它丢了**,与 Chromium 的策略无关,方向完全不同。
-          //   ⚠ 浏览器进程 = 命令行里**没有** `--type=` 的那个(有 --type= 的是渲染/GPU 等子进程)。
-          console.log("   浏览器进程命令行里有 --remote-debugging-port 吗:" +
-            ps("$b=Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine -notmatch '--type=' }; if(-not $b){'(找不到浏览器进程)'}else{ ($b | ForEach-Object { if($_.CommandLine -match 'remote-debugging-port=(\\d+)'){'YES port=' + $Matches[1]}else{'NO'} }) -join ' ; ' }"));
-          console.log("   app 说:" + (said.trim() ? said.trim().split("\n").slice(0, 2).join(" | ") : "(一个字都没说)"));
-          killTree(p1.pid);
-          await sleep(2000);
-
-          console.log("");
-          console.log("──── 二问:同一台上,普通 Edge 给不给得起调试口(与 WebView2 无关的对照)────");
-          // ⭐ 待验的因:较新的 Chromium **拒绝在「默认用户数据目录」上开远程调试口**,而
-          // msedgedriver 驱普通 Edge 时**一定**传 `--user-data-dir`、驱 WebView2 app 时**传不了**
-          // (那时用户数据目录归 WebView2 加载器管 —— ⚠ 453 预飞实测:把 `--user-data-dir` 塞进
-          //  `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 那个目录根本不会被建出来,那个开关它不认)。
-          // ⇒ 这一对照把「是不是默认目录被拒」这件事,拿一个**跟朱简完全无关**的进程问一遍。
-          let edgeMissing = false;
-          async function edge(tag, withDir, port) {
-            const exe = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
-                         "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find((p) => existsSync(p));
-            if (!exe) { console.log("   ⚠ 这台没有 msedge.exe,这一格问不了"); edgeMissing = true; return false; }
-            const args = ["--remote-debugging-port=" + port, "--no-first-run", "--no-default-browser-check", "about:blank"];
-            if (withDir) args.push("--user-data-dir=" + resolve(tmp, "edge-" + tag));
-            const p = spawn(exe, args, { stdio: ["ignore", "ignore", "ignore"] });
-            const t = Date.now();
-            let r = null;
-            for (let i = 0; i < 25; i++) { await sleep(1000); r = await ask(port); if (r) break; }
-            console.log("   " + (r ? "✓" : "✗") + " " + tag + ":" + ((Date.now() - t) / 1000).toFixed(1) + "s " + (r ? "答话了 " + r.Browser : "不答话"));
-            killTree(p.pid);
-            await sleep(1500);
-            // ⚠ 453 实撞:这里原来写的是 `r === null ? null : !!r` —— 而「没答话」时 `r` 本来就是 null
-            // ⇒ 一次正常的 ✗ 被返回成了「没问成」,判读当场印出「对照本身没问成」这句**与屏幕上的
-            //   ✗/✓ 打架**的话。⛔ 别拿同一个值同时表示「没有这个东西」和「答案是否」。
-            return !!r;
-          }
-          const withDir = await edge("给了 --user-data-dir", true, 9224);
-          const noDir = await edge("没给 --user-data-dir(默认档案)", false, 9225);
-
-          console.log("");
-          console.log("──── 判读(⛔ 只印适用于本趟读数的那一句)────");
-          // ⭐ 453 收口后这一步的**主要用途变了**:它不再是「查根因」,是一只**探子** ——
-          //   根因已经定死(见下),而它什么时候被 Microsoft 修好,只有真跑一趟才知道。
-          //   ⇒ 以后想问「今天修好没有」,一条 `gh workflow run nightly-e2e.yml` 就够,**6 分 41 秒**(453 实测 run `32341736475`)。
-          if (v) {
-            console.log("   ⇒ ⭐⭐ **调试口通了** —— 453 记的那个根因(WebView2 加载器丢掉 --remote-debugging-port)");
-            console.log("     在这一版运行时上**不再成立**。⇒ 去 backlog 测试与工装 27 按它写的判据往下走:");
-            console.log("     手动 dispatch 一趟跑到底、拿到全量读数,那一天才把 cron 的注释去掉。");
-          } else if (!existsSync(udf)) {
-            console.log("   ⇒ ⚠ 与 453 的读数不同:连私有用户数据目录都没建出来 ⇒ 病换了一类,");
-            console.log("     在 WebView2 环境创建那一段,⛔ 别照 453 的结论办事,重新分诊。");
-          } else {
-            console.log("   ⇒ 照旧:app 完整起来了(窗口在、浏览器进程在),但**浏览器进程拿不到那个开关**");
-            console.log("     ⇒ 与 453 记的根因一致(逐条在 ci-plan §4 阶段 4);普通 Edge 对照:" +
-              "给 --user-data-dir=" + (withDir ? "✓" : "✗") + " / 不给=" + (noDir ? "✓" : "✗") +
-              (edgeMissing ? "(⚠ 这台没有 msedge.exe,对照没问成)" : ""));
-          }
-          DIAGEOF
-          node "$RUNNER_TEMP/diag.mjs"
-
-      # ⭐⭐ **起 vite、等它、跑 e2e 收在同一步里 —— 这不是图省事,是两趟 CI 红换来的。**
-      #
-      # 原本照 `linux-e2e` 的形分成两步(pwsh `Start-Process` 起 → 下一步 bash 探端口),
-      # **两趟都红在探端口那步**,而 vite 自己在日志里印着 `VITE v6.4.3 ready in 425 ms ·
-      # Local: http://localhost:1420/`。
-      # ⭐ 首趟我把因猜成「两边对 localhost 是谁没谈拢」(Node 的 `net.connect` 只连解析出来的
-      #   第一个地址),**第二趟的诊断当场把它证伪**:三个地址**全不通**
-      #   —— `localhost=✗ 127.0.0.1=✗ ::1=✗`(run 32322213068)。
-      # ⇒ 剩下的解释只有一个:**那个进程活不过步骤边界**。`nohup &` 在 Linux 那格跨得过去,
-      #   Windows 这端跨不过去(⚠ 别把 Linux 那格的形当成「两端都成立」——
-      #   同 438 那条「照抄仓里已有的形之前,先核对那个形的前提在我这条路上成立吗」)。
-      #
-      # ⛔ **别把「三个地址各问一遍」那段诊断当多余留着** —— 它值钱的地方正是**证伪了我的猜法**;
-      #    留在这里,下次任一端再红时它仍然一眼分档:全 ✗ = 进程不在了,只有 localhost ✗ = 地址对不上。
-      # ⚠ 这一端**不套 xvfb、不设 `GTK_IM_MODULE`**:WebView2 两样都不读(450 那条 XIM 的课只落在
-      #    GTK 那一端)⇒ 那条 `npx wdio` 与 CLAUDE.md 写给人的那条逐字相同。
-      # ⚠ 判红走 440 那把三态尺(`scripts/e2e-verdict.mjs`):**绿必须有正面字据**,读不出是
-      #    `unknown` 而不是「那就算它绿吧」;`--specFileRetries=0` 与「日志里有没有重试痕迹」互为背书。
-      - name: vite + e2e(零重试;⛔ 同一步,理由见上)
+      # 起 vite、等它、跑测试收在同一步:Windows 上后台起的进程活不过步骤边界(run 32322213068,三个地址全连不上)。
+      # 判红只走 `scripts/e2e-verdict.mjs`:绿要有正面字据,`--specFileRetries=0` 与「日志里有没有重试痕迹」互为背书。
+      - name: vite + 界面测试(零重试)
         shell: bash
         env:
           YS_E2E_FAST: "1"
         run: |
           set -o pipefail
-          # 后台起 vite,并把它的 pid 记下来 —— 同一步内它是本 shell 的子进程,活得到 wdio 跑完。
           npm run dev > "$RUNNER_TEMP/vite.log" 2>&1 &
           vite_pid=$!
-          echo "vite pid=$vite_pid"
+          up=0
+          for i in $(seq 1 60); do curl -s -o /dev/null -m 2 http://localhost:1420/ && { up=1; break; }; sleep 1; done
+          if [ "$up" != 1 ]; then echo "::error::等了一分钟 vite 还没起来"; cat "$RUNNER_TEMP/vite.log"; exit 1; fi
 
-          node -e '
-            const net = require("node:net");
-            const hosts = ["localhost", "127.0.0.1", "::1"];
-            const deadline = Date.now() + 60000;
-            const open = (host) => new Promise((res) => {
-              const s = net.connect({ host, port: 1420 });
-              s.on("connect", () => { s.destroy(); res(true); });
-              s.on("error", () => res(false));
-            });
-            (async function probe() {
-              for (;;) {
-                const got = {};
-                for (const h of hosts) got[h] = await open(h);
-                const reach = hosts.map((h) => `${h}=${got[h] ? "✓" : "✗"}`).join(" ");
-                if (got.localhost) { console.log("vite 起来了 —— 1420 可达性:" + reach); process.exit(0); }
-                if (Date.now() > deadline) {
-                  console.error("::error::60 秒内 localhost:1420 连不上 —— 可达性:" + reach);
-                  console.error(got["127.0.0.1"] || got["::1"]
-                    ? "⇒ vite 在跑,但它绑的地址与 localhost 解析到的不是同一个(⛔ 不是启动慢)"
-                    : "⇒ 三个地址全不通 ⇒ 那个进程不在了(或从没绑上)—— 看下面它自己的日志");
-                  process.exit(1);
-                }
-                await new Promise((r) => setTimeout(r, 500));
-              }
-            })();
-          ' || { cat "$RUNNER_TEMP/vite.log" 2>/dev/null; kill "$vite_pid" 2>/dev/null; exit 1; }
-
-          # ⭐⭐ **冒烟闸:先只跑一支,起得来会话再跑另外 38 支。**
-          # 452 第三趟的读数就是这道闸存在的理由:会话起不来时,**每一支要 4 分钟才放弃**
-          # (02:02:06 开跑 → 02:06:13 第一支报错),39 支 × 4 分 = 156 分 ⇒ 整个 job 撞上
-          # 90 分钟上限被砍,而它要说的其实只有一句话「WebView2 起不来」。
-          # ⇒ 同 450 那道 locale 闸的判据:**答不上来就当场停,别拿三十来支看着像真缺陷的红
-          #   去浪费下一个人半小时**。⚠ 这一支跑完库会被下面那趟的 `onPrepare` 清掉,不留残留。
+          # 先只跑一支:会话起不来时每一支要 4 分钟才放弃,整片拖下去只是把同一句话重复十几遍再撞上超时。
           set +e
-          npx wdio run e2e/wdio.conf.js --spec e2e/specs/capture.e2e.js --specFileRetries=0 2>&1 \
-            | tee "$RUNNER_TEMP/e2e-smoke.log"
-          smoke=${PIPESTATUS[0]}
-          set -e
+          npx wdio run e2e/wdio.conf.js --spec e2e/specs/capture.e2e.js --specFileRetries=0 2>&1 | tee "$RUNNER_TEMP/e2e-smoke.log"
           if grep -q "session not created" "$RUNNER_TEMP/e2e-smoke.log"; then
-            kill "$vite_pid" 2>/dev/null || true
-            echo "::error::WebView2 会话起不来(session not created)—— ⛔ 不再跑另外 38 支,那只会把同一句话重复 39 遍并撞上 job 超时"
-            echo "⇒ 453 已把根因定死:这台 runner 的 WebView2 加载器丢掉了 --remote-debugging-port(⛔ 不是驱动配错版、不是 vite、不是沙箱)。上面那步「分诊」印的就是现场,逐条在 ci-plan §4 阶段 4"
-            grep -m3 "session not created" "$RUNNER_TEMP/e2e-smoke.log"
+            echo "::error::WebView2 的会话起不来 —— 先看浏览器进程的命令行(下面)里有没有 --remote-debugging-port:没有 = 上面那条 HKLM 策略没生效"
+            powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { \$_.CommandLine -notmatch '--type=' } | ForEach-Object { \$_.CommandLine }"
+            kill "$vite_pid" 2>/dev/null
             exit 1
           fi
-          echo "冒烟过了(退出码 $smoke)—— 会话起得来,往下跑全量"
 
-          set +e
-          npx wdio run e2e/wdio.conf.js --specFileRetries=0 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          npx wdio run e2e/wdio.conf.js --specFileRetries=0 --shard=${{ matrix.shard }}/5 2>&1 | tee "$RUNNER_TEMP/e2e.log"
           status=${PIPESTATUS[0]}
-          set -e
-          kill "$vite_pid" 2>/dev/null || true
-          node scripts/e2e-verdict.mjs "$RUNNER_TEMP/e2e.log" --status="$status" --label="Windows / WebView2"
+          kill "$vite_pid" 2>/dev/null
+          node scripts/e2e-verdict.mjs "$RUNNER_TEMP/e2e.log" --status="$status" --label="Windows / WebView2 ${{ matrix.shard }}/5"
 
-      # 红的时候要能拿到整份日志。⚠ `if: always()` —— 绿的那趟也留,它是「与人跑的读数
-      # 对不对得上」的底稿(规矩 4:数字打架取实跑)。
+      # 绿的那趟也留:它是「与人跑的读数对不对得上」的底稿。
       - name: 日志存档
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-windows-log
+          name: e2e-windows-log-${{ matrix.shard }}
           path: |
             ${{ runner.temp }}/e2e.log
             ${{ runner.temp }}/e2e-smoke.log
             ${{ runner.temp }}/vite.log
-            ${{ runner.temp }}/msedgedriver-verbose.log
           if-no-files-found: warn
           retention-days: 14

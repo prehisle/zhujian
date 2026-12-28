@@ -253,25 +253,35 @@ export const config = {
       },
       true,
     );
-    // 115:394 那条「语言钉死在中文」的 Windows 半边。WebView2 的「自动」档跟 Windows **显示语言**走,上面 env 里那两个变量它不看
-    // ⇒ 英文 Windows 上 app 渲染英文,中文断言一条都对不上(整套稳定红三十几支,此前只能整格跳过)。
-    // 各窗记下「中文」再重载一次(= 设置里改语言那条路)。系统本来就是中文的机器一步不走。
-    if (!(await browser.execute(() => navigator.language)).toLowerCase().startsWith("zh")) {
-      const back = await browser.getWindowHandle();
-      for (const h of await browser.getWindowHandles()) {
-        await browser.switchToWindow(h);
-        await browser.execute(() => {
-          localStorage.setItem("zhujian.lang", "zh");
-          window.__e2eBeforeLang = true; // 重载后就没了 = 看到的是新页,不是还没走掉的旧页
-          location.reload();
-        });
-        await browser.waitUntil(
-          () => browser.execute(() => !window.__e2eBeforeLang && document.readyState === "complete" && document.documentElement.lang === "zh"),
-          { timeout: 20000, timeoutMsg: "e2e 开场把界面切到中文没成" },
-        );
-      }
-      await browser.switchToWindow(back);
+    // 会话接上那一刻应用还在开窗,两样都得先等齐(#75,都在云端的英文 Windows 上红过):① 三只窗(捕获 / 主窗 / 看大图)都建出来 ——
+    // 看大图那只最后才有,漏了它,它就一直是英文;② 每只窗真载入了应用的页 —— 空白页上碰 localStorage 当场抛,而 wdio 把钩子里抛的错
+    // 记一笔就接着跑 ⇒ 语言没切、后面的中文断言红得莫名其妙。
+    await browser.waitUntil(async () => (await browser.getWindowHandles()).length >= 3, {
+      timeout: 20000,
+      timeoutMsg: "e2e 开场:三只窗没建齐",
+    });
+    const back = await browser.getWindowHandle();
+    for (const h of await browser.getWindowHandles()) {
+      await browser.switchToWindow(h);
+      await browser.waitUntil(
+        () => browser.execute((base) => location.href.startsWith(base) && document.readyState === "complete", process.env.YS_E2E_BASE),
+        { timeout: 20000, timeoutMsg: "e2e 开场:窗里一直没载入应用的页" },
+      );
+      // 115:394 那条「语言钉死在中文」的 Windows 半边。WebView2 的「自动」档跟 Windows **显示语言**走,上面 env 里那两个变量它不看
+      // ⇒ 英文 Windows 上 app 渲染英文,中文断言一条都对不上(整套稳定红三十几支,此前只能整格跳过)。
+      // 各窗记下「中文」再重载一次(= 设置里改语言那条路)。系统本来就是中文的机器一步不走。
+      if ((await browser.execute(() => navigator.language)).toLowerCase().startsWith("zh")) continue;
+      await browser.execute(() => {
+        localStorage.setItem("zhujian.lang", "zh");
+        window.__e2eBeforeLang = true; // 重载后就没了 = 看到的是新页,不是还没走掉的旧页
+        location.reload();
+      });
+      await browser.waitUntil(
+        () => browser.execute(() => !window.__e2eBeforeLang && document.readyState === "complete" && document.documentElement.lang === "zh"),
+        { timeout: 20000, timeoutMsg: "e2e 开场把界面切到中文没成" },
+      );
     }
+    await browser.switchToWindow(back);
     await browser.execute(() => {
       // 603:名单里补上第四个键 `zhujian.capture-mods` —— 捕获窗的**修饰草稿**
       // (`main.ts` 的 `MODS_KEY`:`{mode, tags}`,它自己的头注就写着「与 compose-draft

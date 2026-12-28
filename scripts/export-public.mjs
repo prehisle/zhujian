@@ -123,7 +123,7 @@ const DENY = [
   // 开会话状态钩子 / 一次性迁移脚本:⚠ 与上一条的理由**不同** —— 那条是"不该公开",这两条是"公开了也没法用":
   // 前者比的是 `origin/master`(公开仓只有 `main`)、挂它的 `.claude/settings.json` 本来就不在 ALLOW 里;
   // 后者读的 `docs/backlog.md` 不在 ALLOW 里、写的是私有仓 Issues。⛔ 别把它读成"内部工装一律不公开" ——
-  // `e2e-session.mjs` / `run-on-desktop.ps1` / `lib/win-desktop.cs` 同样是内部工装,
+  // `run-on-desktop.ps1` / `lib/win-desktop.cs` 同样是内部工装,
   // 但它们跑的是这个项目自己的 e2e,对着公开仓那棵树是成立的,故照旧公开。
   "scripts/session-start.mjs",
   "scripts/migrate-backlog-to-issues.mjs",

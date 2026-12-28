@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 on:
-  # 每天 UTC 17:30 —— 刻意排在全部夜跑之前(android-nightly 18:30Z / nightly-e2e 19:00Z[关着] /
+  # 每天 UTC 17:30 —— 刻意排在全部夜跑之前(android-nightly 18:30Z / nightly-e2e 19:00Z /
   # ci 19:30Z),它三五分钟就完,不跟任何人抢 runner,红了的邮件也先到。
   schedule:
     - cron: "30 17 * * *"

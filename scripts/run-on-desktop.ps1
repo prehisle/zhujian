@@ -2,7 +2,7 @@
 # See scripts/lib/win-desktop.cs for why. ASCII only on purpose.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-on-desktop.ps1 `
-#       -Desktop zje2e -CommandLine "node scripts\e2e-session.mjs --smoke"
+#       -Desktop zje2e -CommandLine "cmd /c npx wdio run e2e/wdio.conf.js --specFileRetries=0"
 #
 # The whole child process tree inherits the desktop, so tauri-driver -> msedgedriver ->
 # app.exe all land there too. Nothing is visible on your desktop and nothing steals focus.
