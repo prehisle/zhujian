@@ -600,6 +600,113 @@ async fn direct_only_online() {
     assert_eq!(c2.recv_skip_peer().await, deliver(D1, D2, b"pull"));
 }
 
+/// 新设备收得比老设备发得慢,一大批直投也一枚不少地到(#162)。修前:下行队一路涨到单连接
+/// 字节闸 → 收的那台被摘线 → 它从头再要一遍,大一点的本子永远取不完。
+///
+/// 总量(32 MiB)要远超「闸(4 MiB)+ 两头的 TCP 缓冲(Linux 回环能到近十兆)」,少了照不出毛病。
+#[tokio::test]
+async fn a_slow_receiver_gets_a_big_direct_batch_whole() {
+    const FRAMES: u64 = 128;
+    const FRAME: usize = 256 * 1024;
+    let (addr, admin) = start_with_admin_cfg(&[], |c| c.conn_max_bytes = 4 * 1024 * 1024).await;
+    let (sk1, sk2, _) = three_devices(addr, admin).await;
+    let mut c2 = authed(addr, ACCT, D2, &sk2).await;
+    let c1 = authed(addr, ACCT, D1, &sk1).await;
+    assert_eq!(c2.recv().await, ServerMsg::Peer { device: D1.into(), online: true });
+
+    // 发的那台不看回执地连着发(老版本的客户端供快照就是这样),回执另一头收。
+    let (mut sink, mut stream) = c1.ws.split();
+    let sender = tokio::spawn(async move {
+        for n in 0..FRAMES {
+            let m = send(n, D2, Lane::Direct, &vec![n as u8; FRAME]);
+            sink.send(WsMsg::Binary(sync_proto::encode(&m).into())).await.expect("发送失败");
+        }
+    });
+    let acks = tokio::spawn(async move {
+        let mut got = std::collections::HashSet::new();
+        while (got.len() as u64) < FRAMES {
+            let Some(Ok(WsMsg::Binary(b))) = stream.next().await else { panic!("发送端被断开") };
+            match sync_proto::decode::<ServerMsg>(&b).expect("解码") {
+                // 扣过的回执会晚到,次序不作数;每枚恰一回。
+                ServerMsg::Ack { n } => assert!(n < FRAMES && got.insert(n), "第 {n} 枚回了两遍"),
+                ServerMsg::Peer { online: true, .. } => {}
+                other => panic!("期待 Ack,得到 {other:?}"),
+            }
+        }
+    });
+
+    // 收的那台先愣一会儿(修前就是这会儿被摘的),再一枚一枚地收。
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    for n in 0..FRAMES {
+        match c2.recv().await {
+            ServerMsg::Deliver { blob, .. } => {
+                assert!(blob.len() == FRAME && blob[0] == n as u8, "第 {n} 枚不对:中间漏了");
+            }
+            other => panic!("期待第 {n} 枚,得到 {other:?}"),
+        }
+    }
+    timeout(Duration::from_secs(10), sender).await.expect("发送端卡住了").unwrap();
+    timeout(Duration::from_secs(10), acks).await.expect("回执没收齐").unwrap();
+}
+
+/// 看着回执发的那台(供快照时限住自己在途的块数),对面收不动时它只是等那几枚回执:这条连接照样
+/// 有人读,它自己别的事当场就办(#162)。在途的大帧按真客户端的上限摆满 = 快照四块、图一块。
+#[tokio::test]
+async fn a_sender_waiting_for_a_receipt_is_still_served() {
+    const FRAME: usize = 256 * 1024;
+    let soon = Duration::from_secs(2);
+    let (addr, admin) = start_with_admin_cfg(&[], |c| c.conn_max_bytes = 4 * 1024 * 1024).await;
+    let (sk1, sk2, _) = three_devices(addr, admin).await;
+    let mut c2 = authed(addr, ACCT, D2, &sk2).await;
+    let mut c1 = authed(addr, ACCT, D1, &sk1).await;
+
+    // 对面一枚都不收。一枚一枚地发,发到回执不来为止(先得灌满两头的 TCP 缓冲)。
+    let mut n = 0;
+    loop {
+        c1.send(&send(n, D2, Lane::Direct, &vec![n as u8; FRAME])).await;
+        match timeout(Duration::from_millis(500), c1.recv_skip_peer()).await {
+            Ok(m) => assert_eq!(m, ServerMsg::Ack { n }),
+            Err(_) => break,
+        }
+        n += 1;
+        assert!(n < 200, "回执一直都来:没有等对面");
+    }
+    let first_held = n;
+    for _ in 1..5 {
+        n += 1;
+        c1.send(&send(n, D2, Lane::Direct, &vec![n as u8; FRAME])).await;
+    }
+    // 指名给**那台**的小帧(来要一张图、「没有这张图」)也当场有回执,来再多枚都不占名额。
+    for k in 500..512 {
+        c1.send(&send(k, D2, Lane::Direct, b"small")).await;
+        let m = timeout(soon, c1.recv_skip_peer()).await.expect("小帧的回执也被扣了");
+        assert_eq!(m, ServerMsg::Ack { n: k });
+    }
+
+    c1.send(&ClientMsg::Ping).await;
+    let m = timeout(soon, c1.recv_skip_peer()).await.expect("等回执的时候没人读这条连接");
+    assert_eq!(m, ServerMsg::Pong);
+    c1.send(&send(900, BROADCAST, Lane::Mail, b"edit")).await;
+    let m = timeout(soon, c1.recv_skip_peer()).await.expect("自己的编辑也跟着等");
+    assert_eq!(m, ServerMsg::Ack { n: 900 });
+
+    // 对面开始收:一枚不少、次序照旧;扣着的那几枚回执也都来了。
+    for i in 0..=n {
+        match c2.recv_skip_peer().await {
+            ServerMsg::Deliver { blob, .. } => assert!(blob.len() == FRAME && blob[0] == i as u8),
+            other => panic!("期待第 {i} 枚,得到 {other:?}"),
+        }
+    }
+    for _ in 500..512 {
+        assert_eq!(c2.recv_skip_peer().await, deliver(D1, D2, b"small"));
+    }
+    assert_eq!(c2.recv_skip_peer().await, deliver(D1, BROADCAST, b"edit"));
+    for i in first_held..=n {
+        let m = timeout(soon, c1.recv_skip_peer()).await.expect("对面收完了,回执还扣着");
+        assert_eq!(m, ServerMsg::Ack { n: i });
+    }
+}
+
 #[tokio::test]
 async fn peer_presence_snapshot_and_events() {
     let (addr, admin) = start_with_admin(&[]).await;

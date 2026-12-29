@@ -7,7 +7,7 @@
 //!   一律 `try_send`,收帧先查队满(满 = 对端不读 = 断开)。
 //! * **关断走专线**:被顶替 / 慢客户端摘除由 hub 发 kick(cap=1 独立通道),
 //!   读循环 select 即断——控制信号不排在可能满的数据队列后面(H2)。
-//! * **静默判死**(§3):读循环包 `timeout(silence_timeout)`,任何帧(含 WS 层
+//! * **静默判死**(§3):读一帧至多等 `silence_timeout`([`next_frame`]),任何帧(含 WS 层
 //!   ping/pong)都算活动;超时断开。
 //! * **err 分级**:鉴权失败/越权/解码错 = err 后断开(fail-fast,爆破变重连
 //!   成本);业务信号(Nack、注册竞态败、authed 的错槽/坏注册参数)= 回错不断开。
@@ -21,8 +21,8 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use futures_util::{SinkExt, StreamExt};
 use sync_proto::{
     auth_sig_payload, device_admin_sig_payload, err_code, is_ulid, register_device_sig_payload,
-    register_first_sig_payload, seat_lease_sig_payload, ClientMsg, DeviceAction, ServerMsg,
-    BROADCAST, CHALLENGE_LEN, ED25519_PUB_LEN, ED25519_SIG_LEN,
+    register_first_sig_payload, seat_lease_sig_payload, ClientMsg, DeviceAction, Lane, ServerMsg,
+    BROADCAST, CHALLENGE_LEN, ED25519_PUB_LEN, ED25519_SIG_LEN, HELD_ACKS_MAX,
 };
 use tokio::time::timeout;
 
@@ -72,6 +72,17 @@ const DEVICE_ADMIN_BURST_CONN: u32 = 5;
 /// `RosterReq` 两次应答的最短间隔(§5.13)。**值住 `sync-proto`**——客户端那台调度机
 /// 的常量约束(`PULL_DEADLINE >= REFRESH_DEADLINE + 本值`)要读同一份,抄两遍必漂。
 const ROSTER_REQ_MIN_GAP: Duration = Duration::from_secs(sync_proto::ROSTER_REQ_MIN_GAP_SECS);
+
+/// 直投一台、对面的下行队超过单连接字节闸的几分之一时,回执先扣着(32 MiB / 8 = 4 MiB,见
+/// [`HeldAcks`])。水位以上留八分之七给扣满之前那几枚和不扣的那些帧(广播、信箱)。
+const HOLD_FRACTION: usize = 8;
+/// 扣着的时候隔多久看一眼:4 MiB 的队在这一拍里排不空(除非每秒收得下 40 MB),快的那台不会因此
+/// 断流。
+const HOLD_POLL: Duration = Duration::from_millis(100);
+/// 只有这么大的帧才扣:堆高对面那条队的是快照块与图块(一块 256 KiB)。几百字节的(来要快照、
+/// 来要一张图、「没有这张图」)扣不扣都不影响队的长短,扣了只是白占一个名额、白让发送端等那枚
+/// 回执。由此,把自己在途的**大帧**限得少于 [`HELD_ACKS_MAX`] 枚的客户端,这条连接恒有人读。
+const HOLD_MIN_BYTES: usize = 64 * 1024;
 
 /// 一条消息的处置结果(状态转移经返回值,绕开对 state 的借用纠纷)。
 enum Step {
@@ -161,6 +172,8 @@ pub(crate) async fn handle(hub: Arc<Hub>, ws: WebSocket, conn_permit: crate::hub
         ),
         last_roster_reply: None,
     };
+    // 直投给收得慢的那台、还扣着没回的回执(#162;同样随本任务的栈消亡)。
+    let mut held = HeldAcks::default();
     let mut kicked = false;
     // 未鉴权截止(2026-07-31 评审):Fresh 态是**绝对钟**——静默判死把任何帧(含
     // WS ping)都算活动,一条只 ping 不鉴权的空连接能永久占位;这道钟不被活动续命。
@@ -179,9 +192,9 @@ pub(crate) async fn handle(hub: Arc<Hub>, ws: WebSocket, conn_permit: crate::hub
                 logln(format!("INFO conn={conn_id} 未鉴权超时断开"));
                 break;
             }
-            r = timeout(hub.cfg.silence_timeout, stream.next()) => match r {
-                Err(_) => {
-                    logln(format!("INFO conn={conn_id} 静默超时断开"));
+            r = next_frame(&hub, &tx, &queued, &mut stream, &mut held) => match r {
+                Err(why) => {
+                    logln(format!("INFO conn={conn_id} {why}"));
                     break;
                 }
                 Ok(None) => break,
@@ -195,7 +208,7 @@ pub(crate) async fn handle(hub: Arc<Hub>, ws: WebSocket, conn_permit: crate::hub
         };
         // 下行队满 = 对端只发不读(正常客户端的队恒接近空):断开(codex H1)。
         if tx.capacity() == 0 {
-            logln(format!("INFO conn={conn_id} 下行队满(对端不读)断开"));
+            logln(format!("INFO conn={conn_id} {JAMMED}"));
             break;
         }
         let bytes = match received {
@@ -261,6 +274,7 @@ pub(crate) async fn handle(hub: Arc<Hub>, ws: WebSocket, conn_permit: crate::hub
             &nonce,
             &state,
             &mut limits,
+            &mut held,
             msg,
         )
         .await
@@ -340,6 +354,21 @@ fn err(tx: &Tx, code: &str, msg: &str) {
     send_msg(tx, ServerMsg::Err { code: code.into(), msg: msg.into() });
 }
 
+const JAMMED: &str = "下行队满(对端不读)断开";
+
+/// `Send` 的回执**一枚都不许丢**,放不进去就当场断开(#162)。
+///
+/// 客户端拿「还有几枚没回」当发送窗口(供快照、供图都是):丢一枚,那一格就再也腾不出来,而连接
+/// 看着还活着。⛔ 别走 [`send_msg`] 指望主循环那道「队满」来收场 —— 写任务可能赶在它看之前
+/// 腾出一格,那就谁也不知道丢过一枚。断开则恒安全:它重连后按水位重来。
+fn receipt(conn_id: u64, tx: &Tx, msg: ServerMsg) -> Step {
+    if tx.try_send(msg).is_ok() {
+        return Step::Continue;
+    }
+    logln(format!("INFO conn={conn_id} {JAMMED}"));
+    Step::Close
+}
+
 /// 「本设备已被吊销」的**唯一收场点**(实现审弹二 H1)。
 ///
 /// ⛔ 收场方式只有这一处说了算。原先 `PairOpen` / `RegisterDevice` / `SeatLease`
@@ -372,6 +401,7 @@ async fn dispatch(
     nonce: &[u8; CHALLENGE_LEN],
     state: &ConnState,
     limits: &mut ConnLimits,
+    held: &mut HeldAcks,
     msg: ClientMsg,
 ) -> Step {
     match (state, msg) {
@@ -557,17 +587,27 @@ async fn dispatch(
 
         (ConnState::Authed { account, device, .. }, ClientMsg::Send { n, to, lane, blob }) => {
             if to != BROADCAST && !is_ulid(&to) {
-                send_msg(tx, ServerMsg::Nack { n, code: err_code::UNKNOWN_DEVICE.into() });
-                return Step::Continue;
+                let code = err_code::UNKNOWN_DEVICE.into();
+                return receipt(conn_id, tx, ServerMsg::Nack { n, code });
             }
+            let bulk = blob.len() >= HOLD_MIN_BYTES;
             // conn_id 一起下去:route 在 state 锁内核「本连接仍是该设备的当前在线
             // 连接」(H-ABA 授权租约)。
             let reply = match hub.route_send(account, device, conn_id, &to, lane, blob) {
+                // 直投一台的大帧、对面收得慢:回执先扣着。广播与 mail 不扣 —— 一台慢不该拖住
+                // 其余几台,离线的本来就进信箱。
+                Ok(())
+                    if bulk
+                        && lane == Lane::Direct
+                        && to != BROADCAST
+                        && held.hold(hub, conn_id, queued, (account.clone(), to), n) =>
+                {
+                    return Step::Continue;
+                }
                 Ok(()) => ServerMsg::Ack { n },
                 Err(code) => ServerMsg::Nack { n, code: code.into() },
             };
-            send_msg(tx, reply);
-            Step::Continue
+            receipt(conn_id, tx, reply)
         }
 
         (ConnState::Authed { account, device, .. }, ClientMsg::PairOpen) => {
@@ -964,6 +1004,104 @@ async fn throttle_wait(
     }
 }
 
+/// 直投给收得慢的那台、扣着没回的回执(#162)。
+///
+/// 病:供初始快照的那台一块接一块地发,线上没有「等你收完再发」这回事。新设备收得比它发得慢,
+/// 队就一路涨到单连接字节闸 → 被当慢客户端摘线 → 重连 → 从第 0 块重来;
+/// `整本 ×(1 − 收的速度 ÷ 发的速度)` 大过那道闸的本子**永远取不完**。
+///
+/// 治:帧照旧当场投,只是对面的队过了水位时,**大帧的回执晚点回**([`HOLD_MIN_BYTES`])。限住
+/// 自己在途块数的客户端由此跟上对面的速度,它这条连接一直有人读,别的帧照走;不看回执的旧客户端
+/// 扣满 [`HELD_ACKS_MAX`] 枚就先不读它([`next_frame`]),由 TCP 把它压下来(它自己别的帧也就
+/// 排在后面)。
+///
+/// * **自己的队也堆过了水位就不扣**:那说明本机此刻没在收(多半正卡在往外发),再不读它更
+///   收不动。由此,被停读的那台等的恒是一台没被停读的 ⇒ 互发、三台成环都不会互相等死。
+/// * **扣满静默期的三分之一就放**:真不收的那台仍归字节闸与静默判死管,不另设一条摘线路。
+///   放是在读循环转回来等下一帧的时候,手上那枚正排着限速就再晚这么久 —— 限速那道至多也是
+///   三分之一([`crate::serve`] 启动校验)⇒ 加起来压不过发送端自己那道 90 秒的静默判死。
+#[derive(Default)]
+struct HeldAcks {
+    list: Vec<HeldAck>,
+    /// 只为日志:一条连接至多记一行。
+    logged: bool,
+}
+
+struct HeldAck {
+    n: u64,
+    peer: (String, String),
+    until: tokio::time::Instant,
+}
+
+impl HeldAcks {
+    /// 刚投出去的这一枚:对面收得慢就把回执扣下。答 `true` = 扣下了,现在别回。
+    fn hold(
+        &mut self,
+        hub: &Hub,
+        conn_id: u64,
+        own: &crate::hub::QueuedBytes,
+        peer: (String, String),
+        n: u64,
+    ) -> bool {
+        if !lagging(hub, own, &peer) {
+            return false;
+        }
+        if !std::mem::replace(&mut self.logged, true) {
+            logln(format!("INFO conn={conn_id} 直投的那台收得慢,回执先扣着"));
+        }
+        let until = tokio::time::Instant::now() + hub.cfg.silence_timeout / 3;
+        self.list.push(HeldAck { n, peer, until });
+        true
+    }
+
+    /// 对面收下去了的、扣到点的,回执放出去。答 `false` = 有一枚放不进自己的下行队,该断了
+    /// (理由同 [`receipt`])。
+    #[must_use]
+    fn release(&mut self, hub: &Hub, own: &crate::hub::QueuedBytes, tx: &Tx) -> bool {
+        let now = tokio::time::Instant::now();
+        let mut all_out = true;
+        self.list.retain(|h| {
+            let keep = now < h.until && lagging(hub, own, &h.peer);
+            if !keep {
+                all_out &= tx.try_send(ServerMsg::Ack { n: h.n }).is_ok();
+            }
+            keep
+        });
+        all_out
+    }
+}
+
+/// 该等对面吗:它的下行队过了水位,而自己的没有。它不在线 = 没什么好等的。
+fn lagging(hub: &Hub, own: &crate::hub::QueuedBytes, peer: &(String, String)) -> bool {
+    let high = hub.cfg.conn_max_bytes / HOLD_FRACTION;
+    own.load(Ordering::Relaxed) <= high && hub.backlog(peer).is_some_and(|q| q > high)
+}
+
+/// 等下一帧;等的时候顺手把该放的回执放出去,扣满了就先不读(见 [`HeldAcks`])。
+/// `Err` = 该断了,带着进日志的那句:静默期里一帧也没有(钟从上一帧起算,中间看几眼回执不续命),
+/// 或者有一枚回执放不出去。
+async fn next_frame<S: futures_util::Stream + Unpin>(
+    hub: &Hub,
+    tx: &Tx,
+    own: &crate::hub::QueuedBytes,
+    stream: &mut S,
+    held: &mut HeldAcks,
+) -> Result<Option<S::Item>, &'static str> {
+    let quiet = tokio::time::Instant::now() + hub.cfg.silence_timeout;
+    loop {
+        // 每等一帧之前都先放一遍:帧一直来的时候,扣着的也轮得到。
+        if !held.release(hub, own, tx) {
+            return Err(JAMMED);
+        }
+        tokio::select! {
+            _ = tokio::time::sleep(HOLD_POLL), if !held.list.is_empty() => {}
+            r = tokio::time::timeout_at(quiet, stream.next()), if held.list.len() < HELD_ACKS_MAX => {
+                return r.map_err(|_| "静默超时断开");
+            }
+        }
+    }
+}
+
 /// 日志用变体名(只打名字——blob 是密文,也不进日志,§4)。
 fn name_of(msg: &ClientMsg) -> &'static str {
     match msg {
@@ -996,6 +1134,28 @@ mod tests {
         SigningKey::from_bytes(&[b; 32])
     }
 
+    /// 一只登记着 D1、D2 两台(都还没上线)的 hub。
+    fn hub_of_two(tweak: impl FnOnce(&mut crate::Config)) -> Arc<Hub> {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let dir = crate::test_temp::dir().join(format!(
+            "zhujian-syncd-conntest-{}-{}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let banlist = dir.join("banlist.txt");
+        std::fs::write(&banlist, "# 空封禁表\n").unwrap();
+        let mut reg =
+            crate::registry::Registry::load(&banlist, dir.join("registry.json")).unwrap();
+        reg.register_first(ACCT, D1, key(1).verifying_key().to_bytes()).unwrap();
+        reg.register_device(ACCT, D2, key(2).verifying_key().to_bytes(), 8, time::OffsetDateTime::now_utc())
+            .unwrap();
+        let mut cfg = crate::Config::new(banlist, dir.join("registry.json"));
+        tweak(&mut cfg);
+        Arc::new(Hub::new(cfg, reg))
+    }
+
     /// **失败回执也要挤得进那最后一格**(实现审弹二 M2)。
     ///
     /// 病:`try_reserve` 那枚 permit 是为「这条命令的回执」占的,而第一版只有成功臂用它,
@@ -1007,20 +1167,8 @@ mod tests {
     /// 就是确定性的(codex 原话:「一个 cap=1 的 conn 层单元测就能确定性覆盖」)。
     #[tokio::test]
     async fn a_rejected_device_admin_still_gets_its_receipt_on_a_one_slot_queue() {
-        let dir = crate::test_temp::dir()
-            .join(format!("zhujian-syncd-conntest-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let banlist = dir.join("banlist.txt");
-        std::fs::write(&banlist, "# 空封禁表\n").unwrap();
-        let (sk1, sk2) = (key(1), key(2));
-        let mut reg =
-            crate::registry::Registry::load(&banlist, dir.join("registry.json")).unwrap();
-        reg.register_first(ACCT, D1, sk1.verifying_key().to_bytes()).unwrap();
-        reg.register_device(ACCT, D2, sk2.verifying_key().to_bytes(), 8, time::OffsetDateTime::now_utc())
-            .unwrap();
-        let cfg = crate::Config::new(banlist, dir.join("registry.json"));
-        let hub = Arc::new(Hub::new(cfg, reg));
+        let hub = hub_of_two(|_| {});
+        let sk2 = key(2);
 
         // ⭐ **cap = 1**:这一格生产里凑不出来,单元测里是确定的。
         let (tx, mut rx) = tokio::sync::mpsc::channel::<ServerMsg>(1);
@@ -1075,6 +1223,7 @@ mod tests {
             &nonce,
             &state,
             &mut limits,
+            &mut HeldAcks::default(),
             ClientMsg::DeviceAdmin {
                 account: ACCT.into(),
                 target: D1.into(),
@@ -1110,6 +1259,7 @@ mod tests {
             &nonce,
             &state,
             &mut limits,
+            &mut HeldAcks::default(),
             ClientMsg::DeviceAdmin {
                 account: ACCT.into(),
                 target: D2.into(),
@@ -1122,5 +1272,249 @@ mod tests {
             matches!(step, Step::Abort),
             "被别人吊销要走吊销式收场;Close 会排空旧队列(P4-e H4 红线)"
         );
+    }
+
+    /// 一台上线,交回它下行队的字节账本(测试直接拨数,不靠真堆字节)和收的那一头(得攥着,
+    /// 丢了 hub 就当它死了)。
+    fn online(
+        hub: &Hub,
+        device: &str,
+        k: &SigningKey,
+        conn_id: u64,
+    ) -> (crate::hub::QueuedBytes, tokio::sync::mpsc::Receiver<ServerMsg>) {
+        let q = crate::hub::QueuedBytes::default();
+        let (tx, rx) = tokio::sync::mpsc::channel(16);
+        let (kick, _) = tokio::sync::mpsc::channel(1);
+        hub.attach_authenticated(
+            ACCT,
+            device,
+            k.verifying_key().to_bytes(),
+            conn_id,
+            tx,
+            kick,
+            q.clone(),
+            false,
+            false,
+            crate::hub::RosterInflight::default(),
+        )
+        .expect("上线");
+        (q, rx)
+    }
+
+    /// 单元测里的水位(下行队字节数);闸 = 它乘 [`HOLD_FRACTION`]。
+    const HIGH: usize = 100;
+
+    fn acks(rx: &mut tokio::sync::mpsc::Receiver<ServerMsg>) -> Vec<u64> {
+        std::iter::from_fn(|| rx.try_recv().ok())
+            .map(|m| match m {
+                ServerMsg::Ack { n } => n,
+                other => panic!("只该有回执,实见 {other:?}"),
+            })
+            .collect()
+    }
+
+    /// 什么时候扣、什么时候放(#162)。每一格都是两头断:该扣的真没回,该放的一枚不少。
+    #[tokio::test]
+    async fn receipts_wait_until_the_other_device_has_caught_up() {
+        let peer = (ACCT.to_string(), D2.to_string());
+        let hub = hub_of_two(|c| {
+            c.conn_max_bytes = HIGH * HOLD_FRACTION;
+            c.silence_timeout = Duration::from_secs(3);
+        });
+        let (own, _rx1) = online(&hub, D1, &key(1), 1);
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<ServerMsg>(16);
+        let mut held = HeldAcks::default();
+
+        // 对面不在线 / 恰在水位上:不扣。
+        assert!(!held.hold(&hub, 1, &own, peer.clone(), 1), "它不在线,没什么好等的");
+        let (theirs, _rx2) = online(&hub, D2, &key(2), 2);
+        theirs.store(HIGH, Ordering::Relaxed);
+        assert!(!held.hold(&hub, 1, &own, peer.clone(), 2), "恰在水位上不算慢");
+
+        // 过了水位:扣着,看几眼都不放;降下来一次全放。
+        theirs.store(HIGH + 1, Ordering::Relaxed);
+        assert!(held.hold(&hub, 1, &own, peer.clone(), 3));
+        assert!(held.hold(&hub, 1, &own, peer.clone(), 4));
+        assert!(held.release(&hub, &own, &tx));
+        assert_eq!(acks(&mut rx), Vec::<u64>::new(), "对面还没收下去就放了");
+        theirs.store(HIGH, Ordering::Relaxed);
+        assert!(held.release(&hub, &own, &tx));
+        assert_eq!(acks(&mut rx), vec![3, 4]);
+        assert!(held.release(&hub, &own, &tx));
+        assert_eq!(acks(&mut rx), Vec::<u64>::new(), "放过的不许再放一遍");
+
+        // 自己的队也堆过了水位:不扣,已扣着的也放(两台互发才不会互相等死)。
+        theirs.store(HIGH + 1, Ordering::Relaxed);
+        assert!(held.hold(&hub, 1, &own, peer.clone(), 5));
+        own.store(HIGH + 1, Ordering::Relaxed);
+        assert!(!held.hold(&hub, 1, &own, peer.clone(), 6));
+        assert!(held.release(&hub, &own, &tx));
+        assert_eq!(acks(&mut rx), vec![5]);
+
+        // 对面一直不动:扣满静默期的三分之一就照回。
+        own.store(0, Ordering::Relaxed);
+        assert!(held.hold(&hub, 1, &own, peer.clone(), 7));
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        assert!(held.release(&hub, &own, &tx));
+        assert_eq!(acks(&mut rx), Vec::<u64>::new(), "没扣满就放了");
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        assert!(held.release(&hub, &own, &tx));
+        assert_eq!(acks(&mut rx), vec![7], "扣过了头,会撞上发送端自己的静默判死");
+    }
+
+    /// D1 的那条连接上来了一枚 `Send`。
+    async fn d1_sends(
+        hub: &Arc<Hub>,
+        tx: &Tx,
+        own: &crate::hub::QueuedBytes,
+        held: &mut HeldAcks,
+        msg: ClientMsg,
+    ) -> Step {
+        let (kick_tx, _kick_rx) = tokio::sync::mpsc::channel::<()>(1);
+        let state = ConnState::Authed {
+            account: ACCT.into(),
+            device: D1.into(),
+            pubkey: key(1).verifying_key().to_bytes(),
+            session_gen: 1,
+            wants_roster: false,
+            wants_status: false,
+        };
+        let mut limits = ConnLimits {
+            admin: crate::registry::TokenBucket::new(1, Duration::from_secs(1)),
+            last_roster_reply: None,
+        };
+        dispatch(
+            hub,
+            1,
+            tx,
+            &kick_tx,
+            own,
+            &crate::hub::RosterInflight::default(),
+            &[0; CHALLENGE_LEN],
+            &state,
+            &mut limits,
+            held,
+            msg,
+        )
+        .await
+    }
+
+    /// 只有**直投一台的大帧**回执会被扣;小帧、广播、信箱、投不出去的都当场回。
+    #[tokio::test]
+    async fn only_a_big_direct_send_to_one_device_can_be_held() {
+        const BIG: usize = HOLD_MIN_BYTES;
+        let hub = hub_of_two(|c| c.conn_max_bytes = HIGH * HOLD_FRACTION * 1024);
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<ServerMsg>(16);
+        let (own, _rx1) = online(&hub, D1, &key(1), 1);
+        let (theirs, _rx2) = online(&hub, D2, &key(2), 2);
+        theirs.store(HIGH * 1024 + 1, Ordering::Relaxed);
+        let mut held = HeldAcks::default();
+        let cases = [
+            (1, D2, Lane::Mail, BIG),
+            (2, BROADCAST, Lane::Direct, BIG),
+            (3, BROADCAST, Lane::Mail, BIG),
+            (4, "0DAAAAAAAAAAAAAAAAAAAAAAA9", Lane::Direct, BIG), // 没这台 ⇒ Nack
+            (5, D2, Lane::Direct, BIG - 1),
+            (6, D2, Lane::Direct, BIG),
+        ];
+        for (n, to, lane, size) in cases {
+            let msg = ClientMsg::Send { n, to: to.into(), lane, blob: vec![0; size] };
+            let step = d1_sends(&hub, &tx, &own, &mut held, msg).await;
+            assert!(matches!(step, Step::Continue));
+        }
+        let got: Vec<_> = std::iter::from_fn(|| rx.try_recv().ok()).collect();
+        assert_eq!(
+            got,
+            vec![
+                ServerMsg::Ack { n: 1 },
+                ServerMsg::Ack { n: 2 },
+                ServerMsg::Ack { n: 3 },
+                ServerMsg::Nack { n: 4, code: err_code::UNKNOWN_DEVICE.into() },
+                ServerMsg::Ack { n: 5 },
+            ]
+        );
+        assert_eq!(held.list.iter().map(|h| h.n).collect::<Vec<_>>(), vec![6]);
+    }
+
+    /// 有一枚回执放不出去就得断(#162)。判据落在**队里只剩一格、要放两枚**上:悄悄丢一枚的话,
+    /// 写任务随后一腾出空来,就谁也看不出丢过了 —— 而客户端那一格窗口再也腾不出来。
+    #[tokio::test]
+    async fn a_receipt_that_cannot_go_out_ends_the_connection() {
+        let hub = hub_of_two(|_| {});
+        let (own, _rx1) = online(&hub, D1, &key(1), 1);
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<ServerMsg>(1);
+        let until = tokio::time::Instant::now() + Duration::from_secs(60);
+        let peer = (ACCT.to_string(), D2.to_string());
+        let list = (0..2).map(|n| HeldAck { n, peer: peer.clone(), until }).collect();
+        let mut held = HeldAcks { list, logged: true }; // D2 不在线 ⇒ 两枚都该放
+        let mut one = futures_util::stream::iter([7]);
+        let r = next_frame(&hub, &tx, &own, &mut one, &mut held).await;
+        assert_eq!(r, Err(JAMMED), "丢了一枚回执还接着读");
+        assert_eq!(acks(&mut rx), vec![0]);
+
+        // 没扣过的那条路也一样:投成了,可队里没有格子放这枚回执。
+        tx.try_send(ServerMsg::Pong).unwrap();
+        for to in [BROADCAST, "这不是设备号"] {
+            let msg = ClientMsg::Send { n: 9, to: to.into(), lane: Lane::Mail, blob: vec![0; 8] };
+            let step = d1_sends(&hub, &tx, &own, &mut held, msg).await;
+            assert!(matches!(step, Step::Close), "回执没放进去,连接还留着");
+        }
+    }
+
+    /// 扣着的时候照样读下一帧;**扣满了才停**,一放就接着读。静默钟不因为看了几眼回执而续命。
+    #[tokio::test]
+    async fn reading_stops_only_while_the_hand_is_full() {
+        use futures_util::stream;
+        let peer = (ACCT.to_string(), D2.to_string());
+        let hub = hub_of_two(|c| {
+            c.conn_max_bytes = HIGH * HOLD_FRACTION;
+            c.silence_timeout = Duration::from_millis(900);
+        });
+        let (own, _rx1) = online(&hub, D1, &key(1), 1);
+        let (theirs, _rx2) = online(&hub, D2, &key(2), 2);
+        theirs.store(HIGH + 1, Ordering::Relaxed);
+        let (tx, mut rx) = tokio::sync::mpsc::channel::<ServerMsg>(16);
+        let far = tokio::time::Instant::now() + Duration::from_secs(60);
+        let hand = |k: usize| HeldAcks {
+            list: (0..k).map(|n| HeldAck { n: n as u64, peer: peer.clone(), until: far }).collect(),
+            logged: true,
+        };
+
+        // 差一枚满:照读。
+        let mut held = hand(HELD_ACKS_MAX - 1);
+        let mut one = stream::iter([7]);
+        let r = next_frame(&hub, &tx, &own, &mut one, &mut held).await;
+        assert_eq!(r.unwrap(), Some(7));
+
+        // 满了:一帧现成的摆在那儿也不读,对面降下来才读。
+        let mut held = hand(HELD_ACKS_MAX);
+        let mut one = stream::iter([8]);
+        let t = std::time::Instant::now();
+        let (r, ()) = tokio::join!(next_frame(&hub, &tx, &own, &mut one, &mut held), async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            theirs.store(0, Ordering::Relaxed);
+        });
+        assert_eq!(r.unwrap(), Some(8));
+        assert!(t.elapsed() >= Duration::from_millis(300), "扣满了还在读");
+        assert_eq!(acks(&mut rx).len(), HELD_ACKS_MAX);
+
+        // 帧一直来:已经收下去了的那枚回执也轮得到。
+        let mut held = hand(1);
+        let r = next_frame(&hub, &tx, &own, &mut stream::repeat(9), &mut held).await;
+        assert_eq!(r.unwrap(), Some(9));
+        assert_eq!(acks(&mut rx), vec![0]);
+
+        // 一直没有帧来:扣着回执(隔一会儿看一眼)也照样到点判它没出声。
+        theirs.store(HIGH + 1, Ordering::Relaxed);
+        let mut held = hand(1);
+        let mut silent = stream::pending::<u8>();
+        let r = timeout(
+            Duration::from_secs(5),
+            next_frame(&hub, &tx, &own, &mut silent, &mut held),
+        )
+        .await
+        .expect("静默钟被看回执那几眼续了命");
+        assert!(r.is_err());
+        assert_eq!(held.list.len(), 1, "对面没动,不该放");
     }
 }

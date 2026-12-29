@@ -1059,6 +1059,13 @@ impl Hub {
         burn_slots_of(&mut st, conn_id);
     }
 
+    /// 一台在线设备的下行队里还压着多少没写出去;不在线 = `None`。给 conn.rs 的
+    /// `HeldAcks` 看:每次现查,不留计数器的把手(`draining` 靠 `strong_count` 判谁死透了)。
+    pub fn backlog(&self, addr: &(String, String)) -> Option<usize> {
+        let st = self.state.lock().unwrap();
+        st.online.get(addr).map(|c| c.queued.load(Ordering::Relaxed))
+    }
+
     /// 路由一条 send(§4):返回 Ok=回 Ack,Err(code)=回 Nack。
     /// to 恒是 BROADCAST 或本账户 registry 内设备;信箱只为已注册设备开。
     pub fn route_send(

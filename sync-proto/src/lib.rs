@@ -57,6 +57,13 @@ pub const MAX_ROSTER_DEVICES: usize = 32;
 /// 于是 `PULL_DEADLINE >= REFRESH_DEADLINE + ROSTER_REQ_MIN_GAP`。抄成两份必漂。
 pub const ROSTER_REQ_MIN_GAP_SECS: u64 = 5;
 
+/// 直投一台的大帧(快照块、图块)、对面收得慢时,服务器至多扣着几枚 [`ServerMsg::Ack`] 不回;
+/// 扣满就先不读这条连接(#162)。
+///
+/// **住在协议层也是因为两端都要读它**:客户端把自己在途的大帧限得比它少,那条连接才一直
+/// 有人读 —— 供着快照也不耽误它自己别的帧。
+pub const HELD_ACKS_MAX: usize = 8;
+
 /// challenge nonce 长度(§4:32B 随机)。
 pub const CHALLENGE_LEN: usize = 32;
 /// Ed25519 公钥长度。
@@ -317,6 +324,8 @@ pub enum ServerMsg {
     },
     /// send 被接受:完成在线转发 + 离线入箱(§5.2:**不是**对端已收,
     /// 对端兜底恒靠水位)。mail 恒 Ack(入箱即接手);direct 在线转发才 Ack。
+    /// **直投一台的大帧可以晚到**(对面收得慢,见 [`HELD_ACKS_MAX`])⇒ 回执不保证按 n 的次序来。
+    /// 每枚 send 恰回一枚 Ack / Nack:放不进发送端自己的下行队就断开它,绝不悄悄丢。
     Ack { n: u64 },
     /// send 的业务性失败(n 对应那条 send,连接不断):direct 指名收件人不在线
     /// (not_online)、收件人不在本账户 registry(unknown_device)。P2-g:direct 的

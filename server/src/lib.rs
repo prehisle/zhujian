@@ -80,7 +80,8 @@ pub struct Config {
     pub frame_overhead_bytes: usize,
     /// 每账户预算份额(超则先驱逐该账户 mailbox 最老,再摘占用最大的在线连接)。
     pub budget_account_bytes: usize,
-    /// 单连接下行字节闸(§5.2 #4;帧数闸 = channel 容量既有,双闸齐拦慢客户端)。
+    /// 单连接下行字节闸(§5.2 #4;帧数闸 = channel 容量既有,双闸齐拦慢客户端)。直投一台的
+    /// 大帧,对面的队过了它的八分之一就先扣着回执(conn.rs 的 `HeldAcks`)。
     pub conn_max_bytes: usize,
     /// 配对桥每槽累计配额(§5.2 #5:帧数 / 字节,超即烧槽)。
     pub pair_slot_max_frames: u64,
@@ -358,7 +359,8 @@ async fn serve_inner(
         ));
     }
     // 达量限速上界校验(169,工序 3;codex C/G,§4 不变量②③):单帧最大限速等待
-    // = device_cap·MAX_FRAME/rate ≤ silence/3(留 2/3 给路由/调度/心跳)。注入的 rate
+    // = device_cap·MAX_FRAME/rate ≤ silence/3(留 2/3 给路由/调度/心跳,其中至多 1/3 归
+    // 扣着的回执,见 conn.rs 的 `HeldAcks`)。注入的 rate
     // 也过此校验、不许贴界配死限速(测试用小 quota 烤限速路径,不动这条上界)。
     if cfg.throttle_rate_bps == 0 {
         return Err(std::io::Error::new(
