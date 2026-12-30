@@ -1,9 +1,9 @@
 // 909 电脑版观感补看修的那几条里「能锁的行为」(brief 的验收节):
-//   E4 看板卡元信息行:空的截止 / 优先级 / 颜色格不占位 ——「💬 N」与标题左缘对齐,相邻两项之间就是一份间距;
+//   E4 看板卡元信息行:空的截止 / 优先级 / 颜色格不占位 —— 气泡 + 条数与标题左缘对齐,相邻两项之间就是一份间距;
 //   E5 长文编辑单栏(视口 < 1180)时工具条与编辑框同宽:「保存」右缘 = 编辑框右缘;
 //   E6 字号放大、顶栏那组钮折到第二行时靠左,与页标题左缘同列(看板 / 长文 / 标签 / 随记);
 //   E7 小字加深:留言时间 / 「销毁」/ 随记内嵌留言的标题 = --ink-soft;随记页筛选条轴名与计数、看板列头计数照 622 A2 / 896 留 --ink-faint(911 退回);
-//   E8 留言「记下」= 圆头药丸、满朱、与留言框单行同高;框随字数长高、钮贴底(909 尾巴);
+//   E8 留言「记下」= 圆头药丸、实心主色、与留言框单行同高;框随字数长高、钮贴底(909 尾巴);
 //   E9 管理看板浮层:钮是圆头药丸,钮与输入框同高 31;
 //   E10 同步浮层二级页:「‹ 返回」在子层左上、页底只剩主钮(靠右、主钮样式);输入框高 31;Esc 照旧退一层;
 //   E11 设置里的别名框 / 提醒时刻框圆角 8;
@@ -68,7 +68,7 @@ describe("909 电脑版观感补看", () => {
     }
   });
 
-  it("E4:空的截止 / 优先级 / 颜色格不占位 ——「💬 N」与标题左缘对齐,相邻两项一份间距", async () => {
+  it("E4:空的截止 / 优先级 / 颜色格不占位 —— 气泡 + 条数与标题左缘对齐,相邻两项一份间距", async () => {
     await goNotebook("board");
     await $(`.tcard*=${P}只有留言的卡`).waitForExist({ timeout: 8000 });
     await $(`.tcard*=${P}带截止的卡`).waitForExist({ timeout: 8000 });
@@ -84,19 +84,21 @@ describe("909 电脑版观感补看", () => {
           gaps: kids.slice(1).map((k, i) => R(k.getBoundingClientRect().left - kids[i].getBoundingClientRect().right - gap)),
           n: kids.length,
           first: kids[0].className,
+          bubble: !!kids[0].querySelector("svg"),
         };
       };
       const R = (n) => Math.round(n * 10) / 10;
       return { comment: read(card(`${p}只有留言的卡`)), due: read(card(`${p}带截止的卡`)) };
     }, P);
-    expect(r.comment.first).toContain("cm-badge"); // 前置:量的真是那枚「💬」
+    expect(r.comment.first).toContain("cm-badge"); // 前置:量的真是那枚气泡
+    expect(r.comment.bubble).toBe(true); // 线条气泡,不是表情字符(#163)
     expect(r.comment.firstDx).toBe(0);
     expect(r.due.n).toBeGreaterThanOrEqual(2); // 前置:截止 + 优先级两项都在(否则「一份间距」恒真)
     expect(r.due.firstDx).toBe(0);
     for (const g of r.due.gaps) expect(Math.abs(g)).toBeLessThanOrEqual(0.5);
   });
 
-  it("留淡(622 A2 / 896 用户拍):看板列头计数、随记页筛选条的轴名、药丸里的数 = --ink-faint;选中那枚的数随药丸朱字", async () => {
+  it("留淡(622 A2 / 896 用户拍):看板列头计数、随记页筛选条的轴名、药丸里的数 = --ink-faint;选中那枚的数随药丸的字色", async () => {
     const faint = await tokenColor("--ink-faint");
     // 轴名留淡的理由是「旁边的药丸自己说明了是哪根轴」⇒ 只管与药丸同排的随记页;看板「筛选」弹层里它独占一行当小标题,
     // 走 --ink-soft(#116,用户看过的那张图就是这样)。
@@ -128,7 +130,7 @@ describe("909 电脑版观感补看", () => {
     await boardFilter(false);
   });
 
-  it("E8 / E7:看板留言浮层 ——「记下」满朱圆头、与留言框同高;时间与「销毁」= --ink-soft", async () => {
+  it("E8 / E7:看板留言浮层 ——「记下」实心主色圆头、与留言框同高;时间与「销毁」= --ink-soft", async () => {
     await goNotebook("board");
     const card = await $(`.tcard*=${P}只有留言的卡`);
     await card.waitForExist({ timeout: 8000 });
@@ -376,21 +378,21 @@ describe("909 电脑版观感补看", () => {
     expect(j.inputs).toEqual([31]); // 只露配对码那一格:服务器几选一,选「其他」才露地址框(115)
     await browser.execute(() => document.querySelector(".sync-panel .sync-back").click()); // 点「‹ 返回」也回首页
     await browser.waitUntil(onHome, { timeout: 5000, timeoutMsg: "点「‹ 返回」没回首页" });
-    // 已配置态(喂一枚状态事件,同 sync-ui.e2e.js):高级 → 修改服务器;Esc 一层一层退
+    // 已配置态(喂一枚状态事件,同 sync-ui.e2e.js):账户 → 改服务器;Esc 一层一层退
     await browser.execute(
       () =>
         window.__TAURI__.event.emit("sync-status", {
           space: "main",
-          status: { configured: true, state: "online", account_id: "01JQACCOUNT0000000000000000", device_id: "01JQ8F0000AAAAAAAAAAAAAAAA", server_url: "wss://sync.example.invalid", peers_online: 0, error: null, frozen: [], suspended: 0, skew: false, clock_skew: false, roster: null },
+          status: { configured: true, state: "online", account_id: "01JQACCOUNT0000000000000000", device_id: "01JQ8F0000AAAAAAAAAAAAAAAA", server_url: "wss://sync.example.invalid", peers_online: 0, error: null, frozen: [], suspended: 0, skew: false, clock_skew: false, roster: null, account: null },
         }),
     );
-    await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.includes("高级"))), { timeout: 5000, timeoutMsg: "喂进去的已配置状态没把面板翻到状态页" });
-    await clickIn("高级");
+    await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.includes("账户…"))), { timeout: 5000, timeoutMsg: "喂进去的已配置状态没把面板翻到状态页" });
+    await clickIn("账户…");
     await $(".sync-panel .sync-back").waitForExist({ timeout: 5000 });
     const a = await read();
     expect(a.back).toEqual({ text: "‹ 返回", first: true, dx: 0 });
     expect(a.acts.map((x) => x.t)).not.toContain("‹ 返回");
-    await clickIn("修改服务器");
+    await clickIn("更改…");
     await $(".sync-panel input.sync-input").waitForExist({ timeout: 5000 });
     const s = await read();
     expect(s.back).toEqual({ text: "‹ 返回", first: true, dx: 0 });
@@ -398,9 +400,9 @@ describe("909 电脑版观感补看", () => {
     expect(s.inputs).toEqual([31]);
     expect(await browser.execute(() => document.activeElement?.classList.contains("sync-input"))).toBe(true); // 换页焦点照旧落到第一个内容控件,不是「‹ 返回」
     await esc();
-    await browser.waitUntil(() => browser.execute(() => !document.querySelector(".sync-panel input.sync-input") && !!document.querySelector(".sync-panel .sync-back")), { timeout: 5000, timeoutMsg: "改服务器页按 Esc 没回「高级」" });
+    await browser.waitUntil(() => browser.execute(() => !document.querySelector(".sync-panel input.sync-input") && !!document.querySelector(".sync-panel .sync-back")), { timeout: 5000, timeoutMsg: "改服务器页按 Esc 没回「账户」" });
     await esc();
-    await browser.waitUntil(onHome, { timeout: 5000, timeoutMsg: "「高级」页按 Esc 没回首页" });
+    await browser.waitUntil(onHome, { timeout: 5000, timeoutMsg: "「账户」页按 Esc 没回首页" });
     await esc();
     await $(".sync-panel").waitForExist({ timeout: 5000, reverse: true });
   });

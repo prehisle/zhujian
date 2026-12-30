@@ -1,5 +1,5 @@
 /* 第一次点 ✕ 的那一问(W4 A5,tray-hint.ts);878 起抽成 confirm-dialog.ts,混版提醒(doc-skew-ask.ts)共用这一套。形照同步浮层那只轻模态:浅雾遮罩(348「操作型面板」
-   那一路)+ 纸面卡片;按钮吃 controls.css 的 .hbtn,主行动那枚照 update.css 的 .update-go 点朱砂。 */
+   那一路)+ 一张白卡;按钮吃 controls.css 的 .hbtn,主行动那枚实心主色。 */
 .th-overlay {
   position: fixed;
   inset: 0;
@@ -11,7 +11,7 @@
 }
 .th-panel {
   width: min(400px, calc(100vw - 48px));
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+  background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--float-shadow);
@@ -35,7 +35,11 @@
   gap: 8px;
 }
 .hbtn.th-go {
-  color: var(--seal-ink-on-seal-tint);
-  border-color: var(--seal-line);
-  background: var(--seal-tint);
+  color: var(--on-seal);
+  background: var(--seal);
+}
+.hbtn.th-go:hover {
+  color: var(--on-seal);
+  background: var(--seal-hover);
+  border-color: transparent;
 }

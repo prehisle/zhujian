@@ -21,6 +21,7 @@ const CONFIGURED = {
   skew: false,
   clock_skew: false,
   roster: null,
+  account: null,
 };
 
 describe("P2-g 同步 UI(未配置=零打扰)", () => {

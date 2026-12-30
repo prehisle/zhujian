@@ -1,4 +1,4 @@
-/* 配图(item images)——灵感 / 任务看板共用。基调沿用「纸与朱墨」令牌。 */
+/* 配图(item images)与正文里的记号(图引用、链接、方框)——灵感 / 任务看板共用。 */
 
 /* 缩略图条:卡片正文下方一排小图,带「图N」角标。 */
 .img-strip {
@@ -18,8 +18,7 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
   overflow: hidden;
-  background: var(--raised-edge);
-  box-shadow: var(--card-shadow);
+  background: var(--sunken);
 }
 .img-thumb.broken {
   display: grid;
@@ -33,7 +32,7 @@
   cursor: zoom-in;
 }
 
-/* 「图N」角标 —— 左下角朱砂小牌,正文引用同号。 */
+/* 「图N」角标 —— 左下角一块深色小牌,正文引用同号。压在照片上 ⇒ 与明暗、配色无关,同 .img-del 那一层。 */
 .img-badge {
   position: absolute;
   left: 0;
@@ -42,8 +41,8 @@
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   line-height: 1.4;
-  color: var(--on-seal);
-  background: var(--seal);
+  color: #fff;
+  background: rgba(34, 31, 25, 0.7);
   border-top-right-radius: var(--radius-xs);
   pointer-events: none;
   /* 909 E3:恒一行。放不下全称时 item-images.ts 的 fitThumbBadge 换短称;短称还放不下就由外框 .img-thumb 的 overflow 裁尾巴。
@@ -76,9 +75,8 @@
   border-radius: var(--radius-circle);
   cursor: pointer;
 }
-/* 337:底色换成朱砂了,字也得跟着换 —— 基规则那个 #fff 是给上面那层深色蒙版
-   (rgba 写死的,它压在照片上、与明暗无关)配的,压到朱砂上就不合身:暗色档的朱砂
-   偏亮,白字只有 3.33:1。悬停这一半跨了两条规则,336 那轮的门禁看不见。 */
+/* 337:底色一换字也得跟着换 —— 基规则那个 #fff 是给上面那层深色蒙版(rgba 写死的,它压在照片上、与明暗无关)配的。
+   悬停这一半跨了两条规则,336 那轮的门禁看不见。 */
 /* 热区扩展(§2.3,354 立 / 356 搬家):宿主 .img-thumb 是 overflow:hidden + 圆角
    (--radius-sm),越界即裁——触区不居中于 ✕(那会越出缩略图右上边被裁),改贴
    缩略图右上角摆(按钮自身已 absolute 于 top/right 2px,-2px 即贴角)。实测(354,
@@ -96,8 +94,8 @@
   height: 24px;
 }
 .img-del:hover {
-  background: var(--seal);
-  color: var(--on-seal);
+  background: var(--bad);
+  color: var(--on-bad);
 }
 
 /* 编辑态里标了「保存时删」的那张(用户面 148):图变淡、边框换虚线;右上角那枚换成 ↺ 撤销。 */
@@ -108,16 +106,15 @@
   opacity: 0.35;
 }
 
-/* 正文里「图N」引用 —— 朱砂底纹的就地小 chip,点开看大图。 */
+/* 正文里「图N」引用 —— 一小块淡墨底,点开看大图。字用正文那枚墨:有色卡上主色当字不够深。 */
 .img-ref {
   display: inline;
   padding: 0 5px;
   margin: 0 1px;
   font-family: var(--font-sans);
   font-size: 0.86em;
-  color: var(--seal-ink-on-seal-tint);
-  background: var(--seal-tint);
-  border: 1px solid var(--seal-line);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
   border-radius: var(--radius-xs);
   cursor: pointer;
   white-space: nowrap;
@@ -127,20 +124,17 @@
   color: var(--on-seal);
 }
 
-/* 正文里的 http/https 链接:点击开系统浏览器(见 renderContent)。用墨色下划线、
-   不抢配图 chip 的朱砂,长链接可换行不撑破卡片。 */
+/* 正文里的 http/https 链接:点击开系统浏览器(见 renderContent)。墨色字 + 一道浅下划线,
+   悬停下划线变深;长链接可换行不撑破卡片。 */
 .link-ref {
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--seal-line);
+  text-decoration-color: var(--ink-faint);
   text-underline-offset: 2px;
   cursor: pointer;
   word-break: break-all;
 }
-.link-ref:hover {
-  color: var(--seal-ink);
-  text-decoration-color: var(--seal);
-}
+.link-ref:hover { text-decoration-color: currentColor; }
 
 /* 正文里的待办方框(checklist.ts 认行、renderContent 画):行首 `- [ ] ` / `- [x] `。
    形状**刻意是方的** —— 安卓卡片上那枚「整条任务做完了」的勾是圆的(.tick),两者一眼
@@ -186,15 +180,15 @@
   transform: translate(-50%, -50%);
 }
 .ckline.on .ckbox {
-  background: var(--seal);
-  border-color: var(--seal);
+  background: var(--tick);
+  border-color: var(--tick);
   color: var(--on-seal);
 }
 .ckline.on .ckbox::after {
   content: "✓";
 }
 .ckbox:not(:disabled):hover {
-  border-color: var(--seal);
+  border-color: var(--ink-soft);
 }
 /* 只读视图(回收站 / 归档册)那形:照显勾没勾,但它不是可点的东西,别给手势暗示。 */
 .ckbox:disabled {
@@ -258,7 +252,7 @@
 .ckline.ck-dragging > .ckgrip {
   cursor: grabbing;
 }
-/* 拖着走的那一项压淡;落点用一道印章色的线标在目标块的上沿 / 下沿(box-shadow 不挪版面)。 */
+/* 拖着走的那一项压淡;落点用一道主色的线标在目标块的上沿 / 下沿(box-shadow 不挪版面)。 */
 .ckline.ck-dragging > :not(.ckgrip) {
   opacity: 0.45;
 }
@@ -283,7 +277,7 @@
 .img-err {
   font-family: var(--font-sans);
   font-size: var(--fs-12);
-  color: var(--seal-ink);
+  color: var(--bad-ink);
   margin: 4px 0 0;
 }
 

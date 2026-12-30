@@ -302,6 +302,9 @@ const main = async () => {
     await mode("tasks");
     await sleep(500);
     const chipSel = (id) => `#timeline [data-id="${id}"] .chip.due`;
+    // #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 先挨张滚过去、等它画出来。
+    for (const id of Object.values(tasks))
+      await until(`(()=>{const c=document.querySelector('#timeline [data-id="${id}"]');if(!c)return false;if(c.dataset.lazy===undefined)return true;c.scrollIntoView({block:"center"});return false})()`, 3000);
     const seen = await evalJs(`(()=>${J(Object.values(tasks))}.map(id=>!!document.querySelector('#timeline [data-id="'+id+'"] .chip.due')))()`);
     if (step("R2 前置:四张种子卡都在这块看板上、各带截止角标", seen.every(Boolean), seen)) {
       const probe = (id) =>
@@ -383,10 +386,10 @@ const main = async () => {
       await sleep(500);
     };
     // 906:设置的重节各住进了自己的二级页(.set-page)⇒ 五只折叠不在同一页上:语言那只在首页,压缩大图 / 截止提醒 / 本机别名 / 备份
-    // 各在它那一页。文档序没变(首页在前、二级页按原来的节序排)⇒ 下标照旧 0–4;要量几何 / 真点的那只,先从首页那一行进它那一页。
+    // 各在它那一页(「反馈」页那只「看看都有什么」是另一件事,不算)。文档序没变(首页在前、二级页按原来的节序排)⇒ 下标照旧 0–4;要量几何 / 真点的那只,先从首页那一行进它那一页。
     const SET = ":is(#settings-pane,.set-page)";
     await openSettings();
-    const pages = await evalJs(`(()=>[...document.querySelectorAll(${J(`${SET} details.notes`)})].filter(d=>!d.hidden).map((d,i)=>{d.dataset.n4=String(i);return d.closest("section").id}))()`);
+    const pages = await evalJs(`(()=>[...document.querySelectorAll(${J(`${SET} details.notes`)})].filter(d=>!d.hidden&&!d.closest("#set-feedback")).map((d,i)=>{d.dataset.n4=String(i);return d.closest("section").id}))()`);
     const sumSel = (i) => `details.notes[data-n4="${i}"] > summary`;
     const goFold = async (i) => {
       if (await evalJs(`document.getElementById(${J(pages[i])}).hidden`)) {
@@ -463,7 +466,7 @@ const main = async () => {
       await dropIme();
       await snap("N3-search-empty-en");
       await openSettings();
-      const en = await evalJs(`(()=>[...document.querySelectorAll(":is(#settings-pane,.set-page) details.notes")].filter(d=>!d.hidden).map(d=>d.querySelector("summary").textContent))()`);
+      const en = await evalJs(`(()=>[...document.querySelectorAll(":is(#settings-pane,.set-page) details.notes")].filter(d=>!d.hidden&&!d.closest("#set-feedback")).map(d=>d.querySelector("summary").textContent))()`);
       step("N4 英文档折叠钮上是 Details", en.length === 5 && en.every((x) => x === "Details"), en);
       const cjk = await evalJs(`(()=>[...document.querySelectorAll(":is(#settings-pane,.set-page) details.notes p, :is(#settings-pane,.set-page) .fine")].map(p=>p.textContent).filter(x=>/[\\u4e00-\\u9fff]/.test(x)))()`);
       step("N4 英文档的说明里没有中文", cjk.length === 0, cjk);

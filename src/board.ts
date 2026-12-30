@@ -66,6 +66,7 @@ import { type Act, SATELLITE_LAYERS, armDismiss, createHotkeyController, noHisto
 import { CARD_COLORS, applyCardColor, openCardColorPicker } from "./card-color";
 import { type ImageMeta, REPASTE_HINT, imageStrip, openLightbox, renderContent, wirePasteToAttach } from "./item-images";
 import { moveChecklistBlock, toggleChecklistLine } from "../shared/checklist";
+import { lazyCards, lazyMemo } from "../shared/lazy-cards";
 import {
   closeComments,
   commentBadge,
@@ -76,13 +77,13 @@ import {
 import type { View, ViewCtx } from "./notebook";
 import { applyTagColor } from "./tag-color";
 import { renderTagPicker } from "./tag-picker";
-import { type TaskItem, DUE_SOON_DAYS, PRIORITY_LABEL, dayKey, dayLabel, dueAttentionState, dueDayText, itemSnippet, dueSummaryFullLabel, isDueSoon, localToday, metaRow, startOfWeek, when } from "./tasktime";
+import { type TaskItem, DUE_SOON_DAYS, PRIORITY_LABEL, dayKey, dayLabel, dueAttentionState, dueDayText, itemSnippet, dueSummaryParts, isDueSoon, localToday, metaRow, startOfWeek, when } from "./tasktime";
 import { identitySig, loadIdentity, signatureChip } from "./identity";
 import { t } from "./i18n";
 import { FOLD_SLACK_PX, hasBoxBelowFold } from "./fold";
 import { dropEmptyChecklistLines, wireChecklistInput } from "./checklist-input";
 import "./board.css";
-import { arrowWalk, el, GLIDE, holdKeyboard, onDragTarget, trapTab } from "./dom";
+import { arrowWalk, blankCard, el, GLIDE, holdKeyboard, onDragTarget, trapTab } from "./dom";
 import { isTabKey, MOD } from "./keys";
 import { errBox, errDetail, errText, putErr } from "./err";
 
@@ -550,7 +551,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // 悬停选中 + ⋯ 速查菜单 + 单键派发(与灵感共用同一控制器、键义一致)。每次 load() 重渲
   // 前 reset(),卸载时 destroy()。
   // W5 Q10 ★①:看板的 ← → 换列(选中跳到隔壁列最上面那张,空列跳过);Tab 顺序不动。
-  const hk = createHotkeyController({ lane: (c) => c.closest<HTMLElement>(".col") });
+  const hk = createHotkeyController({ lane: (c) => c.closest<HTMLElement>(".col"), beside: (c, step) => lazy.beside(c, step) });
 
   // 可移入的其他空间(cross-space-move v1):挂载时取一次——空间集变化必经
   // notebook 空间菜单(切换/新建)→ 视图重挂即重取。空 = 单空间,「移动」不出现。
@@ -622,6 +623,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   }
   /** 把卡滚进视野中央并闪一下(复用新建那记朱砂涟漪 .just-born)。 */
   function flashCard(id: string): void {
+    lazy.real(id);
     const c = board.querySelector<HTMLElement>(`[data-task-id="${id}"]`);
     if (!c) return;
     c.scrollIntoView({ block: "center", inline: "nearest" });
@@ -1416,6 +1418,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
             m > 0 ? t("trash.purgeOneImagesQ", { m }) : t("trash.purgeOneQ"),
             t("board.deleteForever"),
             () => void purgeOne(item),
+            true,
           );
         },
       },
@@ -1459,14 +1462,15 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     }
   }
 
-  function confirmInline(acts: HTMLElement, question: string, yes: string, onYes: () => void): void {
+  /** `danger` = 这一下找不回来(彻底删除):问句与执行钮换危险色;撤回 / 归档能反悔,用主色。 */
+  function confirmInline(acts: HTMLElement, question: string, yes: string, onYes: () => void, danger = false): void {
     disarmConfirm();
     confirmOff = armDismiss(acts, () => {
       confirmOff = null;
       void load();
     });
     acts.replaceChildren(
-      el("span", { className: "confirm-q", textContent: question }),
+      el("span", { className: danger ? "confirm-q danger" : "confirm-q", textContent: question }),
       el("button", {
         className: "act ghost",
         textContent: t("board.cancel"),
@@ -1476,7 +1480,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         },
       }),
       el("button", {
-        className: "act primary",
+        className: danger ? "act primary danger" : "act primary",
         textContent: yes,
         onclick: () => {
           disarmConfirm();
@@ -1658,19 +1662,40 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     return [...root.querySelectorAll<HTMLElement>(".tcard")].find((x) => x.dataset.histFor === id)?.querySelector<HTMLElement>(".hk-btn") ?? null;
   }
 
-  function card(item: TaskItem, mode: "board" | "trash" | "sealed" | "holding"): HTMLElement {
+  // ---- 几百上千张时只画眼前那几屏(#158)----
+  type CardMode = "board" | "trash" | "sealed" | "holding";
+  const heights = lazyMemo();
+  const lazy = lazyCards({
+    memo: () => heights,
+    card: ".tcard",
+    id: (c) => c.dataset.histFor as string,
+    scroller: (c) => c.closest<HTMLElement>(".col-body") ?? board, // 看板各列各滚各的;回收站 / 归档册 / 收容区滚整页
+    drawn: settleFolds,
+  });
+  /** 列上的第 `i` 张:靠前的、马上要用到的当场画,其余先占个位。占位的也挂 taskId —— 拖放与重排按它读列序。 */
+  function slot(item: TaskItem, mode: CardMode, i: number): HTMLElement {
+    const must = [locateId, pulseId, pendingEditId, hk.keeping()].includes(item.id);
+    const far = lazy.far(i, item.id, () => card(item, mode), must);
+    if (far === null) return card(item, mode);
+    return blankCard("article", `tcard ${modeClass(item, mode)}`, mode === "board" ? { histFor: item.id, taskId: item.id } : { histFor: item.id }, far);
+  }
+  /** 跳转落点(card() 渲染时已消费 locateId 挂上 .just-located):摆到视野中央。 */
+  const toLocated = (): void => board.querySelector(".just-located")?.scrollIntoView({ block: "center" });
+  // 0043:`.done`(淡出 + ✓)按**角色**挂(这块看板解析后的完成列),⛔ 不按列 id 字面量 ——
+  // 种子 `done` 被取消完成列后不该还淡着,自定义完成列也要淡。
+  // ⛔ 列 id 不再进卡片的 class(R6,用户 2026-11-12 拍):此前「进行中 / 待确认」两枚种子列靠它挂朱砂 / 灰色左边线,
+  // 自定义列与别的看板没有 ⇒ 所有列一个样。认卡在哪一列走列身的 `data-col`。
+  const modeClass = (item: TaskItem, mode: CardMode): string =>
+    mode === "board" ? (item.status === doneId() ? "done" : "") : mode === "trash" ? "archived" : mode;
+
+  function card(item: TaskItem, mode: CardMode): HTMLElement {
     // Highlight a due card at a glance: overdue/today wear a 朱砂 accent. 完成的卡不算
     // (dueAttentionState)——done 列本已靠 .done 的淡出信号说「这条不用管了」,逾期强调
     // 留着是逆信号。
     const st = mode === "board" ? dueAttentionState(item, today, doneCols) : "none";
     const dueCls = st === "overdue" || st === "today" ? ` due-${st}` : "";
-    // 0043:`.done`(淡出 + ✓)按**角色**挂(这块看板解析后的完成列),⛔ 不按列 id 字面量 ——
-    // 种子 `done` 被取消完成列后不该还淡着,自定义完成列也要淡。
-    // ⛔ 列 id 不再进卡片的 class(R6,用户 2026-11-12 拍):此前「进行中 / 待确认」两枚种子列靠它挂朱砂 / 灰色左边线,
-    // 自定义列与别的看板没有 ⇒ 所有列一个样。认卡在哪一列走列身的 `data-col`。
-    const modeCls = mode === "board" ? (item.status === doneId() ? "done" : "") : mode === "trash" ? "archived" : mode;
     const titleP = el("p", { className: "ttitle", textContent: item.title });
-    const c = el("article", { className: `tcard ${modeCls}${dueCls}` }, [titleP]);
+    const c = el("article", { className: `tcard ${modeClass(item, mode)}${dueCls}` }, [titleP]);
     c.dataset.histFor = item.id; // 历史读框关掉时按它找回这张卡(openHistory);⛔ 别复用 taskId —— 那个只挂看板态,拖放按它读列序
     // 颜色标记(0040):整卡一层极淡底色。**三种 mode 都染** —— 颜色是这张卡自己的属性,进了
     // 回收站 / 归档册也该保着;能不能**改**才由 mode 分(见下方 actionsFor 的 board 守卫)。
@@ -1702,7 +1727,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     }
 
     // ---- 长卡折叠(704)------------------------------------------------------------
-    // ⭐ **先一律夹住、落 DOM 后再量**(renderBoard 末尾的 settleFolds):夹子对短卡是空操作
+    // ⭐ **先一律夹住、落 DOM 后再量**(settleFolds):夹子对短卡是空操作
     // ⇒ 量出来没溢出的当场摘掉,屏上与从前逐字同形、也不长钮(本机 348 条里 338 条如此)。
     // ⛔ 别反过来「先摊开、量完再夹」:那会让长卡在首帧闪一下全文,而且列滚动位是 renderBoard
     // 末尾按**夹后**的几何还原的,顺序反了就还错位。两趟都在同一个任务里跑完,中间不绘制。
@@ -2578,9 +2603,10 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
    *
    *  ⭐ **读写分两趟**:逐张「量一下改一下」会把一列 73 张卡变成 73 次强制重排;先把两个读数
    *  一次性读完(一次布局),再统一写。⚠ 上限那个数(8 行)住 board.css,这里只问「夹到东西
-   *  没有」「夹到的是不是一枚还没勾的方框」—— 界面字号四档是整窗缩放,行数由 em 保证,JS 不必知道。 */
-  function settleFolds(): void {
-    const bodies = [...board.querySelectorAll<HTMLElement>(".ttitle.clamped")];
+   *  没有」「夹到的是不是一枚还没勾的方框」—— 界面字号四档是整窗缩放,行数由 em 保证,JS 不必知道。
+   *  ⛔ 每张只许量一遍:折着的卡一直带着 `.clamped`,再量就长出第二枚钮。 */
+  function settleFolds(cards: HTMLElement[]): void {
+    const bodies = cards.flatMap((c) => [...c.querySelectorAll<HTMLElement>(".ttitle.clamped")]);
     const read = bodies.map((p) => ({
       over: p.scrollHeight > p.clientHeight + FOLD_SLACK_PX,
       boxCut: hasBoxBelowFold(p),
@@ -2645,7 +2671,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       }
       const body = el("div", { className: "col-body" });
       // 空列不放占位符:col-body 是 flex:1 自撑满、仍是有效拖放目标,列头的「0」计数已说明空。
-      if (inCol.length > 0) body.append(...inCol.map((t) => card(t, "board")));
+      if (inCol.length > 0) body.append(...inCol.map((t, i) => slot(t, "board", i)));
 
       // 一节列身。⭐ **class 与 data-col 两份是有意的**:`class` 那份是 CSS 与 e2e 选择器
       // 的老口径(`.col.done` 之类),而**查列一律走 `data-col`** —— 自定义列的 id 是 ULID,
@@ -2762,13 +2788,18 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const cols_wrap = el("div", { className: cols.length === 1 ? "cols single" : "cols" }, sections);
     if (doneCol) board.replaceChildren(cols_wrap, zone);
     else board.replaceChildren(cols_wrap);
-    settleFolds(); // ⚠ 必须在还原滚动位**之前**:下面那几行还的是**夹后**几何里的位置
-    // 还原各列滚动位(记录见 load() 重画定局处;列变短时 scrollTop 由浏览器自钳位)。
-    for (const sec of board.querySelectorAll<HTMLElement>(".col")) {
-      const colBody = sec.querySelector<HTMLElement>(".col-body");
-      const id = sec.dataset.col;
-      if (colBody && id) colBody.scrollTop = colScroll.get(id) ?? 0;
-    }
+    // 跳转落点滑过去;列里有占位卡时直接到位 —— 滑过去的路上占位卡一张张换真,高矮一变就停偏。
+    const still = board.querySelector("[data-lazy]") !== null;
+    lazy.settle(board, () => {
+      // 还原各列滚动位(记录见 load() 重画定局处;列变短时 scrollTop 由浏览器自钳位)。
+      for (const sec of board.querySelectorAll<HTMLElement>(".col")) {
+        const colBody = sec.querySelector<HTMLElement>(".col-body");
+        const id = sec.dataset.col;
+        if (colBody && id) colBody.scrollTop = colScroll.get(id) ?? 0;
+      }
+      if (still) toLocated();
+    });
+    if (!still) board.querySelector(".just-located")?.scrollIntoView({ block: "center", behavior: GLIDE });
   }
 
   function renderTrash(items: TaskItem[], removed: RemovedGroup[]): void {
@@ -2800,10 +2831,10 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       el("span", { className: "grow", textContent: items.length === 0 ? "" : t("board.trashCount", { n: items.length }) }),
       button,
     ]);
-    const list = el("div", { className: "trash-list" }, items.map((t) => card(t, "trash")));
+    const list = el("div", { className: "trash-list" }, items.map((t, i) => slot(t, "trash", i)));
     if (removed.length === 0) board.replaceChildren(bar, panel, list);
     else board.replaceChildren(bar, panel, list, trashImagesSection(removed));
-    settleFolds(); // 回收站卡也折(A16);画完才量得出
+    lazy.settle(board, toLocated);
   }
 
   // 回收站里的「已删配图」一节(用户面 149):行动作走本视图的单键控制器,键与回收站卡片
@@ -2821,7 +2852,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       },
       onChanged: () => void load(),
       onError: (msg) => showOpError(msg),
-      buttons: { yes: "act primary", no: "act ghost" },
+      buttons: { yes: "act primary danger", no: "act ghost" },
     });
   }
 
@@ -2903,7 +2934,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const bar = el("div", { className: "trash-bar sealed-stats" }, [el("span", { className: "grow", textContent: stats + onBoardNote })]);
     const list = el("div", { className: "trash-list" });
     let lastDay = "";
-    for (const t of items) {
+    for (const [i, t] of items.entries()) {
       // list_sealed_tasks 只返回已归档行,sealed_at 恒非 null(契约);缺了是真 bug,fail fast。
       if (!t.sealed_at) throw new Error(`归档条目缺 sealed_at:${t.id}`);
       const ts = groupTs(t);
@@ -2912,13 +2943,14 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         lastDay = k;
         list.append(el("div", { className: "tl-date", textContent: dayLabel(ts) }));
       }
-      list.append(card(t, "sealed"));
+      list.append(slot(t, "sealed", i));
     }
     // 筛着某块看板而它没有归档 = 「这块看板还没有归档的卡片」;在「全部看板」上还是空的 = 整本都空,说整本那句(同手机)。
     if (items.length === 0) {
       list.append(el("p", { className: "sealed-none", textContent: sealedBoard === null ? t("board.sealedEmpty") : t("boards.sealedNoneHere") }));
     }
     board.replaceChildren(...(pills ? [pills] : []), bar, list);
+    lazy.settle(board, toLocated);
   }
 
   // 收容区(multiboard-plan §3a):已删除的看板 / 列里还扣着的活卡,**按原看板 / 列分组、保留来处名**。
@@ -2939,14 +2971,16 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       el("span", { className: "grow", textContent: t("boards.holdingBar", { n: groups.reduce((n, g) => n + g.items.length, 0) }) }),
     ]);
     const list = el("div", { className: "trash-list" });
+    let i = 0;
     for (const g of groups) {
       const home = g.col.board_id ? boards.find((b) => b.id === g.col.board_id) : undefined;
       const where = home ? t("boards.holdingFrom", { board: boardName(home), col: columnName(g.col) }) : columnName(g.col);
       const why = g.col.board_deleted ? t("boards.holdingBoardGone") : t("boards.holdingColGone");
       list.append(el("div", { className: "tl-date holding-from" }, [where, el("span", { className: "holding-why", textContent: why })]));
-      for (const x of g.items) list.append(card(x, "holding"));
+      for (const x of g.items) list.append(slot(x, "holding", i++));
     }
     board.replaceChildren(bar, list);
+    lazy.settle(board, toLocated);
   }
 
   /** 种子列 id → 空看板上那一句「这一列放什么」(898 G3)。第一列(待办)不在表里:那里已经是「怎么开始」。 */
@@ -3062,6 +3096,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // 只给「读取失败」(load 整批拉取挂了)用;卡级操作失败走 op-err 横幅。带「重试」
   // ——错误页把看板整个替换掉了,总得给一条不切视图的回头路(ui-audit P0 #6)。
   function renderError(message: string): void {
+    lazy.reset(board);
     renderCentered(
       el("div", { className: "big", textContent: t("board.loadFailed") }),
       errBox("err-box", message, "div"),
@@ -3221,6 +3256,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         const id = sec.dataset.col;
         if (colBody && id) colScroll.set(id, colBody.scrollTop);
       }
+      lazy.reset(board);
       hk.reset();
       // 留言浮层:宿主还在就重拉第一页,已经离开这个视图(删了 / 移走了 / 撤回成灵感)
       // 就关掉——别让人对着不在了的条目写话(同灵感)。
@@ -3294,13 +3330,11 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         const [archived, removed] = trashLists;
         if (focus !== null && archived.some((t) => t.id === focus)) locateId = focus;
         renderTrash(archived, removed);
-        if (focus !== null) board.querySelector(".just-located")?.scrollIntoView({ block: "center" });
         return;
       }
       if (boardView === "holding") {
         if (focus !== null && active.some((t) => t.id === focus)) locateId = focus;
         renderHolding(active);
-        if (focus !== null) board.querySelector(".just-located")?.scrollIntoView({ block: "center" });
         return;
       }
       if (boardView === "sealed") {
@@ -3310,7 +3344,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
           sealedBoard = null; // 跳来定位那一张:回「全部看板」,免得它正好被筛掉、落空(同手机 sealedLocate)
         }
         renderSealed(sealedList, active.filter((t) => doneCols.has(t.status)));
-        if (focus !== null) board.querySelector(".just-located")?.scrollIntoView({ block: "center" });
         return;
       }
       // 只显示 / 只计数「落在画出来的那几列里」的卡,列头计数因此永远与看板上的卡一致。
@@ -3382,15 +3415,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
       if (visible.length === 0) renderEmptyBoard(sealedHere);
       else if (shown.length === 0) renderFilteredEmpty();
-      else {
-        renderBoard(shown);
-        // 目标已清筛 → 必在 shown 里;落 DOM 后滚到视野中央(ULID 仅字母数字,选择器安全)。
-        if (focusOnBoard) {
-          board
-            .querySelector<HTMLElement>(`[data-task-id="${focus}"]`)
-            ?.scrollIntoView({ block: "center", behavior: GLIDE });
-        }
-      }
+      else renderBoard(shown);
     } catch (err) {
       if (seq !== loadSeq) return; // 旧请求晚失败:新请求已成功渲染,别用旧错误盖掉(codex 三审 H2)
       lastSig = ""; // error path painted — let the next load re-render even if data matches
@@ -3441,10 +3466,10 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     void load();
   }
 
-  /** 到期汇总钮:有逾期就说逾期(朱砂),否则只说今天;60-A 起再挂一段「N 天内 K」。
+  /** 到期汇总钮:有逾期就说逾期(那一截上颜色),否则只说今天;60-A 起再挂一段「N 天内 K」。
    *  ⭐ **三者皆无才整枚藏起** —— 「今天没事、但后天有」正是提前预警最该说话的那天,
    *  按 late+now 藏起等于这功能永远看不见。
-   *  ⛔ **朱砂只跟着逾期走**(`.late` 的条件一个字没动):快到期不是坏消息,不该抢眼。 */
+   *  ⛔ **颜色只跟着逾期走**(`.late` 的条件一个字没动):快到期不是坏消息,不该抢眼。 */
   function paintDueSoon(dueNow: number, dueLate: number, dueNext: number): void {
     if (dueNow + dueLate + dueNext === 0) {
       dueSoonBtn.hidden = true;
@@ -3453,8 +3478,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     }
     dueSoonBtn.hidden = false;
     // 「逾期/今天」那半与每日提醒念同一个数(见 dueSummaryFullLabel:预警那段刻意不进通知)。
-    dueSoonLbl.textContent = dueSummaryFullLabel(dueLate, dueNow, dueNext);
-    // 窄窗字母态(board.css 那个 1099 断点)只剩这个总数 —— 三段合一,朱砂描边仍只跟逾期走;
+    const [late, rest] = dueSummaryParts(dueLate, dueNow, dueNext);
+    dueSoonLbl.replaceChildren(el("span", { className: "due-late", textContent: late }), rest);
+    // 窄窗字母态(board.css 那个 1099 断点)只剩这个总数 —— 三段合一,颜色仍只跟逾期走;
     // 分项看 title 或点开。此前字母态下这枚只有 .lbl,隐掉就成一个空椭圆(用户面 61)。
     dueSoonN.textContent = String(dueLate + dueNow + dueNext);
     dueSoonBtn.classList.toggle("late", dueLate > 0);
@@ -3628,6 +3654,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       closeMoreMenu(); // 页头「⋯」菜单 portal 在 body 上,不随视图根节点走
       closeColumnManager(); // 同上:列管理面也 portal 在 body 上,且它的 onChanged 指着这一棵 mount 的 load()
       closeHistoryDialog(); // 同上(158 G4-A8):历史读框取数走「当前空间」,切了空间还开着就会拿旧 id 去问新空间
+      lazy.reset(board);
       teardownViewKeys();
       hdrRO.disconnect(); // 65:观察的是本 mount 的 header,不许活过这棵 mount
       hdrMO.disconnect(); // W4 A20:同上

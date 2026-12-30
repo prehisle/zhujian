@@ -34,6 +34,14 @@
     )?.dataset.mode;
   const paneOpen = () => document.body.classList.contains("pane-open");
   const cardOf = (id) => document.querySelector(`#timeline [data-id="${id}"]`);
+  // #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 要碰卡里头的东西,先滚过去、等它画出来。
+  const drawn = (id) =>
+    until(() => {
+      const c = cardOf(id);
+      if (c?.dataset.lazy === undefined) return c;
+      c.scrollIntoView({ block: "center" });
+      return null;
+    }, 3000);
   const trashRow = (id) => document.querySelector(`[data-trash="${id}"]`);
   // ⭐ 51 起回收站的「还原 / 彻底删除」两枚**不常驻**:点卡片才出面板(panes.ts 的 trashOpenId)。
   //    ⇒ 取钮前先点卡片正文;renderTrash() 整段重画 ⇒ 行节点跨点击游离,一律按 id 现查。
@@ -225,11 +233,10 @@
           await until(() => activeMode() === m, 1500);
           await sleep(120);
         }
-        const c = cardOf(id);
-        if (!c) continue;
-        click(c.querySelector(".content"));
+        if (!cardOf(id)) continue;
+        click((await drawn(id)).querySelector(".content"));
         // 706:「删除」收进了「更多…」子面 —— 开面板 → 点更多 → 才拿得到它。
-        const more = await until(() => c.querySelector('.panel [data-pact="more"]'), 1500);
+        const more = await until(() => cardOf(id)?.querySelector('.panel [data-pact="more"]'), 1500);
         if (!more) continue;
         click(more);
         const del = await until(() => document.querySelector('#more-list [data-more-act="del"]'), 1500); // 906:「更多…」是屏底菜单层

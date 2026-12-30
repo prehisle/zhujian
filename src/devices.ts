@@ -16,7 +16,7 @@ import { aliasOf, loadIdentity } from "./identity";
 import { t } from "./i18n";
 import "./devices.css";
 import { elText as el, btn } from "./dom";
-import { errLine } from "./err";
+import { errLine, isBusy } from "./err";
 import { copyFailText } from "./clipboard";
 import { markLeft } from "./sync-gone";
 
@@ -166,7 +166,8 @@ export function refreshDevices(deps: Deps): void {
         refreshErr = "";
       },
       (e: unknown) => {
-        refreshErr = String(e);
+        // 撞上服务器那道 5 秒闸(账户页也问同一问)= 名单几秒前刚取过,不是出错。
+        if (!isBusy(e)) refreshErr = String(e);
       },
     )
     .then(() => {

@@ -3,7 +3,7 @@ import { el } from "./dom";
 import { errText } from "./err";
 import { type Act, type HotkeyController, armDismiss } from "./hotkey-menu";
 import { t } from "./i18n";
-import { getThumb, openLightbox } from "./item-images";
+import { type ImageMeta, getThumb, openLightbox } from "./item-images";
 import { invoke } from "./space";
 import { when } from "./tasktime";
 
@@ -15,7 +15,7 @@ import { when } from "./tasktime";
 // 的 HotkeyController —— 悬停 ⋯ / 右键 / 单键,只给「还原」「彻底删除」两个离场动作;
 // 点缩略图看大图。还原 = 回到原编号(编号从没让出去过),彻底删除 = 行内二次确认。
 
-export type RemovedImage = { id: string; seq: number; mime: string; removed_at: string };
+export type RemovedImage = ImageMeta & { removed_at: string };
 export type RemovedGroup = { item_id: string; stage: string; content: string; images: RemovedImage[] };
 
 /** 「ideas」= 灵感回收站那页,「tasks」= 任务回收站那页(core `repo::TrashScope`)。 */
@@ -44,7 +44,7 @@ export type TrashImagesOpts = {
   onChanged: () => void;
   /** 写失败时宿主怎么告诉用户(两视图各有自己的错误条)。 */
   onError: (msg: string) => void;
-  /** 行内确认那两枚钮的类名:两视图的确认钮各有一套(灵感 `do` / `no`、看板 `act primary` /
+  /** 行内确认那两枚钮的类名:两视图的确认钮各有一套(灵感 `do danger` / `no`、看板 `act primary danger` /
    *  `act ghost`),跟着宿主走,别在这里另起第三套。 */
   buttons: { yes: string; no: string };
 };
@@ -61,11 +61,10 @@ export function removedImagesSection(groups: RemovedGroup[], opts: TrashImagesOp
     el("h3", { className: "trash-imgs-title", textContent: t("trashImages.title") }),
   ]);
   for (const g of groups) {
-    const metas = g.images.map((im) => ({ id: im.id, seq: im.seq, mime: im.mime }));
     const group = el("div", { className: "trash-imgs-group" }, [
       el("div", { className: "trash-imgs-owner", textContent: ownerLine(g.content) }),
     ]);
-    g.images.forEach((im, i) => group.append(imageRow(im, metas, i, opts)));
+    g.images.forEach((im, i) => group.append(imageRow(im, g.images, i, opts)));
     section.append(group);
   }
   return section;
@@ -73,7 +72,7 @@ export function removedImagesSection(groups: RemovedGroup[], opts: TrashImagesOp
 
 function imageRow(
   im: RemovedImage,
-  metas: { id: string; seq: number; mime: string }[],
+  group: ImageMeta[],
   index: number,
   opts: TrashImagesOpts,
 ): HTMLElement {
@@ -92,7 +91,7 @@ function imageRow(
     .catch(() => thumb.classList.add("broken"));
   img.addEventListener("click", (e) => {
     e.stopPropagation();
-    void openLightbox(metas, index);
+    void openLightbox(group, index);
   });
   thumb.append(img, el("span", { className: "img-badge", textContent: t("itemImages.badge", { n: im.seq }) }));
   const label = el("span", {

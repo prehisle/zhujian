@@ -5,6 +5,7 @@
 // 写到一半走开:字、图、勾都留着,回来接着写;发成了才清。
 import { getVersion } from "@tauri-apps/api/app";
 import { askReplies, gatherScene, markSeen, MAX_PICS, MAX_TEXT, newId, NotSent, sendFeedback, sentList, shrink, unread, watchReplies } from "../../shared/feedback";
+import { storedPalette } from "../../shared/palettes";
 import { getCurrentSpace } from "./api";
 import { SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
 import { errDetail, errText } from "./err";
@@ -85,7 +86,7 @@ export function loadFeedback(): void {
   $("fb-pre").textContent = "…";
   $("fb-pre").closest("details")!.open = false;
   const mine = (scene = getVersion().then((version) =>
-    gatherScene({ version, space: getCurrentSpace(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentTextSize()}%`, official: SYNC_SERVERS.map((s) => s.url), invoke }),
+    gatherScene({ version, space: getCurrentSpace(), ui: `${currentLang()}, ${document.documentElement.dataset.theme} ${storedPalette()}, ${currentTextSize()}%`, official: SYNC_SERVERS.map((s) => s.url), invoke }),
   ));
   void mine.then((s) => {
     if (scene === mine) $("fb-pre").textContent = s; // 走开又回来、上一趟才抄完的:摆的仍是这一趟的

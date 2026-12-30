@@ -1,89 +1,16 @@
-/* 设计令牌 —— 三个窗口壳(capture / notebook / lightbox)共用的单一真相源。改这里,各窗同步。
-   基调「纸与朱墨」:暖纸面、浓墨字、朱砂点缀。 */
+/* 设计令牌 —— 三个窗口壳(capture / notebook / lightbox)共用:字体、圆角、字号、窗控、阴影,和几枚从颜色推出来的。
+   颜色本身在 shared/palettes.css(五套配色,两端共用一份)。长相的规矩在 docs/ui-guidelines.md「长相」。 */
 :root {
-  /* 表面 */
-  --paper: #f3eee3; /* 窗口底色 */
-  --raised: #faf6ec; /* 抬升的纸面(卡片 / 捕获条) */
-  --raised-edge: #f0eadd; /* 抬升纸面底部渐变收口 */
-
-  /* 墨 */
-  --ink: #221f19; /* 正文 */
-  --ink-soft: #6c6354; /* 次级 */
-  /* 键盘焦点圈(918):次级墨压半透明。挂在 :root 上 ⇒ 暗色档改 --ink-soft 时这里跟着翻,不用再写一份。 */
+  /* 键盘焦点圈(918):次级墨压半透明。⛔ 别加深,用户两次拍的(见下面 :focus-visible)。 */
   --focus-ring: color-mix(in srgb, var(--ink-soft) 50%, transparent);
-  --ink-faint: #a89e8c; /* 提示 / 禁用 */
-
-  /* 发丝线 */
-  --line: rgba(34, 31, 25, 0.1);
-  --line-strong: rgba(34, 31, 25, 0.16);
-
-  /* 朱砂(印章红)—— 仅用于主行动与「保留」 */
-  --seal: #b3402b;
-  --seal-tint: rgba(179, 64, 43, 0.1);
-  --seal-line: rgba(179, 64, 43, 0.38);
-  /* 压在朱砂上的字。**不能写死白色**:暗色档的朱砂偏亮(#df6a4f),白字掉到 3.1:1;
-     深色字反而是 5.3:1。它必须是令牌,因为它随明暗翻面,而 --ink/--paper 都不合身
-     (纸底上的墨太重、朱砂上的纸太糊)。336 之前三端各写各的白(桌面 #fdf6ee /
-     安卓 #fff / 官网 #faf6ec),同一个按钮三个值。 */
-  --on-seal: #fdf6ee;
-
-  /* 「成功 / 正向」绿 —— 纸墨朱三色之外唯一的语义色,只用在同步状态点的「已连」。
-     339 之前桌面写死 `#4c9a6a` 且两档同一个值,而安卓早就有这一格(#3d7a4e / #6fa47e)
-     —— 同一个语义两端两个值、桌面还不随明暗翻面,与 --on-seal 那族(336)同型。
-     值抄安卓那份(它是先有的),328 的令牌登记表里那句「桌面若要用同一个语义色,应当
-     把它提到 in: APPS 并把值抄过去,而不是另起一个名字」在这里兑现。 */
-  --ok: #3d7a4e;
-
-  /* 染色卡(卡片颜色标记 0040,用户面 130)里就地顶替三枚令牌的补偿值 —— 怎么用见 board.css 的
-     `.v-board .tcard.tinted`。淡底一铺,12px 的 meta 字(截止 / 优先级 chip)与朱砂 chip 就被压:
-     亮档堇紫卡上 --ink-soft 从 5.48/4.93 掉到 4.31/3.92(卡面渐变顶端 / 底端),跌破 §2.2 小字 5.0。
-     ⭐ 算法(隔离实例上读 computed 渐变两端,七色 × 亮暗):soft / faint 沿 sRGB 往 --ink 线性压,
-     取最小的那一档使「七色 × 顶底两端」每一处的对比度都 ≥ 无色卡**同一端**的原值
-     (亮 soft 压 22.8% → 七色最紧 5.51/5.02 ≥ 5.48/4.93;faint 15.3% → 2.46/2.24 ≥ 2.45/2.21;实例实读)。
-     ⚠ 这组数是**对着 board.css 的 18% / 20% 浓度、card-color.ts 那七色、这份 --raised/--raised-edge**
-     算的 —— 改浓度、加色、动纸面令牌,都得照原法重算(读数与跑法在 progress-log 同号条目)。
-     ⛔ 与安卓那两枚 --ink-soft-on-tint / --ink-faint-on-tint **不同名、不同值**:那边浓度 15%、底是单色,
-     是分别算的;别为了「看起来该合并」把一端的值抄给另一端(check-theme-drift 按名字比,同名不同值会红)。
-     ⭐ 第二个用处(progress-log 896):有色标签 chip(随记 / 看板 / 长文 / 搜索的 `.tinted`)的字也走 soft 这枚 ——
-     chip 底 = 标签色 12% 混 --paper,--ink-soft 压上去八色最紧 4.37(亮),这枚 5.60(亮)/ 7.29(暗;按色值算)。
-     ⚠ 动这枚的值、tag-color.ts 那八色或 chip 的 12% 浓度,chip 这一头也要重算。 */
-  --ink-soft-on-tint-tcard: #5b5347;
-  --ink-faint-on-tint-tcard: #938b7a;
-  --seal-tint-solid: #f3e4d9; /* = --seal-tint 叠在 --raised 上的实色(与安卓那枚同名同值同义) */
-
-  /* 朱砂当**小字**用、直接压在纸面上(纸底 --paper / 卡与面板 --raised → --raised-edge 渐变)时的字色
-     (用户面 132)。--seal 本身压这几层底不够 §2.2 小字 5.0:亮档压 --paper 4.93、压渐变底端 --raised-edge
-     4.75;暗档压 --paper 5.32 能过,压 --raised 4.87、渐变底端 4.41。⛔ --seal 不动(按钮 / 强调面 /
-     描边 / 淡朱底都在用),只给「朱砂字压纸面」这一族另配一枚。
-     ⭐ 算法同 --ink-soft-on-tint-tcard:沿 sRGB 往 --ink 线性压,取最小的一档使**最不利那层底**
-     (两端都是 --raised-edge)≥ 5.0 —— 亮压 4.5% → 压 --raised-edge 5.01 / --paper 5.19 / --raised 5.56;
-     暗压 13.1% → 压 --raised-edge 5.00 / --raised 5.52 / --paper 6.03(实例实读,progress-log 同号条目)。
-     ⚠ 只挂在「自己不带底」的那一族上;自带 --seal-tint 淡朱底的 chip / 选中态是另一对色,走下面那枚 --seal-ink-on-seal-tint。
-     ⚠ 对着 --paper / --raised / --raised-edge 与 --seal 算的:动其中任何一枚都得照原法重算。
-     两个客户端这几枚输入同值 ⇒ 这枚同名同值(check-theme-drift 登记 in: APPS)。 */
-  --seal-ink: #ac3f2a;
-
-  /* 朱砂字压在**自己那层淡朱底**(--seal-tint,染色卡里是 --seal-tint-solid)上的字色 —— chip /
-     选中态 / 淡朱底提示条那一族(用户面 133)。与 --seal-ink 是两对色:那枚管「自己不带底、压纸面」。
-     ⭐ 亮档:算法同 --seal-ink,沿 sRGB 往 --ink 线性压,取最小的一档(0.1% 步长)使淡朱底叠在三层纸面上
-     **每一层**都 ≥ §2.2 小字 5.0;最不利那层 = 淡朱底叠在卡片 / 面板渐变的底端 --raised-edge(#ead9cb)
-     —— 压 16.3% → 5.01;叠 --paper(#edddd1)5.18、叠 --raised / 实色 --seal-tint-solid(#f3e4d9)5.54
-     (改前 4.15 / 4.29 / 4.58;实例实读,progress-log 同号条目)。
-     ⚠ 暗档**刻意没补**,等于暗档 --seal(改前改后读数同为 3.66–4.44):用户 2026-09-25 看对比图拍板 ——
-     暗档照同法要压 32.4%(→ #e3927a),看上去成了橙粉色,与实心「逾期」chip、卡片朱红条不再是一个红。
-     另一条路(调深暗档淡朱底、字色不动,没量)记在 backlog 用户面 135。
-     ⚠ 对着 --seal / --ink / --seal-tint 与三层纸面令牌算的:动其中任何一枚都得照原法重算。
-     两个客户端这几枚输入同值 ⇒ 同名同值(check-theme-drift 登记 in: APPS)。 */
-  --seal-ink-on-seal-tint: #9b3b28;
-
-  /* ---- 悬停/按下的方向(337 定规矩,写在这里因为它是配色的一部分)----
-     **hover 一律往「墨」的方向压一档**,不许往写死的 #000 压。
-     理由:「墨」按定义就是纸的对极,亮色档它是深的、暗色档它是浅的(#ece4d5)——
-     于是同一句 `color-mix(… var(--ink))` 在两档里都表示「离纸面更远、更凸出」,
-     翻面是它自己完成的。幽灵按钮那一族本来就这么写(掺 6% 墨的半透明水痕),
-     337 之前朱砂按钮那 6 处写死 #000,于是暗色档下悬停是**往回退**(朱砂被压暗、
-     对 --on-seal 的对比度 5.32 → 4.23),250 加暗色三档时没人回头看它们。
-     用量:朱砂主按钮 12%(实心),幽灵按钮 6%(半透明水痕)。 */
+  /* 实心钮的悬停:往纸面退一点。往墨压的话,朱墨那枚钮本来就是墨色,悬停看不出变化。 */
+  --seal-hover: color-mix(in srgb, var(--seal) 86%, var(--paper));
+  --bad-hover: color-mix(in srgb, var(--bad) 86%, var(--paper));
+  /* 次要按钮的底。直接压在纸上 = 白;压在白卡 / 白面板上 = 一层淡墨 —— 那些容器在 controls.css 里一处改写。 */
+  --btn: var(--raised);
+  /* 分段选择器(自动 / 亮 / 暗、编辑 / 预览……):一条淡墨的槽,选中那格浮起一块。夜里往亮处浮,用卡片色的话和槽分不开。 */
+  --seg: color-mix(in srgb, var(--ink) 7%, transparent);
+  --seg-on: var(--raised);
 
   /* 字体:想法原文与标题走衬线(书写感),界面文字走黑体(清晰)。
      "Noto Serif SC"(思源宋体)只有桌面包自带(#116,scripts/lib/serif-font.mjs);手机与官网没有这份字体,
@@ -103,17 +30,13 @@
        --radius-pill   胶囊。也是「把一根细线的两端收圆」的正解 —— 半径远大于线宽时
                        浏览器按 CSS Backgrounds §5.3 等比夹取,结果恒等于半线宽。
        --radius-circle 正圆(只对正方形元素成立)。
-       --radius-seal   朱砂小方块那枚记号:半径 = 边长的 1/4,**随尺寸走**。它在三份里
-                       有 12/9/8px 三个尺寸(桌面视图标题 / 官网 eyebrow / 官网 pillar),
-                       此前各写各的 3px / 2px / 2px;写成百分比之后「同一枚记号」才是
-                       结构事实而不是三处巧合。同样只对正方形成立。 */
+*/
   --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-pill: 999px;
   --radius-circle: 50%;
-  --radius-seal: 25%;
 
   /* ---- 字号阶(342)。此前无令牌:三份里散着 29 种取值,其中 12.5 / 11.5 / 14.5 /
      10.5 / 9.5 / 16.5 / 13.5px 这类半像素占 63 处 —— 没有任何判据能说清 12 与 12.5
@@ -159,44 +82,19 @@
   --wc-w: 46px;
   --winctl-dead: calc(3 * var(--wc-w)); /* = 138px */
 
-  /* 阴影 */
-  --float-shadow: 0 18px 50px -20px rgba(40, 30, 18, 0.55), 0 2px 6px rgba(40, 30, 18, 0.12);
+  /* 阴影:只有浮在别的东西上面的才有(菜单、对话框、提示条);贴在纸上的卡片没有。 */
+  --float-shadow: 0 12px 32px -12px rgba(30, 32, 34, 0.28);
   /* 快捷记一笔那只小窗专用:窗口就留了 16 / 22 / 26px 的边(index.html 的 body padding),阴影伸得再远就被窗口边齐齐切断,
      浅色桌面上看得见一条直线。⇒ 往外最多 模糊 + 扩散(下边再 + 下移)要落在留边以内,改哪头都连着算。 */
-  --slip-shadow: 0 10px 28px -12px rgba(40, 30, 18, 0.55), 0 2px 6px rgba(40, 30, 18, 0.12);
-  --card-shadow: 0 1px 2px rgba(40, 30, 18, 0.06), 0 14px 30px -22px rgba(40, 30, 18, 0.5);
-
-  /* 纸纹噪点,两窗复用 */
-  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --slip-shadow: 0 8px 24px -10px rgba(30, 32, 34, 0.25);
 }
 
-/* 暗色令牌。挂在 <html data-theme="dark"> 上而**不是** @media——明暗有三档(自动 /
-   亮 / 暗),生效色由 src/theme-mode.ts 单点算出后写进这个属性,CSS 里不再有第二处
-   判断。「自动」档的跟随系统也由它负责(监听 matchMedia)。 */
+/* 暗色档:阴影压重、分段选择器换浮法。挂在 <html data-theme="dark"> 上而**不是** @media —— 明暗有三档(自动 / 亮 / 暗),生效色由
+   src/theme-mode.ts 单点算出后写进这个属性,CSS 里不再有第二处判断。 */
 :root[data-theme="dark"] {
-  --paper: #1b1813;
-  --raised: #242019;
-  --raised-edge: #2c2820;
-  --ink: #ece4d5;
-  --ink-soft: #a59a87;
-  --ink-faint: #7d7463;
-  --line: rgba(236, 228, 213, 0.12);
-  --line-strong: rgba(236, 228, 213, 0.2);
-  --seal: #df6a4f;
-  --seal-tint: rgba(223, 106, 79, 0.14);
-  --seal-line: rgba(223, 106, 79, 0.45);
-  --on-seal: #1b1813;
-  --ok: #6fa47e;
-  /* 染色卡补偿值(理由与算法见亮色那份):soft 压 35.9% → 七色最紧 5.90/5.36 ≥ 无色 5.84/5.29;
-     faint 20.1% → 3.55/3.22 ≥ 3.51/3.18(实例实读)。 */
-  --ink-soft-on-tint-tcard: #beb5a3;
-  --ink-faint-on-tint-tcard: #938b7a;
-  --seal-tint-solid: #3e2a21; /* = --seal-tint 叠在 --raised 上的实色 */
-  --seal-ink: #e17a61; /* 朱砂小字压纸面(理由与算法见亮色那份):往 --ink 压 13.1%,渐变底端 5.00 */
-  --seal-ink-on-seal-tint: #df6a4f; /* = 暗档 --seal,刻意没补(用户看图拍板;理由与另一条路见亮色那份) */
-  --float-shadow: 0 22px 55px -18px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --slip-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 34px -22px rgba(0, 0, 0, 0.7);
+  --seg-on: color-mix(in srgb, var(--ink) 16%, var(--raised));
+  --float-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.7);
+  --slip-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.7);
 }
 
 /* 英文档换界面字(C6)。<html lang> 由 i18n.ts 单点写成生效档,与 data-theme 同一种挂法。
@@ -206,21 +104,20 @@
 }
 
 /* ---- 笔触(元素级、两窗一致)。theme.css 本职是令牌,这几条是主题里全局到
-   不属于任何一窗的应用:朱笔光标、朱砂选区、尊重系统减动画。 ---- */
+   不属于任何一窗的应用:光标、选区、尊重系统减动画。 ---- */
 input,
 textarea {
-  caret-color: var(--seal); /* 打字的光标是一支朱笔 */
+  caret-color: var(--seal);
 }
 textarea {
   overflow-x: hidden; /* 多行框恒折行,没有横着滚这回事。不写的话,Mac 上把字号调大,空的小纸条里也会横一条粗滚动条 */
 }
 ::selection {
-  /* 系统默认的选区蓝是全应用唯一游离在纸墨配色外的颜色。换朱砂;26% 透明——
-     比 --seal-tint 的 10% 深一档,选区要一眼可辨,tint 级会看不出选没选上。 */
+  /* 系统默认的选区蓝游离在配色外,换成主色;26% 透明 —— 比选中底深一档,选区要一眼可辨。 */
   background: color-mix(in srgb, var(--seal) 26%, transparent);
 }
-/* 新生卡片的朱砂脉冲:此刻在本视图新建的那一张灵感/任务落进列表时,边缘漾开一圈
-   朱砂又归于纸面;存量卡片安安静静。动画放在 ::after 伪元素上——卡片自身的入场
+/* 新生卡片的脉冲:此刻在本视图新建的那一张灵感/任务落进列表时,边缘漾开一圈
+   主色又归于纸面;存量卡片安安静静。动画放在 ::after 伪元素上——卡片自身的入场
    animation(.note 的 rise)不被覆盖、两者并行,JS 按 animationName 摘 class(宿主
    的入场动画也会发 animationend,不能见 end 就摘)。宿主已是 position:relative
    (.hk-host)。系统减动画时随下方规则压到近零。 */
@@ -242,7 +139,7 @@ textarea {
 }
 
 /* 跳转定位高亮(深链接 / 搜索命中 / 剪贴板「打开」冷着陆):区别于 .just-born 的一次性涟漪,
-   这个**常亮约 3 s**(165 / W5 A43)——浅朱砂底 + 朱砂描边 + 柔光,把冷着陆的目标卡钉住,到点或下次点击/滚动
+   这个**常亮约 3 s**(165 / W5 A43)——主色的浅底 + 描边 + 柔光,把冷着陆的目标卡钉住,到点或下次点击/滚动
    才由 .locate-fading 淡出摘除(时序控制见 locate.ts)。 */
 .just-located::after {
   content: "";
@@ -266,9 +163,8 @@ textarea {
   margin: 8px 0 0;
   padding: 5px 10px;
   font: var(--fs-12)/1.5 var(--font-sans);
-  color: var(--seal-ink-on-seal-tint);
-  background: var(--seal-tint);
-  border: 1px dashed var(--seal-line);
+  color: var(--ink-soft);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
   border-radius: var(--radius-sm);
 }
 
@@ -282,8 +178,8 @@ textarea {
 
 /* ---- 键盘焦点:全应用一个样子(W5 A18,WD-20)----
    此前三种:过滤框 / 记一笔框拿到焦点只把边框从淡灰换成淡红(和没拿到并排几乎分不出);⋯ / 标签 ✕ / 清单方框是
-   引擎默认的 1px 细黑圈(✕ 上那一圈把 ✕ 盖成一个小「0」);搜索结果 / 移动面板目标是 2px 朱砂实线(和选中 /
-   落点红框同色系)。⇒ 一律 2px 墨色实线、离控件 2px。⛔ 别用朱砂:朱砂是「选中 / 落点」的颜色,焦点得和它分得开。
+   引擎默认的 1px 细黑圈(✕ 上那一圈把 ✕ 盖成一个小「0」);搜索结果 / 移动面板目标是 2px 主色实线(和选中 /
+   落点同色系)。⇒ 一律用次级墨画圈、离控件 2px。⛔ 别用主色:主色是「选中 / 落点」的颜色,焦点得和它分得开。
    只画在 :focus-visible 上(键盘来的焦点;鼠标点不画)。
    ⚠ 917 / 918 两次改淡(用户拍「圈改淡」,918 又说「还是比较黑、⋯ 也是、太突兀」):回车 / Esc 收编辑、Esc 关菜单后
    焦点被还回 ⋯ / 入口钮,引擎按「上一下是键盘」判 focus-visible ⇒ 那圈在没主动挪焦点时也冒出来。现形 = 1.5px
@@ -296,12 +192,15 @@ textarea {
    ⇒ 同一圈画在 box-shadow 上(不和那几十条 outline:none 抢优先级),看上去一样。勾选框 / 单选照上面那条走 outline。 */
 /* ⚠ 捕获浮窗那只框(index.html `#capture`)除外:那扇窗就这一个框、开着就是在打字,一圈墨框只是噪音。
    文本框这一档用 --ink-soft 不用 --ink:引擎对文本框恒判 focus-visible(鼠标点进去也算),记一笔框开机就拿着
-   焦点 ⇒ 实墨那圈常驻在首屏最显眼处,比页上任何东西都黑(W5c 主控看基线定);次级墨与淡红边框仍分得开。 */
+   焦点 ⇒ 实墨那圈常驻在首屏最显眼处,比页上任何东西都黑(W5c 主控看基线定)。
+   框自己那道细边这时收掉(#163):此前各样式表再把细边换个颜色,细边 + 这一圈叠成两道、粗得像出了错。
+   ⇒ 新加的文本框不用再写 `:focus`,样子就这一份。 */
 :is(textarea:not(#capture), select, input:not([type="checkbox"]):not([type="radio"])):focus-visible {
   outline: none;
+  border-color: transparent;
   box-shadow: 0 0 0 1.5px var(--focus-ring);
 }
-/* 键盘焦点停在一张卡的 ⋯ 上 = 「键盘在这张卡上」:整张卡也描这一圈 —— 选中(浅红边)本身和鼠标悬停长得一样,
+/* 键盘焦点停在一张卡的 ⋯ 上 = 「键盘在这张卡上」:整张卡也描这一圈 —— 选中的细边本身和鼠标悬停长得一样,
    靠这一圈分出「单键作用于哪张」(W5 A18 末句;选中 / 焦点的规矩见 hotkey-menu.ts 头)。 */
 /* ⚠ 918:圈画在卡自己的边框上(offset -1px)不往外扩 —— 列体是可滚容器,外扩 2px 的那圈在最上面那张卡上被裁掉顶边。
    ⋯ 自己不再另描一圈(卡上已经有一圈,两圈叠着正是「太突兀」那形),只染底色、照常显形。 */
@@ -316,10 +215,13 @@ textarea {
 
 @media (prefers-reduced-motion: reduce) {
   /* 系统开了「减少动态效果」就把入场/离场/过渡压到近零。0.01ms 而非 0:
-     transitionend 仍触发,依赖它的离场清理(如 leaveCard)不悬空。 */
+     transitionend 仍触发,依赖它的离场清理(如 leaveCard)不悬空。
+     transition-property 那一行别删(#75):没写过渡的元素,默认是「什么都过渡、用时 0」;只把用时改成 0.01ms,它们就真开始过渡 ——
+     改完尺寸马上去量,量到的还是改之前的(下一帧才变),照着量出来的数摆的东西会摆歪。这里不带 !important:自己写了过渡的照旧用自己的。 */
   *,
   *::before,
   *::after {
+    transition-property: none;
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }

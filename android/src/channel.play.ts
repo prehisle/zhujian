@@ -23,6 +23,9 @@ export const PRIVACY_URL = "https://zhujian.app/privacy.html";
 /** 与 `channel.ts` 逐字同值。 */
 export const SITE_URL = "https://zhujian.app";
 
+/** 不给「去付款」:谷歌不许应用指去它以外的地方付款(为什么见 `channel.ts`)。 */
+export const PAY_ON_SITE: boolean = false;
+
 /** 与 `channel.ts` 逐字同值。 */
 export const ICP_FILING: string | null = null;
 

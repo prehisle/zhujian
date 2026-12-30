@@ -3,8 +3,8 @@
 // 那一族:打架时谁也不能修谁。⚠ 这份**只放类型与常量**,不 import 任何窗口专属的东西,
 // 三个入口(notebook / capture / lightbox)都装得起。
 
-/** Mirror of lib.rs `ImageMeta` (no bytes): an image's id, 「图N」编号, and MIME. */
-export type ImageMeta = { id: string; seq: number; mime: string };
+/** Mirror of core `repo::ImageRef` (no bytes): an image's id and 「图N」编号. */
+export type ImageMeta = { id: string; seq: number };
 
 /** 显示器的物理矩形(mac 上是让开程序坞与菜单栏之后的那块)。**由开图那个窗量**(它调 `currentMonitor()`),遮罩窗照着摆 ——
  *  遮罩窗自己去量会落到「它上次在的那块屏」,双屏下就摆错屏。 */

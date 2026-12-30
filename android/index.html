@@ -11,9 +11,9 @@
          不支持、留作渐进增强,不影响 JS 方案。 -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
     <title data-i18n="shell.appName">朱简</title>
-    <!-- 明暗定色(250):首帧之前就把生效色写进 <html data-theme>——晚一帧上色就是亮暗
-         闪一下。规则与 android/src/theme.ts 完全一致(存的不是 light / dark 就算「自动」、
-         跟系统);那边是真正的开关,这里只是提前落地同一条规则。桌面**两个不透明的**窗口壳里各有
+    <!-- 明暗与配色定色(250 / #163):首帧之前就写进 <html data-theme / data-palette>——晚一帧上色就是
+         闪一下。规则与 android/src/theme.ts 完全一致(明暗存的不是 light / dark 就算「自动」、
+         跟系统;配色没存过 = 朱墨);那边是真正的开关,这里只是提前落地同一条规则。桌面**两个不透明的**窗口壳里各有
          一份一字不差的副本(index.html / notebook.html),改一处记得改全。 -->
     <script>
       (function () {
@@ -21,6 +21,8 @@
         if (m !== "light" && m !== "dark")
           m = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = m;
+        var p = localStorage.getItem("zhujian.palette");
+        if (p) document.documentElement.dataset.palette = p;
       })();
     </script>
     <!-- 界面字号(251):首帧之前把上次档位应用到 WebView textZoom——晚一帧就是字号跳
@@ -67,8 +69,7 @@
       })();
     </script>
     <!-- P4-c 捕获页 + 统一时间轴 + 勾标完成(android-plan §0 ②③④);诊断面(P4-b)收进
-         设置面「诊断」入口(250 自同步面挪来)。令牌取值对齐桌面 src/theme.css「纸与朱墨」,
-         单位手机化。 -->
+         设置面「诊断」入口(250 自同步面挪来)。颜色令牌在 shared/palettes.css(两端同一份),长相的规矩在 docs/ui-guidelines.md「长相」。 -->
     <style>
       :root {
         /* 状态栏让位(643,用户面 83)。⛔ **别直接写 `env(safe-area-inset-top)`** ——
@@ -82,45 +83,12 @@
            要让开屏幕底边的都用这一个,⛔ 别再直接写 `env(safe-area-inset-bottom)`。 */
         --keys: 0px;
         --sab: max(env(safe-area-inset-bottom, 0px), var(--keys));
-        --paper: #f3eee3;
-        --raised: #faf6ec;
-        --raised-edge: #f0eadd;
-        --ink: #221f19;
-        --ink-soft: #6c6354;
-        --ink-faint: #a89e8c;
-        --line: rgba(34, 31, 25, 0.1);
-        --line-strong: rgba(34, 31, 25, 0.16);
-        --seal: #b3402b;
-        --seal-tint: rgba(179, 64, 43, 0.1);
-        --seal-line: rgba(179, 64, 43, 0.38);
-        /* 两张「纱」(643,用户面 82)。它们就是 `--paper` / `--ink` 带上 alpha ——
-           与上面 --line / --seal-tint 同一种写法。⛔ **别改回 `color-mix(… var(--X) …)`**:
-           含 var() 的值在解析期合法、能盖掉前一条声明,到计算期才失败(IACVT)⇒ 属性归 unset,
-           ⛔ 不回退到「前一条兜底」。Chrome ≤110 不认 color-mix ⇒ 顶栏 / 底栏 / 分段钮的底
-           **整个透明**(MuMu 实测 rgba(0,0,0,0),用户当场看见的就是这个)。 */
-        --paper-veil: rgba(243, 238, 227, 0.94); /* = --paper 94% */
-        --ink-veil: rgba(34, 31, 25, 0.04); /* = --ink 4% */
-        /* 比纸面低一层的底(tablet-plan 格 2:宽屏看板每列那层淡底)。亮档 = --paper 叠 4% --ink 的实色
-           (与 --seal-tint-solid 同一种算法,四舍五入;790 候选图里用户看的就是这一层)。
-           ⛔ 必须是**不透明实色**:列头吸顶时拿它当底,得盖住从底下滚过的卡 —— 半透明的 --ink-veil 盖不住。
-           暗档刻意不照「叠 4% 墨」算(那会与卡片 --raised 几乎同色、卡浮不起来),往黑里沉同样的明度差,
-           见暗档那一行。 */
-        --sunken: #ebe6db;
-        /* 卡片颜色标记(用户面 110):淡底浓度 + 染色卡里三枚文字令牌的补偿值。怎么用、
-           为什么是这几个数见 `.card.tinted`;⚠ 四个数是一组,改浓度就得把后三个重算。 */
-        --card-tint-a: 0.15;
-        --ink-soft-on-tint: #5e5649;
-        --ink-faint-on-tint: #978d7d;
-        --seal-tint-solid: #f3e4d9; /* = --seal-tint 叠在 --raised 上的实色 */
-        --seal-ink: #ac3f2a; /* 朱砂小字压纸面的字色(用户面 132;与桌面同名同值,理由与算法见 src/theme.css) */
-        --seal-ink-on-seal-tint: #9b3b28; /* 朱砂字压自己那层淡朱底(chip / 选中态)的字色(用户面 133;与桌面同名同值,理由与算法见 src/theme.css) */
-        --on-seal: #fdf6ee; /* 压在朱砂上的字,随明暗翻面(理由见桌面 src/theme.css) */
-        --ok: #3d7a4e;
-        /* 长文历史比对的删 / 增底色(longform-plan 第 4 格):= --seal / --ok 带 alpha(同 --seal-tint 那种写法)。
-           桌面同一件事是 docs.css 里的 color-mix(WebView2 认);⛔ 别改回 color-mix —— 理由同 --paper-veil。 */
-        --seal-tint-strong: rgba(179, 64, 43, 0.26);
-        --ok-tint: rgba(61, 122, 78, 0.13);
-        --ok-tint-strong: rgba(61, 122, 78, 0.3);
+        /* 颜色不在这儿:五套配色 × 亮暗住 shared/palettes.css,由 src/theme.ts 引进来(#163)。这里只剩手机自己的尺寸和下面两样。 */
+        /* 卡片颜色标记那层淡底的浓度(用户面 110),亮暗同一个数,怎么用见 `.card.tinted`。
+           ⚠ 次级字、过期字的深浅就是对着它算的(五套 × 亮暗 × 七色都 ≥ 5:1)⇒ 改它要重算。 */
+        --card-tint-a: 0.16;
+        /* 次要按钮的底:压在纸上是一块白;进了白卡 / 白面板换成一层淡墨(「白底上的次要按钮」那条改写它)。两处都不描边。 */
+        --btn: var(--raised);
         --font-serif: "Georgia", "Noto Serif SC", "SimSun", "Songti SC", "Source Han Serif SC", serif;
         --font-sans: "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
         /* 英文档的界面字(C6):只经下面 :root:lang(en) 接进 --font-sans,中文档不动。理由见桌面 src/theme.css。 */
@@ -133,7 +101,6 @@
         --radius-lg: 16px;
         --radius-pill: 999px;
         --radius-circle: 50%;
-        --radius-seal: 25%;
         /* 字号阶(342)。十档 = 一张白名单;最小档 12px 就是 §2.2 第一条(信息性文字
            最小 12px),阶下无档、小于 12px 的一律进门禁登记表签字。为什么用数值命名
            而不是 xs/sm/md/lg,见桌面 src/theme.css。 */
@@ -171,39 +138,9 @@
            main.ts::isTall 读它、打 `body.tallscreen`(键盘让出去的那截不算,见那边)。⛔ 别在 JS 里写 600。 */
         --tall: 0;
       }
-      /* 暗色令牌。挂在 <html data-theme="dark"> 上而**不是** @media——明暗有三档
-         (自动 / 亮 / 暗),生效色由 src/theme.ts 单点算出后写进这个属性,CSS 里不再
-         有第二处判断;「自动」档跟随系统也由它负责(监听 matchMedia)。 */
-      :root[data-theme="dark"] {
-        --paper: #1b1813;
-        --raised: #242019;
-        --raised-edge: #2c2820;
-        --ink: #ece4d5;
-        --ink-soft: #a59a87;
-        --ink-faint: #7d7463;
-        --line: rgba(236, 228, 213, 0.12);
-        --line-strong: rgba(236, 228, 213, 0.2);
-        --seal: #df6a4f;
-        --seal-tint: rgba(223, 106, 79, 0.14);
-        --seal-line: rgba(223, 106, 79, 0.45);
-        --paper-veil: rgba(27, 24, 19, 0.94); /* = --paper 94% */
-        --ink-veil: rgba(236, 228, 213, 0.04); /* = --ink 4% */
-        /* 往黑里沉:与纸面的明度差(CIE L*:纸 8.4 → 5.5,差 2.9)与亮档那一层(94.2 → 91.4,差 2.8)相当;
-           卡片 --raised 比它高约 7(亮档 5.5),浮得起来。列头 --ink-soft 压它 6.74:1。 */
-        --sunken: #14120e;
-        --card-tint-a: 0.2;
-        --ink-soft-on-tint: #bfb5a3;
-        --ink-faint-on-tint: #948c7b;
-        --seal-tint-solid: #3e2a21; /* = --seal-tint 叠在 --raised 上的实色 */
-        --seal-ink: #e17a61; /* 同上,暗档 */
-        --seal-ink-on-seal-tint: #df6a4f; /* = 暗档 --seal,刻意没补(用户看图拍板,理由见 src/theme.css) */
-        --on-seal: #1b1813;
-        --ok: #6fa47e;
-        --seal-tint-strong: rgba(223, 106, 79, 0.26);
-        --ok-tint: rgba(111, 164, 126, 0.13);
-        --ok-tint-strong: rgba(111, 164, 126, 0.3);
-        color-scheme: dark; /* 原生控件(输入框选区/滚动条)跟着走 */
-      }
+      /* 暗档。挂在 <html data-theme="dark"> 上而**不是** @media —— 明暗有三档(自动 / 亮 / 暗),生效色由 src/theme.ts 单点算出后
+         写进这个属性,CSS 里不再有第二处判断。颜色令牌在 shared/palettes.css,这里只管原生控件(选区 / 滚动条)跟着走。 */
+      :root[data-theme="dark"] { color-scheme: dark; }
       /* 英文档换界面字(C6);<html lang> 由 i18n.ts 单点写。值住 :root 的 --font-sans-en(check-theme-drift 看得见)。 */
       :root:lang(en) {
         --font-sans: var(--font-sans-en);
@@ -243,6 +180,8 @@
         font: var(--fs-15)/1.6 var(--font-sans);
         -webkit-tap-highlight-color: transparent;
       }
+      /* 白底上的次要按钮:白压白看不见 ⇒ 换成一层淡墨(同桌面 controls.css 那一条)。新加一种白卡 / 白面板,就加进这一串。 */
+      .card, .compose, .cmsheet, .doc-page, .space-row, .dev-row, .update, #confirmbar { --btn: var(--ink-veil); }
       /* 顶栏常驻(sticky):滚长列表时空间徽章/标签/搜索/同步状态始终一眼可达
          (同底栏 #bottombar 的固定思路,顶底对称)。安全区内移到 header 自己吃、
          负 margin 拉到左右满幅铺不透明底(否则卡片会从透明处透上来),z 低于所有
@@ -257,9 +196,10 @@
         /* 775:条照旧满幅,条里的东西对齐内容列(见 #filterbar 那组规则头上)。% 按 body 内容盒算,
            而顶栏靠 -14px 外边距铺到了屏边 ⇒ 补回那 28px。窄屏上这个数是负的 ⇒ 落回 16px,手机零变化。 */
         padding-left: max(16px, calc((100% + 28px - var(--content-max)) / 2)); padding-right: max(16px, calc((100% + 28px - var(--content-max)) / 2));
-        background: var(--paper-veil);
+        /* 底 = 那套配色的顶条(连状态栏一起):朱墨与各套的夜里就是纸色,有颜色的三套白天铺一层淡色,花青·深铺深色。
+           里面的字与线一律走 `--side-*` 那族(平时等于正文那几枚),⛔ 别写 `--ink-soft`:深色顶条上看不见。不画底边那条线。 */
+        background: var(--bar);
         backdrop-filter: blur(6px);
-        border-bottom: 1px solid var(--line);
       }
       /* 顶栏两侧都得能让位(249 判例:flex item 默认 min-width:auto,里头一个长东西
          就把整条撑出横滚条)。左边标题让空间徽章在窄屏里缩着显省略号,右边一排按钮
@@ -268,16 +208,16 @@
         font-size: var(--fs-17); margin: 0; font-weight: 700;
         display: flex; align-items: baseline; min-width: 0;
       }
-      header h1 .seal { color: var(--seal); flex: none; position: relative; }
-      /* 滚出一屏之后,「朱简」底下浮出一条很细的朱砂线:提示这两个字**能点、点了回顶**
+      header h1 .seal { color: var(--side-ink); font-family: var(--font-serif); letter-spacing: 0.04em; flex: none; position: relative; }
+      /* 滚出一屏之后,「朱简」底下浮出一条很细的线:提示这两个字**能点、点了回顶**
          (604 补)。点它回顶这件事本身是隐蔽的 —— 同它旁边那条早就在的「点它收面板」。
          ⛔ **别改成加一枚 ↑**:「朱简」与空间徽章之间只有 8px(`.space-chip` 的 margin-left),
-         一枚 11px 的箭头进流会推着徽章跳、绝对定位又会压在徽章那块 seal-tint 底色上。
+         一枚 11px 的箭头进流会推着徽章跳、绝对定位又会压在徽章上。
          ⚠ 绝对定位 + `pointer-events:none`:不占布局(徽章一个像素都不动),也不吃掉点击
          —— 命中盒仍是 h1 自己那块。 */
       header h1 .seal::after {
         content: ""; position: absolute; left: 0; right: 0; bottom: -2px;
-        height: 1.5px; background: var(--seal);
+        height: 1.5px; background: currentColor;
         opacity: 0; transition: opacity 0.18s ease-out;
         pointer-events: none;
       }
@@ -291,16 +231,37 @@
          同一排两种语汇;这一端的导航全是词(底栏四枚也是),孤例归队。⚠ 换成词多占 8px
          (130% 字号档 15px),360 宽 + 四字空间名下徽章仍有 5px 余量不省略;更长的名字
          本来就靠徽章那条省略号规则收。 */
-      /* 分段(明暗:自动 / 亮 / 暗、字号四档、同步与加入空间里选服务器那一组):连体按钮,选中那枚上朱砂;整高 44px
-         够拇指。⚠ 定义住在顶栏样式区是历史位置 —— 判影响面认选择器、别认所在小节的节名。 */
-      .seg { display: flex; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
+      /* 分段(明暗:自动 / 亮 / 暗、字号四档、同步与加入空间里选服务器那一组):一条浅槽,选中的那格是浮起来的一块白
+         (暗档比卡片再亮一档),同桌面那枚。槽高 44:格子 38,上下各探出 3 够拇指。
+         ⚠ 定义住在顶栏样式区是历史位置 —— 判影响面认选择器、别认所在小节的节名。 */
+      .seg { display: flex; padding: 3px; border-radius: var(--radius-md); background: var(--ink-veil); }
       .seg button {
-        flex: 1; height: 44px; border: 0; border-left: 1px solid var(--line);
-        background: var(--ink-veil);
+        position: relative; flex: 1; height: 38px; border: 0; border-radius: var(--radius-sm); background: none;
         color: var(--ink-soft); font-size: var(--fs-14); font-family: var(--font-sans);
       }
-      .seg button:first-child { border-left: 0; }
-      .seg button.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); font-weight: 600; }
+      .seg button::before { content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px; }
+      .seg button.on { background-color: var(--raised); color: var(--ink); font-weight: 500; }
+      :root[data-theme="dark"] .seg button.on { background-image: linear-gradient(var(--line), var(--line)); }
+      /* 设置里「配色」那一排(shared/palettes.ts::palettePicks):五枚平分这一行,一枚 = 一小块样子(左边一条桌面侧栏的颜色、右边纸色上
+         一粒主色)+ 名字。`.pal` 身上挂着它自己那套令牌(shared/palettes.css)⇒ 下面写的 --side / --paper / --seal 都是**那一套**的。
+         选中的那圈用投影画,不用 outline:安卓 11 出厂的网页部件画出来的 outline 不跟着圆角走。 */
+      .pal-picks { display: flex; }
+      .pal-pick {
+        flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center;
+        padding: 4px 0; border: 0; background: none;
+        color: var(--ink-soft); font-size: var(--fs-12); font-family: var(--font-sans); white-space: nowrap;
+      }
+      .pal-pick.on { color: var(--ink); font-weight: 500; }
+      .pal {
+        position: relative; width: 52px; height: 36px; margin-bottom: 9px; overflow: hidden;
+        background: var(--paper); border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+      }
+      .pal::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: var(--side); }
+      .pal::after {
+        content: ""; position: absolute; right: 20%; top: 50%; width: 12px; height: 12px; margin-top: -6px;
+        border-radius: var(--radius-circle); background: var(--seal);
+      }
+      .pal-pick.on .pal { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--seal); }
       /* 设置面里各节之间留白(.sync h2 本身没有上边距,「关于」会紧贴上一节的说明字)。 */
       #settings-pane h2:not(:first-child) { margin-top: 22px; }
       /* 901 设置面长说明的折叠(`details.notes`):summary 是 `.fine` 那一枚(颜色 / 字号不另开规则,同启动闸那只折叠的做法),
@@ -309,7 +270,7 @@
       #settings-pane details.notes > summary + .fine, .set-page details.notes > summary + .fine { margin-top: 0; }
       /* 906 设置首页的入口行(用户拍「首页只留短的,重的进二级页」):一行一项 —— 左边名字、右边一句当前值的摘要 + 一枚画出来的
          「进去」箭头(遮罩取形、色走 currentColor,同月历换月那枚;⛔ 不用「›」字符,905 用户说那对字符像书名号)。
-         行高 48 = 触区;行间一条细线。摘要放不下就省略(名字不许被挤)。带 data-needs 的行被 main.ts 打 hidden ⇒ 这里补回 display:none。 */
+         行高 48 = 触区;行间一条细线。摘要放不下就省略(名字不许被挤)。 */
       .set-list { margin-top: 22px; border-top: 1px solid var(--line); }
       /* 907 T13③:紧跟在收着的「说明」后面时收一截 —— 那枚钮为触区占着 44 的行高,字下面本来就空着 13,再加 22 比别处的节距宽出一截。 */
       details.notes:not([open]) + .set-list { margin-top: 9px; }
@@ -320,7 +281,6 @@
         border: 0; border-bottom: 1px solid var(--line); background: none;
         color: var(--ink); font-size: var(--fs-15); font-family: var(--font-sans); text-align: left;
       }
-      .set-row[hidden] { display: none; }
       .set-row:active { background: var(--ink-veil); }
       .set-name { flex: none; }
       .set-sum {
@@ -332,7 +292,7 @@
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3.5 5.5 8l4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 3.5 5.5 8l4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
       }
-      #set-sum-feedback { color: var(--seal-ink); font-weight: 600; } /* 只在有没看过的回信时有字 */
+      #set-sum-feedback { color: var(--ink); font-weight: 600; } /* 只在有没看过的回信时有字 */
       .set-row::after { transform: scaleX(-1); color: var(--ink-faint); margin-left: auto; }
       /* 二级页顶上那枚「设置」(回首页;返回键同路):高 44 = 触区,左缘与正文对齐。 */
       .set-back {
@@ -341,19 +301,20 @@
       }
       /* ⛔ **这一族是控件,不许走 `--ink-faint`**(634,ui-consistency-plan M1):顶栏「标签 / 搜索 /
          同步 / 设置」四枚主导航就是它,另有 compose 三枚与更新条「稍后」。判据是 A2 拍板里那条
-         **「未选中 tab 是能点的控件(§3.8),一个控件不劈两档」** —— faint 压纸面只有 2.29:1,
-         那是给纯装饰的档。⚠ 它**刻意保持无边框**:三档权重里这一档是「纯文字导航」
-         (另两档 = `.row button` 实心主钮 / `.row button.ghost` 描边次级),别给它加边框。 */
+         **「未选中 tab 是能点的控件(§3.8),一个控件不劈两档」** —— faint 是给纯装饰的档,压纸面看不清。
+         ⚠ 它**刻意保持无底无边框**:三档权重里这一档是「纯文字导航」
+         (另两档 = `.row button` 实心主钮 / `.row button.ghost` 白底次级),别给它加框。 */
       .ghost {
         border: none; background: none; padding: 4px 6px;
         color: var(--ink-soft); font-size: var(--fs-12); font-family: var(--font-sans);
       }
       /* 161 / W4 Q11(WM-29 前半):顶栏四枚是面的入口,那一面开着时它点亮(§3.9「入口钮按下后点亮、标明我在这里」)——
-         此前开着设置 / 同步,顶栏四枚同色、底栏也一格不亮,看不出自己在哪。字色走朱砂小字压纸面那枚(--seal-ink),
+         此前开着设置 / 同步,顶栏四枚同色、底栏也一格不亮,看不出自己在哪。字色走「当前页」那枚(--side-on-ico),
          ⛔ 不靠颜色单独说话:另加粗 + 一条底线。由 main.ts::renderBottomBar 按当前面(子页算它的上一层)挂 `.on`。 */
+      .head-acts .ghost { color: var(--side-soft); }
       .head-acts .ghost.on {
-        color: var(--seal-ink); font-weight: 600;
-        text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 4px;
+        color: var(--side-on-ico); font-weight: 600;
+        text-decoration: underline; text-decoration-color: var(--side-faint); text-underline-offset: 4px;
       }
       /* 触区扩展(ui-audit P1 #10;codex M4 收敛):halo 只垂直扩、水平不扩(宽度本就
          够,水平扩会与同排毗邻按钮抢点)。单拍即写的 pill(状态/优先级)另立窄 halo,
@@ -398,9 +359,10 @@
       .panel button.p::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
       /* 当前空间 chip(工序 8,§9 捕获目标可见):点名开空间面板可切。 */
       .space-chip {
-        border: 1px solid var(--seal-line); border-radius: var(--radius-pill);
-        background: var(--seal-tint); color: var(--seal-ink-on-seal-tint);
-        padding: 2px 10px; font-size: var(--fs-12); font-weight: 600; font-family: var(--font-sans);
+        border: 1px solid var(--side-line); border-radius: var(--radius-pill);
+        background: none; color: var(--side-soft);
+        padding: 2px 8px; /* 10 时英文「Default」在 360 宽上差不到一像素、被截成「Def…」 */
+        font-size: var(--fs-12); font-weight: 500; font-family: var(--font-sans);
         /* 250:顶栏加了第四枚后横向更紧,徽章从「至多 40vw」改成「有多少给多少、不够
            就缩」——min-width:0 是 flex 里让省略号真能生效的那一半(249)。 */
         flex: 0 1 auto; min-width: 0;
@@ -425,15 +387,15 @@
          ⚠ 行长够了**不等于**行里的名字长够 —— `.sname` 另有自己的一条,见那儿。 */
       .space-row {
         display: flex; align-items: center; gap: 8px; min-height: 44px;
-        padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
+        padding: 8px 10px; border: 1px solid transparent; border-radius: var(--radius-md);
         margin-bottom: 6px; background: var(--raised);
       }
-      .space-row.current { border-color: var(--seal-line); background: var(--seal-tint); }
+      .space-row.current { background: var(--seal-tint); }
       /* 空间建不成 / 改名没成时框下那一行红字(159 / W3 A11):字留在框里,不弹顶部错误条、不带「出错:」。
          改名那行是 flex 一行 ⇒ 有错时折行,红字独占下一行。 */
       .space-row.has-err { flex-wrap: wrap; }
-      .space-row .space-err { flex: 1 1 100%; color: var(--seal-ink-on-seal-tint); }
-      .space-err { margin: 6px 0 0; font-size: var(--fs-13); color: var(--seal-ink); overflow-wrap: anywhere; }
+      .space-row .space-err { flex: 1 1 100%; }
+      .space-err { margin: 6px 0 0; font-size: var(--fs-13); color: var(--bad-ink); overflow-wrap: anywhere; }
       #space-new-err { margin-bottom: 10px; } /* 与下面那排「加入空间」钮拉开,别贴着 */
       .space-err[hidden] { display: none; }
       /* ⚠ **触区(635)**:它是整行的主按钮(点名字 = 切到那个空间),而行是 `align-items:center`
@@ -449,31 +411,32 @@
       }
       .space-row.current .sname { color: var(--seal-ink-on-seal-tint); font-weight: 600; }
       .space-row .tag { flex: none; font-size: var(--fs-12); color: var(--ink-soft); }
-      .space-row .tag.warn { color: var(--seal-ink); }
+      .space-row.current .tag, .space-row.current .act { color: var(--seal-ink-on-seal-tint); }
+      .space-row .tag.warn { color: var(--bad-ink); }
       .space-row .act {
         flex: none; border: none; background: none; padding: 2px 6px;
         color: var(--ink-soft); font-size: var(--fs-12); font-family: var(--font-sans);
       }
       .space-row input.rename {
         flex: 1; min-width: 0; padding: 4px 8px;
-        border: 1px solid var(--seal-line); border-radius: var(--radius-sm);
+        border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
         background: var(--paper); color: var(--ink); font-size: var(--fs-14);
       }
       /* 「⋯」展开出的重置入口子行(P1 #11:最重操作不常驻行上)。
          903(用户拍):那枚入口此前是虚线框里一行淡字、读不出能按 ⇒ 做成与同页白钮(`.row button.ghost`:
-         「加入空间…」「全部同步…」)同一形的钮 —— 实线框、同字号、整行宽、自己长够 44(触区在盒内,那层 44 halo 不外探)。
-         危险性靠点进去那一拍确认说,不靠把入口藏淡。子行自己不再画框(否则框套框)。 */
-      .space-row.sub { border: none; padding: 0; background: none; }
+         「加入空间…」「全部同步…」)同一形的钮 —— 白底、同字号、整行宽、自己长够 44(触区在盒内,那层 44 halo 不外探)。
+         危险性靠点进去那一拍确认说,不靠把入口藏淡。子行自己没有底 ⇒ 里头的钮照压在纸上那样。 */
+      .space-row.sub { --btn: var(--raised); border: none; padding: 0; background: none; }
       .space-row.sub .act {
         flex: 1; min-width: 0; min-height: 44px; padding: 8px 16px;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
+        border-radius: var(--radius-pill); background: var(--btn);
         color: var(--ink-soft); font-size: var(--fs-14);
       }
       /* 重置确认态:确认钮全宽独行升格、取消拉开在下(P1 #11) */
       .space-row .act.reset-confirm {
         display: block; width: 100%; margin-top: 10px; min-height: 44px;
-        border: 1px solid var(--seal-line); border-radius: var(--radius-pill);
-        color: var(--seal-ink-on-seal-tint); font-size: var(--fs-14); font-weight: 600;
+        border-radius: var(--radius-pill); background: var(--bad);
+        color: var(--on-bad); font-size: var(--fs-14); font-weight: 500;
       }
       .space-row .act.reset-cancel {
         display: block; width: 100%; margin-top: 6px; min-height: 44px;
@@ -509,10 +472,10 @@
       /* 手机横放打着字(宽屏、不是高屏、键盘起着;165 / W5 A26):键盘一起可见区只剩约 130,捕获层(两行起步的写字框 + 一排钮
          + 上下 12)比它还高 ⇒ 层顶顶进状态栏、和系统图标叠在一起。⇒ 层高封在「可见区扣掉状态栏」之内(还放不下就层里滚),
          写字框起步收成一行、上边距收一半。编辑层不在这条里(它由 kbsheet 按可见区夹高)。 */
-      html.kb-up body.widescreen:not(.tallscreen) .compose:not(.editsheet):not(.datesheet):not(.moresheet) {
+      html.kb-up body.widescreen:not(.tallscreen) .compose:not(.editsheet):not(.datesheet):not(.moresheet):not(.filtersheet) {
         max-height: calc(100vh - var(--sat)); overflow-y: auto; padding-top: 6px;
       }
-      html.kb-up body.widescreen:not(.tallscreen) .compose:not(.editsheet):not(.datesheet):not(.moresheet) textarea { min-height: 1.6em; }
+      html.kb-up body.widescreen:not(.tallscreen) .compose:not(.editsheet):not(.datesheet):not(.moresheet):not(.filtersheet) textarea { min-height: 1.6em; }
       /* 底部层(捕获/留言)开着时锁住背景滚动 —— 由 kbsheet.ts 上下这个类,由头写在那边:
          键盘一起 Chromium 会滚文档去露焦点输入框,而层是 fixed 的,滚了只有背后的时间轴在动
          (240 报的「弹键盘背景乱滚」,2026-08-28 换了个形回来,A/B 各 5 次实测)。 */
@@ -522,6 +485,7 @@
       #capture-scrim,
       #date-scrim,
       #more-scrim,
+      #filter-scrim,
       #edit-scrim {
         position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 13;
         background: rgba(0, 0, 0, 0.35);
@@ -538,7 +502,7 @@
         background: var(--seal); color: var(--on-seal);
         font-size: var(--fs-30); line-height: 1; font-weight: 300;
         display: grid; place-items: center;
-        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+        box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45);
       }
       /* 面板接管视图时(回收站/归档/标签/搜索/空间),捕获入口与层一并让出。 */
       body.pane-open #capture-fab { display: none !important; }
@@ -547,7 +511,7 @@
          操作面那排钮不被它压着靠两样:开面 / 换子面时 `cardpanel.ts::revealPanel` 把面摆到 ＋ 上沿之上;
          最后一张卡也滚得上去(`#timeline` 底边那 72 的留白)。 */
       body.panel-editing #capture-fab { display: none !important; }
-      /* 键盘起着(焦点在页里的输入框:「过滤…」、卡内「新标签名」)时让位(165 / W5 A48):它跟着视口底沿浮到键盘上沿,
+      /* 键盘起着(焦点在页里的输入框:卡内「新标签名」、留言)时让位(165 / W5 A48):它跟着视口底沿浮到键盘上沿,
          压着键盘上方那截列表 —— 而那时正在打字,用不着它。`visibility` 不改 `display`:收键盘那一下不跳。 */
       html.kb-up #capture-fab { visibility: hidden; }
       /* 任务面上这块看板放不进卡(mbopt R2,main.ts syncLandingBlock):＋ 灰着 —— 点它只说原因、不开记一笔(同 `.primary:disabled` 的淡法)。 */
@@ -572,19 +536,19 @@
          那一行的余量本来就全被「记下」的 auto 外边距吃掉,轮不到 justify-content 分。 */
       .compose-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; margin-top: 8px; }
       .compose-row button { white-space: nowrap; }
-      /* 主按钮(朱砂实心)。⚠ 出生在捕获层,后被留言层 #cm-send 复用——改它=改两层。 */
+      /* 主按钮(实心)。⚠ 出生在捕获层,后被留言层 #cm-send 复用——改它=改两层。 */
       .primary {
         border: none; border-radius: var(--radius-pill);
         background: var(--seal); color: var(--on-seal);
-        padding: 7px 22px; font-size: var(--fs-14); font-weight: 600; font-family: var(--font-sans);
+        padding: 7px 22px; font-size: var(--fs-14); font-weight: 500; font-family: var(--font-sans);
       }
       .primary:disabled { opacity: 0.5; }
       /* compose 的两个配图钮(「加图」相册多选 /「拍照」开相机):低调并排靠左,
          「记下」靠右由它自己的 margin-left:auto 顶开(391 加第二个钮,顶开的活从
          .cimg 挪到 .primary 身上——否则两个 auto 会把中间那个也推到右半边)。 */
       .compose-row .cimg {
-        font-size: var(--fs-13); color: var(--seal-ink);
-        padding: 6px 4px; font-weight: 600;
+        font-size: var(--fs-13); color: var(--ink-soft);
+        padding: 6px 4px; font-weight: 500;
       }
       .compose-row .cimg + .cimg { margin-left: 10px; }
       .compose-row .cimg:disabled { opacity: 0.4; }
@@ -595,7 +559,7 @@
       .cthumb {
         position: relative; width: 64px; height: 64px;
         border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-        overflow: hidden; background: var(--seal-tint);
+        overflow: hidden; background: var(--sunken);
       }
       /* 起手 opacity:0,解码完(images.ts 挂的 load / error)才添 .in 淡入 —— 用户面 36 报的
          「突然又出现了图片」就是硬切上屏那一下。时长走字面量:这是一枚入场动画,不是
@@ -621,9 +585,9 @@
       @keyframes cspin { to { transform: rotate(360deg); } }
       /* 本端解不开的原图(HEIC 等,downsampleForUpload 判定「该拒的让后端响亮拒」原样放行):
          与卡上缩略图同形(.thumb.err),别留一个永远转下去的圈。 */
-      .cthumb.err { border-color: var(--seal); }
+      .cthumb.err { border-color: var(--bad-line); }
       .cthumb.err::before {
-        content: "!"; color: var(--seal); font-weight: 700;
+        content: "!"; color: var(--bad-ink); font-weight: 700;
         position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
       }
       /* 压在缩略图上的圆形删图钮:捕获层(.cthumb-del)与卡片图管理(.thumb-del,住
@@ -654,14 +618,14 @@
       .editsheet .thumb-del { display: grid; }
       /* 只读标签行(674 起就有,随编辑面一起搬过来):编辑正文时一眼看到这条挂了哪些标签。
          纯展示、复用卡上 `.chip`;改标签仍走操作面的「标签」。无标签整行不渲染。 */
-      .editsheet .edit-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      .editsheet .edit-tags { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 10px; font-size: var(--fs-12); }
       /* 钮排右端成组:「保存」落在与捕获层「记下」一模一样的位置(最右),「取消」贴它左边。
          包成一个盒子 = 要折行就两枚一起折、照样靠右(英文档 360 宽放不下五枚:散着的时候「Save」会独自掉到第二行最左边)。 */
       .editsheet .compose-row .row-end { display: flex; align-items: center; margin-left: auto; }
       .editsheet .compose-row .primary { margin-left: 10px; }
 
       /* 选日期的层(datepick.ts;用户 2026-11-13 拍:选截止日期别再弹系统那张蓝色对话框)。与捕获 / 编辑层同一座底部层
-         (`.compose` 那身几何,宽屏上跟着变浮窗),色全走令牌:选中那天朱砂实心圆、今天一圈朱砂线。
+         (`.compose` 那身几何,宽屏上跟着变浮窗),色全走令牌:选中那天主色实心圆、今天一圈细线。
          每格高 44 = 触区(§2.3),看得见的圆是里头那枚 36 的 span;月历恒六行(行数随月份变的话顶上那排换月钮会上下挪)。
          手机横放时可见区比它矮 ⇒ kbsheet 按可见区夹高、层里滚(`overflow-y`)。 */
       .datesheet { overflow-y: auto; overscroll-behavior: contain; }
@@ -691,7 +655,7 @@
         width: 36px; height: 36px; border-radius: var(--radius-circle);
         display: grid; place-items: center; border: 1px solid transparent;
       }
-      .dp-day.today span { border-color: var(--seal); color: var(--seal-ink); font-weight: 600; }
+      .dp-day.today span { border-color: var(--ink-faint); font-weight: 600; }
       .dp-day.on span { background: var(--seal); border-color: var(--seal); color: var(--on-seal); font-weight: 600; }
       /* 底下那排三枚各高 44(隐形盒那一形:ghost 没底没边,撑高屏上看不出来;主钮本来就是大药丸)。手机横放时层里要滚 ⇒
          这一排吸在层底,「确定」随时够得着(底色 = 层自己的纸色,盖住滚过去的日格)。 */
@@ -703,7 +667,7 @@
 
       /* 卡片「更多…」的屏底菜单(moresheet.ts;906,用户拍「屏底弹出的菜单列表」—— 此前是卡片里一堆药丸钮 + 单挂的「返回」)。
          与捕获 / 编辑 / 选日期同一座底部层(`.compose` 那身几何,宽屏上跟着变浮窗)。一行一项、左对齐、行高 52(≥ 48 触区),
-         行间一条细线;「删除」那一段在最底下,上面隔一条粗一档的线 + 一截空。朱砂字 = 撤回 / 删除(同此前 `.acts button.warn`)。
+         行间一条细线;「删除」那一段在最底下,上面隔一条粗一档的线 + 一截空,字走危险色。
          手机横放时可见区比菜单矮 ⇒ kbsheet 按可见区夹高、层里滚。左右内边距收掉(行自己带),按下去的底色才铺得满行。 */
       .moresheet { overflow-y: auto; overscroll-behavior: contain; padding-left: 0; padding-right: 0; padding-top: 6px; }
       .ms-item {
@@ -713,8 +677,40 @@
       }
       .ms-group > .ms-item:first-child { border-top: 0; }
       .ms-item:active { background: var(--ink-veil); }
-      .ms-item.warn { color: var(--seal-ink); }
+      .ms-item.warn { color: var(--bad-ink); }
       .ms-tail { margin-top: 8px; border-top: 1px solid var(--line-strong); }
+
+      /* 筛选条点开的那一层(#161,filtersheet.ts):与捕获 / 编辑 / 选日期 /「更多…」同一座底部层(`.compose` 那身几何,宽屏上跟着变浮窗),
+         两张脸一次只露一张 —— 换看板(一行一块,同 `.ms-item` 那张菜单)、筛选(按文字找 / 类型 / 全部标签)。
+         左右内边距收掉(行自己带),按下去的底色才铺得满行;装不下时层里滚(kbsheet 按可见区夹高)。
+         ⚠ 收着时整座藏起(`visibility`):里头的单子与标签一直画着(每次投影都换新的),只滑出屏的话读屏与外接键盘会走进一座看不见的层。
+         滑下去那 0.22 秒走完再藏。⛔ 捕获那一座不能照抄这条:它靠收起态 focus 输入框开层。 */
+      .filtersheet { overflow-y: auto; overscroll-behavior: contain; padding-left: 0; padding-right: 0; padding-top: 6px; }
+      .compose.filtersheet:not(.open) {
+        visibility: hidden;
+        transition: transform 0.22s ease, box-shadow 0.22s ease, opacity 0.22s ease, visibility 0s 0.22s;
+      }
+      .fb-row { gap: 8px; }
+      .fb-row.active { font-weight: 600; }
+      .fb-row .fn { font-weight: 400; }
+      .fb-on { margin-left: auto; }
+      .fpanel { display: flex; flex-direction: column; gap: 14px; padding: 10px 18px 6px; }
+      .fpanel[hidden] { display: none; }
+      /* 全部标签 / 类型:折行全展,药丸比条上高一档(34 + 上下 halo 各 5 = 44,行距 10 正好对半分)。轴名独占一行。 */
+      .fwrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; }
+      .fwrap:empty { display: none; }
+      .fwrap > .faxis { flex: 0 0 100%; color: var(--ink-soft); }
+      .fwrap > .fpill { min-height: 34px; padding: 6px 12px; }
+      .fwrap > .fpill::after { top: -5px; bottom: -5px; }
+      .fwrap .fcaret { padding: 6px 12px 6px 14px; margin: -6px -12px -6px 0; }
+      .ftext {
+        display: block; width: 100%; min-height: 44px; font: inherit; font-size: var(--fs-15);
+        color: var(--ink); background: var(--paper);
+        border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
+        padding: 8px 16px;
+      }
+      .ftext:focus { outline: none; border-color: var(--ink-faint); }
+      .ftext::placeholder { color: var(--ink-soft); }
 
       /* 留言层(314 第③笔,identity-plan §4.7):几何与捕获层同一套(src/kbsheet.ts)——
          贴键盘上沿、收键盘停屏底。与捕获层的差别只有两处:限高(顶上留一条背景,读得出
@@ -761,12 +757,12 @@
          不知道谁说的就读不懂,故没起别名也显 id 前 6 位、搬迁来的显「作者未知」。
          口径不同只指**文案**;省略号那形与「·」前缀和卡片 .sig-chip 是同一枚记号,
          样式住 .sig-chip 处一份(此前逐字两抄)。 */
-      .cm-del { margin-left: auto; border: none; background: none; color: var(--seal-ink); font-size: var(--fs-12); padding: 8px 2px; }
+      .cm-del { margin-left: auto; border: none; background: none; color: var(--bad-ink); font-size: var(--fs-12); padding: 8px 2px; }
       /* 157 G4 / P4:「销毁」收在每条的 ⋯ 后面,点了 ⋯ 那一条才露出来(行上挂 `.opts`)。 */
       .cm-opt { margin-left: auto; border: none; background: none; color: var(--ink-soft); font-size: var(--fs-15); padding: 6px 8px; line-height: 1; }
       .cm-item:not(.opts) .cm-del, .cm-item.opts .cm-opt { display: none; }
       .cm-empty { padding: 20px 0; text-align: center; }
-      .cm-more { display: block; width: 100%; border: none; background: none; color: var(--seal-ink); font-size: var(--fs-13); padding: 10px 0; }
+      .cm-more { display: block; width: 100%; border: none; background: none; color: var(--ink-soft); font-size: var(--fs-13); padding: 10px 0; }
       .cm-compose {
         display: flex; align-items: flex-end; gap: 8px;
         padding: 10px 14px calc(10px + var(--sab));
@@ -790,10 +786,14 @@
         position: relative; border: none; background: none; padding: 0;
         color: var(--ink-soft); font-size: var(--fs-12); font-family: var(--font-sans);
       }
+      .cm-badge svg {
+        width: 1.15em; height: 1.15em; margin-right: 3px; vertical-align: -0.2em;
+        fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round;
+      }
       .cm-badge::before { content: ""; position: absolute; left: -8px; right: -8px; top: -12px; bottom: -12px; }
-      /* 未读态(0038):右上角一枚朱砂点,开过留言层即消(::before 是触区,点走 ::after)。 */
+      /* 未读态(0038):气泡右上角一枚主色的点(同桌面),开过留言层即消(::before 是触区,点走 ::after)。 */
       .cm-badge.unread::after {
-        content: ""; position: absolute; top: -4px; right: -6px;
+        content: ""; position: absolute; top: 0; left: 0.85em;
         width: 6px; height: 6px; border-radius: var(--radius-circle); background: var(--seal);
       }
 
@@ -811,12 +811,9 @@
       .error {
         position: fixed; left: 14px; right: 14px; z-index: 23;
         top: max(calc(8px + var(--sat)), calc(var(--head-h, 0px) + 8px));
-        background: var(--seal); color: var(--on-seal);
+        background: var(--bad); color: var(--on-bad);
         border-radius: var(--radius-md); padding: 8px 12px;
-        /* 14px 而不是 13px(343):notice 那一档是墨绿底(--ok),压 --on-seal 只有 4.79,
-           13px 时过不了 §2.2 第二条的小字底线。两条出路(别那么小 / 别那么淡)里取前者
-           —— 这条是「后端原话」,是要读的字;而绿底那格没有 --on-ok 令牌,为一处用法往
-           三份令牌表里加一个新令牌,代价比 +1px 大得多。 */
+        /* 14px 而不是 13px(343):「后端原话」是要读的字。 */
         /* 161 / W4 A35(WM-20):长词别在中间断(「WebSoc / ket」)—— 放不下一整行的长串(网址)才在任意处折。 */
         font-size: var(--fs-14); overflow-wrap: anywhere;
         box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -825,7 +822,7 @@
          暗档翻面成浅底深字(暗档再用深底就和背景糊成一片)。出错的红条不变。 */
       .error.notice { background: var(--ink); color: var(--paper); }
       /* 165 / W5 A31(平板新撞-1 / WM-12):**回执落在吸顶区(顶栏 + 筛选条)之下**。此前它贴着顶栏下沿横贯整宽 7 秒,
-         正好盖住筛选条 —— 平板上【撤销】压在右上「过滤…」的位置,挪完卡想马上过滤,一点就把刚挪的卡撤回去、一句话没有;
+         正好盖住筛选条 —— 平板上【撤销】压在条右端那一枚的位置,挪完卡想马上筛,一点就把刚挪的卡撤回去、一句话没有;
          手机竖着盖住「列」那一行。筛选条是做完一件事、下一下最常点的地方,回执不该压在它上面。
          只挪回执(成功 / 中性两档):错误条照旧紧贴顶栏(写在记一笔 / 编辑层开着时也要读得到,那时下面是层)。
          `--fbar-h` 是 JS 量的筛选条真高,筛选条 hidden / 面开着(pane-open 把它 display:none)时是 0 ⇒ 回到顶栏下沿。
@@ -850,21 +847,19 @@
          明暗两档都是同一对令牌翻面,对比恒高。ui.ts::showBar 的第三参。 */
       .error.neutral { background: var(--ink); color: var(--paper); }
       /* 操作型回执(§3.1,ui.ts actionBar):回执 + 一枚动作钮(如滑动改状态的「撤销」)。
-         钮走 --on-seal 描边幽灵形(底透出条身色,明暗两档都自洽);字号同条身 14px
-         (同上一条 343 的账:notice 墨绿底压 --on-seal 只有 4.79,13px 过不了小字底线);
+         钮 = 与条身反过来的一枚实心药丸(同桌面 toast.css 的 `.undo-btn`),不描边,字号同条身 14px;
          触区靠 ::before 外扩到 44px(§2.3,同 .cm-badge 手法)。 */
       .error.with-act { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
       .error .bar-act {
         position: relative; flex: none;
-        border: 1px solid var(--on-seal); background: none; color: var(--on-seal);
+        border: 0; background: var(--on-bad); color: var(--bad);
         font-size: var(--fs-14); font-family: var(--font-sans);
-        border-radius: var(--radius-pill); padding: 4px 14px;
+        border-radius: var(--radius-pill); padding: 5px 15px;
       }
       .error .bar-act::before { content: ""; position: absolute; top: -12px; right: -10px; bottom: -12px; left: -10px; }
-      /* 回执 / 中性条上的动作钮(「撤销」)跟着条身的字色走(907 T10):描边 + 字都是纸色,明暗两档与条身同翻。 */
-      .error.notice .bar-act, .error.neutral .bar-act { border-color: var(--paper); color: var(--paper); }
+      .error.notice .bar-act, .error.neutral .bar-act { background: var(--paper); color: var(--ink); }
       /* 错误那句话末尾的「下一步」(用户面 126,err.ts errHtml):嵌在文字流里的一枚文字链,
-         色随所在那行(同步状态 / 设备名单的 .err 是朱字)、下划线标它可点;触区照 .bar-act
+         色随所在那行(同步状态 / 设备名单的 .err 是危险色)、下划线标它可点;触区照 .bar-act
          靠 ::before 外扩(§2.3),不撑开行距。 */
       .err-next {
         position: relative; display: inline; padding: 0; border: 0; background: none;
@@ -882,10 +877,8 @@
            正压在「稍后」上,真机上盖得死死的。 */
         bottom: calc(var(--nav-h, var(--nav-clear)) + 84px);
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        /* 悬浮层要不透底:seal-tint 是半透明,混进纸面色打底。 */
-        background-color: var(--raised);
-        background-image: linear-gradient(var(--seal-tint), var(--seal-tint));
-        border: 1px solid var(--seal-line);
+        background: var(--raised);
+        border: 1px solid var(--line);
         border-radius: var(--radius-md); padding: 6px 6px 6px 12px;
         font-size: var(--fs-13);
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
@@ -907,7 +900,7 @@
       .update .go {
         border: none; border-radius: var(--radius-pill);
         background: var(--seal); color: var(--on-seal);
-        padding: 5px 14px; font-size: var(--fs-13); font-weight: 600; font-family: var(--font-sans);
+        padding: 5px 14px; font-size: var(--fs-13); font-weight: 500; font-family: var(--font-sans);
       }
 
       /* 扫码层(107):期间 body.scanning 把别的都藏起来,只留这一层。125 起相机画面就在层里那枚 <video> 上
@@ -961,7 +954,7 @@
       .timeline .tl-group { display: flex; flex-direction: column; gap: 8px; position: relative; }
       /* 节头**吸顶**(用户面 85 ④ / ui-consistency M10 的前置,639 补钉的):任务卡上的状态印摘掉之后,
          节头是屏上唯一写着状态名的地方 —— 不吸顶的话滚过一屏它就出屏了,那时卡上再没有状态出处。
-         贴在筛选条下沿:`top` = 顶栏高 + 筛选条高,两个都是 JS 量出来喂的变量(筛选条收起 / 摊开 /
+         贴在筛选条下沿:`top` = 顶栏高 + 筛选条高,两个都是 JS 量出来喂的变量(筛选条一行 / 筛着时两行 /
          hidden 三态高度不同,CSS 写不死)。z 低于筛选条(4)、高于卡(swiping 时 1)。
          纸底 + 上 8px 内边距顶替原来的 8px 外边距:吸住时卡从它底下滚过,得有底盖住;下沿再借 4px
          进 gap 里(padding 4 + margin -4,流内位置一点不变),免得吸住时卡的上边贴着字。
@@ -974,10 +967,13 @@
         color: var(--ink-soft); font-family: var(--font-sans); letter-spacing: 0.04em;
       }
       .timeline .tl-group:first-child .tl-sec { padding-top: 0; }
+      /* 还没画出一张卡的日子(离眼前一屏半开外,#158)节头先不吸顶:天天记一两条、攒了几年的,一千多枚节头全挂着吸顶,
+         手机每滚一帧光算它们各该停在哪就要多花二十来毫秒(处理器压慢五倍量的)。画出头一张时 main.ts::drawn 摘掉这个标记。 */
+      .timeline .tl-group[data-far] .tl-sec { position: static; }
       /* 158 G3 / Q9:竖屏任务节头也带计数(`.tl-count`),Q3:「已完成」节头右端挂「全部归档」(`.tl-act`)⇒ 节头排成一行。
          随记的日期节头只有一段字,flex 对它是空操作。 */
       .timeline .tl-sec { display: flex; align-items: center; gap: 6px; }
-      /* 「全部归档」:节头里的文字钮(朱砂小字 = 能点),靠右。触区向上 / 左右撑开(节头上方是筛选条,z 更高、盖得住);
+      /* 「全部归档」:节头里的文字钮,靠右。触区向上 / 左右撑开(节头上方是筛选条,z 更高、盖得住);
          向下只撑到下一张卡的上沿(数在 `.tl-act::before` 那条头上)—— 再多就压到第一张卡的右上角。 */
       /* 165 / W5 A50(WM-27):朱砂字 → 节头同色加下划线(下划线标它可点)。规范「红色不用于常驻入口」:它常驻在「已完成」节头,
          此前比卡上任何东西都显眼;点了本来就有一道确认,不靠红来提醒。 */
@@ -1024,12 +1020,15 @@
       .card {
         display: flex; gap: 10px; align-items: flex-start;
         background: var(--raised);
-        border: 1px solid var(--line);
-        border-radius: var(--radius-md);
+        /* 白卡压在浅灰底上自己就分得开 ⇒ 不描边。边框透明着留在那儿:新卡一闪、定位框、拿起来那几态要给它上色,不能让卡一动尺寸就变。 */
+        border: 1px solid transparent;
+        border-radius: var(--radius-sm);
         padding: 10px 12px;
         /* 竖滑交回原生滚动、横滑归自己(182 任务卡左右滑改状态)。 */
         touch-action: pan-y;
       }
+      /* 占着位、还没画出来的那些(#158,shared/lazy-cards.ts):手指碰到它什么也不做。 */
+      .card[data-lazy] { pointer-events: none; }
       /* 卡片颜色标记(0040,用户面 110):整卡一层淡底,与桌面同一套七色、同一份 `items.color`。
          `--card-rgb` 是 ui.ts::cardTint 从 `#RRGGBB` 解出来的三个十进制整数(行内 style),
          `--card-tint-a` 是令牌。叠在 `.card` 的 `--raised` 底色上 ≡ 桌面的
@@ -1039,47 +1038,30 @@
          ⚠ 走 background-image 的单色渐变而不是 background-color:底色那层要留给 `--raised`,
          两层才叠得出来。这个值位本来吃 url() —— 但这里进来的只有 cardTint 解出的整数,同步来的
          自由文本到不了样式表(休眠账 7 那条消费面约束因此结构上满足)。
-         ⭐ 浓度亮 15% / 暗 20% 是 **MuMu(Chrome 110,360 宽单列)上逐档截图并排量出来的**
-         (用户面 110;亮 8/12/15/18/24、暗 12/16/20/24/28 五档):亮 8% 天青 / 青瓷 / 竹青三张
-         几乎都是纸色;12% 分得开但偏弱;15% 一眼分开且仍克制;18% 起堇紫、琥珀两张开始抢眼,
-         24% 有塑料感。比桌面的 18% 低一档是因为**手机单列一张卡就是整屏宽**,同浓度的色块面积大、
-         上下几张连着叠,读起来比看板窄列里重。暗色与桌面同为 20%:16% 天青与青瓷还是糊在一起,
-         24% 已偏重。⛔ 再动先照原法重量(台架与跑法见 progress-log 同号条目),别凭手感调。
-         ⭐ **文字对比度不许因为上了色而掉**:淡底一铺,小字就被压 —— 亮 15% 时 12px 的
-         `--ink-soft`(时间戳 / 署名 / 截止 chip)在堇紫上从 5.48 掉到 4.50、跌破 §2.2 小字底线 5.0,
-         朱砂 chip 从 4.59 掉到 3.80。⇒ 染色卡里就地换三枚令牌:soft / faint 往 --ink 压到「七色里
-         最紧那张 ≥ 无色卡上的原值」(亮 5.50≥5.48 / 2.49≥2.45,暗 5.90≥5.84 / 3.59≥3.51),
-         `--seal-tint` 换成它叠在 --raised 上的实色 ⇒ 朱砂 chip 逐位回到原值。正文 `--ink` 最紧
-         12.5 / 9.5,不用补。⚠ 这三枚补偿值是**对着这七色、这个浓度**算的(WCAG 相对亮度,
-         取最小压比):改浓度或调色板加色都得重算。check-contrast 判不到这一层(半透明 / 渐变底
-         它一律跳过),靠这里的算式守。 */
-      .card.tinted {
-        --ink-soft: var(--ink-soft-on-tint);
-        --ink-faint: var(--ink-faint-on-tint);
-        --seal-tint: var(--seal-tint-solid);
-        background-image: linear-gradient(rgb(var(--card-rgb) / var(--card-tint-a)), rgb(var(--card-rgb) / var(--card-tint-a)));
-      }
+         浓度 16%(桌面 18%:手机单列一张卡就是整屏宽,同浓度的色块面积大,读起来更重);卡上的小字不必再单独加深 ——
+         次级字、过期字的深浅就是对着七色 × 这个浓度定的,五套亮暗都 ≥ 5:1(#163)。 */
+      .card.tinted { --btn: var(--raised); background-image: linear-gradient(rgb(var(--card-rgb) / var(--card-tint-a)), rgb(var(--card-rgb) / var(--card-tint-a))); }
       /* 182:滑动中的卡浮在 track 之上、跟手平移;track 铺在卡原位下亮出目标态。 */
       .card.swiping { position: relative; z-index: 1; }
       .swipe-track {
         position: absolute; left: 0; right: 0; z-index: 0;
         display: flex; align-items: center; padding: 0 18px;
-        border-radius: var(--radius-md); border: 1px dashed var(--seal-line);
+        border-radius: var(--radius-sm);
         background: var(--seal-tint); color: var(--seal-ink-on-seal-tint);
-        font-family: var(--font-sans); font-size: var(--fs-13); font-weight: 600;
+        font-family: var(--font-sans); font-size: var(--fs-13); font-weight: 500;
       }
       .swipe-track[data-dir="right"] { justify-content: flex-start; }
       .swipe-track[data-dir="left"] { justify-content: flex-end; }
       /* 过提交阈值:变实底,告诉手指「松开就改」。 */
-      .swipe-track.armed { background: var(--seal); color: var(--on-seal); border-style: solid; border-color: var(--seal); }
+      .swipe-track.armed { background: var(--seal); color: var(--on-seal); }
       .card .content {
         margin: 0; font: var(--fs-16)/1.6 var(--font-serif);
         white-space: pre-wrap; word-break: break-word;
       }
       .card.done .content { color: var(--ink-faint); }
       /* 906(用户拍):任务卡左边那枚勾完成的圆圈撤了(「完成」在操作面第一层,cardpanel.ts)⇒ 已完成的卡照桌面看板完成列那样,
-         正文前带一枚朱砂 ✓(桌面 board.css `.tcard.done .ttitle::before`),字照旧淡下去。 */
-      .card.done .content::before { content: "✓ "; color: var(--seal); font-weight: 700; }
+         正文前带一枚 ✓(桌面 board.css `.tcard.done .ttitle::before`),字照旧淡下去。⛔ ✓ 当字画时用次墨不用 `--tick`:那枚是方框的底色,夜里压在卡上只有 2:1 多。 */
+      .card.done .content::before { content: "✓ "; color: var(--ink-soft); font-weight: 700; }
       /* 长卡折叠(用户面 116,承桌面 704):任务面正文超 8 行默认夹住,下面长一枚「展开 / 收起」。
          ⛔⛔ **上限那个数不在这儿,在 `main.ts::settleFolds` 里按 px 写** —— 桌面那份的
          `max-height: 12em` 在这一端**没有能用的等价 CSS 单位**(MuMu/Chrome 110 四档实测):
@@ -1125,7 +1107,7 @@
         content: ""; position: absolute; left: 50%; top: 50%;
         width: 40px; height: 32px; transform: translate(-50%, -50%);
       }
-      .ckline.on .ckbox { background: var(--seal); border-color: var(--seal); color: var(--on-seal); }
+      .ckline.on .ckbox { background: var(--tick); border-color: var(--tick); color: var(--on-seal); }
       .ckline.on .ckbox::after { content: "✓"; }
       /* 清单行的行距放宽 —— 上面那条触区要长在这里(且清单本就该比散文松)。
          907 T5:只落在清单行自己身上。此前写在整段正文上(`.content:has(.ckbox)`),同一张卡里的普通正文行也被拉到 2.2,
@@ -1134,23 +1116,23 @@
       /* 勾过那一行的文字压淡:清单的用处就是「一眼看出还剩几项」。⛔ 不划删除线——
          正文是用户的话,划掉它太重(且删除线在中文小字号上糊成一团)。 */
       .ckline.on .cktext { color: var(--ink-faint); }
-      /* 定位/新卡回执:给目标卡一记朱砂脉冲(1.2s 后由 JS 摘 class)。 */
+      /* 定位/新卡回执:给目标卡一记主色脉冲(1.2s 后由 JS 摘 class)。收尾那格不写边框色 ⇒ 各回各的(标签行也吃这一条)。 */
       .card.flash { animation: card-flash 1.2s ease-out; }
       @keyframes card-flash {
         0% { box-shadow: 0 0 0 0 var(--seal-tint); border-color: var(--seal); }
-        100% { box-shadow: 0 0 0 10px transparent; border-color: var(--line); }
+        100% { box-shadow: 0 0 0 10px transparent; }
       }
       /* 多栏(平板 / 手机横放)上新记的那张(165 / W5 Q15,用户拍 ★):新记一条,其余每张都换一栏,1.2 s 那记脉冲还没找到它
-         就过完了 ⇒ 同一身朱砂描边常亮约 3.2 s 再淡 0.6 s(与搜索落点框同长,ui.ts LOCATED_HOLD_MS / LOCATED_FADE_MS)。
+         就过完了 ⇒ 同一身描边常亮约 3.2 s 再淡 0.6 s(与搜索落点框同长,ui.ts LOCATED_HOLD_MS / LOCATED_FADE_MS)。
          排法不动(tablet-plan 定的)。时长与 main.ts 记下那段摘类的 3800 同一个数。 */
       .card.flash-hold { animation: card-flash-hold 3.8s ease-out; }
       @keyframes card-flash-hold {
         0%, 84% { box-shadow: 0 0 0 2px var(--seal-tint); border-color: var(--seal); }
-        100% { box-shadow: 0 0 0 0 transparent; border-color: var(--line); }
+        100% { box-shadow: 0 0 0 0 transparent; }
       }
       /* 冷着陆的定位框(159 / W3 A14,ui.ts markLocated):从搜索结果 / 挪空间后的「去看看」落过来的那张,常亮一会儿再褪
-         —— 同桌面 `.just-located` 那一形(朱砂描边 + 柔光 + 淡朱底)。上面那记 `.flash` 留给「你自己刚建的、知道在哪儿的」。
-         淡朱底走 inset 阴影(画在底色之上、字之下):有色卡的底是 `--card-rgb` 那层,改 background 会把它盖掉。
+         —— 同桌面 `.just-located` 那一形(主色描边 + 柔光 + 浅底)。上面那记 `.flash` 留给「你自己刚建的、知道在哪儿的」。
+         浅底走 inset 阴影(画在底色之上、字之下):有色卡的底是 `--card-rgb` 那层,改 background 会把它盖掉。
          ⛔ 不用 `color-mix()`(Chrome 110 那台算不出、兜底也救不了,643)—— 三个色全是现成的带 alpha 令牌。
          褪的那段 0.6s 与 ui.ts 的 LOCATED_FADE_MS 同长;两态阴影个数相同,才逐层插值、不是一下跳没。 */
       .card.located {
@@ -1159,7 +1141,7 @@
         transition: border-color 0.6s ease, box-shadow 0.6s ease;
       }
       .card.located.locate-fading {
-        border-color: var(--line);
+        border-color: transparent;
         box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, inset 0 0 0 0 transparent;
       }
       /* 落点卡上的一句旁注(159 / W3 A4):搜到的是改过之前的版本,去哪儿看那一版(同桌面 `.locate-note`)。
@@ -1167,12 +1149,11 @@
       .locate-note {
         margin: 8px 0 0; padding: 5px 10px;
         font-size: var(--fs-12); line-height: 1.5;
-        color: var(--seal-ink-on-seal-tint); background: var(--seal-tint);
-        border: 1px dashed var(--seal-line); border-radius: var(--radius-sm);
+        color: var(--ink-soft); background: var(--btn); border-radius: var(--radius-sm);
       }
-      /* 搜索命中 / 过滤词在正文里标红(159 / W3 Q8,ui.ts markHits):同桌面搜索页那一套朱砂淡底。 */
+      /* 搜索命中 / 过滤词在正文里标出来(159 / W3 Q8,ui.ts markHits):同桌面搜索页,选中淡底 + 正文墨色。 */
       mark.hit {
-        background: var(--seal-tint); color: var(--seal-ink-on-seal-tint);
+        background: var(--seal-tint); color: var(--ink);
         border-radius: var(--radius-xs); padding: 0 1px; font-weight: 600;
       }
       .card .body { flex: 1; min-width: 0; }
@@ -1180,7 +1161,7 @@
          底下那枚 💬 抢去(2026-12-25 真机:四张有留言的卡,四次都开成留言)。写上一条按下的样式它就算数了,值本身没人用。 */
       .card .content:active { --tap: 1; }
       /* 长按拖卡(158 G3 / Q7,carddrag.ts):长按是「拿起」不是「选字」⇒ 任务面的卡不让选字、不弹系统菜单
-         (要文字走卡片「更多… → 复制」)。拿起来的那张浮在上面、稍放大带影;落点是一条朱砂横线(fixed,JS 摆位置)。
+         (要文字走卡片「更多… → 复制」)。拿起来的那张浮在上面、稍放大带影;落点是一条主色横线(fixed,JS 摆位置)。
          165 / W5 A37 起看板(平板、手机横放)也长按拿卡:此前这条只给竖屏,ArkWeb 上手指落在字上约 570ms 就选中一个词、
          弹系统菜单并发 pointercancel,把还没拿起的那一下打掉(`contextmenu.preventDefault()` 挡不住,O1 实测)。 */
       body[data-view="tasks"] #timeline .card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -1205,7 +1186,7 @@
       /* 时间戳走 soft 不走 faint(634):A2 用户拍板的「乙」= **同屏别处拿不到的信息升一档**,
          日期时间正是那一类;纯计数(`.fn` / `.tcount`)照旧留 faint,别一起改。 */
       .card footer {
-        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        display: flex; align-items: center; gap: 3px 12px; flex-wrap: wrap;
         margin-top: 4px; font-size: var(--fs-12); color: var(--ink-soft);
       }
       /* 条目署名(0033):和时间戳同一档存在感,刻意不用标签 chip 的边框/底色——
@@ -1221,47 +1202,24 @@
       /* 157 G3(WM-07):超长标签在卡脚一行省略,不再自己折成两行 —— 折行让卡忽高忽低,挂 / 摘时操作面整体跳。 */
       .card footer .chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 0; }
       .sig-chip::before, .cm-author::before { content: "·"; margin-right: 4px; opacity: 0.6; }
-      /* 只剩回收站 / 搜索结果两处在用(panes.ts):时间轴上的任务卡不再盖状态印
-         (用户面 85 ④,节头已经说过了)⇒ 从前那条 `.card.done .pill` 降噪规则没有对象,一并删。 */
-      .pill {
-        padding: 1px 8px; border-radius: var(--radius-pill);
-        background: var(--seal-tint); color: var(--seal-ink-on-seal-tint); font-weight: 600;
-      }
-      /* 搜索结果卡上「命中改过的旧版本」那一枚(159 / W3 A4):虚线框 —— 它不是标签,是一句交代。 */
-      .card footer .old-hit { border-style: dashed; }
+      /* 回收站 / 归档 / 搜索结果卡脚打头那枚「随记 / 待办 / 长文 / 列名」是 `.pill`,搜索结果里「命中改过的旧版本」是 `.old-hit`:
+         都只是一行里的几个字,不套框、不铺底(#163)⇒ 没有自己的规则,类名留给验收脚本认。 */
       /* 搜索结果头上那一行「N 条匹配 · 搜的范围」(159 / W3 Q8 / A4)。 */
       .hit-head { margin: 0 0 10px; font-size: var(--fs-13); color: var(--ink-soft); }
       .hit-head b { color: var(--ink); font-weight: 600; }
-      /* ⚠ 这一对(边框与字色)吃的是每个元素自己的 `--tc`,老引擎(≤110)上 `color-mix` 算不出
-         ⇒ 退成 unset:边框走 currentColor、字色继承。刻意不给兜底,理由同 `.panel button.p` 那条。 */
-      .chip {
-        padding: 1px 8px; border-radius: var(--radius-pill);
-        border: 1px solid color-mix(in srgb, var(--tc, var(--ink-faint)) 45%, transparent);
-        color: var(--ink-soft);
+      /* 卡脚那一行小字(标签 / 截止 / 优先级)不套框、不铺底,字一律次墨(同桌面 `.task-meta`,#163)。 */
+      .chip { color: var(--ink-soft); }
+      /* 标签前面一粒 7px 圆点(两端同形):有颜色 = 实心,颜色只在这粒点上、字不跟着染;没颜色 = 空心圈占住位置
+         (157 G3 / WM-26:同一行里有点没点的并排,读着像漏画了)。`.topic` 只挂在标签上,截止 / 优先级不吃。 */
+      .chip.topic::before {
+        content: ""; display: inline-block; box-sizing: border-box; width: 7px; height: 7px; margin-right: 5px; vertical-align: 1px;
+        border: 1px solid var(--ink-faint); border-radius: var(--radius-circle);
       }
-      /* 有色标签的字往墨压 55%(348 拍板:保留彩字身份、可读性过 §2.2 小字底线)——
-         原先原始色直接当 12px 字色,8 色亮档 7/8 连 4.5 都不过(黄土 2.66);压完两档
-         最紧 5.70/6.02,全部过 5.0。翻面由 --ink 完成(337 同法)。.tinted 由模板在
-         有 color 时与 --tc 一起挂(桌面 board.css 同名类同法)。 */
-      .chip.tinted { color: color-mix(in srgb, var(--tc) 55%, var(--ink)); }
-      /* ⭐ 635(ui-consistency-plan M5):有色标签在卡片上也画那颗点 —— 此前手机端三处
-         三种形:标签面是 8px 色点(`.tdot`)、筛选 pill 是色点(`.fdot`)、**卡片 chip 只把
-         颜色化进边框与字色**,而卡片正是最常看见标签的面。⭐ 记号取的是桌面早就在用的
-         那一形(`inbox.css` 的 `.tag.tinted::before` / 624 给搜索结果补的
-         `search.css` 的 `.chip.tinted::before`,同一个 ● 同一个 3px),不是新造。
-         ⛔ 别给它设默认色:没颜色的标签就是不画点 —— `.tinted` 只在有 color 时才挂,
-         这正是它在别处的样子(`.fdot` 无色时整枚不渲染)。
-         ⚠ 点用**原始色**、字仍走 348 那条往墨压 55% 的调:颜色是冗余次通道,读的是字。 */
-      .chip.tinted::before { content: "●"; color: var(--tc); margin-right: 3px; }
-      /* 157 G3(WM-26):没颜色的标签画一枚**空心**圈占住那个位置 —— 同一张卡上有点没点的并排,读着像漏画了。
-         ⚠ 这不是给它设默认色(上面那条 ⛔ 仍成立):空心 = 「这枚标签没有颜色」,点的位置对齐而已。
-         筛选行同一形(`.fpill` 那条)。`.topic` 只挂在标签胶囊上,截止 / 优先级角标不吃。 */
-      .chip.topic:not(.tinted)::before { content: "○"; color: var(--ink-faint); margin-right: 3px; }
+      .chip.topic.tinted::before { border: 0; background: var(--tc); }
 
-      /* 截止角标(追平桌面 tasktime.css 的 .chip.due.* 同名同值,两端不共享代码):
-         今天/逾期用朱砂强调,未来是平静的墨色。done 卡降噪成描边淡字——
-         `.card.done .chip.due` 四个类选择器,比 `.chip.due.overdue` 三个
-         类选择器特异性更高(0,0,4,0 > 0,0,3,0),不靠源顺序也赢;放在下面仅为顺读。 */
+      /* 截止(与桌面 tasktime.css 同名同值,两端不共享代码):以后的 = 次墨、今天 = 墨、过期 = 有颜色的字;都不铺底。
+         有颜色的卡上过期那枚换 `--due-on-tint`(同一个颜色压深一点,不然不够 5:1)。做完的卡上一律淡下去 ——
+         `.card.done .chip.due` 四个类比 `.card.tinted .chip.due.overdue` 少一个 ⇒ 靠写在后面、把 overdue 也带上才赢。 */
       /* 901(用户拍板):日历是遮罩画的线条图标,颜色跟角标上的字走(currentColor)。此前是「📅」表情 —— 那枚字形上
          恒印着「7 月 17 日」,挨着真的截止日期读着像两个日期。⚠ 与桌面 tasktime.css 那条是逐字同的一段,改一处要改两处;
          带前缀与不带前缀的 mask 两条都留(老引擎只认前者)。 */
@@ -1276,14 +1234,10 @@
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='3.5' width='11' height='10' rx='1.5'/%3E%3Cpath d='M2.5 6.8h11M5.5 2v3M10.5 2v3'/%3E%3C/svg%3E") center / contain no-repeat;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='3.5' width='11' height='10' rx='1.5'/%3E%3Cpath d='M2.5 6.8h11M5.5 2v3M10.5 2v3'/%3E%3C/svg%3E") center / contain no-repeat;
       }
-      .chip.due.future { color: var(--ink-soft); border-color: var(--line-strong); }
-      .chip.due.today {
-        color: var(--seal-ink-on-seal-tint); border-color: var(--seal-line); background: var(--seal-tint); font-weight: 600;
-      }
-      .chip.due.overdue {
-        color: var(--on-seal); background: var(--seal); border-color: var(--seal); font-weight: 600;
-      }
-      .card.done .chip.due { background: none; border: 1px solid var(--line-strong); color: var(--ink-faint); font-weight: 400; }
+      .chip.due.today { color: var(--ink); }
+      .chip.due.overdue { color: var(--due); font-weight: 500; }
+      .card.tinted .chip.due.overdue { color: var(--due-on-tint); }
+      .card.done .chip.due, .card.done .chip.due.overdue { color: var(--ink-faint); font-weight: 400; }
 
       /* 配图缩略(117):正文下一排小图。占位框先渲染(编号可见),字节滚到可视区
          才拉(thumbs.ts thumbObserver);点开全屏大图。 */
@@ -1291,16 +1245,16 @@
       .thumb {
         position: relative; width: 72px; height: 72px; padding: 0;
         border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-        background: var(--seal-tint); overflow: hidden;
+        background: var(--sunken); overflow: hidden;
       }
       .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
       .thumb .tag-n {
         position: absolute; right: 3px; bottom: 3px;
         font-size: var(--fs-12); line-height: 1; padding: 2px 5px; border-radius: var(--radius-pill);
-        background: rgba(0, 0, 0, 0.45); color: #fff; pointer-events: none;
+        background: rgba(34, 31, 25, 0.7); color: #fff; pointer-events: none;
       }
-      .thumb.err { border-color: var(--seal); }
-      .thumb.err::before { content: "!"; color: var(--seal); font-weight: 700; }
+      .thumb.err { border-color: var(--bad-line); }
+      .thumb.err::before { content: "!"; color: var(--bad-ink); font-weight: 700; }
       /* 删图 ×:只在**编辑层**里露出(148 起点了只做标记、保存才删,cardpanel.ts——图的增删都在编辑
          那张表单里,与桌面编辑态同形)。时间轴上的只读缩略图从不带删钮。
          共形声明住捕获节的「圆形删图钮」一份;这里只管显隐(露出那条见 `.editsheet`)。 */
@@ -1374,21 +1328,26 @@
       .dot.online { background: var(--ok); }
       /* 161 / W4 Q14 ★①(A45 / WP-09):不只靠颜色分 —— 只有「连着」是实心点;连接中 / 离线 / 已不在账户里一律**空心圈**
          (色弱的人看得出「实 / 空」)。⚠ 边框画在盒子里(box-sizing 由全局 * 那条定),8×8 的外形不变,顶栏那枚钮不跳。 */
-      .dot.busy { background: none; border: 2px solid var(--seal); opacity: 0.65; }
+      .dot.busy { background: none; border: 2px solid var(--ink-faint); }
       /* 断网/出错态:类名故意不叫 error——全局错误提示条 .error 是 position:fixed
-         左上角朱砂圆角块,若状态点也带 error 类会被它命中,断网时点子被拽到左上角
+         左上角那个圆角块,若状态点也带 error 类会被它命中,断网时点子被拽到左上角
          盖住「朱」字(实测真机 bug)。用独立类名 off,与 .error 隔离。 */
-      .dot.off { background: none; border: 2px solid var(--seal); }
+      .dot.off { background: none; border: 2px solid var(--bad-ink); }
+      /* 顶栏里那一枚跟着顶条的颜色走(花青·深的顶条是深色)。 */
+      header .dot { background: var(--side-faint); }
+      header .dot.online { background: var(--side-ok); }
+      header .dot.busy { background: none; border-color: var(--side-faint); }
+      header .dot.off { background: none; border-color: var(--side-bad); }
       /* 161 / W4 Q12 ★①:随记页顶那一条「这台已不在这个账户里」。在文档流里(它一直在,不是回执);面板开着时收。
-         朱砂浅底 + 朱字(同空间页当前行那一族令牌),整条可点、进同步页。 */
+         白底、危险色的细边与标题,整条可点、进同步页。 */
       .gone-bar {
         display: flex; flex-direction: column; gap: 2px; width: 100%; margin: 0 0 10px;
         padding: 8px 12px; text-align: left; font: inherit; font-size: var(--fs-13);
-        background: var(--seal-tint); color: var(--seal-ink-on-seal-tint);
-        border: 1px solid var(--seal-line); border-radius: var(--radius-md);
+        background: var(--raised); color: var(--ink);
+        border: 1px solid var(--bad-line); border-radius: var(--radius-sm);
       }
       .gone-bar[hidden], body.pane-open .gone-bar { display: none; }
-      .gone-bar span { color: var(--ink); }
+      .gone-bar b { color: var(--bad-ink); }
       .gone-bar b::after { content: " ›"; }
       /* Q2 / A50:表单里的框有标签;框下那一行说明。 */
       .field-label { display: block; margin: 8px 0 4px; font-size: var(--fs-12); color: var(--ink-soft); }
@@ -1411,10 +1370,10 @@
       .sync > h2:first-of-type, .diag > h2:first-of-type, .phead > h2 { font-size: var(--fs-17); color: var(--ink); font-weight: 700; }
       .sync > h2:first-of-type, .diag > h2:first-of-type { margin: 0 0 12px; }
       .sync .state { font-size: var(--fs-13); margin-bottom: 8px; }
-      .sync .state .err { color: var(--seal-ink); overflow-wrap: anywhere; } /* 161 / W4 A35:同 .kv .v */
+      .sync .state .err { color: var(--bad-ink); overflow-wrap: anywhere; } /* 161 / W4 A35:同 .kv .v */
       /* 面板与设置面**全部**说明句都是它 ⇒ 照 336 判例(「那句话是这个区的全部说明,轻到读不出来
          就不是提示了」)走 soft;桌面那半 621 已经这么改过(`.settings-sub` 一族),634 补手机端。 */
-      .sync .fine { font-size: var(--fs-12); color: var(--ink-soft); margin: 8px 0 0; }
+      .sync .fine, .diag .fine { font-size: var(--fs-12); color: var(--ink-soft); margin: 8px 0 0; }
       /* 引导进度块(用户面 129):块尾让出与本面 `.row` 同拍的 10px —— 块里末一格(`#sync-boot-hint` 或只有
          进度字那一格)都不带下边距,此前字直接压在下一块「添加设备」钮的上沿(vivo 实量 0px)。挂在块上不挂在
          hint 上:hint 没亮、只显进度字时是同一条缝。 */
@@ -1426,8 +1385,8 @@
       .devices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
       .dev-row {
         display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%;
-        background: var(--raised); border: 1px solid var(--line-strong);
-        border-radius: var(--radius-sm); padding: 10px 12px;
+        background: var(--raised); border: 0;
+        border-radius: var(--radius-sm); padding: 11px 13px;
         font: inherit; color: var(--ink); text-align: left;
       }
       .dev-row.open { display: block; }
@@ -1440,11 +1399,8 @@
         margin-left: auto; font-family: ui-monospace, monospace;
         font-size: var(--fs-12); color: var(--ink-soft); letter-spacing: 0.04em;
       }
-      .dev-badge {
-        font-size: var(--fs-12); line-height: 1.6; color: var(--ink);
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill); padding: 1px 8px;
-      }
-      .dev-badge.admin { color: var(--seal-ink-on-seal-tint); border-color: var(--seal-line); background: var(--seal-tint); }
+      /* 「本机」「管理设备」:名字后面的一句小字,不套框(同桌面)。 */
+      .dev-badge { font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); }
       /* 唯一定位那一格(§5.8 ⛔):别名可被账户内任一设备改写,只有完整 ID 定得死是哪台。 */
       .dev-id {
         display: block; margin: 8px 0; font-family: ui-monospace, monospace;
@@ -1456,7 +1412,7 @@
         font-size: var(--fs-13); line-height: 1.7; color: var(--ink);
       }
       .dev-facts li { margin-bottom: 4px; }
-      .devices .err { color: var(--seal-ink); font-size: var(--fs-13); word-break: break-all; margin: 8px 0; }
+      .devices .err { color: var(--bad-ink); font-size: var(--fs-13); word-break: break-all; margin: 8px 0; }
       /* 161 / W4 A49(WP-08 后半):收着的行看得出能点开 —— 行尾一枚 ▸(展开后行头那枚 ▾);编号(起过名的那行才有)挨在它左边。 */
       .dev-end { margin-left: auto; display: flex; align-items: center; gap: 6px; }
       /* 箭头画出来(▸ 这枚字形在系统字体里只有几个像素,真机上几乎看不见):收着朝右、展开朝下。 */
@@ -1471,7 +1427,7 @@
       .dev-hint { flex: 1 1 100%; font-size: var(--fs-12); color: var(--ink-soft); }
       /* A7 = Q7 ★①:唯一一台管理设备那行,「退出账户」换成的那一行灰字。 */
       .devices .dev-note { margin: 8px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
-      .devices .row button.danger { background: var(--seal); color: var(--on-seal); }
+      .devices .row button.danger { background: var(--bad); color: var(--on-bad); }
 
       /* 标签管理面(190):每行 = 拖手柄 + 名 + 色点 + 计数 + 类型;拖手柄纵向拖排序。 */
       /* 面头(user-44 第二刀):标题 + 「新建标签」同一行;规则放在 .sync h2 之后,
@@ -1485,7 +1441,7 @@
       .phead h2 { margin: 0; flex: 1; }
       #topics-new, #topics-merge {
         font-size: var(--fs-12); padding: 4px 12px; border-radius: var(--radius-pill);
-        border: 1px solid var(--line-strong); background: none; color: var(--ink-soft);
+        border: 1px solid transparent; background: var(--btn); color: var(--ink-soft);
         position: relative;
       }
       #topics-merge { margin-right: 8px; }
@@ -1550,14 +1506,14 @@
         background: var(--tc, var(--ink-faint));
       }
       /* 色钮:常驻、每行一枚(无色也要有入口)。触区 30×44 吃满行内(同行内钮的
-         垂直纪律);无色渲空圈(虚线描边、无底)暗示「还没上色」。 */
+         垂直纪律);无色渲空圈(细边、无底)暗示「还没上色」。 */
       .tcolor {
         flex: none; width: 30px; min-height: 44px; margin: -12px 0;
         display: inline-flex; align-items: center; justify-content: center;
         background: none; border: 0; padding: 0;
       }
       .tcolor .tdot { display: block; }
-      .tcolor .tdot.none { background: none; border: 1px dashed var(--ink-faint); box-sizing: border-box; }
+      .tcolor .tdot.none { background: none; border: 1px solid var(--ink-faint); box-sizing: border-box; }
       /* 计数(user-44 第五刀起兼「展开名下内容」的入口):视觉仍是那行小字,但它是钮了 ——
          触区按行内纪律只往垂直撑到 44(±12 负 margin 抵消,不越到相邻行);⛔ 别用 ::before
          halo(514 判例:`.tname` 的 overflow:hidden 会把伪元素裁掉,这里改用 padding 撑盒)。
@@ -1613,10 +1569,8 @@
          那一族(往下找「小药丸钮的触区」)。⛔ 别在这儿另加 `min-height` —— 药丸是可见的。 */
       .tk-add, .tk-badge {
         flex: none; font-size: var(--fs-12); padding: 3px 10px; border-radius: var(--radius-pill);
-        border: 1px solid var(--line-strong); background: none;
+        border: 1px solid transparent; background: var(--btn); color: var(--ink-soft);
       }
-      .tk-add { color: var(--ink-soft); } /* 控件,不劈两档(634,同 `.ghost` 那条) */
-      .tk-badge { color: var(--seal-ink-on-seal-tint); border-color: var(--seal-line); background: var(--seal-tint); font-weight: 600; }
       /* ⭐ gap 12 是**量出来的判据,不是审美值**(632 补;⛔ 别当富余往回调):这一行里「存」「清」
          是单字钮、横向只有 32.5~39.6 宽,补不到 44(横向撑 halo 会让相邻两枚互叠,理由在下面那条
          halo 规则里)。而**原生触摸有一层吸附** —— 手指落在两枚之间会被吸到更近的那一枚 ⇒ 决定
@@ -1628,8 +1582,8 @@
       .tk-edit { flex: none; display: inline-flex; align-items: center; gap: 12px; }
       .tk-input {
         width: 8.5em; font: inherit; font-size: var(--fs-13); padding: 4px 8px;
-        border: 1px solid var(--seal-line); border-radius: var(--radius-sm);
-        background: var(--paper); color: var(--ink);
+        border: 1px solid transparent; border-radius: var(--radius-sm);
+        background: var(--raised); color: var(--ink);
       }
       /* 改名态(514):整行只剩它,输入框拿满整行 —— 标签名可以很长,而 .tk-input 那个
          8.5em 是给「类型」这种短词的。两种编辑态的按钮共形,规则并成一条别抄两份。 */
@@ -1645,8 +1599,8 @@
       .tn-input {
         flex: 1 1 100%; min-width: 0; font: inherit; font-size: var(--fs-14); padding: 4px 8px;
         min-height: 44px; /* §2.3:输入框是 void 元素,给不了 ::before halo,只能自己长够 */
-        border: 1px solid var(--seal-line); border-radius: var(--radius-sm);
-        background: var(--paper); color: var(--ink);
+        border: 1px solid transparent; border-radius: var(--radius-sm);
+        background: var(--raised); color: var(--ink);
       }
       /* 颜色编辑态(user-44 第二刀):整行换成调色板(8 色 + 无色 + 取消),点色块即写。
          wrap 由宽度定(360px 屏摆不下一行十件);色块 36×36 无 halo —— wrap 成两行时
@@ -1660,8 +1614,8 @@
       }
       .tc-swatch.none {
         display: inline-flex; align-items: center; justify-content: center;
-        background: var(--paper); border-style: dashed;
-        font-size: var(--fs-12); color: var(--ink-faint);
+        background: var(--raised);
+        font-size: var(--fs-12); color: var(--ink-soft);
       }
       .tc-swatch.current { outline: 2px solid var(--ink); outline-offset: 2px; }
       /* 标签面「小药丸钮」的触区,整族共用这一条(§2.3;此前 .tn-edit / .mhint 各写一份、
@@ -1693,20 +1647,20 @@
       }
       /* 907 T9:同上,全圆药丸;单字钮(「建」「存」「清」)最窄 44(这一族高二十来像素)。 */
       .tk-edit button, .tn-edit button, .tc-edit .tc-cancel { font-size: var(--fs-12); padding: 4px 10px; border-radius: var(--radius-pill); min-width: 44px; }
-      .tk-edit button.ghost, .tn-edit button.ghost, .tc-edit .tc-cancel { background: none; color: var(--ink-soft); border: 1px solid var(--line-strong); }
+      .tk-edit button.ghost, .tn-edit button.ghost, .tc-edit .tc-cancel { background: var(--btn); color: var(--ink-soft); border: 1px solid transparent; }
       /* 900(应用评审二轮 M2):这一族里的主钮(新建的「建」/ 改名的「保存」/ 类型的「存」)此前**什么类都没挂**,
          只吃到上面那条字号与内边距 ⇒ 底色、字色、边框全是引擎的原生按钮(灰底黑字 2px outset),与同排三枚药丸不是一家。
-         朱砂实底 = 这一行的主操作(同 `.primary` 的色;尺寸跟同排走,不抄它的 7px 22px)。边框 1px 同色:与同排描边钮等高。 */
-      .tk-edit button.tn-save, .tn-edit button.tn-save { background: var(--seal); color: var(--on-seal); border: 1px solid var(--seal); font-weight: 600; }
-      /* 删除(user-44 第三刀):warn ghost 形(同 .panel .acts button.warn 的调)——
-         第一拍只是开确认,不该长成实底朱砂;实底那枚在底部确认条的第二拍上。 */
-      .tn-edit button.tn-del { background: none; color: var(--seal-ink); border: 1px solid var(--seal-line); }
+         主色实底 = 这一行的主操作(同 `.primary` 的色;尺寸跟同排走,不抄它的 7px 22px)。边框 1px 透明:与同排的钮等高。 */
+      .tk-edit button.tn-save, .tn-edit button.tn-save { background: var(--seal); color: var(--on-seal); border: 1px solid transparent; font-weight: 500; }
+      /* 删除(user-44 第三刀):次要钮的样子、危险色的字(同 .panel .acts button.warn)——
+         第一拍只是开确认,不该长成实底;实底那枚在底部确认条的第二拍上。 */
+      .tn-edit button.tn-del { background: var(--btn); color: var(--bad-ink); border: 1px solid transparent; }
       /* 合并态(user-44 第四刀):提示行 + 简行(整行一击即选,视觉即语义)。
          源行高亮走 outline(负 offset 压在行框内,不挤兄弟行的布局)。 */
       .mhint { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); }
       .mhint-txt { flex: 1; min-width: 0; }
       .mhint button { font-size: var(--fs-12); padding: 4px 10px; border-radius: var(--radius-pill);
-        background: none; color: var(--ink-soft); border: 1px solid var(--line-strong); }
+        background: var(--btn); color: var(--ink-soft); border: 1px solid transparent; }
       /* 「这一行里那个**只读**的标签名」——合并态与类型编辑态共用(632 补起两处)。
          ⛔ 别为其中一处单开一个类:它俩要的是同一件事(占满余量、长名字省略号)。 */
       /* 159(WM-22):同 `.tname`,长名字折行显示全名。 */
@@ -1717,12 +1671,12 @@
       .tc-edit .tc-name { flex: 0 0 100%; font-size: var(--fs-14); color: var(--ink); }
       /* 新建 / 改名失败:框下一行红字说原因,字留在框里(159 / A13,同桌面)。在 `.tn-edit` 的 wrap 里独占一行;
          负的上外边距把它拉近输入框(gap 12 是给钮的中心距用的,判据在 `.tk-edit` 头上,别为它改 gap)。 */
-      .tn-err { flex: 1 1 100%; margin-top: -6px; font-size: var(--fs-13); color: var(--seal-ink); overflow-wrap: anywhere; }
+      .tn-err { flex: 1 1 100%; margin-top: -6px; font-size: var(--fs-13); color: var(--bad-ink); overflow-wrap: anywhere; }
       /* 类型框下面那行说明(159 / WM-30):住在这一行里、折到第二行独占(行的下边线画在它下面,读得出是这一行的)。
          row-gap 8 > 「存」「清」那层 44 定高 halo 往下探出的 ~5px,点说明那几个字落不到钮上。 */
       .trow.tk-row { flex-wrap: wrap; row-gap: 8px; }
       .tk-hint { flex: 0 0 100%; margin: 0; font-size: var(--fs-12); color: var(--ink-soft); line-height: 1.5; }
-      /* 新建的标签滚到眼前时闪一下(159 / WM-32):借时间轴新卡那记朱砂脉冲(`card-flash`),同一个节奏同一个样子。
+      /* 新建的标签滚到眼前时闪一下(159 / WM-32):借时间轴新卡那记脉冲(`card-flash`),同一个节奏同一个样子。
          ⛔ 别另写一份变底色的 keyframes:对比度门禁读不了条件块里的颜色(它会红),而且两处「闪一下」该长一个样。 */
       .trow.flash { position: relative; z-index: 1; animation: card-flash 1.2s ease-out; }
       /* 子标签组(user-44 第六刀):`父/子` 前缀分组后,子行收在父行下方这一组里。
@@ -1745,7 +1699,7 @@
          很大(<139 的机器还在用),挂了会静默退回旧观感。 */
       .trow.has-kids .tname { flex: 0 1 auto; }
       .tgap { flex: 1; min-width: 0; }
-      /* 拖动落点指示线(朱砂),按指针位置浮在目标间隙上。 */
+      /* 拖动落点指示线(主色),按指针位置浮在目标间隙上。 */
       .drop-line {
         position: absolute; left: 34px; right: 4px; height: 2px; margin-top: -1px;
         background: var(--seal); border-radius: var(--radius-pill); z-index: 4; pointer-events: none;
@@ -1758,20 +1712,20 @@
       /* 启动闸封锁页(工序 6):严格 catalog 不过时全屏盖住一切,是唯一可见面。 */
       .gate {
         position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 20;
-        background: var(--paper);
+        background: linear-gradient(var(--bar), var(--bar)) top / 100% var(--sat) no-repeat, var(--paper); /* 状态栏那一截同顶条:图标的深浅是照顶条定的(theme.ts) */
         padding: calc(28px + var(--sat)) 20px calc(24px + var(--sab));
         overflow: auto;
       }
-      .gate h2 { color: var(--seal); font-size: var(--fs-16); margin: 0 0 12px; }
+      .gate h2 { color: var(--ink); font-size: var(--fs-16); margin: 0 0 12px; }
       /* 124:首启那页最上面「这是什么」两行(名字 + 一句话)。 */
-      .gate .gate-name { color: var(--seal); font-size: var(--fs-24); margin: 0 0 4px; }
+      .gate .gate-name { font-size: var(--fs-24); margin: 0 0 4px; }
       .gate .gate-lead { font-size: var(--fs-16); margin: 0 0 28px; }
       .gate p { font-size: var(--fs-14); }
       .gate .fine { font-size: var(--fs-12); color: var(--ink-soft); }
       .gate .gate-msg {
         font-size: var(--fs-13); word-break: break-all; color: var(--ink-soft);
-        background: var(--raised); border: 1px solid var(--line);
-        border-radius: var(--radius-md); padding: 10px 12px;
+        background: var(--raised);
+        border-radius: var(--radius-sm); padding: 10px 12px;
         /* 434:诊断串要能被长按选中抄走——收进折叠区之后,这是它唯一的出口。 */
         user-select: text; -webkit-user-select: text;
       }
@@ -1795,9 +1749,9 @@
         border-radius: var(--radius-md); background: var(--paper);
       }
       /* 161 / W4 A34(WM-25):告知页「阅读完整隐私政策」此前是浏览器默认的蓝 + 下划线(rgb(0,0,238)),与全应用两个样子 ⇒
-         照「关于」那几枚链接的形(墨色字 + 朱色细下划线)。 */
+         照「关于」那几枚链接的形(墨色字 + 淡墨细下划线)。 */
       #privacy-link {
-        color: var(--ink); text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 2px;
+        color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-faint); text-underline-offset: 2px;
       }
 
       /* 底部固定确认条(ui-audit P0 #4):两拍确认的第二拍统一落在这条 fixed 条上。
@@ -1808,7 +1762,7 @@
         position: fixed; left: 10px; right: 10px; z-index: 17;
         bottom: calc(var(--nav-clear) + var(--sab));
         display: flex; align-items: center; gap: 10px;
-        background: var(--raised); border: 1px solid var(--seal-line);
+        background: var(--raised); border: 1px solid var(--line-strong);
         border-radius: var(--radius-lg); padding: 10px 12px;
         box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
         font-size: var(--fs-14);
@@ -1816,13 +1770,17 @@
       #confirmbar .cb-q { flex: 1; min-width: 0; line-height: 1.4; }
       #confirmbar button { flex: none; min-height: 44px; font-family: var(--font-sans); font-size: var(--fs-14); }
       #confirmbar .cb-no {
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: none;
+        border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--btn);
         color: var(--ink-soft); padding: 8px 16px;
       }
       #confirmbar .cb-yes {
         border: none; border-radius: var(--radius-pill); background: var(--seal); color: var(--on-seal);
-        font-weight: 600; padding: 8px 18px;
+        font-weight: 500; padding: 8px 18px;
       }
+      /* 删掉、丢掉、退出、注销这一类(ui.ts `opts.danger`):执行钮与条边换危险色;撤回、归档、并入这类照用主色。
+         ⚠ 与下面 `.heavy` 是两回事:那是版式(三行、全宽),带正文的问话也用它,不等于「危险」。 */
+      #confirmbar.danger { border-color: var(--bad-line); }
+      #confirmbar.danger .cb-yes { background: var(--bad); color: var(--on-bad); }
       /* 重破坏那一档(159 / W3 A19,ui.ts `confirmBar(…, heavy)`;§3.8「确认钮全宽」、§3.2 第 6 条权重升格):
          三行 —— 问句独占一行、执行钮全宽独行、取消全宽拉开在下(同空间重置那形 `.reset-confirm`)。
          此前「清空回收站」与删一枚标签同形同大(WM-14)。⚠ 执行钮全宽就会横过点出它的那枚钮的落点,
@@ -1841,22 +1799,23 @@
          状态/截止/优先级各自点开才出选择行;两拍确认的第二拍在底部固定确认条(#confirmbar)。
          ⛔ 别把三条 lane 直接摊回来 —— 一次 17 枚正是 706 要治的病。 */
       .panel {
-        margin-top: 8px; border-top: 1px dashed var(--line-strong); padding-top: 8px;
+        margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px;
         display: flex; flex-direction: column; gap: 8px;
       }
+      /* 有颜色的卡上,操作面自己垫一块卡底白:钮、选中的候选直接压在色底上,字会掉到 4.1–4.9(要 5)。 */
+      .card.tinted .panel { --btn: var(--ink-veil); border-top: 0; padding: 10px; border-radius: var(--radius-sm); background: var(--raised); }
       /* 行距 10 ≥ 上下 halo 之和(5+5):换行时相邻行触区不互叠(codex 二审) */
       .panel .acts { display: flex; flex-wrap: wrap; gap: 10px 6px; }
       .panel .acts button {
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: none;
+        border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--btn);
         color: var(--ink-soft); font-size: var(--fs-13); padding: 8px 14px; font-family: var(--font-sans);
         /* 实高 ~36 + ::before 上下 5 = 触区 ~46(P1 #10/codex M4:优先真实尺寸) */
       }
-      .panel .acts button.warn { border-color: var(--seal-line); color: var(--seal-ink); }
+      .panel .acts button.warn { color: var(--bad-ink); }
       /* 906:任务卡操作面最前面那枚「完成」—— 主色实底(同「记下」「确定」那族主钮),这一排里唯一的实心钮。 */
-      .panel .acts button.main { background: var(--seal); border-color: var(--seal); color: var(--on-seal); font-weight: 600; }
-      .panel .acts button.confirm { background: var(--seal); border-color: var(--seal); color: var(--on-seal); }
+      .panel .acts button.main { background: var(--seal); color: var(--on-seal); font-weight: 500; }
       /* `.blocked` = 事前灰、仍点得动(点了说原因;mbopt R2「转待办」在默认看板放不进卡时),同 #capture-fab.blocked 的意思。 */
-      .panel button:disabled, .panel button.blocked { opacity: 0.45; }
+      .panel button:disabled:not(.on), .panel button.blocked { opacity: 0.45; } /* 候选里「现在就是这个」那枚也点不动,但它有选中的底,不淡 */
       /* 值 chip 行(706):任务的状态 / 截止 / 优先级 各一枚,**显示当前值**、点开才出
          那一排候选。与动作钮同高同形(照 `.acts button` 的 padding 与 halo,触区 ~46),
          差别只在「键」是灰的小字、右端一记 ▾ —— 读起来是「这条的属性」不是「一个命令」。 */
@@ -1865,14 +1824,12 @@
       .panel .props { display: flex; flex-wrap: wrap; gap: 10px 6px; }
       .panel button.prop {
         display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: none;
-        color: var(--ink); font-size: var(--fs-13); padding: 8px 10px; font-family: var(--font-sans);
+        border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--btn);
+        color: var(--ink-soft); font-size: var(--fs-13); padding: 8px 10px; font-family: var(--font-sans);
       }
-      .panel button.prop .k { color: var(--ink-faint); font-size: var(--fs-12); }
-      .panel button.prop .v { color: var(--ink-soft); }
-      /* 有值的那枚往朱砂上靠一档(同卡上角标的分工:设了截止/优先级才是要留意的信息)。 */
-      .panel button.prop.set { border-color: var(--seal-line); }
-      .panel button.prop.set .v { color: var(--seal-ink); font-weight: 600; }
+      .panel button.prop .k { font-size: var(--fs-12); }
+      /* 有值的那枚,值走正文那么深、字重抬一档(设了截止 / 优先级才是要留意的信息);没值的「无」与前面的键同深。 */
+      .panel button.prop.set .v { color: var(--ink); font-weight: 500; }
       .panel .lane {
         display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
         font-size: var(--fs-12); color: var(--ink-soft);
@@ -1901,33 +1858,32 @@
       /* 「列」那一排底下的灰字(158 G3 / Q5):手机只做列的读侧,管理在电脑上。是这一格的全部说明 ⇒ soft 不用 faint(634)。 */
       .panel .colhint { margin: 0; font-size: var(--fs-12); color: var(--ink-soft); }
       .panel .pillrow { display: inline-flex; gap: 5px; flex-wrap: wrap; }
-      /* 跨空间移动:选择前的永久删历史告知 + 部分成功常驻提示。 */
+      /* 跨空间移动:选择前的永久删历史告知(危险那一族的浅底)+ 部分成功常驻提示(下面 .movenote)。 */
       .panel .movewarn {
-        font-size: var(--fs-12); color: var(--ink-soft); line-height: 1.5;
+        font-size: var(--fs-12); color: var(--ink); line-height: 1.5;
         margin-bottom: 8px; padding: 6px 8px;
-        border: 1px solid var(--seal-line); border-radius: var(--radius-sm);
-        background: var(--seal-tint);
+        border-radius: var(--radius-sm); background: var(--bad-tint);
       }
-      .panel .movewarn b { color: var(--seal-ink-on-seal-tint); }
+      .panel .movewarn b { color: var(--bad-ink); }
       /* 编辑历史面(用户面 87;longform 1b 起目录不带正文):一版一块,新的在前;块头「时间 · 字数」
          整条可点(44px 触屏底线),点开才取那一版正文。正文按原样换行(pre-wrap),长词强制断
          (anywhere)—— 旧版本里可能有整段网址。只读:块头只是「看」,没有修改 / 恢复。 */
       .panel .hist { display: flex; flex-direction: column; gap: 8px; }
       .panel .rev {
         font-size: var(--fs-13); line-height: 1.5;
-        border: 1px solid var(--line); border-radius: var(--radius-sm);
+        border-radius: var(--radius-sm); background: var(--btn);
       }
       .panel .rev .revh {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
         width: 100%; min-height: 44px; padding: 0 8px;
         font: inherit; text-align: left; color: inherit; background: none; border: 0;
       }
-      .panel .rev time { font-size: var(--fs-12); color: var(--ink-faint); }
-      .panel .rev.open time { color: var(--ink-soft); }
-      .panel .rev .n { font-size: var(--fs-12); color: var(--ink-faint); }
+      .panel .rev time { font-size: var(--fs-12); color: var(--ink-soft); }
+      .panel .rev.open time { color: var(--ink); }
+      .panel .rev .n { font-size: var(--fs-12); color: var(--ink-soft); }
       .panel .rev p { margin: 0; padding: 0 8px 6px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-soft); }
       /* 157 G4 / P5:展开一版 = 「这一版 → 现在」的比对(.diff 那套住长文节,这里只给说明那行与外边距)。 */
-      .panel .rev p.rev-vs { font-size: var(--fs-12); color: var(--ink-faint); padding-bottom: 4px; }
+      .panel .rev p.rev-vs { font-size: var(--fs-12); padding-bottom: 4px; }
       .panel .rev .diff { margin: 0 8px 6px; }
       /* 卡上「改过」小字(157 G4 / P5),与时间同一档存在感。 */
       .card footer .edited-mark { color: var(--ink-soft); }
@@ -1935,34 +1891,34 @@
       .card footer .sig-chip + .edited-mark::before { content: "·"; margin-right: 4px; opacity: 0.6; }
       .panel .movenote {
         display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-        font-size: var(--fs-12); color: var(--seal-ink-on-seal-tint); line-height: 1.5;
+        font-size: var(--fs-12); color: var(--ink); line-height: 1.5;
         margin-bottom: 8px; padding: 6px 8px;
-        border: 1px solid var(--seal-line); border-radius: var(--radius-sm);
-        background: var(--seal-tint);
+        border-radius: var(--radius-sm); background: var(--btn);
       }
       .panel .movenote span { flex: 1; min-width: 0; }
-      /* ⚠ 下面这几处吃的是每个元素自己的 `--tc`(标签色),老引擎(≤110)上 `color-mix` 算不出
-         ⇒ 属性退成 unset(晕没有了 / 字色继承 / 边框走 currentColor)。**刻意不给兜底** ——
-         ⛔ 「前一条兜底」那招对含 `var()` 的值**无效**(IACVT 置 unset,不回退,643 真机量过);
-         而选中态另有 `border-color` 与 `color` 两路带着,退化是掉一层装饰、不是掉功能。 */
+      /* 候选(列 / 优先级 / 标签 / 搬到哪):没选的只有字,选中的铺一层选中淡底 —— 都铺底的话两样几乎分不出(朱墨那套尤其)。
+         标签的颜色只在字前那粒圆点上(同卡脚 `.chip.topic`):底与字不跟着染。
+         ⚠ 圆点画在 ::after 上、用 order 挪到最前面:::before 是这枚钮的触区(「触区扩展」那一族),再拿来画点,点就压在字上。 */
       .panel button.p {
-        border: 1px solid color-mix(in srgb, var(--tc, var(--line-strong)) 60%, transparent);
-        border-radius: var(--radius-pill); background: none;
+        display: inline-flex; align-items: center;
+        border: 1px solid transparent; border-radius: var(--radius-pill); background: none;
         color: var(--ink-soft); font-size: var(--fs-12); padding: 3px 10px;
         font-family: var(--font-sans);
       }
-      /* 有色标签钮字色同 .chip.tinted 往墨压(348;描边/淡底仍用原始色,颜色是冗余次通道)。 */
-      .panel button.p.tinted { color: color-mix(in srgb, var(--tc) 55%, var(--ink)); }
-      .panel button.p.on {
-        background: color-mix(in srgb, var(--tc, var(--seal)) 14%, transparent);
-        border-color: var(--tc, var(--seal)); color: var(--tc, var(--seal)); font-weight: 600;
+      .panel button.p.tinted::after {
+        content: ""; order: -1; flex: none; width: 7px; height: 7px; margin-right: 5px;
+        border-radius: var(--radius-circle); background: var(--tc);
       }
-      .panel button.p.on.tinted { color: color-mix(in srgb, var(--tc) 55%, var(--ink)); }
+      /* 不是候选、是动作的那几枚(选日期 / 清除 / 新建并打上 / 我已处理 / 搬去哪儿):点了就办,要看得出是钮。 */
+      .panel button.p.act { background: var(--btn); }
+      .panel button.p.on { background: var(--seal-tint); color: var(--seal-ink-on-seal-tint); font-weight: 500; }
       .panel input.tagnew {
         flex: 1; min-width: 0; padding: 5px 10px;
         border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
         background: var(--paper); color: var(--ink); font-size: var(--fs-13);
       }
+      /* 长文阅读页那一排不在卡里、直接压在纸上:框是一块白(同别处压在纸上的输入框)。 */
+      .doc-acts input.tagnew { border-color: transparent; background: var(--raised); }
 
       /* ---- 长文面(longform-plan 第 4 格;桌面那份是 src/docs.css)----
          外壳借现成的几族:页头 / 草稿提示是 `.row`(实心主钮 + 描边 ghost,自己长够 44)、
@@ -1977,7 +1933,7 @@
         margin: 0; font-size: var(--fs-13); color: var(--ink-soft); line-height: 1.6;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
       }
-      .doc-tags { display: inline-flex; flex-wrap: wrap; gap: 5px; }
+      .doc-tags { display: inline-flex; flex-wrap: wrap; gap: 3px 12px; font-size: var(--fs-12); }
       /* 页头(阅读页「← 长文 / 编辑 / 历史」、编辑器「← / 保存」+「编辑 预览 加图 拍照」)吸在顶栏底下:长文读到 / 写到中段也够得着
          (153 走查 A-M06)。键盘起着时不吸:横屏顶栏到键盘只剩 60px,再吸两排就看不见在写的字(docs.ts visibleBand 照这条判)。 */
       .doc-head { position: sticky; top: var(--head-h, 0px); z-index: 3; background: var(--paper); }
@@ -2002,17 +1958,17 @@
          最多折三行(界面字号 130% 时要三行;还放不下才省略)。⛔ 别给钮加 nowrap(§3.6 那条:那类钮是共用的 .row button)—— flex:none 只管这一排。 */
       .doc-bar > button { flex: none; }
       .doc-bar .doc-status { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.35; }
-      .doc-bar .doc-status.bad { color: var(--seal-ink); }
+      .doc-bar .doc-status.bad { color: var(--bad-ink); }
       .doc-draft { flex-wrap: wrap; align-items: center; font-size: var(--fs-13); color: var(--ink-soft); }
       .doc-draft span { flex: 1 1 100%; }
-      .doc-page { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px 16px; }
+      .doc-page { background: var(--raised); border-radius: var(--radius-sm); padding: 14px 16px; }
       .doc-page .doc-tags { margin-top: 10px; }
       .doc-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--fs-12); color: var(--ink-soft); }
       .doc-note { margin: 0 0 10px; font-size: var(--fs-12); color: var(--ink-soft); }
       .doc-err { margin: 0 0 10px; font-size: var(--fs-13); }
       .doc-seg { margin-bottom: 10px; }
-      /* 写字框 + 背后那层「图N」标注(docs.ts paintHl):纸色给外框,写字框透明、叠在标注层上面 */
-      .doc-ed { position: relative; background: var(--raised); border-radius: var(--radius-md); }
+      /* 写字框 + 背后那层「图N」标注(docs.ts paintHl):白底给外框,写字框透明、叠在标注层上面 */
+      .doc-ed { position: relative; background: var(--raised); border-radius: var(--radius-sm); }
       .doc-ed[hidden] { display: none; }
       .doc-area {
         position: relative;
@@ -2020,16 +1976,16 @@
         /* ⛔ min-height 别降回 100vh 以下(836,vivo 真机逐事件量过):键盘弹起 / 已聚焦再点一下时,WebView 若判「整个框塞得进
            可视区」就把整个框推进来 —— 60vh 那版框 480 高、可视 516 ⇒ 页面上推 245px,第一行落到吸顶顶栏底下(它不认
            `scroll-padding-top`,实测照推)。框不矮于视口 ⇒ 塞不进 ⇒ 它只管光标露出来,光标本就看得见就一动不动。 */
-        padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+        padding: 12px 14px; border: 1px solid transparent; border-radius: var(--radius-sm);
         background: transparent; color: var(--ink); font-family: var(--font-serif);
       }
       /* 字号与行高两层同一条声明(⛔ 别改成 JS 从写字框抄:textZoom 会把抄来的放大后字号再放大一遍,docs.ts syncHl 头注) */
       .doc-area, .doc-hl { font-size: var(--fs-16); line-height: 1.75; }
       .doc-hl { position: absolute; box-sizing: border-box; overflow: hidden; pointer-events: none; color: transparent; }
-      /* 「图N」的底色照预览里那枚芯片(.md .img-ref)的底、边、圆角,但框正好贴着这几个字、边画在里侧:
+      /* 「图N」的底色照预览里那枚芯片(.md .img-ref)的底与圆角,但框正好贴着这几个字:
          ⛔ 别往外撑(负 margin 那版压住了紧挨着的字 —— 芯片占位推得开邻字,写字框里的字推不开),也别占宽(影子层要与写字框逐字同位) */
-      .doc-hl .ref { color: transparent; background: var(--seal-tint); box-shadow: inset 0 0 0 1px var(--seal-line); border-radius: var(--radius-xs); }
-      .doc-preview { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px 16px; min-height: 30vh; }
+      .doc-hl .ref { color: transparent; background: var(--ink-veil); border-radius: var(--radius-xs); }
+      .doc-preview { background: var(--raised); border-radius: var(--radius-sm); padding: 14px 16px; min-height: 30vh; }
       /* 编辑器的配图(152):两枚钮挤进「编辑 / 预览」那一排(吸在页头里);缩略图条 154 起在正文下面(同阅读页),
          张张都在。已存的图同编辑层(× 标删、保存才生效),新篇的暂存图同「记一笔」。 */
       .doc-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
@@ -2074,7 +2030,7 @@
       .md li.md-task { list-style: none; position: relative; }
       .md li.md-task > .ckbox { position: absolute; left: -1.5em; top: 0.3em; margin-top: 0; }
       /* 勾过的项:方框实心 + 文字压淡(同随记正文的 .ckline.on;⛔ 不划删除线) */
-      .md li.md-task.on > .ckbox { background: var(--seal); border-color: var(--seal); color: var(--on-seal); }
+      .md li.md-task.on > .ckbox { background: var(--tick); border-color: var(--tick); color: var(--on-seal); }
       .md li.md-task.on > .ckbox::after { content: "✓"; }
       .md li.md-task.on > p, .md li.md-task.on > .md-blk > p { color: var(--ink-faint); }
       .md blockquote { margin: 0 0 0.9em; padding: 2px 0 2px 12px; border-left: 3px solid var(--line-strong); color: var(--ink-soft); }
@@ -2084,19 +2040,19 @@
       .md pre { margin: 0 0 0.9em; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--sunken); overflow-x: auto; }
       .md pre code { font-family: monospace; font-size: var(--fs-13); line-height: 1.6; white-space: pre; }
       .md .md-lang { display: block; margin-bottom: 4px; font-family: var(--font-sans); font-size: var(--fs-12); color: var(--ink-soft); }
-      .md .md-link { color: var(--seal-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--seal-line); }
+      .md .md-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--ink-faint); }
       .md .md-link-off { color: var(--ink-soft); }
-      /* 正文里「图N」引用 —— 朱砂底纹的就地小 chip,点开看大图(同桌面 item-images.css 的 .img-ref)。 */
+      /* 正文里「图N」引用 —— 淡墨底的就地小 chip,点开看大图(同桌面 item-images.css 的 .img-ref)。 */
       .md .img-ref {
-        display: inline; padding: 0 5px; margin: 0 1px; font: inherit; font-family: var(--font-sans); font-size: 0.86em;
-        color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); border: 1px solid var(--seal-line);
+        display: inline; padding: 0 6px; margin: 0 1px; font: inherit; font-family: var(--font-sans); font-size: 0.86em;
+        color: var(--ink); background: var(--ink-veil); border: 0;
         border-radius: var(--radius-xs); white-space: nowrap;
       }
       /* 指向已不在的图的「图N」(154 G4,同桌面):灰、划掉;正文不改 */
       .md .img-gone { color: var(--ink-soft); text-decoration: line-through; }
       /* 历史与比对:版本目录(每版「旧 / 新」两枚选钮)在上、差异在下。目录限高自己滚,差异别被它挤出屏。 */
       .hv-side { margin-bottom: 10px; }
-      .hv-list { max-height: 40vh; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--raised); }
+      .hv-list { max-height: 40vh; overflow-y: auto; border-radius: var(--radius-sm); background: var(--raised); }
       .hv-row { display: flex; align-items: center; gap: 6px; padding: 0 6px 0 12px; border-top: 1px solid var(--line); font-size: var(--fs-13); }
       .hv-row:first-child { border-top: 0; }
       .hv-row .hv-when { flex: 1; min-width: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -2105,20 +2061,20 @@
         min-width: 44px; min-height: 44px; border: 0; background: none; border-radius: var(--radius-sm);
         color: var(--ink-soft); font-size: var(--fs-13); font-family: var(--font-sans);
       }
-      .hv-pick.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); font-weight: 600; }
+      .hv-pick.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); font-weight: 500; }
       .hv-more { display: block; margin: 6px auto 0; min-height: 44px; border: 0; background: none; color: var(--ink-soft); font-size: var(--fs-13); font-family: var(--font-sans); }
       .hv-head { margin: 0 0 8px; font-size: var(--fs-13); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
       /* 差异块:原文(不渲染 Markdown),相等的连续行合成一块(2b),⛔ 别把「一个元素」当「一个物理行」加行为。
-         删的标朱砂、加的标绿,行内命中再加深一档。 */
+         删的标危险那一族的浅底、加的标绿,行内命中再加深一档。 */
       .diff {
         font-family: var(--font-serif); font-size: var(--fs-14); line-height: 1.7; color: var(--ink);
-        border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--raised); padding: 8px 0; overflow-x: auto;
+        border-radius: var(--radius-sm); background: var(--raised); padding: 8px 0; overflow-x: auto;
       }
       .diff > div { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 12px; }
       .diff-eq { color: var(--ink-soft); }
-      .diff-del { background: var(--seal-tint); }
+      .diff-del { background: var(--bad-tint); }
       .diff-ins { background: var(--ok-tint); }
-      .diff-del .diff-hl { background: var(--seal-tint-strong); text-decoration: line-through; text-decoration-color: var(--seal-line); }
+      .diff-del .diff-hl { background: var(--bad-tint-strong); text-decoration: line-through; text-decoration-color: var(--bad-line); }
       .diff-ins .diff-hl { background: var(--ok-tint-strong); }
       .diff.diff-raw { padding: 10px 0; }
       .diff-raw-old, .diff-raw-new { margin-bottom: 10px; }
@@ -2146,7 +2102,7 @@
         font-size: var(--fs-12); padding: 5px 12px; font-family: var(--font-sans);
         min-height: 44px; /* 触区达标(ui-audit P1 #10):主导航给足 44px 实高 */
       }
-      #bottombar button.active { color: var(--seal-ink); font-weight: 600; }
+      #bottombar button.active { color: var(--seal-ink); font-weight: 700; } /* 有的手机系统字体(vivo)600 和 400 画得一样,700 才变粗;朱墨里当前这枚就靠它认 */
       /* 159(W3 走查 A23 新撞):导航钮上的字长按会被选中、弹系统的「复制 / 全选 / 分享」菜单
          (那不是可读的内容,是钮)。顶栏那一排同理。⚠ 两条都要写:老 WebView 只认带前缀的那条;
          `-webkit-touch-callout` 管长按菜单。 */
@@ -2215,7 +2171,7 @@
       /* 导航并进顶栏(tablet-plan 格 3;用户拍 ①A「底栏那几枚并进顶栏中间,屏底只剩 ＋」)。宽屏上 main.ts 把 `#bottombar`
          **这同一枚元素**搬进顶栏(「朱简」与右边四枚之间),窄屏搬回原位 —— 同一套监听、同一个高亮,不另画一份;搬的同时在
          body 上挂 `widescreen`(读的是上面那面 `--wide` 旗子,断点仍只在那一处),下面全挂在它上面。⛔ 别缩成 `wide`:
-         过滤框「动笔才张开」早就挂着一枚 `.wide`(`.ftext.wide`)—— 两个不相干的语义共用一个裸类名,正是 `p.empty` 那条头注里的病根。
+         太泛的裸类名迟早被另一个不相干的意思再用一次,正是 `p.empty` 那条头注里的病根。
          ⛔ 别改成「fixed 叠在顶栏上居中」:720 宽、英文、回收站有东西(导航五枚)时中间那组压到右边四枚上(790 候选实拍);
          ⛔ 也别反过来「HTML 里就放进顶栏、手机上再 fixed 到屏底」:顶栏带 backdrop-filter,里头 fixed 的子元素相对顶栏定位。
          挂在类上、不进 `@media`:两条字号(导航 15、右边四枚 14 —— 平板上不再是手机尺寸的字)进 `@media` 会被
@@ -2232,13 +2188,15 @@
         position: static; justify-content: center; gap: 4px; white-space: nowrap;
         padding: 0; background: none; backdrop-filter: none; border-top: 0;
       }
-      body.widescreen #bottombar button { min-height: 0; padding: 4px 12px; font-size: var(--fs-15); }
-      /* 当前那一面底下一道朱砂短线:在顶栏里它与右边四枚同是一排词,光靠字色分不出「这是在哪一面」与「点了开个面板」。 */
+      /* 字色跟着顶条走(花青·深的顶条是深色)。 */
+      body.widescreen #bottombar button { min-height: 0; padding: 4px 12px; font-size: var(--fs-15); color: var(--side-soft); }
+      body.widescreen #bottombar button.active { color: var(--side-on-ico); }
+      /* 当前那一面底下一道短线:在顶栏里它与右边四枚同是一排词,光靠字色分不出「这是在哪一面」与「点了开个面板」。 */
       body.widescreen #bottombar button.active::after {
         content: ""; position: absolute; left: 12px; right: 12px; bottom: 0;
-        height: 2px; border-radius: var(--radius-pill); background: var(--seal);
+        height: 2px; border-radius: var(--radius-pill); background: currentColor;
       }
-      body.widescreen #bottombar .navsep { height: 16px; margin: 0 8px; }
+      body.widescreen #bottombar .navsep { height: 16px; margin: 0 8px; background: var(--side-line); }
       /* 屏底没有栏了:悬浮 ＋、更新条、确认条、页面底边一律只离屏底 16(+ 手势条那段安全区)。改写的是那两枚令牌本身
          (`:root` 里那两条的头注),吃它们的五处一个字不用动。根上仍挂着 main.ts 量的那份 `--nav-h`(导航此刻在顶栏里的高),
          body 这一层盖住它 —— 自定义属性就近继承。 */
@@ -2257,7 +2215,7 @@
          放不下全部时再让下一列在右边露出一截(看得出右边还有),多出来的往右排、横滚看,松手按列对齐(scroll-snap)。
          看板高 = 视口 − 看板上沿离页顶多远(--board-top,main.ts::syncBoardTop 量:顶栏、它的下外边距、「空间已不在」条、
          筛选条与其外边距,几样加起来写不死)− 屏底那段留白(body 的 padding-bottom)⇒ 整页不再滚,列各滚各的,列头吸在列顶。
-         下限 160:筛选条摊开 / 手机横放键盘起着时宁可整页滚一点,也别把列压成一条缝。
+         下限 160:手机横放键盘起着时宁可整页滚一点,也别把列压成一条缝。
          横滑的分工(⛔ 别动):卡是 `touch-action: pan-y`,手指落在卡上横划 = 改状态(swipe.ts),只有落在列头 / 列间空白
          / 卡下面那截淡底上横划才是原生横滚看板 —— 两个手势各占一块地,不抢。
          空态那句话(还没有任务 / 筛空了)不是一列,占满整行。 */
@@ -2283,7 +2241,7 @@
       body.board #timeline > .tl-group {
         flex: 0 0 var(--board-col-w); min-width: 0;
         overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none;
-        scroll-snap-align: start;
+        scroll-snap-align: start; margin-top: 0; /* 安卓 11:`.timeline` 竖排时补的那份上外边距留了下来,第二列起矮一截 */
         background: var(--sunken); border-radius: var(--radius-lg); padding: 4px 8px 72px;
       }
       body.board #timeline > .tl-group::-webkit-scrollbar { display: none; }
@@ -2299,43 +2257,22 @@
         top: -4px; display: flex; align-items: center; gap: 8px;
         padding: 6px 4px 4px; background: var(--sunken); color: var(--ink-soft); font-size: var(--fs-14);
       }
-      /* 计数:与桌面 board.css 的 `.col-count` 同形(底换成 --ink-veil —— 桌面那句 color-mix 老引擎不认,mobile.md 643)。
+      /* 计数:跟在列名后面的一个淡数,不套框(同桌面 board.css 的 `.col-count`)。
          数的是列里**画出来的**卡(筛选之后),同桌面口径。 */
       .tl-count {
         font-size: var(--fs-12); font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums;
-        color: var(--ink-faint); background: var(--ink-veil); border-radius: var(--radius-pill);
-        min-width: 19px; height: 19px; padding: 0 6px; display: grid; place-items: center;
+        color: var(--ink-faint);
       }
-      /* 空列:一枚淡虚框「空」(列常驻 —— 把一列的卡挪光,别的列不跟着变宽)。字走 --ink-soft 不走 faint
+      /* 空列:一个「空」字(列常驻 —— 把一列的卡挪光,别的列不跟着变宽)。字走 --ink-soft 不走 faint
          (634:空态那句话就是这一格的全部说明),14px 的理由同列头;底写成列底同色,理由同列头那句字色。 */
       .tl-empty {
         margin: 0; padding: 16px 0; text-align: center;
-        border: 1px dashed var(--line-strong); border-radius: var(--radius-md);
         background: var(--sunken); color: var(--ink-soft); font-size: var(--fs-14);
       }
       /* 横滑改状态那条目标印(182)相对 .tl-group 定位、左右各 0:列有 8 的内边距,跟着收进来,别比卡宽出两截。 */
       body.board #timeline .swipe-track { left: 8px; right: 8px; }
-      /* 看板上收掉「状态」那排(列头就是状态)。⚠ 只收状态钮本身 —— 到期汇总钮住在同一排(#filter-stages 最前那枚),
-         整排藏掉它就一起没了 ⇒ 状态排与主行(.fmain)都拆成透明盒(display:contents),钮直接排进筛选条这一行:
-         到期钮打头,标签 / 摊开钮 / 过滤框跟上。摊开态 —— 标签块 order:1 独占下一行(906 起「收起 ▴」是它的最后一枚),
-         过滤框 margin-left:auto 留在第一行右端;类型行(有才画)order:-1 提到最上、独占一行。列间距 10 = .fmain 自己的 gap。 */
-      body.board #filterbar { flex-flow: row wrap; align-items: center; column-gap: 10px; }
-      body.board #filter-stages,
-      body.board #filterbar .fmain { display: contents; }
-      body.board #filter-stages > :not(.fdue) { display: none; }
-      body.board #filter-kinds { order: -1; flex: 0 0 100%; }
-      /* 0043:看板切换那排排最上(类型行之上)。mbopt M9(893「看到但没改」):它此前独占一行、过滤框被挤到第二行,筛选条高出一行
-         ⇒ 过滤框并进这一排的右端(切换排吃剩下的宽、自己横滚),到期钮与标签照旧在下一行。`.boards-on` = 切换排画了(main.ts renderFilterBar)。
-         收容区那句说明在看板上压成一行(看板整页不滚,没处「滚走」;竖放它在时间轴首行,mbopt M10)。 */
-      body.board #filter-boards { order: -3; flex: 1 1 0; min-width: 0; }
-      body.board #filterbar.boards-on .ftext { order: -3; }
-      /* 第一行到此为止:切换排的基宽是 0(吃剩下的宽),不断行的话下面的到期钮 / 标签行(也是 flex:1)会一起挤进第一行、把过滤框夹在中间。
-         一条零高的整行断开它,负的上外边距抵掉它多出来的那道行距(#filterbar 的 gap 8)。只在下面真有东西(标签 / 到期钮)时断
-         (`.boards-wrap`,main.ts renderFilterBar):零高行排在最后时那道行距抵不掉。 */
-      body.board #filterbar.boards-wrap::after { content: ""; order: -2; flex: 0 0 100%; margin-top: -8px; }
-      /* 没有标签时空标签行别白占一道行距。只在 `.boards-on` 下:单看板时空标签行(flex:1)是把过滤框推到右端的那块垫子,不能收。 */
-      body.board #filterbar.boards-on #filter-topics:empty { display: none; }
-      body.board #board-note { order: -2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      /* 0043:收容区那句说明在看板上压成一行(看板整页不滚,没处「滚走」;竖放它在时间轴首行,mbopt M10)。 */
+      body.board #board-note { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       /* 只有一列的看板(mbopt M12):那一列限宽(main.ts syncBoardCols,560 同桌面)、在看板里居中。 */
       body.board:not(.pane-open) #timeline.solo { justify-content: center; }
 
@@ -2344,7 +2281,7 @@
          面板的顶栏(返回 / 标题都在里头)不许跟着收。
          收 = 两样按 `--chrome-shift`(收的那一刻 JS 量的:两样里靠下那条的下沿)往上平移出屏 —— 不改流内布局,随记整页滚时
          内容本来就从它们底下过;看板借一个负的上外边距长到状态栏下 8(`--board-top` 那段被借走,高度同步补上)。
-         状态栏那条在顶栏收走后会露出底下滚过的卡 ⇒ 铺一条纸底(::before)。筛着时屏顶那枚细条(#chrome-peek)写着筛的是什么,
+         状态栏那条在顶栏收走后会露出底下滚过的卡 ⇒ 铺一条实底(::before),颜色同顶条:状态栏图标的深浅是照顶条定的(theme.ts)。筛着时屏顶那枚细条(#chrome-peek)写着筛的是什么,
          点它露出;它在时看板与节头再往下让 28(`chrome-peek-on`,JS 跟着细条打)。 */
       body.widescreen:not(.tallscreen) > header,
       body.widescreen:not(.tallscreen) #filterbar { transition: transform 0.2s ease; }
@@ -2354,7 +2291,8 @@
       body.chrome-hidden:not(.pane-open) > header,
       body.chrome-hidden:not(.pane-open) #filterbar { transform: translateY(calc(-1 * var(--chrome-shift))); }
       body.chrome-hidden:not(.pane-open)::before {
-        content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 5; background: var(--paper);
+        content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--sat); z-index: 5;
+        background: linear-gradient(var(--bar), var(--bar)), var(--paper);
       }
       body.chrome-hidden.board:not(.pane-open) #timeline {
         margin-top: calc(var(--sat) + 8px - var(--board-top));
@@ -2369,8 +2307,8 @@
       body.chrome-hidden.chrome-peek-on:not(.pane-open) .timeline .tl-sec { top: calc(var(--sat) + 27px); }
       .chrome-peek {
         position: fixed; top: calc(var(--sat) + 4px); left: 50%; transform: translateX(-50%); z-index: 6;
-        max-width: 80%; padding: 3px 12px; border: 1px solid var(--line); border-radius: var(--radius-pill);
-        background: var(--paper); color: var(--ink-soft); font: inherit; font-size: var(--fs-12);
+        max-width: 80%; padding: 3px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
+        background: var(--raised); color: var(--ink-soft); font: inherit; font-size: var(--fs-12);
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .chrome-peek[hidden] { display: none; }
@@ -2430,19 +2368,22 @@
       body.tallscreen .compose.open,
       body.tallscreen .cmsheet.open { transform: none; opacity: 1; pointer-events: auto; }
       /* 记一笔那一座竖向靠顶栏下沿(165 / W5 A53,由头在本段头注)。 */
-      body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet) { top: calc(var(--head-h, 0px) + 16px); margin-top: 0; margin-bottom: auto; overflow-y: auto; }
+      body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet):not(.filtersheet) { top: calc(var(--head-h, 0px) + 16px); margin-top: 0; margin-bottom: auto; overflow-y: auto; }
       /* 记一笔浮窗的写字框给足三行(165 / W5 A53,由头写在上面「宽屏」那段 @media 里编辑层那条的头注):挂在类上,键盘起着也不缩。 */
-      body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet) textarea { min-height: 6em; }
+      body.tallscreen .compose:not(.editsheet):not(.datesheet):not(.moresheet):not(.filtersheet) textarea { min-height: 6em; }
       /* 宽屏上月历不跟着内容列撑满(七格摊开每格一百多宽,数字散成一片):手机横放的底部层、平板的浮窗都收到 400。 */
       body.widescreen .datesheet { max-width: 400px; }
       /* 「更多…」的菜单同理(906):一列短词,撑到 640 两边全是空。⚠ 住在这儿是为了排在上面浮窗那条 max-width 之后。 */
       body.widescreen .moresheet { max-width: 400px; }
+      /* 筛选那一层(#161)宽一档:里头是折行的标签,太窄了折成一长条。 */
+      body.widescreen .filtersheet { max-width: 480px; }
 
-      /* 时间轴筛选条(filter.ts 渲染):类型行在上、标签行+文本框在下,两行横向可滑。
-         本面无条目时整条 hidden(main.ts)。
+      /* 时间轴筛选条(#161:用户 2026-12-28 拿着手机说「看板\列\标签占用了大量的空间」,看图拍「收成一排」)。此前看板 / 列 / 类型 / 标签 / 过滤框
+         各占一排(摊开标签更多),手机竖放上第一张卡要到三成屏才露头。现在只有一排(`.fbar`):「任务 ▾」| 中间能横划的一截 | 「筛选」;
+         换看板与筛选各点开一张屏底层(`.filtersheet`,filtersheet.ts)。筛着东西时下面多一行小字(`.fnow`)。一排里没东西可放时整条 hidden
+         (main.ts renderFilterBar)。
          **常驻(sticky,贴在顶栏下沿)**:此前它是普通内容,往下看几屏后想改筛选只能一路
-         滚回顶(604 用户报的:「没有快速的方法回到选择标签的位置」)。收起态只有一两行,
-         常驻的代价很小;摊开态靠下面那条 `max-height` 兜住。
+         滚回顶(604 用户报的:「没有快速的方法回到选择标签的位置」)。只有一两行,常驻的代价很小。
          ⚠ `top` 吃的是 JS 量出来的 `--head-h` —— 顶栏高度含 `var(--sat)`,
          **写不死**。z 低于 header(5)、高于卡片。
          ⛔⛔ **横向 margin 一个字都不许写**(⛔ 别照 header 那样用 `margin:0 -14px` 去「铺满」)——
@@ -2462,14 +2403,35 @@
         background: var(--paper);
       }
       #filterbar[hidden] { display: none; }
-      .fstages, .fkinds, .ftopics {
-        display: flex; align-items: center; gap: 8px;
+      /* ⛔ 这一排和 `.fstages` 都别写 `gap`:安卓 11 出厂的网页部件(83)不认它,替它补的外边距(old-webview.ts)给藏着的那件(换看板钮、
+         轴名)后面也留一份,又压不过「筛选」自己的 `margin-left: auto` ⇒ 左边空出一截、右边两件贴住。间距由露着的那几件自己带。 */
+      .fbar { display: flex; align-items: center; }
+      .fbar > .fboard, .fbar > .fstages { margin-right: 8px; }
+      /* 能横划的一排药丸:条上中间那截(任务面放各列、随记面与宽屏看板放标签),归档册按看板筛那排(0043,backlog 170;panes.ts renderSealed)也是这一形。
+         触区(122;#161 起上下都空着,给足 44):药丸高 30,各带一层**上下各 7** 的 halo,横向不扩(⛔ 不叠,同操作面 `.panel button.p`
+         那条「miss=落空 优于 miss=误点」)。⚠ 横滚容器(`overflow-x:auto` 会连带把纵向也裁掉)会裁掉探出去的 halo ⇒ 容器自己
+         上下各让出 7 的内边距、再用等量负 margin 抵回,版面一像素不动。
+         ⚠ 用 `::after` 不用 `::before`:子标签那枚 `↳` 已经占着 `.fpill.child::before`。
+         ⚠ halo 画在钮的内容之上 ⇒ 父标签上那枚展开箭头(`.fcaret`,点它不筛选、只翻子标签)
+         得自己浮到 halo 上面,否则点箭头会被 halo 截成「点了这枚标签」。 */
+      .fstages {
+        display: flex; align-items: center;
         overflow-x: auto; flex-wrap: nowrap;
         -webkit-overflow-scrolling: touch; scrollbar-width: none;
+        padding-top: 7px; padding-bottom: 7px; margin-top: -7px; margin-bottom: -7px;
       }
-      .fstages::-webkit-scrollbar, .fkinds::-webkit-scrollbar, .ftopics::-webkit-scrollbar { display: none; }
-      /* 「后面还有」的暗示(165 / W5 A47):这三行能横划,可被右缘裁掉的那一枚(手机任务页「列」那行第五枚「已完成」只露一道弧)
-         此前没有任何暗示。哪头还有没露出来的,那头淡出一截(main.ts 按 scrollLeft / scrollWidth 打 `.fade-l` / `.fade-r`)。
+      .fstages::-webkit-scrollbar { display: none; }
+      .fstages:empty { display: none; }
+      .fstages > .fpill + .fpill { margin-left: 4px; }
+      .fbar > .fstages { flex: 1 1 0; min-width: 0; }
+      /* 宽屏的看板上这一格只剩到期那枚(列自己就摆在下面),后面跟着标签那一排。 */
+      body.board #filter-stages { flex: none; }
+      /* 轴名(列 / 标签)在条上不写:一排里挤,是什么一看便知;读屏听容器的 aria-label。筛选层里照写。 */
+      .fbar .faxis { display: none; }
+      /* 归档册那排与下面的卡隔开一行距。⚠ 盖的是上面那条 halo 用的负 margin 的下半(上半照旧 −7px)。 */
+      #sealed-list > .sealed-boards { margin-bottom: 9px; }
+      /* 「后面还有」的暗示(165 / W5 A47):能横划的那一排,被右缘裁掉的那一枚此前没有任何暗示。哪头还有没露出来的,那头淡出一截
+         (main.ts 按 scrollLeft / scrollWidth 打 `.fade-l` / `.fade-r`)。
          遮罩只取透明度,渐变里那枚令牌的颜色无所谓;⚠ 老引擎(Chrome 110)只认带前缀的 `-webkit-mask-image`,两条都写。 */
       .fade-r { -webkit-mask-image: linear-gradient(to right, var(--ink) calc(100% - 32px), transparent); mask-image: linear-gradient(to right, var(--ink) calc(100% - 32px), transparent); }
       .fade-l { -webkit-mask-image: linear-gradient(to left, var(--ink) calc(100% - 32px), transparent); mask-image: linear-gradient(to left, var(--ink) calc(100% - 32px), transparent); }
@@ -2477,87 +2439,77 @@
         -webkit-mask-image: linear-gradient(to right, transparent, var(--ink) 32px, var(--ink) calc(100% - 32px), transparent);
         mask-image: linear-gradient(to right, transparent, var(--ink) 32px, var(--ink) calc(100% - 32px), transparent);
       }
-      /* 触区(122):筛选钮只有 30px 高、行间 8px。给它们一层**上下各 4px** 的 halo —— 恰好把
-         行间空隙从中线分给上下两行,⛔ 不叠(同操作面 `.panel button.p` 那条「miss=落空 优于 miss=误点」)。
-         横向不扩,理由同那一族。⚠ 三行都是横滚容器(`overflow-x:auto` 会连带把纵向也裁掉),
-         halo 探出盒外就被裁 ⇒ 容器自己上下各让出 4px 的内边距、再用等量负 margin 抵回,版面一像素不动。
-         ⚠ 用 `::after` 不用 `::before`:子标签那枚 `↳` 已经占着 `.fpill.child::before`。
-         ⚠ halo 画在钮的内容之上 ⇒ 父标签上那枚展开箭头(`.fcaret`,点它不筛选、只翻子标签)
-         得自己浮到 halo 上面,否则点箭头会被 halo 截成「点了这枚标签」。
-         ⛔ 过滤框(`.ftext`)是 input,伪元素挂不上,仍是 30px。 */
-      .fstages, .fkinds, .ftopics { padding-top: 4px; padding-bottom: 4px; margin-top: -4px; margin-bottom: -4px; }
-      .fpill, .fexpand { position: relative; }
-      .fpill::after, .fexpand::after { content: ""; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
-      /* 灵感面 main.ts 清空 #filter-stages → :empty 隐整行(同 .fkinds 的形)。 */
-      .fstages:empty { display: none; }
-      /* 归档册按看板筛那排(0043,backlog 170;panes.ts renderSealed):同筛选行的皮,与下面的卡隔开一行距。
-         ⚠ 盖的是 `.fstages` 那条 halo 用的负 margin 的下半(上半照旧 -4px)。 */
-      #sealed-list > .sealed-boards { margin-bottom: 12px; }
-      /* 无 kind 时 filter.ts 清空 #filter-kinds → :empty 隐整行(无类型一条不多)。 */
-      .fkinds:empty { display: none; }
-      .fmain { display: flex; align-items: center; gap: 10px; }
-      /* 当前看板空着、只剩看板切换那排时 main.ts 把主行藏起;看板上它是 display:contents,压过 UA 的 [hidden] ⇒ 这里补回。 */
-      #filterbar .fmain[hidden], body.board #filterbar .fmain[hidden] { display: none; }
-      /* 筛着时那一行「筛出 N 条 · 标签「…」」(159 / W3 Q8;main.ts paintFilterSum)。三种排法(竖屏一列 /
-         `.kinds-inline` / 看板的横排折行)里都独占一行。 */
-      .fsum { flex: 0 0 100%; margin: 0; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
+      /* 「任务 ▾」:正看的那块看板,点开换(main.ts renderBoardSwitch)。写成标题那样的字、不描边 —— 它说的是「你在哪」,右边那些药丸才是「看哪些」,
+         中间隔一条细线(`.split`,右边真有药丸时才画)。名字长了省略,至多占这一排的四成半。
+         触区:上下照药丸各 7,左边伸到屏边,右边到细线为止。 */
+      .fboard {
+        flex: 0 1 auto; min-width: 0; max-width: 45%; min-height: 30px; position: relative;
+        display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+        border: 0; background: none; padding: 0;
+        color: var(--ink); font-family: inherit; font-size: var(--fs-15); font-weight: 600;
+      }
+      .fboard[hidden] { display: none; }
+      .fboard::after { content: ""; position: absolute; left: -14px; right: 0; top: -7px; bottom: -7px; }
+      .fboard.split { padding-right: 9px; }
+      .fboard.split::before { content: ""; position: absolute; right: 0; top: 8px; bottom: 8px; width: 1px; background: var(--line-strong); }
+      .farrow { flex: none; font-size: var(--fs-12); font-weight: 400; color: var(--ink-soft); }
+      /* 筛着时那一行(159 / W3 Q8;main.ts paintFilterNow):左边说在筛什么,右端「不筛了 ✕」。
+         「不筛了」的触区往下伸过条的下沿(下面是节头的上内边距 / 空隙,够 44);往上只伸 1 —— 正上方就是「筛选」的 halo。 */
+      .fnow { display: flex; align-items: baseline; gap: 12px; }
+      .fnow[hidden] { display: none; }
+      .fsum { margin: 0; font-size: var(--fs-12); color: var(--ink-soft); overflow-wrap: anywhere; }
       .fsum[hidden] { display: none; }
-      .ftopics { flex: 1; min-width: 0; }
-      /* 907 T2:收起态标签行只露得出**整枚**的钮 —— 此前行尾那枚被裁成半截(「无标签」剩「无标」)。main.ts syncTagsToggle 把行宽收到
-         「最后一枚整枚露着的钮」的右沿(行内 `flex` 写死),「更多 N」紧跟在它后面,过滤框照旧贴右(`.tags-cut`)。
-         行歇在开头时右缘不再淡出(那一截淡的正是最后一枚整钮;「更多 N」已经说了后面还有);横划起来之后照旧两头淡。 */
-      #filterbar.tags-cut .ftext { margin-left: auto; }
-      #filterbar.tags-cut .ftopics.fade-r:not(.fade-l) { -webkit-mask-image: none; mask-image: none; }
-      /* 标签行空、类型轴在(main.ts syncTagsToggle 打 `.kinds-inline`):过滤框并进类型那一行右端,
-         不再独占一行(用户面 150)。状态排照旧独占上一行;看板有自己那套排法(上面 body.board 那组),不套这条。 */
-      body:not(.board) #filterbar.kinds-inline { flex-flow: row wrap; align-items: center; column-gap: 10px; }
-      body:not(.board) #filterbar.kinds-inline .fstages { flex: 0 0 100%; }
-      body:not(.board) #filterbar.kinds-inline .fkinds { flex: 1; min-width: 0; }
-      body:not(.board) #filterbar.kinds-inline .ftopics { display: none; }
-      /* 标签行、类型行都空着的任务面(mbopt M9;多看板竖放截图 mb4/s1):过滤框此前单占一行 ⇒ 并进「列」那排右端,
-         列那排吃剩下的宽、照旧横滚。看板切换那排(有才画)照旧独占它那一行。main.ts syncTagsToggle 打 `.stages-inline`。 */
-      body:not(.board) #filterbar.stages-inline { flex-flow: row wrap; align-items: center; column-gap: 10px; }
-      body:not(.board) #filterbar.stages-inline #filter-boards { flex: 0 0 100%; }
-      body:not(.board) #filterbar.stages-inline #filter-stages { flex: 1 1 0; min-width: 0; }
-      body:not(.board) #filterbar.stages-inline .ftopics { display: none; }
+      .fnow > .fsum { flex: 1 1 0; min-width: 0; }
+      .foff {
+        flex: none; position: relative; border: 0; background: none; padding: 0;
+        color: var(--ink); font: inherit; font-size: var(--fs-12); white-space: nowrap;
+      }
+      .foff::after { content: ""; position: absolute; left: -10px; right: -14px; top: -1px; bottom: -18px; }
       .faxis {
         flex: none; font-size: var(--fs-12); letter-spacing: 0.04em;
         color: var(--ink-faint);
       }
       .fpill {
-        flex: none; font: inherit; font-size: var(--fs-13); letter-spacing: 0.02em;
+        flex: none; position: relative; font: inherit; font-size: var(--fs-13); letter-spacing: 0.02em;
         color: var(--ink-soft); background: transparent;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
-        padding: 5px 12px; min-height: 30px; white-space: nowrap;
+        border: 1px solid transparent; border-radius: var(--radius-pill);
+        padding: 5px 10px; min-height: 30px; white-space: nowrap;
         display: inline-flex; align-items: center; gap: 6px;
       }
+      .fpill::after { content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px; }
+      /* 没选的只有字,选中的铺一层选中淡底;两态的内边距一样,点一下旁边的不挪位。
+         「筛选」是个钮(点了开一层),平时垫一块白:贴右。有标签 / 类型 / 文字在筛时照选中的样子,在筛什么写在下一行。 */
+      .fpill.fopen { margin-left: auto; }
+      .fpill.fopen:not(.active) { background: var(--raised); }
+      .fopen[hidden] { display: none; }
       .fpill.active {
-        color: var(--seal-ink-on-seal-tint); border-color: var(--seal);
-        background: var(--seal-tint); font-weight: 600;
+        color: var(--seal-ink-on-seal-tint);
+        background: var(--seal-tint); font-weight: 500;
       }
-      /* 157 G3(WM-13):摊开态的行宽有限,超长标签名省略、计数照旧露着(此前整枚被行尾硬裁,连边框带计数一起没了)。 */
+      /* 157 G3(WM-13):筛选层里一行就那么宽,超长标签名省略、计数照旧露着(此前整枚被行尾硬裁,连边框带计数一起没了)。 */
       .fpill { max-width: 100%; }
       .flabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .fn { font-size: var(--fs-12); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
       .fpill.active .fn { color: var(--seal-ink-on-seal-tint); }
-      /* 到期汇总钮(用户面 60-D):有逾期时整枚描成朱砂 —— 与卡片上那颗 .chip.due.overdue
-         同一套语汇,让「屏上有一处红」在筛选行与卡片之间对得上(同桌面 #due-soon.late)。
-         ⚠ 只描边不填底:填底会和它自己的 .active(点开只看到期)撞成同一个样子。
-         ⚠ `:not(.active)` 不是装饰 —— 三类选择器的特异性本来会压过两类的 .fpill.active,
-         把选中态的实心边框退成这条更淡的 --seal-line,选中与否就看不出来了。 */
-      .fpill.fdue.late:not(.active) { color: var(--seal-ink); border-color: var(--seal-line); }
+      /* 到期汇总钮(用户面 60-D):有逾期时整枚是「过期」那个颜色的字 —— 与卡片上那颗 .chip.due.overdue
+         同一套语汇,筛选行与卡片之间对得上(同桌面 #due-soon.late)。
+         ⚠ `:not(.active)` 不是装饰:三类选择器的特异性压得过两类的 .fpill.active,选中态的字色会被它改掉。 */
+      .fpill.fdue.late:not(.active) { color: var(--due); font-weight: 500; }
       /* 数字用等宽字形:计数每分钟可能变,不等宽的话整行会跟着抖(同 .fn 的理由)。 */
       .fpill.fdue { font-variant-numeric: tabular-nums; }
+      .fpill.fdue.late:not(.active) .fn { color: var(--due); }
       .fdot { flex: none; } /* 共形声明住标签管理节的「标签色点」一份 */
-      /* 无色标签的空心圈(157 G3 / WM-26,同卡上 `.chip.topic` 那条)。子标签的 ::before 已是 ↳,不叠。 */
-      .fpill[data-topic-id]:not(.child):not(:has(.fdot))::before { content: "○"; color: var(--ink-faint); font-size: var(--fs-12); }
+      /* 无色标签的空心圈(157 G3 / WM-26,同卡上 `.chip.topic` 那条)。子标签的 ::before 已是 ↳,不叠。⛔ 别用 `:has()`:安卓 11、12 出厂的网页部件都不认。 */
+      .fpill[data-topic-id]:not(.child):not(.tinted)::before {
+        content: ""; box-sizing: border-box; flex: none; width: 8px; height: 8px;
+        border: 1px solid var(--ink-faint); border-radius: var(--radius-circle);
+      }
       /* 父子标签在筛选条折叠(同桌面 filter-bar.css)。收起态子 pill 直接不占位。 */
       .fpill.hidden { display: none; }
       /* 计数为 0 的 pill(499:一族里的空位,整族有内容就连它一起画出来,层级才看得见)——
          弱一档表示「这儿现在是空的」,但仍是可点的筛选钮。选中态照常压过。 */
-      .fpill.empty { color: var(--ink-faint); border-color: var(--line); }
-      /* 子标签 pill:虚线描边 + 一枚淡连接符,横排里以皮肤区分「父的子项」(不缩进)。 */
-      .fpill.child { border-style: dashed; }
+      .fpill.empty { color: var(--ink-faint); }
+      /* 子标签 pill:前面一枚淡连接符,横排里看得出是「父的子项」(不缩进)。 */
       .fpill.child::before {
         content: "↳"; color: var(--ink-faint); font-size: 11px; align-self: center;
       }
@@ -2572,82 +2524,10 @@
         padding: 5px 10px 5px 14px; margin: -5px -10px -5px 0;
         font-size: 11px; color: var(--ink-faint);
       }
-      .fpill.active .fcaret { color: var(--seal); }
-      /* 摊开 / 收起标签行的开关(用户面 36)。皮肤与 .fpill 逐条同形(含选中态),它读起来
-         就该是这一行的一员。⛔ 它**只翻布局,不动父子折叠** —— 那是另一根轴(父 pill 上
-         那枚箭头),两件事挤到一枚钮上会让「摊开」有两种意思。 */
-      .fexpand {
-        flex: none; font: inherit; font-size: var(--fs-13); line-height: 1;
-        color: var(--ink-soft); background: transparent;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
-        padding: 5px 12px; min-height: 30px; min-width: 44px; white-space: nowrap;
-        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-        font-variant-numeric: tabular-nums;
-      }
-      .fexpand[hidden] { display: none; }
-      /* 906(用户拍「收起钮放到标签末尾」):钮上写字 —— 收起态「更多 N ▾」、摊开态「收起 ▴」(main.ts syncTagsToggle)。
-         摊开态它是标签块的最后一枚,⛔ 不再上选中色(此前 `.on` 是朱砂底):排在一堆标签后面,朱砂底读起来像一枚选中的标签。 */
-      .fexpand-arrow { font-size: var(--fs-12); color: var(--ink-faint); }
-      /* 摊开态:**整条主行换行,标签块独占整行**(用户面 71)。
-         ⛔ 别退回「只给 .ftopics 加 wrap」那一版:它仍与摊开钮 / 过滤框同处一行,`flex:1`
-         分到的只有约六成屏宽 ⇒ 换行发生在那只**已经被缩短的盒子**里,于是第二行起每行右边
-         都在白让位(599 真机量:11 枚标签排了 8 行,把内容往下推了近 1000 设备 px;604 复量
-         时「英语」那行右边空着 335 设备 px,而下一枚要 338 —— 就差 3px 被踢到下一行)。
-         ⚠ 限高只是保险(标签几十枚时不许它把整屏吃光);`overflow: hidden auto` 不能写成
-         `overflow-y: auto` —— 另一轴是 visible 时会被算成 auto,凭空多一条横滚条。
-         906(用户拍,真机截图「这个箭头不太合理吧?而且左边空间浪费了」):摊开钮此前靠 `margin-left:auto` 连同过滤框
-         留在第一行右端、左边整截空着 ⇒ 钮写上「收起 ▴」搬进标签块当最后一枚(main.ts syncTagsToggle),过滤框的去处分两形:
-         · 竖放(不是看板):回到「标签 所有 无标签」那一行的右端。那一行末尾有一枚吃掉余宽的垫片(`.fspacer`,main.ts 插的,
-           真标签从下一行排起),过滤框绝对定位叠在垫片上(`top` 由 main.ts 按垫片的位置写)。滚动盒从标签块换成主行
-           (`.fmain`):过滤框是主行的孩子,标签多到要滚时它跟着第一行一起滚走,不会悬在滚过去的标签上面。
-           主行的上下 4px 内边距 / 负外边距 = 标签钮那层 halo 的地方(滚动盒会裁掉探出去的那截,同 `.ftopics` 那条)。
-         · 看板(横放):照旧在第一行(与到期钮同一行),靠 `margin-left:auto` 贴右;滚动盒仍是标签块(主行在那儿是 display:contents)。 */
-      #filterbar.tags-open .fmain { flex-wrap: wrap; }
-      #filterbar.tags-open .ftopics {
-        order: 1; flex: 0 0 100%;
-        flex-wrap: wrap; overflow: hidden auto; row-gap: 8px; max-height: 40vh;
-      }
-      body.board #filterbar.tags-open .ftext { margin-left: auto; }
-      .fspacer { flex: 1 0 0; height: 30px; }
-      body:not(.board) #filterbar.tags-open:not(.tags-fit) .fmain {
-        position: relative; overflow: hidden auto; max-height: 40vh; padding-top: 4px; padding-bottom: 4px; margin-top: -4px; margin-bottom: -4px;
-      }
-      body:not(.board) #filterbar.tags-open:not(.tags-fit) .ftopics { overflow: visible; max-height: none; }
-      body:not(.board) #filterbar.tags-open:not(.tags-fit) .ftext { position: absolute; right: 0; z-index: 1; }
-      /* 自动摊开那一形(159 / W3 A23,main.ts `tagsAutoOpen`):标签少、收起态挤不下而单独一行放得下 ⇒ 标签独占第一行、
-         过滤框落第二行(读的顺序同收起态:先标签、后过滤框);没有 ▾(摊开了也还是这一行)。 */
-      #filterbar.tags-fit .ftopics { order: -1; }
-      /* 过滤框在这一形里也靠右(165 / W5 A21):与收起态(标签行右端)、摊开态(第一行右端)同一个位置 —— 一枚标签都没有时
-         它也在第一行右端,挂上第一个标签时只是原地落下一行,不再横着跳到左边。 */
-      #filterbar.tags-fit .ftext { margin-left: auto; }
-      /* ⛔ 一枚真标签都没有时**不占**标签行(879 用户拍「不占位」,翻 165 / W5 A21 的 `.tags-reserve`):那一版为了
-         「挂上第一个标签卡不跳」在过滤框下面留一行看不见的高,而不用标签的人这一行永远空着(Mate60 上用户拍图问「这片空白
-         为什么」)。代价照收:挂上第一个标签 / 最后一枚离开这一视图那一下,下面的卡跳一行。⇒ 别加回来。 */
-      /* 用户面 36:9.5em 缩到 6em —— 它此前吃掉 360dp 屏的三分之一,而这一行真正要给的是
-         标签。⭐ 张开态挂 `.wide`(main.ts 的 focusin/focusout):一直 6em 的话打三个字就
-         看不见自己打了什么,那是把一个患换成另一个患;歇着时它只是个提示,不影响读。
-         ⛔ **刻意不用 `.ftext:focus` 来张开** —— Chromium 在**窗口**失去焦点时不套 `:focus`,
-         于是「框里打了半句话,切出去看一眼再回来」的路上它会自己缩回去(顺带:CDP 驱动下
-         这条规则根本不生效,那一格验收会随窗口焦点随机红,本轮实测逮到)。 */
-      .ftext {
-        flex: none; width: 6em; font: inherit; font-size: var(--fs-13);
-        color: var(--ink); background: var(--raised);
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
-        padding: 5px 12px; min-height: 30px;
-        transition: width 0.18s ease-out;
-      }
-      .ftext.wide { width: 11em; }
-      /* 161 / W4 A35(WM-19):特大字号下「过滤…」只剩「过滤·」。不是框太窄:`type=search` 右边给清除钮(×)留着一块
-         (没字时它透明、位置照占),而这一端字号走 WebView 的 textZoom、`em` / `ch` / `lh` 在这个框上都不跟着放大
-         (V1986A 上 130% 实测:6em / 6ch / 3.25lh 都是 78px,占位字却从 39 长到 51px)⇒ 被那块透明的 × 挤掉了半个字。
-         ⇒ 歇着时把那块收掉(张开 `.wide` 时才要 ×;158 G2 那条「点 × 清空」也只在框有焦点 = 张开时用得到)。 */
-      .ftext:not(.wide)::-webkit-search-cancel-button { display: none; }
-      .ftext:focus { outline: none; border-color: var(--seal); }
-      .ftext::placeholder { color: var(--ink-soft); }
-
+      .fpill.active .fcaret { color: var(--seal-ink-on-seal-tint); }
       /* 诊断面(P4-b 原样收编,打开才跑)。⚠ 下面的 .kv 与 .row 出生在这一节,但早已是
          **通用面板骨架**:.row 遍布 body 里空间/同步/搜索/回收站/设置各面(⛔ 别在这儿
-         数它有几处,数字会腐),.kv 也被同步配对/连接信息/关于共用——改 .row input 的
+         数它有几处,数字会腐),.kv 也被同步配对/「账户」/关于共用——改 .row input 的
          内边距 = 改全 app 每个面板的表单。定义不挪(挪 = 动层叠位号,.row button 与 .ghost 的特异性互动
          就在下方登记着),但判影响面别认这行节名。 */
       .diag { margin-top: 4px; padding-top: 6px; } /* 907 T11:同 `.sync`,顶上不再画虚线 */
@@ -2659,40 +2539,40 @@
          比例字体下 0 与 O、1 与 l 挤在一起认不准。⚠ 只加字体,不碰 .kv .v 的断行。 */
       .kv .v.mono { font-family: ui-monospace, monospace; user-select: text; }
       /* 设置「关于」(用户 2026-09-25):作者一句走正文字号、soft 色,不进键值格。
-         官网 / 源码 / 更新日志三枚链接:形照桌面 .about-link(墨色 + 朱色细下划线);
+         官网 / 源码 / 更新日志三枚链接:形照桌面 .about-link(墨色 + 淡墨细下划线);
          行盒撑到 44 自保 §2.3 手机触区 —— 三行上下相邻,⛔ 别换成 ::before halo:那样视觉行距
          不变、中心距仍只有一行高,手指落在两行之间照样会点错。行高撑开后键格要跟着按基线对齐。 */
       .about-author { margin: 0 0 10px; color: var(--ink-soft); }
       /* 161 / W4 Q11(WM-32 前半):句子里那枚「反馈」—— 一枚长得像链接的钮(点了开那一页);触区照 .err-next 靠 ::before 外扩(§2.3)。 */
       .inline-link {
         position: relative; display: inline; padding: 0; border: 0; background: none;
-        font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 2px;
+        font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-faint); text-underline-offset: 2px;
       }
       .inline-link::before { content: ""; position: absolute; top: -12px; right: -6px; bottom: -12px; left: -6px; }
-      /* 反馈那一页(#154,feedback.ts)。文本框照记一笔那只的字(衬线 16),外面多一圈框 —— 它不在底部层里。 */
+      /* 反馈那一页(#154,feedback.ts)。文本框照记一笔那只的字(衬线 16),自己是一块白。 */
       .fb-text {
         display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; resize: none;
         min-height: 7em; max-height: 45vh; field-sizing: content;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-md);
+        border: 1px solid transparent; border-radius: var(--radius-sm);
         background: var(--raised); color: var(--ink); font: var(--fs-16)/1.6 var(--font-serif); caret-color: var(--seal);
       }
-      .fb-text:focus { outline: none; border-color: var(--seal); }
+      .fb-text:focus { outline: none; border-color: var(--ink-faint); }
       .fb-text::placeholder { color: var(--ink-soft); }
       .fb-pics { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
       .fb-pics .cthumbs { margin: 0; }
       .fb-pics .cthumbs:empty { display: none; }
       .fb-add {
-        min-height: 44px; padding: 0 18px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill); background: none;
+        min-height: 44px; padding: 0 18px; border: 1px solid transparent; border-radius: var(--radius-pill); background: var(--btn);
         color: var(--ink-soft); font-size: var(--fs-14); font-family: var(--font-sans);
       }
       .fb-add:disabled { opacity: 0.5; }
       .fb-scene { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: var(--fs-15); }
-      .fb-scene input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--seal); }
+      .fb-scene input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--tick); }
       /* 勾下面那两行对齐勾后面的字;说明字与它下面的框隔开一口气(.sync .fine 的外边距是给上面那一样的)。 */
       .set-page .fb-in { margin: 0 0 0 28px; }
       .set-page .fine.fb-near { margin-bottom: 8px; }
       .fb-pre {
-        max-height: 40vh; overflow: auto; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm);
+        max-height: 40vh; overflow: auto; margin: 0; padding: 8px 10px; border-radius: var(--radius-sm);
         background: var(--raised); color: var(--ink); font: var(--fs-12)/1.55 ui-monospace, monospace;
         white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
       }
@@ -2703,27 +2583,27 @@
       .fb-when { margin-right: 8px; font-size: var(--fs-12); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
       .fb-wait { font-size: var(--fs-12); color: var(--ink-soft); white-space: nowrap; }
       .fb-reply {
-        margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--seal-tint);
+        margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--raised);
         white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
         scroll-margin: calc(var(--head-h, 0px) + 16px) 0 88px; /* 挪到眼前时让开顶栏与底栏 */
       }
-      .fb-reply b { margin-right: 6px; font-weight: 600; color: var(--seal-ink-on-seal-tint); }
+      .fb-reply b { margin-right: 6px; font-weight: 600; }
       /* 161 / W4 Q11(WM-32 前半):交得出网址的端(HAS_BROWSER;安卓,W5 A54 起鸿蒙也是)邮箱点了拉起写信 ⇒ 那一框带一条下划线,看得出能点(main.ts 按 HAS_BROWSER 挂)。 */
-      #feedback-mail.mail-link { text-decoration: underline; text-decoration-color: var(--seal-line); text-underline-offset: 2px; }
+      #feedback-mail.mail-link { text-decoration: underline; text-decoration-color: var(--ink-faint); text-underline-offset: 2px; }
       /* 907 T13⑤:六行同一个节奏 —— 每格都撑到 44(此前只有三枚链接行是 44、其余二十来像素,行距一宽一窄),格内竖向居中;
          行间不再另加缝。链接行的触区照旧是它自己那 44 的盒。 */
       #about { align-items: stretch; row-gap: 0; }
       #about > .k, #about > .v { display: flex; align-items: center; min-height: 44px; }
       .kv .v.about-link {
         display: inline-flex; align-items: center; min-height: 44px; justify-self: start;
-        color: var(--ink); text-decoration: underline; text-decoration-color: var(--seal-line);
+        color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-faint);
         text-underline-offset: 2px;
       }
       .row { display: flex; gap: 8px; margin-bottom: 10px; }
       .row input {
         flex: 1; min-width: 0; padding: 8px 10px;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-        background: var(--paper); color: var(--ink); font-size: var(--fs-14);
+        border: 1px solid transparent; border-radius: var(--radius-sm);
+        background: var(--raised); color: var(--ink); font-size: var(--fs-14);
       }
       /* ⛔ **`min-height` 别拿掉**(635,§2.3):这一族是**面板里的全宽动作钮**(同步 / 空间 /
          回收站 / 诊断,`.row` 遍布全 app 各面),而它的实高由字号定 ——
@@ -2732,27 +2612,24 @@
          的触区**真的叠着**(实测边界间隙 0.00)。⇒ 让它自己长够,halo 从此恒在盒内,
          相邻间隙恒 9.72。⚠ `.row` 是 `align-items: stretch` ⇒ 同排的 `input` 跟着长到 44,
          那正是触屏该有的样子;⛔ 别改成给某一枚钮单写 `min-height`(634 那版就是个例)。 */
-      /* 907 T4:面板 / 卡片里的输入框聚焦走应用自己的样子(同过滤框 `.ftext:focus`:去掉引擎那圈粗黑框、边框换朱砂),亮暗同一条。
+      /* 907 T4:面板 / 卡片里的输入框聚焦走应用自己的样子(同筛选层那只写字框 `.ftext:focus`:去掉引擎那圈粗黑框、边框换成一档灰,同桌面那圈一样轻),亮暗同一条。
          边框变色就是焦点指示(键盘走到它看得出)。⚠ 新添输入框记得进这份名单 —— 不在名单里的照旧是引擎默认框。 */
       .row input:focus, .space-row input.rename:focus, .tn-input:focus, .tk-input:focus,
-      .panel input.tagnew:focus, .doc-area:focus, #backup-code-input:focus { outline: none; border-color: var(--seal); }
+      .panel input.tagnew:focus, .doc-area:focus, #backup-code-input:focus { outline: none; border-color: var(--ink-faint); }
       /* 907 T9:面板里的钮一律全圆药丸(此前 8px 圆角矩形,与主界面的药丸两种形状)。单字钮(「搜」「建」)给个最小宽,
          别成正圆小球:这一族高 44 ⇒ 最窄 64。 */
       .row button {
         padding: 8px 16px; border: none; border-radius: var(--radius-pill); min-height: 44px; min-width: 64px;
-        background: var(--seal); color: var(--on-seal); font-size: var(--fs-14); font-weight: 600;
+        background: var(--seal); color: var(--on-seal); font-size: var(--fs-14); font-weight: 500;
       }
-      /* ghost 在 .row 里被 .row button(0,1,1 > 0,1,0)盖成朱底白字,「连接信息」
+      /* ghost 在 .row 里被 .row button(0,1,1 > 0,1,0)盖成实底白字,「账户」
          「空间…」与未配置态两条辅路全渲成通栏主按钮——133 的「一主两辅」在安卓端
          被压塌(143 评测实锤);按更高优先级把低调外观钉回。
-         ⛔ **边框那一半 634 才补上,别再拿掉**:`.row button` 写死 `border:none` 配朱砂底,
-         而这条此前只把底与字色撤了 ⇒ 「辅」在屏上是**一行居中的灰字**,看不出能按
-         (同步面首屏四个可点目标读作「两个按钮 + 两行说明」)。边框取的是仓里已有的那一形
-         (`.tk-edit button.ghost` 同款 `1px solid var(--line-strong)`)。
-         ⚠ `.row` 是 `align-items: stretch` ⇒ 多出的 2px 由整行一起长,不会与同排主钮错位。 */
+         ⛔ **底那一层别拿掉**(634):只把底与字色撤了 ⇒ 「辅」在屏上是**一行居中的灰字**,看不出能按
+         (同步面首屏四个可点目标读作「两个按钮 + 两行说明」)。钮形现在靠 `--btn` 那块底立着,不描边;透明边留着,与同排的等高。 */
       .row button.ghost {
-        background: none; color: var(--ink-soft); font-weight: 400;
-        border: 1px solid var(--line-strong);
+        background: var(--btn); color: var(--ink-soft); font-weight: 400;
+        border: 1px solid transparent;
       }
       .row button:disabled { opacity: 0.5; }
       /* 面板里「独占一行的动作钮」(同步 / 空间 / 回收站 / 设置里那些):手机上占满这一行。此前是 13 处 inline `style="flex: 1"`,
@@ -2763,30 +2640,30 @@
          永远「放得下」,于是只会压窄、在钮里折字。 */
       .row.wrap { flex-wrap: wrap; }
       .row.wrap > .grow { flex: 1 1 auto; }
-      /* 宽屏上面板收在 720 的阅读宽里(「宽屏」那段),独占一行的钮再拉满就是一条 720 的红 / 灰长条 ⇒ 按字的长短、靠左
+      /* 宽屏上面板收在 720 的阅读宽里(「宽屏」那段),独占一行的钮再拉满就是一条 720 的长条 ⇒ 按字的长短、靠左
          (tablet-plan 格 5「标签 / 同步 / 空间面在 720 阅读宽里排好」)。挂在 JS 打的 `body.widescreen` 上,理由同「导航并进顶栏」那段。
          ⚠ 首启告知与隐私政策页那两枚不在面板里(`.gate`),不归这条。 */
       body.widescreen .sync .row > .grow { flex: 0 1 auto; }
-      .step { display: flex; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); font-size: var(--fs-13); }
+      .step { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--fs-13); }
       .step:first-child { border-top: none; }
       /* 161 / W4 Q5:网络自检最上面那句人话结论(probe.verdictOk / verdictFail);术语那几行照旧排在它下面。 */
       .probe-verdict { margin: 0 0 6px; font-size: var(--fs-14); font-weight: 600; color: var(--ink); }
-      .probe-verdict.fail { color: var(--seal-ink); }
+      .probe-verdict.fail { color: var(--bad-ink); }
       .probe-verdict + .step { border-top: none; }
       .step .mark { flex: none; font-weight: 700; }
       .step.ok .mark { color: var(--ok); }
-      .step.fail .mark { color: var(--seal); }
+      .step.fail .mark { color: var(--bad-ink); }
       .step .name { flex: none; font-weight: 600; min-width: 8.5em; }
       .step .detail { color: var(--ink-soft); overflow-wrap: anywhere; } /* 161 / W4 A35:同 .kv .v */
-      .step.fail .detail { color: var(--seal-ink); }
+      .step.fail .detail { color: var(--bad-ink); }
       footer.app { text-align: center; margin-top: 24px; }
 
-      /* 错误/警示红字(通用修饰类)。此前同一语义以 style="color:var(--seal)" 内联散布
+      /* 错误/警示的字(通用修饰类)。此前同一语义以 style="color:var(--seal)" 内联散布
          10+ 处(读取失败空态/诊断失败/恢复报错…)——style 属性不在三道配色门禁的扫描面
-         (门禁只扫样式表文本),是成体系的静默旁路;TS 里要标红一段字,挂这个类、别再内联。
+         (门禁只扫样式表文本),是成体系的静默旁路;TS 里要把一段字标成出错,挂这个类、别再内联。
          选择器写成双类 = 特异性 (0,2,0):要压过 .sync .fine 这类同权重容器规则(同权重
          按文档序后者胜,故本条必须住样式表末尾);单类 (0,1,0) 会输给它们。 */
-      .warn-ink.warn-ink { color: var(--seal-ink); }
+      .warn-ink.warn-ink { color: var(--bad-ink); }
 
       /* 备份一节(backup-plan §17)。⚠ 复用 .row / .fine / .warn-ink 那套面板骨架,
          这里只补三样它们给不出的:①备份码要能一眼抄下来(等宽 + 撑开字距 + 可换行);
@@ -2796,20 +2673,20 @@
         /* 等宽照桌面 `.bkup-code` 那条(仓里没有 --font-mono 令牌,两端都是就地写族)。 */
         font-family: Consolas, "Courier New", monospace; font-size: var(--fs-16); letter-spacing: 0.12em;
         line-height: 1.7; margin: 8px 0;
-        padding: 10px 12px; border: 1px solid var(--seal-line); border-radius: var(--radius-md);
-        background: var(--seal-tint); color: var(--ink);
+        padding: 10px 12px; border: 1px solid transparent; border-radius: var(--radius-sm);
+        background: var(--raised); color: var(--ink);
         /* 161 / W4 A18 + Q11(WM-04 / WM-35):它是一只只读 textarea(backup.ts::codeView,为了长按「全选」只选这串码)。
            ⛔ 别再写 `word-break: break-all` —— 那会把一组 4 位拆到两行;断点只在组与组之间(码框里每个横杠后面那枚零宽空格)。 */
         display: block; width: 100%; resize: none; overflow: hidden;
         white-space: pre-wrap; word-break: normal; overflow-wrap: normal;
         user-select: text; -webkit-user-select: text;
       }
-      .bkup-code:focus { outline: none; border-color: var(--seal); }
+      .bkup-code:focus { outline: none; border-color: var(--ink-faint); }
       .bkup-out { margin-bottom: 6px; }
       .bkup-file { font-size: var(--fs-12); color: var(--ink-soft); word-break: break-all; margin: 2px 0; }
       .bkup-item {
         display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center;
-        padding: 8px 0; border-top: 1px dashed var(--line); font-size: var(--fs-13);
+        padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--fs-13);
       }
       /* 906:一条 = 左边一块字(第一行「空间 · 本地几点」、第二行小字「大小 · 验没验过」)+ 右边一枚「验证」(backup.ts::listRow)。
          左边那块基准 0、在自己的盒里折行 —— 结论那句(「现在打得开:默认空间 · 200 KB」)一长也挤不动「验证」钮(161 / W4 A19 的由头照旧)。 */
@@ -2820,11 +2697,11 @@
       /* 那串长文件名平时收着(906),点这一条的字才露:独占一行小字(161 / W4 A15 那一行的样子)。 */
       .bkup-item-file { flex: 1 1 100%; min-width: 0; font-size: var(--fs-12); color: var(--ink-soft); word-break: break-all; user-select: text; -webkit-user-select: text; }
       .bkup-item-file[hidden] { display: none; }
-      .bkup-item-state.warn-ink { color: var(--seal-ink); }
+      .bkup-item-state.warn-ink { color: var(--bad-ink); }
       .bkup-item button {
         flex: none; min-height: 32px; padding: 4px 12px;
-        border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
-        background: none; color: var(--ink-soft); font-size: var(--fs-13); font-family: var(--font-sans);
+        border: 1px solid transparent; border-radius: var(--radius-pill);
+        background: var(--btn); color: var(--ink-soft); font-size: var(--fs-13); font-family: var(--font-sans);
       }
       /* 触区扩展(§2.3):这一条是恒显的「其他文件」入口,不是装饰字。 */
       .bkup-others { position: relative; color: var(--ink-soft); text-decoration: underline; }
@@ -2924,7 +2801,14 @@
            sync.ts::renderSync 显隐;⛔ 不改同步客户端(后台照旧重试,服务器又收了这台时这一块自己收)。 -->
       <div id="sync-gone" hidden>
         <p class="fine" data-i18n="sync.goneKeep">这台上的内容都还在,之后在这台记的只留在这台。</p>
-        <p class="fine" data-i18n="sync.goneRejoin">想重新加入:先把只在这台上的那几条复制出来,再到「空间」里给这一本点「⋯」→「重置」,然后输码加入。</p>
+        <p id="sync-gone-rejoin" class="fine" data-i18n="sync.goneRejoin">想重新加入:先把只在这台上的那几条复制出来,再到「空间」里给这一本点「⋯」→「重置」,然后输码加入。</p>
+        <!-- #140:账户在另一台上被注销了 —— 没有账户可回了,不用重置;关掉同步之后可以重新创建。 -->
+        <div id="sync-gone-closed" hidden>
+          <p class="fine" data-i18n="sync.goneClosedNext">想再同步:先关掉同步,再重新创建账户。</p>
+          <div class="row">
+            <button id="sync-off-btn" class="ghost grow" data-i18n="sync.turnOff">关掉同步</button>
+          </div>
+        </div>
         <div class="row">
           <button id="sync-gone-spaces" class="ghost grow" data-i18n="shell.spacesEntry">空间…</button>
         </div>
@@ -3004,16 +2888,25 @@
           <button id="sync-devices-btn" class="ghost grow" data-i18n="devices.entry">设备名单</button>
         </div>
         <div id="sync-devices" class="devices" hidden></div>
-        <!-- 连接信息(账户/服务器)收进折叠:唯一出处保留,首屏不摆概念。 -->
+        <!-- 「账户」折叠(#140;此前叫「连接信息」):几台、用了多少、到哪天、账户号、服务器、付款、注销。
+             sync.ts::renderAccount 画;键名与 id 照旧(命名铁律:只改看得见的字)。 -->
         <div class="row" style="margin-top: 8px">
-          <button id="sync-conninfo-btn" class="ghost grow" data-i18n="shell.connInfo">连接信息</button>
+          <button id="sync-conninfo-btn" class="ghost grow" data-i18n="shell.connInfo">账户</button>
         </div>
-        <!-- 账户号可复制(盈利准备 C4):客服对号 / 人工开通都要用户报出这一串。 -->
         <div id="sync-info" hidden>
+          <p id="sync-plan-unknown" class="fine field-hint" hidden></p>
           <div id="sync-info-kv" class="kv"></div>
-          <div class="row">
-            <button id="sync-account-copy" class="ghost" data-i18n="sync.copyAccount">复制账户号</button>
+          <!-- 付款(只有官网下载的那一份有,渠道接缝 PAY_ON_SITE):开官网的价格页,价格写在那儿。 -->
+          <div id="sync-pay" hidden>
+            <p id="sync-pay-note" class="fine"></p>
+            <div class="row" style="margin-top: 8px"><button id="sync-pay-btn" class="grow"></button></div>
           </div>
+          <!-- 账户号可复制(盈利准备 C4):客服对号 / 人工开通都要用户报出这一串。 -->
+          <div class="row wrap" style="margin-top: 8px">
+            <button id="sync-account-copy" class="ghost grow" data-i18n="sync.copyAccount">复制账户号</button>
+            <button id="sync-close-btn" class="ghost grow" data-i18n="plan.close" hidden>注销账户…</button>
+          </div>
+          <p id="sync-close-note" class="fine" hidden></p>
         </div>
         <p id="sync-bg-note" class="fine" data-i18n="shell.bgNote">后台不保证实时,回到前台会继续追赶。</p>
       </div>
@@ -3167,35 +3060,40 @@
       <div id="more-list" role="menu"></div>
     </section>
 
-    <div id="error" class="error" hidden></div>
-
-    <!-- 时间轴筛选(灵感/看板两面,与桌面同源三维:标签+文本+类型):类型 pill 行在上
-         (仅当库里有标了 kind 的标签才现),标签 pill 行 + 文本框在下;两行横向可滑。
-         本面无条目时整条隐藏(main.ts renderFilterBar);pane 打开时随时间轴一起收。 -->
-    <section id="filterbar" hidden>
-      <!-- 0043 看板切换(multiboard-plan §6 手机,main.ts renderBoardPills):活看板 ≥ 2 块或收容区有卡才画,否则清空 → :empty 隐 -->
-      <div id="filter-boards" class="fstages"></div>
-      <!-- 看着收容区时那一行说明(只能挪出去、怎么挪) -->
-      <p id="board-note" class="fsum" hidden></p>
-      <!-- 任务面状态 chips 行(404+1,main.ts renderStagePills):全部+四态;灵感面清空,:empty 隐 -->
-      <div id="filter-stages" class="fstages"></div>
-      <div id="filter-kinds" class="fkinds"></div>
-      <div class="fmain">
-        <div id="filter-topics" class="ftopics"></div>
-        <!-- 摊开 / 收起标签行(用户面 36)。平时单行横滑,屏幕上常常一枚真标签都露不出来;
-             点它翻成多行全展(桌面 `.topic-filter` 本来就是全展开的)。收起态一行装得下时
-             main.ts 把整枚藏起 —— 一枚点了没变化的钮比没有更糟。
-             906:钮上的字(「更多 N ▾」/「收起 ▴」)由 main.ts syncTagsToggle 写;摊开态它被搬进 #filter-topics 当最后一枚。 -->
-        <button id="filter-expand" class="fexpand" type="button" aria-label="摊开全部标签"
-                data-i18n-aria-label="shell.tagsExpand" hidden></button>
-        <input id="filter-text" class="ftext" type="search" placeholder="过滤…" data-i18n-placeholder="shell.filterPh"
+    <!-- 筛选条点开的那一层(#161,filtersheet.ts):两张脸一次只露一张。换看板的单子、类型、标签都由 main.ts 每次投影时画;写字框是常驻元素。 -->
+    <div id="filter-scrim" hidden></div>
+    <section id="filter-sheet" class="compose filtersheet" role="dialog" aria-label="筛选" data-i18n-aria-label="shell.filter">
+      <div id="filter-boards" class="ms-group" role="menu" hidden></div>
+      <div id="filter-panel" class="fpanel" hidden>
+        <input id="filter-text" class="ftext" type="search" placeholder="按文字找…" data-i18n-placeholder="shell.filterPh"
                autocapitalize="off" autocomplete="off" spellcheck="false" />
+        <div id="filter-kinds" class="fwrap"></div>
+        <div id="filter-topics" class="fwrap"></div>
       </div>
-      <!-- 筛着时那一行「筛出 N 条 · 标签「…」」(159 / W3 Q8;main.ts paintFilterSum)。 -->
-      <p id="filter-sum" class="fsum" hidden></p>
     </section>
 
-    <!-- 手机横放顶栏收起时(890,chromehide.ts)屏顶那枚细条:筛着才露,字抄 #filter-sum 那句;点它把顶栏与筛选条叫回来。 -->
+    <div id="error" class="error" hidden></div>
+
+    <!-- 时间轴筛选条(随记 / 看板两面;#161 起只有一排):「任务 ▾」点开换看板 | 中间能横划(任务面 = 到期 + 各列,随记面与宽屏看板 = 标签)|
+         「筛选」点开是按文字找 / 类型 / 全部标签(与桌面同源三维)。全由 main.ts renderFilterBar 画;一排里没东西可放时整条隐藏,
+         pane 打开时随时间轴一起收。 -->
+    <section id="filterbar" hidden>
+      <div class="fbar">
+        <button id="filter-board" class="fboard" type="button" aria-haspopup="dialog" hidden><span class="flabel"></span><span class="farrow" aria-hidden="true">▾</span></button>
+        <div id="filter-stages" class="fstages" role="group" aria-label="列" data-i18n-aria-label="main.stageAxis"></div>
+        <div id="filter-quick" class="fstages" role="group" aria-label="标签" data-i18n-aria-label="filter.topicAxis"></div>
+        <button id="filter-open" class="fpill fopen" type="button" aria-haspopup="dialog" data-i18n="shell.filter">筛选</button>
+      </div>
+      <!-- 宽屏的看板上看着收容区时那一行说明(只能挪出去、怎么挪) -->
+      <p id="board-note" class="fsum" hidden></p>
+      <!-- 筛着时那一行:筛了什么 + 不筛了(159 / W3 Q8;main.ts paintFilterNow)。 -->
+      <div id="filter-now" class="fnow" hidden>
+        <span id="filter-sum" class="fsum"></span>
+        <button id="filter-off" class="foff" type="button"><span data-i18n="shell.filterOff">不筛了</span> <span aria-hidden="true">✕</span></button>
+      </div>
+    </section>
+
+    <!-- 手机横放顶栏收起时(890,chromehide.ts)屏顶那枚细条:筛着(或有几块看板)才露,字抄 #filter-sum 那句;点它把顶栏与筛选条叫回来。 -->
     <button id="chrome-peek" class="chrome-peek" type="button" hidden></button>
 
     <main id="timeline" class="timeline"></main>
@@ -3219,19 +3117,21 @@
       </div>
       <p class="fine" data-i18n="shell.appearanceNote">「自动」跟随系统。只影响这台设备。</p>
 
-      <!-- 界面字号(251)。⛔ 三个元素上那枚 data-needs="textzoom" 不是装饰:没有 textZoom 桥的端
-           (鸿蒙)由 main.ts 按构建期常数 HAS_TEXT_ZOOM 把**这三个一起**摘掉(用户面 33 / 471)。
-           ⚠ 刻意**不包一层 div** —— 那会让这枚 h2 变成容器的 :first-child,
-           #settings-pane h2:not(:first-child) 那条节间距当场失效、与上一节的说明字贴死。
-           ⇒ 新增本节的元素时,记得同样带上这枚标记。 -->
-      <h2 data-i18n="shell.textSize" data-needs="textzoom">界面字号</h2>
-      <div id="textsize-seg" class="seg" data-needs="textzoom">
+      <!-- 配色(#163):那五枚由 main.ts 画(shared/palettes.ts::palettePicks,两端同一份)。 -->
+      <h2 data-i18n="settings.palette">配色</h2>
+      <div id="palette-row"></div>
+      <p class="fine" data-i18n="settings.paletteSub">点一下就换。只影响这台设备。</p>
+
+      <!-- 界面字号(251)。⚠ 刻意**不包一层 div** —— 那会让这枚 h2 变成容器的 :first-child,
+           #settings-pane h2:not(:first-child) 那条节间距当场失效、与上一节的说明字贴死。 -->
+      <h2 data-i18n="shell.textSize">界面字号</h2>
+      <div id="textsize-seg" class="seg">
         <button data-textsize="90" data-i18n="shell.size90">小</button>
         <button data-textsize="100" data-i18n="shell.size100">标准</button>
         <button data-textsize="115" data-i18n="shell.size115">大</button>
         <button data-textsize="130" data-i18n="shell.size130">特大</button>
       </div>
-      <p class="fine" data-i18n="shell.textSizeNote" data-needs="textzoom">在系统字号的基础上叠加。只影响这台设备。</p>
+      <p class="fine" data-i18n="shell.textSizeNote">在系统字号的基础上叠加。只影响这台设备。</p>
 
       <!-- 语言(358 第②笔):与外观 / 字号同族的设备偏好,**不进同步**,也**绝不作
            计费判据**(i18n-plan §0-1:海外华人用中文界面照样是付费目标用户)。改档
@@ -3244,23 +3144,22 @@
       </div>
       <!-- 901(用户拍板,同桌面 898 B2):说明在两行以上的节只留第一句常显,其余收进「说明」折叠(`details.notes`,
            启动闸「技术详情」那一形的原生 details + `.fine` 的 summary)。⛔ 一句事实都没删,只挪了地方;
-           ⚠ 折叠不包住 h2(节间距靠 #settings-pane h2:not(:first-child),见「界面字号」那段);带 data-needs 的节,折叠上同样带。 -->
+           ⚠ 折叠不包住 h2(节间距靠 #settings-pane h2:not(:first-child),见「界面字号」那段)。 -->
       <p class="fine" data-i18n="settings.langSub">界面语言。「自动」跟随系统;改档后本页会重新载入。</p>
       <details class="notes">
         <summary class="fine" data-i18n="settings.notes">说明</summary>
         <p class="fine" data-i18n="settings.langMore">只影响这台设备,不同步到别的设备。</p>
       </details>
 
-      <!-- 906(用户拍「设置页太复杂了 → 首页只留短的,重的进二级页」):此前一整页十节。首页只留「一行就选完」的三样
-           (外观 / 界面字号 / 语言),最上面一行「反馈」;其余各收成一行入口 —— 左边名字、右边一句当前值的摘要(main.ts
+      <!-- 906(用户拍「设置页太复杂了 → 首页只留短的,重的进二级页」):此前一整页十节。首页只留「一行就选完」的四样
+           (外观 / 配色 / 界面字号 / 语言),最上面一行「反馈」;其余各收成一行入口 —— 左边名字、右边一句当前值的摘要(main.ts
            paintSettingsSummaries;拿不到就空着,⛔ 不写假值)—— 点进去是单独一页(下面那几只 `.set-page`,
            走 openSubPane:返回键 / 页头那枚「设置」回到这里、回到进去前的滚动位置)。
-           「空间」「诊断」两行开的是原来那两页(#spaces / #diag),id 不动。
-           ⛔ 带 data-needs 的入口行与它那一页一起摘(鸿蒙没有通知 ⇒ 没有「截止提醒」这一行),别留一行点进去是空页。 -->
+           「空间」「诊断」两行开的是原来那两页(#spaces / #diag),id 不动。 -->
       <div id="settings-entries" class="set-list">
         <button id="settings-spaces-btn" class="set-row" type="button"><span class="set-name" data-i18n="settings.spacesTitle">空间</span><span id="set-sum-spaces" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-compress"><span class="set-name" data-i18n="settings.compressTitle">压缩大图</span><span id="set-sum-compress" class="set-sum"></span></button>
-        <button data-needs="notification" class="set-row" type="button" data-set-page="set-remind"><span class="set-name" data-i18n="reminder.title">截止提醒</span><span id="set-sum-remind" class="set-sum"></span></button>
+        <button class="set-row" type="button" data-set-page="set-remind"><span class="set-name" data-i18n="reminder.title">截止提醒</span><span id="set-sum-remind" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-alias"><span class="set-name" data-i18n="shell.aliasTitle">本机别名</span><span id="set-sum-alias" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-backup"><span class="set-name" data-i18n="backup.title">备份</span><span id="set-sum-backup" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-about"><span class="set-name" data-i18n="shell.aboutTitle">关于</span><span id="set-sum-about" class="set-sum"></span></button>
@@ -3301,8 +3200,7 @@
       </div>
     </section>
 
-    <!-- 设置的二级页(906):每页顶上一枚「设置」回首页,下面就是原来那一节,一个字没改。
-         ⚠ 各页里元素上的 data-needs 照留(那一节在没有那条桥的端上整页都到不了,留着只是不碍事)。 -->
+    <!-- 设置的二级页(906):每页顶上一枚「设置」回首页,下面就是原来那一节,一个字没改。 -->
     <section id="set-compress" class="sync set-page" hidden>
       <button class="set-back" type="button" data-set-back data-i18n-aria-label="settings.back" aria-label="返回设置"><span data-i18n="shell.settings">设置</span></button>
       <!-- 压缩大图(用户面 147):默认关 = 按原图存;与外观 / 字号 / 语言同族的设备偏好,不进同步。
@@ -3319,27 +3217,24 @@
       </details>
     </section>
 
-    <section id="set-remind" class="sync set-page" data-needs="notification" hidden>
+    <section id="set-remind" class="sync set-page" hidden>
       <button class="set-back" type="button" data-set-back data-i18n-aria-label="settings.back" aria-label="返回设置"><span data-i18n="shell.settings">设置</span></button>
-      <!-- 截止提醒(用户面 39①,桌面那半是 553)。⛔ 四个元素上那枚 data-needs="notification"
-           同 textzoom 那族:没有通知插件的端(鸿蒙)由 main.ts 按构建期常数 HAS_NOTIFICATION
-           把**这五个一起**摘掉 —— 留着就是「开关点了会亮、到点一声不响」= 界面在说谎。
-           ⚠ 同样刻意**不包一层 div**(理由见上面「界面字号」那段:节间距靠 h2:not(:first-child))。 -->
-      <h2 data-i18n="reminder.title" data-needs="notification">截止提醒</h2>
-      <div id="remind-seg" class="seg" data-needs="notification">
+      <!-- 截止提醒(用户面 39①,桌面那半是 553)。 -->
+      <h2 data-i18n="reminder.title">截止提醒</h2>
+      <div id="remind-seg" class="seg">
         <button data-remind="on" data-i18n="reminder.on">开</button>
         <button data-remind="off" data-i18n="reminder.off">关</button>
       </div>
-      <div class="row" data-needs="notification" style="margin-top: 8px; align-items: center">
-        <span class="fine" style="flex: none" data-i18n="reminder.everyDay">每天</span>
+      <div class="row" style="margin-top: 8px; align-items: center">
+        <span class="fine" style="flex: none; margin: 0" data-i18n="reminder.everyDay">每天</span>
         <input id="remind-time" type="time" />
         <button id="remind-test" class="ghost" data-i18n="reminder.test">试一条</button>
       </div>
       <!-- 161 / W4 Q9:说明里有「{days} 天内」那个数(与任务面那枚到期钮同一个 DUE_SOON_DAYS 注入,⛔ 别写死在字典里)⇒
            由 main.ts::paintRemindRow 填,静态壳里留空(设置面不在首帧上,不闪)。 -->
-      <p id="remind-sub" class="fine" data-needs="notification"></p>
-      <p id="remind-msg" class="fine" data-needs="notification" hidden></p>
-      <details class="notes" data-needs="notification">
+      <p id="remind-sub" class="fine"></p>
+      <p id="remind-msg" class="fine" hidden></p>
+      <details class="notes">
         <summary class="fine" data-i18n="settings.notes">说明</summary>
         <p id="remind-more" class="fine"></p>
       </details>

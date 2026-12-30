@@ -33,7 +33,7 @@ use tokio::sync::mpsc::UnboundedReceiver;
 use zhujian_core::clock::Clock;
 use zhujian_core::move_item::MoveResult;
 use zhujian_core::spaces::{self, JoiningSlot, SpaceCatalog, SpaceDescriptor};
-use zhujian_core::sync::supervisor::{ActivateSpec, ActiveRuntime, SpaceSupervisor};
+use zhujian_core::sync::supervisor::{ActivateSpec, ActiveRuntime, OpGuard, SpaceSupervisor};
 use zhujian_core::sync::transport::{self, BootCommitLatch, SyncEvent};
 
 /// 手机跨空间移动的**峰值**内存预算(codex 安卓实现审 #4;口径由 314 二弹 H1 改准):
@@ -849,6 +849,35 @@ impl Coord {
             }
             Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => Err("同步任务未运行".into()),
         }
+    }
+
+    /// 换服务器地址:那边认得这个账户才换过去,没换成照旧连老的(办事的地方见 [`transport::Errand`])。
+    pub async fn switch_server(&self, space_id: &str, server_url: &str) -> Result<(), String> {
+        let _life = self.lifecycle.lock().await;
+        let (control, _op) = self.errand_gate(space_id)?;
+        transport::switch_server(&control, server_url).await?;
+        self.refresh_catalog()
+    }
+
+    /// 注销账户(#140):服务器上的登记删掉,本空间回到没开同步;笔记一条不动。
+    pub async fn delete_account(&self, space_id: &str) -> Result<(), String> {
+        let _life = self.lifecycle.lock().await;
+        let (control, _op) = self.errand_gate(space_id)?;
+        transport::delete_account(&control).await?;
+        // 账户此刻真没了 ⇒ 名单没刷成也不许说成「没注销」。
+        self.refresh_catalog()
+            .map_err(|e| format!("账户已经注销,只是空间列表没刷新成({e})——重启应用即可"))
+    }
+
+    /// 上面两条共用的闸:前台、没在停。交出的是控制通道而不是 runtime(跨 await 不攥着连接);
+    /// `OpGuard` 由调用方持到收尾,停机要等它放手(传输任务一退出,在等的回话随之丢掉,不会干等)。
+    fn errand_gate(
+        &self,
+        space_id: &str,
+    ) -> Result<(tokio::sync::mpsc::Sender<transport::Control>, OpGuard), String> {
+        let rt = self.control_runtime(space_id)?;
+        let op = rt.begin_op().ok_or_else(|| "空间正在停止,稍后再试".to_string())?;
+        Ok((rt.control.clone(), op))
     }
 
     // ---- 加入空间(space-entry-plan §3,JoinManager) ----
@@ -2125,6 +2154,80 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&sdir);
+    }
+
+    /// 换服务器 / 注销账户(#140)两条命令在手机上的那一层:目标得是前台空间;不认识这个账户的
+    /// 服务器换不过去;注销成了,空间名单当场就知道它没有账户了。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn switching_and_deleting_go_through_the_foreground_space() {
+        let sdir = crate::test_temp::dir().join(format!("zj-errand-srv-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&sdir);
+        let mut urls = Vec::new();
+        for one in ["a", "b"] {
+            let d = sdir.join(one);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("banlist.txt"), "# 空封禁表\n").unwrap();
+            let cfg = zhujian_syncd::Config::new(d.join("banlist.txt"), d.join("registry.json"));
+            let (addr, _h) = zhujian_syncd::serve("127.0.0.1:0".parse().unwrap(), cfg).await.unwrap();
+            urls.push(format!("ws://{addr}"));
+        }
+        let (coord, dir) = boot_coord("errand", &["家庭"], fast()).await;
+        coord.create_account(spaces::MAIN_SPACE, &urls[0]).await.unwrap();
+        let main = || coord.descriptor(spaces::MAIN_SPACE).unwrap();
+        assert!(main().account_id.is_some(), "前置:名单上有账户");
+
+        let other = coord.all_descriptors()[1].id.clone();
+        assert!(coord.switch_server(&other, &urls[1]).await.unwrap_err().contains("目标空间已经变化"));
+        assert!(coord.delete_account(&other).await.unwrap_err().contains("目标空间已经变化"));
+
+        let err = coord.switch_server(spaces::MAIN_SPACE, &urls[1]).await.unwrap_err();
+        assert!(err.contains("没有这个账户"), "{err}");
+        assert!(main().account_id.is_some(), "没换成,账户还在");
+
+        coord.delete_account(spaces::MAIN_SPACE).await.expect("该注销得掉");
+        assert!(main().account_id.is_none(), "名单当场就知道");
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&sdir);
+    }
+
+    /// 上面两条正等着的时候切走空间:切换不许被拖住,等着的那条如实说没等到、账户原样在。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn switching_spaces_lets_go_of_a_waiting_errand() {
+        let (coord, dir) = boot_coord("errand-cancel", &["家庭"], fast()).await;
+        // 挂死的服务器:接了不说话(连接得攥着,一放就成了当场失败)。
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((s, _)) = listener.accept().await {
+                held.push(s);
+            }
+        });
+        {
+            let rt = coord.sup.get(spaces::MAIN_SPACE).unwrap();
+            let conn = rt.db.lock().unwrap();
+            conn.execute_batch(&format!(
+                "INSERT INTO sync_meta(key,value) VALUES
+                   ('account_id','01AAAAAAAAAAAAAAAAAAAAACCT'),
+                   ('k_acc','{z}'),('device_key','{z}'),('server_url','ws://127.0.0.1:{port}');",
+                z = "00".repeat(32),
+            ))
+            .unwrap();
+        }
+        assert!(coord.finish_account_creation(spaces::MAIN_SPACE).await.is_none(), "poke 上线");
+        let coord = Arc::new(coord);
+        let c2 = coord.clone();
+        let waiting = tokio::spawn(async move { c2.delete_account(spaces::MAIN_SPACE).await });
+        tokio::time::sleep(Duration::from_millis(300)).await; // 让它排进去、等着
+        assert!(!waiting.is_finished(), "前置:还在等");
+        let fam = coord.all_descriptors()[1].id.clone();
+        let t0 = std::time::Instant::now();
+        coord.switch_to(&fam).await.expect("切换不许被它拖住");
+        assert!(t0.elapsed() < Duration::from_secs(3), "切换等了 {:?}", t0.elapsed());
+        let err = waiting.await.unwrap().unwrap_err();
+        assert!(err.contains("没等到结果"), "{err}");
+        assert!(coord.descriptor(spaces::MAIN_SPACE).unwrap().account_id.is_some(), "没办成,账户还在");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// post-commit 旁路(codex r1 #5):收尾失败=Some(人话)旁路报告——坏 catalog

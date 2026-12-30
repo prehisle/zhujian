@@ -17,13 +17,13 @@
 //  Q15  彻底删除写出删的是哪条「已彻底删除「…」」;长文列表卡 / 阅读页「改于 …」;历史里旧版写它写成的那一刻;
 //       再次编辑(停在篇首)光标在末尾;长文列表第一行没写 # 时不加粗。
 //  A44  归档卡画标签。
-//  A50  「全部归档」不是朱砂字(规范:红色不用于常驻入口)。
+//  A50  「全部归档」不是主色的字(规范:颜色不用于常驻入口)。
 //  Q1   长文编辑:新篇左上那枚也叫「← 回到正文」;顶上那行「草稿已存在本机 · 离开就存成一版」;离开说「已存成一篇,在「长文」页」/「已存成一版」。
 //  Q4   删长文不问、给【撤销】。
 //  A32  上一版末行没带换行、补一段之后比对:那一行不再先红一遍再绿一遍。
 //  A46  从回收站进搜索 → 点结果 → 返回两下 = 回到回收站(真返回键)。
 //  A33  政策面板切页签从顶上读起;A52 关政策面板(「关闭」/ 返回键)焦点回到打开它的那枚。
-//  Q9   搜索 /「过滤…」真点进框(键盘起)后按回车 = 收键盘、焦点离框。
+//  Q9   搜索 /「筛选」那一层里「按文字找」真点进框(键盘起)后按回车 = 收键盘、焦点离框;筛选那一层连层一起收(#161)。
 //  A41  (查到手机同病)设置里的分段钮读屏读得出哪段选中(aria-pressed)。
 //  A34  同步第一屏说「这台设备」(安卓这一端有备份,那句仍指去 设置 → 备份;鸿蒙那句由 M2 在模拟器上验)。
 //
@@ -32,7 +32,7 @@
 //   最后一格核「零残留」。⛔ 别在用户日常那台上跑。
 //
 // 诚实边界:
-//  ① 「过滤…」/ 搜索 / 卡内标签框的回车是**页内合成**的 keydown(isComposing=false):V1986A + 搜狗上 `adb keyevent 66` 在组字态下
+//  ① 筛选 / 搜索 / 卡内标签框的回车是**页内合成**的 keydown(isComposing=false):V1986A + 搜狗上 `adb keyevent 66` 在组字态下
 //     进来恒是 isComposing=true(§3.3:那一下是上屏不是提交,处理器照规矩不理),判不了「接没接上」。输入法右下那颗动作键
 //     真按的那一趟是手走截图(.zjshots/W5-fix/M1/);用户那台输入法上那颗键写什么、会不会先吞一下,只有真手按得出(清单 D 节)。
 //  ② A31 只量了手机竖放(筛选条在屏上时);平板 / 横放的那半用 `ui-shots-wide.mjs` 截图量(见回报),鸿蒙平板那半归 M2。
@@ -150,6 +150,8 @@ const main = async () => {
     return id || null;
   };
   const card = (id) => `document.querySelector('#timeline [data-id="${id}"]')`;
+  /** #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 要碰卡里头的东西,先滚过去、等它画出来。 */
+  const drawn = (id) => until(`(()=>{const c=${card(id)};if(!c)return false;if(c.dataset.lazy===undefined)return true;c.scrollIntoView({block:"center"});return false})()`, 3000);
   // 906:「更多…」是屏底菜单层 ⇒ 面里没有的那几枚到层里找(#more-list [data-more-act])
   const pact = (id, p) => `(${card(id)}?.querySelector('.panel [data-pact="${p}"]') ?? (${card(id)}?.querySelector(".panel") && document.getElementById("more-sheet").classList.contains("open") ? document.querySelector('#more-list [data-more-act="${p}"]') : null))`;
   /** 开卡片面板并停在主面(面板可能本来就开着,点正文是收 ⇒ 先看在不在)。 */
@@ -157,7 +159,10 @@ const main = async () => {
     for (let i = 0; i < 4; i++) {
       if (await evalJs(`!!${pact(id, "more")}`)) return true;
       if (await evalJs(`!!${pact(id, "back")}`)) await evalJs(`${pact(id, "back")}.click()`);
-      else await evalJs(`${card(id)}?.querySelector(".content")?.dispatchEvent(new MouseEvent("click",{bubbles:true}))`);
+      else {
+        await drawn(id);
+        await evalJs(`${card(id)}?.querySelector(".content")?.dispatchEvent(new MouseEvent("click",{bubbles:true}))`);
+      }
       await until(`!!${pact(id, "more")}`, 1500);
     }
     return evalJs(`!!${pact(id, "more")}`);
@@ -179,7 +184,7 @@ const main = async () => {
 
   const KNIFE_CSS = [
     ".error.notice,.error.neutral{top:max(calc(8px + var(--sat)),calc(var(--head-h,0px) + 8px)) !important}", // A31 回执贴回顶栏下沿(压筛选条)
-    ".tl-act{color:var(--seal-ink) !important}", // A50 朱砂字回来
+    ".tl-act{color:var(--seal-ink) !important}", // A50 主色字回来
     ".doc-card .doc-title.plain{font-weight:600 !important}", // Q15 没写 # 的第一行又加粗
   ].join("\n");
   if (process.env.W165_KNIFE === "css") {
@@ -355,6 +360,7 @@ const main = async () => {
       for(let i=0;i<40;i++){const b=${card(t1)}?.querySelector('.panel [data-pact="complete"]');if(b){b.click();return true}await new Promise(r=>setTimeout(r,50))}return false})()`);
     await barIs(/^已完成/.toString(), 5000);
     await sleep(500);
+    await drawn(t1);
     const doneAt = await until(`${card(t1)}?.querySelector(".done-at")?.textContent ?? ""`, 4000);
     step("Q14 已完成卡写「完成于 今天 HH:MM」", new RegExp(`^完成于 今天 ${HM}$`).test(doneAt || ""), doneAt);
     const seal = JSON.parse(
@@ -362,7 +368,7 @@ const main = async () => {
         p.style.color="var(--seal-ink)";const seal=getComputedStyle(p).color;p.style.color="var(--ink-soft)";const soft=getComputedStyle(p).color;p.remove();
         const cs=getComputedStyle(b);return JSON.stringify({color:cs.color,seal,soft,deco:cs.textDecorationLine})})()`),
     );
-    step("A50 「全部归档」不是朱砂字(节头同色 + 下划线标可点)", !!seal && seal.color !== seal.seal && seal.color === seal.soft && /underline/.test(seal.deco), seal);
+    step("A50 「全部归档」不是主色的字(节头同色 + 下划线标可点)", !!seal && seal.color !== seal.seal && seal.color === seal.soft && /underline/.test(seal.deco), seal);
     await snap("A50-seal-all");
     await clearBar();
     // 单张归档 → A44 归档卡画标签
@@ -550,16 +556,19 @@ const main = async () => {
     await back();
     step("A46 再返回 = 关掉回收站回主视图", await until(`!document.body.classList.contains("pane-open")`, 3000));
 
-    // ── Q9:搜索 /「过滤…」按回车 = 收键盘 ───────────────────────────────────────
+    // ── Q9:搜索 / 筛选里按回车 = 收键盘 ───────────────────────────────────────
     await mode("tasks");
-    await evalJs(`(()=>{const i=document.getElementById("filter-text");i.scrollIntoView({block:"center"});return 1})()`);
+    const filterUp = `document.getElementById("filter-sheet").classList.contains("open")`;
+    await click("#filter-open"); // #161:按文字找的框住在「筛选」点开的那一层里
+    step("Q9 前置:筛选层开了", await until(filterUp, 3000));
+    await sleep(600);
     const fc = JSON.parse(await evalJs(`(()=>{const r=document.getElementById("filter-text").getBoundingClientRect();return JSON.stringify([Math.round((r.x+r.width/2)*devicePixelRatio),Math.round((r.y+r.height/2)*devicePixelRatio)])})()`));
     await adb(["shell", "input", "tap", String(fc[0]), String(fc[1])]);
     await sleep(900);
     const imeUp = await imeShown();
     await evalJs(ENTER(`document.getElementById("filter-text")`)); // 真点进框、键盘起来之后按回车(合成键,理由见 A20 头注)
     await sleep(900);
-    step("Q9 「过滤…」按回车 = 焦点离框、键盘收", (await evalJs(`document.activeElement?.id!=="filter-text"`)) && (await imeShown()) === false, { imeBefore: imeUp });
+    step("Q9 筛选里按回车 = 层收、焦点离框、键盘收", !(await evalJs(filterUp)) && (await evalJs(`document.activeElement?.id!=="filter-text"`)) && (await imeShown()) === false, { imeBefore: imeUp });
     await dropIme();
     await click("#search-toggle");
     await until(`!document.getElementById("search-pane").hidden`, 3000);

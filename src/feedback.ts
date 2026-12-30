@@ -5,6 +5,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { askReplies, gatherScene, markSeen, MAX_PICS, MAX_TEXT, newId, NotSent, sendFeedback, sentList, shrink, unread, watchReplies } from "../shared/feedback";
+import { storedPalette } from "../shared/palettes";
 import { copyButton } from "./clipboard";
 import { btn, elText as el, holdKeyboard, type KeyboardHold } from "./dom";
 import { errDetail, errText, onTell } from "./err";
@@ -138,7 +139,7 @@ export function openFeedback(): void {
   // 现场在开框那一刻抄下来就不动了:摆给人看的与发出去的是同一份,在这框里点的几下也不混进去。
   const pre = el("pre", "", "…");
   const scene = getVersion()
-    .then((version) => gatherScene({ version, space: currentSpaceId(), ui: `${currentLang()}, ${document.documentElement.dataset.theme}, ${currentZoomPercent()}%`, official: OFFICIAL_SERVERS.map((s) => s.url), os: () => invoke<string>("os_version"), invoke }))
+    .then((version) => gatherScene({ version, space: currentSpaceId(), ui: `${currentLang()}, ${document.documentElement.dataset.theme} ${storedPalette()}, ${currentZoomPercent()}%`, official: OFFICIAL_SERVERS.map((s) => s.url), os: () => invoke<string>("os_version"), invoke }))
     .then((s) => (pre.textContent = s));
   const check = el("input", "");
   check.type = "checkbox";

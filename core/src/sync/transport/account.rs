@@ -1,4 +1,76 @@
+use sync_proto::{delete_account_sig_payload, DeleteAccount, DeleteAccountReply, DELETE_ACCOUNT_PATH};
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+
 use super::*;
+
+// ---- 注销账户 / 换服务器地址(命令面入口;动手的地方是 `run` 的循环顶,见 [`Errand`]) ----
+
+/// 一件 [`Errand`] 最多等多久。办事本身是三步、各 [`HANDSHAKE_SECS`];再多就是会话卡在死链路上,
+/// 一直没轮到。
+const ERRAND_SECS: u64 = 45;
+
+/// 注销本空间的账户。`Ok` = 服务器上没有这个账户了,本机也回到没开同步;笔记一条没动。
+pub async fn delete_account(control: &mpsc::Sender<Control>) -> Result<(), String> {
+    run_errand(control, |reply| Errand::DeleteAccount { reply }).await
+}
+
+/// 换服务器地址。`Ok` = 新地址认得这个账户,已经换过去了;`Err` = 没换,照旧连老的。
+pub async fn switch_server(control: &mpsc::Sender<Control>, url: &str) -> Result<(), String> {
+    ws_endpoint(url)?; // 写错的当场说,不惊动在跑的会话。
+    let url = url.trim().trim_end_matches('/').to_owned();
+    run_errand(control, |reply| Errand::SwitchServer { url, reply }).await
+}
+
+async fn run_errand(
+    control: &mpsc::Sender<Control>,
+    make: impl FnOnce(Done) -> Errand,
+) -> Result<(), String> {
+    // 等过头 / 同步正在停:办没办成说不准,再来一次就清楚(注销过的当场得到「办成了」)。
+    const UNSURE: &str = "没等到结果,请再试一次";
+    let (tx, rx) = oneshot::channel();
+    let asked = async {
+        let sent = control.send(Control::Errand(make(tx))).await;
+        sent.map_err(|_| "同步任务未运行".to_string())?;
+        rx.await.unwrap_or_else(|_| Err(UNSURE.into()))
+    };
+    timeout(Duration::from_secs(ERRAND_SECS), asked).await.unwrap_or_else(|_| Err(UNSURE.into()))
+}
+
+/// 在服务器上注销这个账户(信封与签名见 [`DeleteAccount`])。单独一条连接、不登录;
+/// `Gone`(早就注销了,多半是上一次的回话丢了)同样算办成。
+pub(super) async fn delete_on_server(cfg: &SyncConfig) -> Result<(), String> {
+    let ws = ws_endpoint(&cfg.server_url)?;
+    let base = ws.strip_suffix("/ws").expect("ws_endpoint 恒以 /ws 收尾");
+    let url = format!("{base}{DELETE_ACCOUNT_PATH}");
+    // 签名绑着服务器的名字,签的必须就是拨号时发出去的那个 `Host` ⇒ 从同一个网址的请求里读,不自己拼。
+    let request = url.as_str().into_client_request().map_err(|e| format!("服务器地址不对:{e}"))?;
+    let host = request.headers()["host"].to_str().map_err(|e| format!("服务器地址不对:{e}"))?;
+    let mut ws = match try_dial(&url).await? {
+        Ok(ws) => ws,
+        Err(404) => return Err("这台服务器的版本旧,还不能从应用里注销账户".into()),
+        Err(status) => return Err(refused(status)),
+    };
+    let nonce = expect_challenge(&mut ws).await?;
+    let payload = delete_account_sig_payload(&nonce, &cfg.account_id, &cfg.device_id, host);
+    let request = DeleteAccount {
+        account: cfg.account_id.clone(),
+        device: cfg.device_id.clone(),
+        sig: SigningKey::from_bytes(&cfg.device_seed).sign(&payload).to_bytes().to_vec(),
+    };
+    let sent = ws.send(WsMsg::Binary(sync_proto::encode(&request).into())).await;
+    let reply = match sent {
+        Ok(()) => recv_as::<DeleteAccountReply>(&mut ws, HANDSHAKE_SECS).await,
+        Err(e) => Err(format!("发送失败:{e}")),
+    };
+    match reply {
+        Ok(DeleteAccountReply::Deleted | DeleteAccountReply::Gone) => Ok(()),
+        // 这一码不止「不是管理设备」一种来路 ⇒ 服务器那句原样交出去,不替它猜。
+        Ok(DeleteAccountReply::Err { code, msg }) if code == err_code::BAD_REQUEST => Err(msg),
+        Ok(DeleteAccountReply::Err { code, msg }) => Err(human_err(&code, &msg)),
+        // 请求已经发出去了,没收到回话 ≠ 没删。
+        Err(e) => Err(format!("服务器没有回话,不知道注销成没成,再点一次就知道了({e})")),
+    }
+}
 
 // ---- 专用短连接流程(命令面直调,不经传输任务) ----
 

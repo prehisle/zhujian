@@ -69,6 +69,8 @@ export const main = defineMessages({
   // 同形** —— 两端与每日提醒说的是同一件事,措辞不该因端而异(键名照本文件的 main.* 前缀,
   // 两份字典键空间独立)。筛空那句则随本文件既有空态的句读(带句号)。
   // 英文取短(late / in 3d,不写 overdue / within 3d):360 宽上长的那句比那一排宽,会被「选中那一列滚进来」推出左边一截。
+  // #161:条上那枚只写「到期 N」(一排里放不下整句);下面几句念给读屏、写在「在筛什么」那一行、还有截止提醒的通知。
+  "main.duePill": { zh: "到期", en: "Due" },
   "main.dueSoonToday": { zh: "今天到期 {now}", en: "{now} due today" },
   "main.dueSoonLate": { zh: "逾期 {late} · 今天 {now}", en: "{late} late · {now} today" },
   // 「快到期」那一段(用户面 60-A):与桌面 board.dueSoonNext / board.dueSoonNextOnly
@@ -82,6 +84,7 @@ export const main = defineMessages({
   "main.spaceNotOnDevice": { zh: "这条所在的空间不在这台设备上", en: "The space this item belongs to is not on this device" },
   "main.nothingToSave": { zh: "还没写字,写点什么再记下", en: "Nothing to save yet, type something first" },
   "main.saved": { zh: "已记下", en: "Saved" },
+  "main.storingImages": { zh: "正在存第 {k} 张图,共 {n} 张…", en: "Saving image {k} of {n}…" },
   "main.textBeforeImages": { zh: "先写点文字,图片作为配文一起记下", en: "Write something first, images are saved along with the text" },
   // 538:句尾那半拆成 {hint} —— 说得准就填具体原因(images.fail*),说不准才填 images.retryHint。
   "main.imagesNotAttached": { zh: "有 {n} 张配图没挂上{hint}", en: "{n} {n|image|images} could not be attached{hint}" },
@@ -115,6 +118,8 @@ export const main = defineMessages({
   // 159 / W3 Q8(WM-26):筛选条底下那行里「选了哪几枚标签」(多枚 = 挂任一枚都算,同桌面 filter.unionHint 的意思)。
   "main.filterSumTags": { zh: "标签「{labels}」", en: "tag “{labels}”" },
   "main.filterSumTagsAny": { zh: "标签「{labels}」挂任一个都算", en: "any of the tags “{labels}”" },
+  "main.filterSumKind": { zh: "类型「{kind}」", en: "kind “{kind}”" },
+  "main.filterSumText": { zh: "含「{q}」", en: "containing “{q}”" },
   // 159 / W3 A4(WM-06):只在改过的旧版本里命中 —— 落点上说一句去哪儿看那一版(桌面 search.landedOld* 的手机形)。
   "main.landedOld": { zh: "搜到的词在这条改过之前的版本里 —— 点开卡片,「更多…」里的「历史」看得到。", en: "The words you searched for are in an earlier version of this one — tap the card, then “History” under “More…”." },
   "main.landedOldDoc": { zh: "搜到的词在这篇改过之前的版本里 —— 上面的「历史」里看得到。", en: "The words you searched for are in an earlier version of this note — see “History” above." },
@@ -182,6 +187,8 @@ export const main = defineMessages({
   // 种子看板没改过名时的本端名(同种子列 §7.1d:canonical 串不出 core,各端各显自己那门语言)。
   "boards.seedName": { zh: "任务", en: "Tasks" },
   "boards.axis": { zh: "看板", en: "Board" },
+  // #161:条上「任务 ▾」念给读屏听的那句。
+  "boards.switch": { zh: "看板:{board},点开换一块", en: "Board: {board}. Tap to switch" },
   "boards.holdingPill": { zh: "已删除的看板 / 列", en: "Deleted boards / columns" },
   "boards.holdingFrom": { zh: "「{board}」· {col}", en: "“{board}” · {col}" },
   // backlog 170(第 4 段留的两笔小账):归档册按看板筛(panes.ts renderSealed)、回收站还原进了收容区的回执。三句与桌面逐字同。

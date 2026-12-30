@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "0.2.50"
+version = "0.2.51"
 description = "Jot it down, then get it done · 记下来,做完它"
 authors = ["prehisle"]
 license = ""

@@ -17,7 +17,7 @@ import { buildStamp, formatBuiltAt } from "../shared/build-stamp";
 import { checkForUpdateManual, fromMsStore } from "./update";
 import { copyButton } from "./clipboard";
 import { currentSpaceId } from "./space";
-import { DEFAULT_SYNC_URL, configuredServer } from "./sync";
+import { DEFAULT_SYNC_URL, SITE, configuredServer } from "./sync";
 import { t } from "./i18n";
 import { elText as el } from "./dom";
 import { errBox, errDetail, errText, putErr } from "./err";
@@ -37,10 +37,8 @@ type ProbeStep = { name: string; ok: boolean; detail: string };
  *  前五项是本机的加密自测,与「连得上连不上」无关(它们红了照样在下面那几行里报红)。 */
 const CONNECT_STEP = "wss-challenge";
 
-// 桌面只从 zhujian.app 分发(国内版 / 境外版那道渠道接缝只在手机端),故链接写死境外站。
 // W4 Q11 / WD-23:用户指南链官网文档中心(`/docs/`,由公开仓那份 user-guide.md 按「##」拆页生成,
 // build-site-cool.mjs),⛔ 不再链 GitHub 上的 md 源文件 —— 那是开发者的仓库界面,境内也不一定打得开。
-const SITE = "https://zhujian.app";
 const REPO = "https://github.com/prehisle/zhujian";
 /** 用户指南的地址。设置左栏底那枚「用户指南 ↗」与本页「链接」里那枚读的是这同一个(898 B5),⛔ 别抄第二份。 */
 export const GUIDE_URL = `${SITE}/docs/`;

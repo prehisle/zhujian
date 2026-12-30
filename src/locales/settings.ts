@@ -33,6 +33,14 @@ export const settings = defineMessages({
   "settings.themeAuto": { zh: "自动", en: "Auto" },
   "settings.themeLight": { zh: "亮", en: "Light" },
   "settings.themeDark": { zh: "暗", en: "Dark" },
+  // 配色(#163)。五套的名字两端逐字同(CROSS_END_KEYS)。
+  "settings.palette": { zh: "配色", en: "Colors" },
+  "settings.paletteSub": { zh: "点一下就换。只影响这台电脑,不会同步。", en: "Click to switch. This computer only; it doesn’t sync." },
+  "settings.palZhumo": { zh: "朱墨", en: "Ink" },
+  "settings.palHuaqing": { zh: "花青", en: "Indigo" },
+  "settings.palHuaqingDeep": { zh: "花青·深", en: "Deep indigo" },
+  "settings.palSonglv": { zh: "松绿", en: "Pine" },
+  "settings.palCilan": { zh: "瓷蓝", en: "Porcelain" },
   "settings.langTitle": { zh: "语言", en: "Language" },
   // 898 B2:这一句常显,其余几句一字不动地住进 settings.langMore(行下那只「说明」折叠)。
   "settings.langSub": { zh: "界面语言。「自动」跟随系统;改档后窗口会重新加载,回来还停在这一行。", en: "Interface language. Auto follows the system; windows reload after switching and you land back on this row." },

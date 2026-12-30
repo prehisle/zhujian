@@ -28,6 +28,9 @@ export const PRIVACY_URL = "https://zhujian.cool/privacy.html";
 /** 官网根(不带尾斜杠),设置「关于」里「官网」「更新日志」两行从它拼 —— 备案站。 */
 export const SITE_URL = "https://zhujian.cool";
 
+/** 不给「去付款」(为什么见 `channel.ts`)。 */
+export const PAY_ON_SITE: boolean = false;
+
 /** 应用备案号(为什么要显示见 `channel.ts`)。⚠ 是**应用**那条 `-2A`,不是网站那条;鸿蒙与安卓同名应用共用这一个号,与 ohos 那份逐字同值。 */
 export const ICP_FILING: string | null = "湘ICP备2026039137号-2A";
 

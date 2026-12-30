@@ -2,24 +2,17 @@
 // 时间轴筛选(灵感/看板两面,与桌面同源三维:kind→topics→text)真机验收 · 验证。
 // ①-③ 按类型筛选(190/192);④-⑩ 标签多选走「或」+ 父子折叠(229,追齐桌面 219/221);
 // ⑤b 筛着标签时卡上那枚 chip 照常显示(157 G4 / P10 起;此前追齐桌面 218 是藏掉)。
-// ⑪ 标签行摊开/收起 + 过滤框收窄(用户面 36)。⚠ ⑪a 两格与 ⑪c 的前提「本机原生宽度下标签行装得下」
-// 是设备属性:装不下就不出这 3 格、改记进 `skipped` 并印 `nativeTagRow` 读数(backlog 测试与工装 63;
-// 511 限宽之后今天所有台架都装不下,读数与理由在 ⑪ 那段)。
+// ⑪ 收成一排(#161):条上只有一排,「筛选」点开屏底一层(按文字找 / 类型 / 全部标签),底下一行写在筛什么、一枚「不筛了」。
 // 三步流程之中:假设已 evalfile cdp-acceptance-timeline-filter-seed.js 播种
 // 且随后 reload(app 重读 timeline+list_topics_full)。点类型 pill 走 onFilterPick→
 // projectTimeline 同步重投影,无需再 reload。evalfile 跑,pass=true 才算过。只读+点击,
 // 不删数据(删净跑 -cleanup)。
-// ⚠ ⑪ 起整只是 **async** 的(要等 CSS 过渡跑完才量得到宽度);android-cdp.mjs 的
-// Runtime.evaluate 带 awaitPromise,返回形状不变。前面那些格一句没改,仍是同步的。
+// ⚠ ⑪ 起整只是 **async** 的(要等那一层开合);android-cdp.mjs 的 Runtime.evaluate 带 awaitPromise,返回形状不变。
 //
-// ⚠ **原生半截(页内验不了,每轮改了过滤框就得手跑一次)**:过滤框「动笔才张开」的 JS 那半
-// (focusin → 挂 `.wide`)在页内**永远验不到** —— `f.focus()` 在文档没有窗口焦点时只改
-// activeElement、一个 focus 事件都不发(Chromium 推迟到文档重获焦点),而 CDP 驱动下恒是
-// 这种状态。要验就原生轻点它:
-//   X/Y 取 `#filter-text` 的 getBoundingClientRect 中心 → `android-cdp.mjs swipe X Y X Y`
-//   → 再 eval 量 `{ cls, w, docFocus }`,期望 `wide` 在类里、w 从 78 涨到 143、docFocus=true。
+// ⚠ **原生半截(页内验不了,每轮改了那一层就得手跑一次)**:真点「筛选」→ 真点写字框 → 键盘起来时框露在键盘上面;
+//   返回键第一下收键盘、第二下收层(`adb shell input keyevent 4`);手机横放、键盘起着时框也露着(filtersheet.ts 的 minHeight)。
 (async () => {
-  const out = { pass: false, steps: [], skipped: [] };
+  const out = { pass: false, steps: [] };
   const ok = (name, cond, extra) => {
     out.steps.push({ name, ok: !!cond, ...(extra ? { extra } : {}) });
     return !!cond;
@@ -157,9 +150,10 @@
   ok("收起父标签:没选中的修灯藏起来", byId(kid2)?.classList.contains("hidden"));
 
   // ⑨ 箭头命中盒按手指给足(桌面那枚 1px padding 的小箭头在触屏点不中):≥26×28,
-  //    且不外溢父 pill(否则抢邻座 pill 的点击)。
-  const cbox = byId(home)?.querySelector(".fcaret")?.getBoundingClientRect();
-  const pbox = byId(home)?.getBoundingClientRect();
+  //    且不外溢父 pill(否则抢邻座 pill 的点击)。量条上那一枚(「筛选」那一层没开过时里头量不出数)。
+  const barPill = document.querySelector(`#filter-quick .fpill[data-topic-id="${home}"]`);
+  const cbox = barPill?.querySelector(".fcaret")?.getBoundingClientRect();
+  const pbox = barPill?.getBoundingClientRect();
   ok("箭头命中盒 ≥26×28", cbox && cbox.width >= 26 && cbox.height >= 28, cbox && { w: +cbox.width.toFixed(1), h: +cbox.height.toFixed(1) });
   ok("箭头不外溢父 pill", cbox && pbox && cbox.right <= pbox.right + 0.5 && cbox.top >= pbox.top - 0.5 && cbox.bottom <= pbox.bottom + 0.5);
 
@@ -167,137 +161,93 @@
   click(findAll());
   ok("收场:回到不筛", findAll()?.classList.contains("active") && shows("FFV-想到项目"));
 
-  // ---- ⑪ 标签行摊开 / 收起 + 过滤框收窄(用户面 36)------------------------------
-  // 用户实报两件:标签行是单行横滑,窄屏上常常**一枚真标签都露不出来**(屏上只剩
-  // 「所有 / 无标签」),找标签只能盲着往右滑;而「过滤当前列表」那个框吃掉了三分之一屏宽。
-  // 桌面 `.topic-filter` 本来就是 `flex-wrap: wrap` 全展开的 —— 这一格是端间漂移。
-  const bar = document.getElementById("filterbar");
-  const trow = document.getElementById("filter-topics");
-  const xbtn = document.getElementById("filter-expand");
-  const ftext = document.getElementById("filter-text");
+  // ---- ⑪ 收成一排(#161:用户拿着手机说「看板\列\标签占用了大量的空间」,看图拍的)------------------
+  // 此前这里验的是「标签行摊开 / 收起 + 过滤框收窄」(用户面 36 / 906 / 907)—— 那几样连同它们的钮都没有了。
+  const $ = (id) => document.getElementById(id);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const wrapOf = () => getComputedStyle(trow).flexWrap;
-  const overflows = () => trow.scrollWidth > trow.clientWidth + 1;
-  // ⚠ **「装不下」不能指望机器自己有多宽**:MuMu 是横屏 1138 CSS px,六枚种子标签占 1022,
-  // 一枚都不溢出 ⇒ 钮按设计把自己藏了,而照着「肯定装不下」写的断言会四格全红、看着像
-  // 功能没做(第一次跑正是如此)。⇒ **两个分支都造出来验**:先验本机原生宽度(装得下 ⇒ 藏),
-  // 再把标签行人为收窄造出溢出。收窄也更像用户那台竖屏手机(360-440 CSS px)。
-  // ⭐ **「本机原生宽度装得下」是设备属性,不是被测行为 ⇒ 装不下就 SKIP 并印读数**(backlog 测试与
-  // 工装 63,757 改)。它在今天的台架上**任何宽度都不可达**:511 把内容收成 `--content-max: 640px`
-  // 的居中列,标签容器封顶约 515,而 6 枚种子标签要 579-629 ⇒ MuMu 横 / 竖 / CDP 撑到 1100 三档
-  // 与 vivo V1986A(360 视口,629 > 207)都装不下,这 3 格(⑪a 两格 + ⑪c)从前恒红、红的不是产品。
-  // 与 kbsheet「自己判设备属于哪一类」同形。⚠ 代价如实记:SKIP 时「装得下 ⇒ 钮藏起来」这一向
-  // 在这台上没人验;下面「装不下 ⇒ 钮现身」那组 17 格一格没动、照判。读数 `out.nativeTagRow` 两条路都印。
-  const nativeFits = !overflows();
-  out.nativeTagRow = { vw: innerWidth, sw: trow.scrollWidth, cw: trow.clientWidth, fits: nativeFits };
-  if (nativeFits) {
-    ok("⑪a 本机原生宽度下标签行装得下(这是前提,不是功能断言)", true, { sw: trow.scrollWidth, cw: trow.clientWidth });
-    ok("⑪a 装得下 ⇒ 摊开钮把自己藏起来(点了没变化的钮比没有更糟)", xbtn.hidden);
-  } else {
-    out.skipped.push(
-      `⑪a 两格 + ⑪c:本机原生宽度下标签行装不下(视口 ${innerWidth},sw ${trow.scrollWidth} > cw ${trow.clientWidth})` +
-        " ⇒ 前提不可达,「装得下 ⇒ 钮藏起来 / 还原宽度后藏回去」这一向本机不验",
-    );
-  }
+  const until = async (fn, ms = 1500) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (fn()) return true;
+      await sleep(40);
+    }
+    return false;
+  };
+  const bar = $("filterbar");
+  const layer = $("filter-sheet");
+  const layerOpen = () => layer.classList.contains("open");
+  const quick = $("filter-quick");
+  const quickById = (id) => quick.querySelector(`.fpill[data-topic-id="${id}"]`);
+  const ids = (box) => [...box.querySelectorAll(".fpill")].map((p) => p.dataset.topicId ?? p.textContent).join("|");
+  const seen = [...bar.querySelector(".fbar").children].filter((e) => e.offsetWidth > 0);
+  const mids = seen.map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
+  ok("⑪ 条上只有一排(露着的几样中线对齐),没在筛时没有第二行", Math.max(...mids) - Math.min(...mids) <= 1.5 && $("filter-now").hidden, { mids, h: Math.round(bar.offsetHeight) });
+  ok("⑪ 随记面条上那一排就是标签(与「筛选」里那份逐枚相同)", ids(quick) === ids($("filter-topics")));
+  ok("⑪ 随记面没有「任务 ▾」和各列", $("filter-board").hidden && $("filter-stages").childElementCount === 0);
 
-  // ⛔ 收窄之后**刻意不重渲** —— 显隐必须自己重算出来。真机上会变宽窄的是转屏与字号
-  // (251 的 textZoom:`.ftext` 是 em),那两件都不触发 renderFilterBar;只在渲染里算的话
-  // 钮会停在上一个答案上,竖屏下这功能整个消失(本轮实测逮到,修法 = ResizeObserver)。
-  trow.style.maxWidth = "160px"; // inline style 跨 replaceChildren 存活
-  await sleep(120); // 等 ResizeObserver 那一拍
-  ok("⑪b 收窄后确实溢出了", overflows(), { sw: trow.scrollWidth, cw: trow.clientWidth });
-  ok("⑪b 收起态:是单行横滑(nowrap)", wrapOf() === "nowrap", wrapOf());
-  ok("⑪b 装不下 ⇒ 摊开钮**自己**现身(没重渲,靠 ResizeObserver)", !xbtn.hidden && getComputedStyle(xbtn).display !== "none");
-  const hBefore = trow.getBoundingClientRect().height;
-  const nBefore = cardTexts().length;
-  const activeBefore = topicPills().filter((p) => p.classList.contains("active")).length;
-  const kid2HiddenBefore = byId(kid2)?.classList.contains("hidden");
-
-  click(xbtn);
-  await sleep(60);
-  ok("⑪ 点摊开:#filterbar 挂上 tags-open", bar.classList.contains("tags-open"));
-  ok("⑪ 点摊开:标签行换行(wrap)", wrapOf() === "wrap", wrapOf());
-  ok("⑪ 点摊开:不再溢出(全都摆出来了)", !overflows(), { sw: trow.scrollWidth, cw: trow.clientWidth });
-  const hAfter = trow.getBoundingClientRect().height;
-  ok("⑪ 点摊开:行真的长高了", hAfter > hBefore + 4, { before: Math.round(hBefore), after: Math.round(hAfter) });
-  // ⚠ 「换行了」不等于「看得见了」——逐枚核可见 pill 的横向真落在视口内。只断言
-  // flex-wrap 的话,CSS 若在别处被盖住(或容器仍被裁),这一格照样会绿。
+  click($("filter-open"));
+  ok("⑪ 点「筛选」:屏底那一层开了,露的是筛选那张脸", (await until(layerOpen)) && !$("filter-panel").hidden && $("filter-boards").hidden);
+  await sleep(400); // 等滑上来
   const outside = topicPills()
     .filter((p) => !p.classList.contains("hidden"))
     .filter((p) => {
       const r = p.getBoundingClientRect();
       return r.right > window.innerWidth + 1 || r.left < -1;
     }).length;
-  ok("⑪ 摊开后每一枚可见 pill 都真在视口内", outside === 0, { outside });
-  // 摊开**只翻布局**:不是筛选、也不动父子折叠(那是父 pill 上那枚箭头的事)。
-  // 两件混到一枚钮上会让「摊开」有两种意思,故这三格是本段的判据核心,不是顺手写的。
-  ok("⑪ 摊开不是筛选:列表条数不变", cardTexts().length === nBefore, { before: nBefore, after: cardTexts().length });
-  ok("⑪ 摊开不改选集:高亮 pill 数不变", topicPills().filter((p) => p.classList.contains("active")).length === activeBefore);
-  ok("⑪ 摊开不动父子折叠:收着的子 pill 仍收着", byId(kid2)?.classList.contains("hidden") === kid2HiddenBefore, {
-    before: kid2HiddenBefore,
-    after: byId(kid2)?.classList.contains("hidden"),
-  });
-  ok("⑪ 摊开态记进 localStorage(本地偏好,不进同步)", localStorage.getItem("zhujian.filter-tags-open") === "1");
-  ok("⑪ 摊开态那枚钮仍在(藏了就收不回来)", !xbtn.hidden);
+  ok("⑪ 层里每一枚标签横向都在屏内(折行,不横划)", outside === 0 && getComputedStyle($("filter-topics")).flexWrap === "wrap", { outside });
 
-  click(xbtn);
+  // 换类型不收层(只是把下面这批标签收窄,多半还要接着点);点标签 = 找到了,收层。
+  click(findKind("人名"));
+  ok("⑪ 换类型:层不收、标签收到那一类里", layerOpen() && !!findTopic("FFV-张三") && !findTopic("FFV-项目甲"));
+  click(findTopic("FFV-张三"));
+  ok("⑪ 点一枚标签:收层、列表已经筛好", (await until(() => !layerOpen())) && shows("FFV-想到张三") && !shows("FFV-想到李四"));
+  const sum = $("filter-sum").textContent;
+  ok("⑪ 底下那一行写着筛出几条、哪枚标签、哪个类型", !$("filter-now").hidden && sum === "筛出 1 条 · 标签「FFV-张三」 · 类型「人名」", { sum });
+  ok("⑪ 「筛选」那枚变红", $("filter-open").classList.contains("active"));
+  click($("filter-off"));
+  ok("⑪ 「不筛了」:全回来、那一行收起、「筛选」不红", shows("FFV-想到项目") && $("filter-now").hidden && !$("filter-open").classList.contains("active") && findKind("全部类型").classList.contains("active"));
+
+  // 父标签的箭头:两处各有一枚,展开着没有共用一份 ⇒ 点哪一处,另一处都跟上。
+  const childShown = (box) => { const k = box.querySelector(`.fpill[data-topic-id="${kid1}"]`); return !!k && !k.classList.contains("hidden"); };
+  const arrows = () => [quickById(home), byId(home)].map((p) => p.querySelector(".fcaret").textContent).join("");
+  ok("⑪ 前置:两处都收着", !childShown(quick) && !childShown($("filter-topics")) && arrows() === "▸▸", { arrows: arrows() });
+  click(quickById(home).querySelector(".fcaret"));
   await sleep(60);
-  ok("⑪ 再点收回:tags-open 摘掉、回到单行横滑", !bar.classList.contains("tags-open") && wrapOf() === "nowrap");
-  ok("⑪ 收回后钮还在(仍然装不下)", !xbtn.hidden);
-  ok("⑪ 收起态也记住了", localStorage.getItem("zhujian.filter-tags-open") === "0");
+  ok("⑪ 点条上的箭头:两处都展开", childShown(quick) && childShown($("filter-topics")) && arrows() === "▾▾", { arrows: arrows() });
+  click(byId(home).querySelector(".fcaret"));
+  await sleep(60);
+  ok("⑪ 点层里的箭头:两处都收回", !childShown(quick) && !childShown($("filter-topics")) && arrows() === "▸▸", { arrows: arrows() });
 
-  // 还原人为收窄 ⇒ 又装得下了 ⇒ 钮该自己藏回去(证明显隐是**随宽度重算**的,
-  // 不是「出来过一次就一直在」)。
-  trow.style.maxWidth = "";
-  await sleep(120); // 同样不重渲:反方向也得自己算回来
-  if (nativeFits) ok("⑪c 还原宽度后钮又自己藏回去(显隐随宽度双向重算)", xbtn.hidden && !overflows());
+  // 返回键只收层、不动筛选;回车 = 看结果(没到点的那一趟去抖当场投影)+ 收层;组字期的回车不算。
+  click($("filter-open"));
+  await until(layerOpen);
+  ok("⑪ 返回键收的是这一层", window.__zhujianHandleBack() === true && (await until(() => !layerOpen())));
+  await sleep(300);
+  click($("filter-open"));
+  await until(layerOpen);
+  const ft = $("filter-text");
+  ft.value = "买菜";
+  ft.dispatchEvent(new Event("input", { bubbles: true }));
+  ft.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, isComposing: true }));
+  ok("⑪ 组字期的回车是上屏,不收层", layerOpen());
+  ft.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  ok("⑪ 回车:当场出结果并收层", (await until(() => !layerOpen())) && shows("FFV-该买菜了") && !shows("FFV-灯泡坏了"));
+  ok("⑪ 底下那一行写着在找哪几个字", $("filter-sum").textContent.endsWith("含「买菜」"), { sum: $("filter-sum").textContent });
+  click($("filter-off"));
+  ok("⑪ 「不筛了」把写的字也清掉", ft.value === "" && shows("FFV-灯泡坏了"));
 
-  // 过滤框:9.5em(123.5px)→ 6em,动笔才张到 11em(一直 6em 的话打三个字就看不见自己
-  // 打了什么 = 把一个患换成另一个患)。
-  // ⚠ **这一格只验得了 CSS 那半**:`f.focus()` 在文档没有窗口焦点时只改 activeElement、
-  // **一个 focus 事件都不发**(Chromium 把它们推迟到文档重新获得焦点;本轮实测 evts 为空、
-  // 而 activeElement 已经是它了),而 CDP 驱动下恒是这种状态。JS 那半(focusin 挂 .wide)
-  // 要**原生轻点**才验得到,做法见文件头「原生半截」。
-  const wRest = ftext.getBoundingClientRect().width;
-  ok("⑪ 过滤框歇着时窄了(≤84px;原先 123.5px)", wRest <= 84, { w: +wRest.toFixed(1) });
-  ftext.classList.add("wide");
-  await sleep(280); // 等 width 那条 0.18s 过渡跑完再量
-  const wWide = ftext.getBoundingClientRect().width;
-  ftext.classList.remove("wide");
-  ok("⑪ 挂上 .wide 真的张开(CSS 半;JS 半见文件头)", wWide > wRest + 30, { rest: +wRest.toFixed(1), wide: +wWide.toFixed(1) });
-
-  // ---- ⑫ 摊开态占满宽 + 零计数 pill 的 margin + 筛选条常驻(604)--------------------
-  // 三条都是排版,但都是用户实报的:
-  //  ⓐ 摊开后每行右边白空近一半(用户面 71 第一格)。根因:`.ftopics` 与摊开钮 / 过滤框
-  //     同处一行,`flex:1` 只分到约六成屏宽 ⇒ 换行发生在那只**已经被缩短的盒子**里。
-  //     604 改前在真机上量到 207 / 332 = 62%,14 枚标签排了 9 行。
+  // ---- ⑫ 零计数 pill 的 margin + 筛选条常驻(604)--------------------------------
   //  ⓑ 族展开时子标签那行上下各撑出 40px(用户面 71 第二格,599 立账时根因没查)。根因:
   //     通用空态块那条 `.empty { margin: 40px 0 }` 命中了**计数为 0 的 pill**(499 起它也
   //     挂 `.empty`)⇒ 收窄成 `p.empty`。**必须连正面对照一起判**,否则把那条整个删掉
   //     这一格照样绿。
   //  ⓒ 往下看几屏后想改筛选只能一路滚回顶(604 用户报)⇒ `#filterbar` 改 sticky。
-  // ⭐ 摊开走**真钮**(合成 click 对藏着的钮照样派发),⛔ 别改回「直接 add tags-open 类」:
-  // 那个类一改,标签行的盒就变了 ⇒ ResizeObserver 那一拍 `syncTagsToggle()` 按模块里的 `tagsOpen`
-  // (= false)把类摘回去,60ms 后量到的是收起态 ⇒ ⓐ 恒红(757 在 vivo V1986A 首次整支实跑时撞到:
-  // 直改类 0ms 量 332/332、60ms 量 207/332;604 只单跑过 ⑫、整支从没跑到这一格)。
-  click(xbtn);
-  await sleep(60);
-  ok("⑫ 前置:点钮后真停在摊开态(不是被 ResizeObserver 那一拍摘回去的收起态)", bar.classList.contains("tags-open"));
-  const fmain = document.querySelector(".fmain");
-  const wTopics = trow.getBoundingClientRect().width;
-  const wMain = fmain.getBoundingClientRect().width;
-  ok("⑫ⓐ 摊开态:标签块独占整行(不再与摊开钮/过滤框分宽)", wTopics >= wMain - 1, {
-    wTopics: Math.round(wTopics),
-    wMain: Math.round(wMain),
-    ratio: Math.round((wTopics / wMain) * 100) + "%",
-  });
-
   // ⓑ 当场造两枚探针:判的是**CSS 命中面**,不依赖这一趟种子里恰好有没有零计数标签。
   const zprobe = document.createElement("button");
   zprobe.className = "fpill empty child";
   const pprobe = document.createElement("p");
   pprobe.className = "muted empty";
-  trow.append(zprobe, pprobe);
+  quick.append(zprobe, pprobe);
   const zcs = getComputedStyle(zprobe);
   const pcs = getComputedStyle(pprobe);
   ok("⑫ⓑ 零计数 pill 不吃通用空态那条 margin:40px", zcs.marginTop === "0px" && zcs.marginBottom === "0px", {
@@ -319,9 +269,6 @@
     top: bcs.top,
     headH: Math.round(headH * 10) / 10,
   });
-  click(xbtn); // 还原:⑪ 末尾 localStorage 记的是收起态,再点一下写回 "0"
-  await sleep(60);
-  ok("⑫ 收场:摊开态收回(类摘掉、偏好回到收起)", !bar.classList.contains("tags-open") && localStorage.getItem("zhujian.filter-tags-open") === "0");
 
   out.pass = out.steps.every((s) => s.ok);
   return JSON.stringify(out);

@@ -5,7 +5,7 @@
 //  ① 按住不动 LONG_PRESS_MS 才拿起;拿起之前手指挪出 SLOP 就放弃,照旧滚页面。
 //  ② 拿起之后页面不许跟着滚:`#timeline` 上一直挂着一只非被动的 touchmove(⛔ 别等拿起了才挂,见 carddrag.ts 头注②)。
 //  ③ 拿起又原地松手 = 没拖过:不写库,也不吞那一记点击 —— 按得慢一点的人照样勾得上。
-// 拿起之后:那一行浮一份替身停在手指上方(不盖着落点),要一起走的几行淡在原位;落点 = 一条朱砂横线(与拖卡同一条)。
+// 拿起之后:那一行浮一份替身停在手指上方(不盖着落点),要一起走的几行淡在原位;落点 = 一条主色横线(与拖卡同一条)。
 import { checklistSiblings, moveChecklistBlock, type ChecklistBlock } from "../../shared/checklist";
 import { band, edgeSpeed, EDGE, haptic, LONG_PRESS_MS, SLOP } from "./carddrag";
 import { columnOf, columnView, scrollByFor } from "./boardscroll";

@@ -35,6 +35,7 @@ function status(roster) {
     skew: false,
     clock_skew: false,
     roster,
+    account: null,
   };
 }
 

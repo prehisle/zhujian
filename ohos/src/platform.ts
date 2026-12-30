@@ -7,23 +7,17 @@
 //
 // ⛔ **这里的每一条都不许"看起来能用"**:返回 null 的两条是**真的没有待取的东西**
 // (这一端根本没有系统分享 / 深链接那两条入口),不是"暂时取不到";
-// `HAS_TEXT_ZOOM = false` 那一族会让对应那块 UI **整个不渲染**,而不是渲染出来点了报错。
-// ⭐ 扫码是这一端**第一条真接上的桥**(658,Scan Kit),形见文末那一节。
+// `HAS_SAF_BRIDGE = false` 那一族会让对应那块 UI **整个不渲染**,而不是渲染出来点了报错。
+// ⭐ 扫码是这一端**第一条真接上的桥**(658,Scan Kit),形见文末那一节;字号、通知是 #114 接上的。
 //
 // ⚠ 将来真给鸿蒙接上其中某一条时,**改的是这个文件**,不是去业务模块里加 if。
 
-// ---- 两条原生窄桥:这一端一条都没有(471,用户面 33)---------------------------------
+// ---- 原生窄桥:这一端有哪几条 ---------------------------------------------------------
 //
-// 三条窄桥全长在安卓壳的 `MainActivity.kt` 上(`__zhujianSystemBars` / `__zhujianTextSize` /
-// `__zhujianSaf`),鸿蒙壳里一条都没有。⇒ 下面两个常数**不是"还没接"的占位**,
-// 它们就是这一端今天的事实;真接上其中一条时改的是这个文件。
-
-/**
- * ⛔ 这一端没有 textZoom(ArkWeb 有没有对位 API 今天**没有字据**,别当"马上就能补")。
- * ⇒ 设置面里「界面字号」那一整节不渲染 —— 469 真机实测:留着它就是四档点了会高亮、
- * 屏幕上一个像素不动,而铁律禁静默兜底。
- */
-export const HAS_TEXT_ZOOM = false;
+// 三条窄桥长在安卓壳的 `MainActivity.kt` 上(`__zhujianSystemBars` / `__zhujianTextSize` /
+// `__zhujianSaf`)。鸿蒙壳里前两条都有了(659 / #114;字号那条在壳的开场脚本里 —— 不碰 ArkWeb 自己的缩放,
+// 把 `--fs-*` 那组令牌整组乘上倍数,见 `ohos/src-tauri/src/lib.rs::text_size`),`__zhujianSaf` 没有 ⇒ 下面那个 false
+// **不是"还没接"的占位**,它就是这一端今天的事实;真接上时改的是这个文件。
 
 /**
  * ⛔ 这一端没有 SAF(那是安卓的文档选择器,鸿蒙的对位物要另写一条 ArkTS 桥)。
@@ -31,14 +25,6 @@ export const HAS_TEXT_ZOOM = false;
  * (468 补记到的那格:说法错、虽然没骗人)。备份要在电脑版上做,同 backup-plan §17.2 那条边界。
  */
 export const HAS_SAF_BRIDGE = false;
-
-/**
- * ⛔ 这一端没有系统通知(壳里没挂 `tauri-plugin-notification`;鸿蒙的对位物是
- * `@ohos.notificationManager`,要另写一条 ArkTS 桥,今天不存在)。
- * ⇒ 设置面里「截止提醒」那一整节不渲染 —— 留着它就是「开关点了会亮、到点一声不响」,
- * 与 469 在真机上逮到的字号那四档同形(界面在说谎)。
- */
-export const HAS_NOTIFICATION = false;
 
 /**
  * 这一端交得出网址(W5 A54 起):共用前端调的 `@tauri-apps/plugin-opener` 的 `openUrl` 在这一端
@@ -50,19 +36,70 @@ export const HAS_NOTIFICATION = false;
  */
 export const HAS_BROWSER = true;
 
-/** 够不着通知权限。⚠ 它不该被调到(`HAS_NOTIFICATION` 已经把整节摘了),真被调到就是接线漏了。 */
-export function notifyPermissionOk(): Promise<boolean> {
-  return Promise.resolve(false);
+// ---- 系统通知(#114)---------------------------------------------------------------
+//
+// 截止提醒用。安卓走 `tauri-plugin-notification`,这一端三样都经壳里 `shell/NoticeBridge.ets` 那座桥。
+// 形同外链那座(`opener.ts`):页面发号、发令,成败由壳 `runJavaScript` 回推。
+// 点了那条通知 = 壳的 `EntryAbility.onNewWant` 发一枚 `zhujian-notif-tap`(与安卓同名)。
+
+/** 与壳 `NoticeBridge.ets` 的 `NoticeOutcome` 逐字对应,改一边就改另一边。 */
+type NoticeOutcome = { id: number; ok: boolean; value?: boolean; code?: number; message?: string };
+
+/** 不许发通知的错误码:用户在系统那道框里点了「不允许」,或者点过以后再问(系统不再弹,直接答这个)。 */
+const NOTICE_REFUSED = 1600004;
+
+const asked = new Map<number, { resolve: (v: boolean) => void; reject: (e: Error) => void }>();
+let nextNotice = 1;
+
+function notice(say: (bridge: NonNullable<Window["__zhujianNotice"]>, id: number) => void): Promise<boolean> {
+  const bridge = window.__zhujianNotice;
+  // ⛔ 响亮:桥缺席 = 壳没接上(`ZhujianXComponent.bridges()` 没跑到),不是「这一端没有通知」。
+  if (!bridge) return Promise.reject(new Error("壳没接上通知桥(window.__zhujianNotice 缺席)"));
+  const id = nextNotice++;
+  return new Promise<boolean>((resolve, reject) => {
+    asked.set(id, { resolve, reject });
+    say(bridge, id);
+  });
 }
 
-/** 同上:不该被调到(`paintRemindRow` 由 `HAS_NOTIFICATION` 门着)。 */
-export function notifyPermissionGranted(): Promise<boolean> {
-  return Promise.resolve(false);
+window.__zhujianNoticeDone = (out) => {
+  const p = asked.get(out.id);
+  if (!p) return; // 不是本页发的号(页面重载过):没人等它
+  asked.delete(out.id);
+  if (out.ok) {
+    p.resolve(out.value === true);
+    return;
+  }
+  const err = new Error(`notification failed (${out.code ?? "?"}): ${out.message ?? ""}`);
+  if (out.code === NOTICE_REFUSED) err.name = "NoticeRefused";
+  p.reject(err);
+};
+
+/** 系统那道框弹过没有。鸿蒙自己分不出来:从没问过和点过「不允许」,它答的都是「不许」⇒ 弹过了自己记一笔。 */
+const ASKED_KEY = "zhujian.notice-asked";
+
+/** 要一次通知权限;许了答 true。没问过才弹系统那道框;点过「不允许」以后系统不再弹,恒答 false(那时只能去系统设置里开)。 */
+export async function notifyPermissionOk(): Promise<boolean> {
+  if ((await notifyPermissionGranted()) === true) return true;
+  let ok = false;
+  try {
+    ok = await notice((b, id) => b.ask(id));
+  } catch (e) {
+    if (!(e instanceof Error && e.name === "NoticeRefused")) throw e;
+  }
+  localStorage.setItem(ASKED_KEY, "1");
+  return ok;
 }
 
-/** 同上:不该被调到。⛔ **响亮**,别静默返回 —— 静默 = 用户以为发出去了。 */
-export async function showNotification(_title: string, _body: string): Promise<void> {
-  throw new Error("这一端没有系统通知(HAS_NOTIFICATION=false 却走到了发送路径)");
+/** 只问「现在许不许」,不弹框。三种答法同安卓那份:true 许、false 不许(再要也不弹框了)、null 还没问过。 */
+export async function notifyPermissionGranted(): Promise<boolean | null> {
+  if (await notice((b, id) => b.allowed(id))) return true;
+  return localStorage.getItem(ASKED_KEY) === null ? null : false;
+}
+
+/** 发一条系统通知。新的顶掉旧的,通知栏里至多躺着一条。 */
+export async function showNotification(title: string, body: string): Promise<void> {
+  await notice((b, id) => b.show(id, title, body));
 }
 
 /**
@@ -107,6 +144,8 @@ declare global {
   interface Window {
     __zhujianScan?: { start(): void };
     __zhujianScanDone?: (out: ScanOutcome) => void;
+    __zhujianNotice?: { allowed(id: number): void; ask(id: number): void; show(id: number, title: string, body: string): void };
+    __zhujianNoticeDone?: (out: NoticeOutcome) => void;
   }
 }
 

@@ -1,0 +1,77 @@
+// 「从别的软件导入」(#157,规格 docs/import-plan.md §5)的文案分片:设置里那一行 + 浮层(src/import.ts)。
+// 「随记」「去看看」「取消」「截止 …」「优先级 …」「完成于 …」用各自现成的键,⛔ 别在这里另写一份。
+import { defineMessages } from "./entry";
+
+export const importing = defineMessages({
+  "import.title": { zh: "从别的软件导入", en: "Import from another app" },
+  "import.sub": { zh: "把字贴进来,或者选一个别的软件导出来的文件(CSV、JSON、文本)。先看清单再写进来,导错了能撤回。", en: "Paste text, or choose a file exported from another app (CSV, JSON or text). You see the list before anything is added, and you can undo it." },
+  "import.open": { zh: "导入…", en: "Import…" },
+  "import.lead": { zh: "贴字,一行一条;或者选一个别的软件导出来的文件(CSV、JSON、文本)。", en: "Paste text, one item per line, or choose a file exported from another app (CSV, JSON or text)." },
+  "import.guide": { zh: "各家怎么导出来", en: "How to export from each app" },
+  "import.placeholder": { zh: "贴在这里", en: "Paste here" },
+  "import.choose": { zh: "选文件…", en: "Choose a file…" },
+  "import.dropFile": { zh: "不用这个文件", en: "Don’t use this file" },
+  "import.close": { zh: "关闭", en: "Close" },
+
+  // 认不出来的几种
+  "import.errEmpty": { zh: "里面没有能导的。", en: "There’s nothing to import in there." },
+  "import.errExcel": { zh: "这是 Excel 自己的文件,读不了。在 Excel 里另存为 CSV 再选;或者选中那几列复制,贴到上面。", en: "That’s an Excel workbook, which can’t be read. Save it as CSV in Excel and choose that, or copy the columns and paste them above." },
+  "import.errBinary": { zh: "这不是文字文件,读不了。", en: "That isn’t a text file." },
+  "import.errJson": { zh: "这种 JSON 不认得。认得的是微软 To Do 那种。", en: "That kind of JSON isn’t recognized. The Microsoft To Do kind is." },
+  "import.errHeader": { zh: "没找到写着列名的那一行。最上面一行是「{line}」。把写着事情的那一列的列名改成「标题」,存好再选。", en: "Couldn’t find the row of column names. The top row is “{line}”. Rename the column that holds the items to “Title”, save, and choose the file again." },
+  "import.errQuote": { zh: "第 {n} 行开头的引号没合上,后面分不清哪是哪。补上再选。", en: "A quotation mark opened on line {n} is never closed, so the rest can’t be told apart. Fix it and choose the file again." },
+  "import.errBig": { zh: "这个文件超过 {n} MB,读不了。", en: "That file is over {n} MB, too big to read." },
+
+  // 认出来以后:放到哪、带什么
+  "import.found": { zh: "认出 {n} 条", en: "{n} {n|item|items} found" },
+  "import.dest": { zh: "放到", en: "Put in" },
+  "import.board": { zh: "看板「{name}」", en: "Board “{name}”" },
+  "import.withDone": { zh: "做完的 {n} 条也搬,直接进归档", en: "Also bring the {n} finished {n|one|ones}, straight to the archive" },
+  "import.withDoneNotes": { zh: "做完的 {n} 条也搬(放进随记就看不出做完了)", en: "Also bring the {n} finished {n|one|ones} (notes can’t show they’re finished)" },
+  "import.doneStay": { zh: "做完的 {n} 条不搬:这块看板没有完成列", en: "{n} finished {n|one|ones} left out: this board has no Done column" },
+  "import.withTags": { zh: "带上原来的清单和标签({names})", en: "Keep the original lists and tags ({names})" },
+  "import.names": { zh: "{names},还有 {n} 个", en: "{names} and {n} more" },
+  "import.listSep": { zh: "、", en: ", " },
+  "import.tagAll": { zh: "都挂上标签", en: "Tag them all" },
+  "import.tagAllPh": { zh: "可以不填", en: "Optional" },
+
+  // 照实说的几行(没有的不写)
+  "import.tooMany": { zh: "一次最多导 {n} 条,先把文件分成几份", en: "At most {n} items at a time; split the file first" },
+  "import.have": { zh: "{n} 条已经有了,跳过", en: "{n} already here, skipped" },
+  "import.long": { zh: "{n} 条太长,不搬", en: "{n} too long, left out" },
+  "import.newTags": { zh: "会新建 {n} 个标签:{names}", en: "{n} new {n|tag|tags}: {names}" },
+  "import.readMdy": { zh: "「3/4/2026」读成 3 月 4 日", en: "“3/4/2026” is read as March 4" },
+  "import.readDmy": { zh: "「3/4/2026」读成 4 月 3 日", en: "“3/4/2026” is read as April 3" },
+  "import.toMdy": { zh: "改成 3 月 4 日", en: "Read it as March 4" },
+  "import.toDmy": { zh: "改成 4 月 3 日", en: "Read it as April 3" },
+  "import.today": { zh: "{n} 条没写创建时间,算今天的", en: "{n} without a creation date, counted as today’s" },
+  "import.notesDrop": { zh: "随记没有截止和优先级,{n} 条上的会丢掉", en: "Notes have no due date or priority, so {n} {n|item|items} will lose them" },
+  "import.columns": { zh: "没用上的列:{names}", en: "Columns not used: {names}" },
+  "import.before": { zh: "列名上面的 {n} 行没搬", en: "{n} {n|line|lines} above the column names left out" },
+  "import.untitled": { zh: "{n} 行没有标题,没搬", en: "{n} {n|row|rows} without a title left out" },
+  "import.ragged": { zh: "{n} 行的格数和列名对不上,照样搬,看一眼对不对", en: "{n} {n|row|rows} with more or fewer cells than the column names; brought over anyway, please check" },
+  "import.badDates": { zh: "{n} 处日期认不出,空着", en: "{n} {n|date|dates} not recognized, left empty" },
+  "import.badPriority": { zh: "{n} 处优先级认不出,空着", en: "Priority not recognized on {n} {n|item|items}, left empty" },
+  "import.dueTime": { zh: "{n} 条的截止带着几点几分,只留哪一天", en: "{n} due {n|date|dates} with a time of day; only the day is kept" },
+  "import.future": { zh: "{n} 处创建或完成的时间写着将来,没用", en: "{n} creation or completion {n|time|times} in the future, ignored" },
+  "import.dropped": { zh: "放弃了的 {n} 条没搬", en: "{n} marked as abandoned left out" },
+  "import.files": { zh: "{n} 条原来有附件,附件没带过来", en: "{n} had attachments, which don’t come over" },
+  "import.repeats": { zh: "{n} 条原来会重复,搬过来只有这一次", en: "{n} used to repeat; only this one comes over" },
+  "import.partial": { zh: "这份只是一部分,后面还有没导出来的", en: "This is only part of the data; the rest wasn’t exported" },
+
+  // 预览、动手、写完
+  "import.isDone": { zh: "做完了", en: "Finished" },
+  "import.more": { zh: "还有 {n} 条", en: "{n} more" },
+  "import.go": { zh: "导入", en: "Import" },
+  "import.goN": { zh: "导入 {n} 条", en: "Import {n} {n|item|items}" },
+  "import.running": { zh: "正在导入…", en: "Importing…" },
+  "import.runningOf": { zh: "正在导入 {k} / {n}", en: "Importing {k} of {n}" },
+  "import.stopped": { zh: "导了 {n} 条,后面的没导成:{error}", en: "{n} imported, then it stopped: {error}" },
+  "import.did": { zh: "导入了 {n} 条", en: "Imported {n} {n|item|items}" },
+  "import.last": { zh: "{when} 导入了 {n} 条", en: "{when}: imported {n} {n|item|items}" },
+  "import.undo": { zh: "撤回这一批", en: "Undo this import" },
+  "import.undoAsk": { zh: "{n} 条都进回收站,后来改过、归档了的也一起。", en: "All {n} go to the trash, including any you’ve since edited or archived." },
+  "import.undoYes": { zh: "撤回", en: "Undo" },
+  "import.undoing": { zh: "正在撤回…", en: "Undoing…" },
+  "import.undone": { zh: "撤回了 {n} 条,都在回收站里。", en: "{n} {n|item|items} moved to the trash." },
+});

@@ -1,7 +1,8 @@
 // 手机端多看板验收(multiboard-plan §9 第 4 段;安卓 / 鸿蒙共用 android/src/,桌面构型的隔离实例也跑得动)。
 //
 // 判这几件(全按 core 解析出的角色认,⛔ 不认列 id 字面量):
-//   ① 看板切换那排:活看板各一枚(core 给的序)+ 收容区有卡时一枚「已删除的看板 / 列 N」;切过去任务面只画那块的活列。
+//   ① 换看板的单子(#161 起住在条上「… ▾」点开的屏底层里;此前是一排钮):活看板各一行(core 给的序)+ 收容区有卡时多一行「已删除的看板 / 列 N」;
+//      切过去任务面只画那块的活列。
 //   ② 带完成列的看板(下称「流程板」):卡上有勾;勾 = 进它**自己的**完成列(不是种子 `done`)、盖 done_at;
 //      取消勾 = 回它的落点;完成列节头有「全部归档」,归的是这块看板(撤销逐条取消归档回来)。
 //   ③ 纯分类看板(下称「分类板」):卡上没有勾、没有「全部归档」。
@@ -22,24 +23,23 @@
 //      空态不再指 ＋(落点 ⊥ 造不出来 ⇒ 另开一条 CDP 连接用 Fetch 截 `ipc.localhost/list_boards` 把那块的 landing 读成 null,
 //      见 mbopt() 头注;要 --peer-* 触发刷新,没给就跳过 ⑪ ⑫);⑬ M3 空态只说这块看板(归档数只数它的成就、无完成列不提归档、
 //      「转待办」只在默认看板;来回切空看板一轮刷新只问一次成就册);⑭ M12 横放空看板画各列、空态在第一列,单列看板 ≤ 560 居中;
-//      ⑮ M4 横滚位置按看板记;⑯ M5 对照(⑦ 里那格判收容卡长按不拎起);⑰ M9 过滤框不单占一行(横放并进切换排右端、
-//      有标签时标签行在下一行;竖放无标签并进「列」那排);⑱ M13 切过去的那枚看板钮滚进视野;⑲ M8 切看板清标签筛选;
+//      ⑮ M4 横滚位置按看板记;⑯ M5 对照(⑦ 里那格判收容卡长按不拎起);⑰ 条上恰一排(#161;M9「过滤框不单占一行」随之作废);
+//      ⑱ 换看板的单子:一行一块、当前那块带 ✓、挑一块 = 收层 + 条上换名字(#161;M13「滚进视野」随之作废);⑲ M8 切看板清标签筛选;
 //      ⑳ M11 横放收起顶栏后屏顶细条写当前看板名。⑦ 另加:M10 说明的位置(竖放 = 时间轴首行、横放 = 筛选条一行)、M5。
 //   阴性对照(mbopt 当轮按 mutation-check「手工三步」逐把实跑过,红的就是写的那几格):候选改回 liveBoards ⇒ ⑪ 两格;
 //   landingBlocked 恒 null ⇒ ⑫ 四格;成就数不按看板滤 ⇒ ⑬「只数这块」;不缓存 ⇒ ⑬「不再重问」(3 → 5);横滚只按空间记 ⇒ ⑮;
-//   carddrag 不判收容 ⇒ ⑦ M5;删 `.boards-on .ftext { order }` ⇒ ⑰「有标签」那格;emptyBoardCols 恒 false ⇒ ⑭;
-//   enterBoard 不清标签 ⇒ ⑲;细条不读看板名 ⇒ ⑳;revealActiveBoard 恒早退 ⇒ ⑱(360);heldNote 恒空 ⇒ ⑦(360);
-//   stagesInline 恒 false ⇒ ⑰ 竖放那格(360)。
+//   carddrag 不判收容 ⇒ ⑦ M5;emptyBoardCols 恒 false ⇒ ⑭;enterBoard 不清标签 ⇒ ⑲;细条不读看板名 ⇒ ⑳;heldNote 恒空 ⇒ ⑦(360)。
+//   (⑰ ⑱ 是 #161 换的新判据,旧那三把刀随旧排法作废。)
 //   ㉑–㉕(多看板优化第二波,手机组 N1–N5;同要两块空看板 + --peer-*,在 ⑳ 之后、同一条 IPC 截口上):
 //   ㉑ N1 前端只认 core 的 `accepts_cards` / `held`:截 `list_board_columns` 把流程板中间那列的 accepts_cards 读成 false ⇒ 状态那排
 //      不再有它;把真收容列的 held 读成 false、流程板落点列读成 held ⇒ 收容那枚的数 = 落点列的活卡数(两向都只看字段,不看 deleted 拼);
-//   ㉒ N2 切换排上看板名旁的灰小字 = core `open_items`(不在完成列的活卡;先把 Y 勾进完成列,好让 open ≠ live),0 不显;
+//   ㉒ N2 单子里看板名旁的灰小字 = core `open_items`(不在完成列的活卡;先把 Y 勾进完成列,好让 open ≠ live),0 不显;
 //   ㉓ N3 空态那句归档数改问 `sealed_counts_by_board`(⑬ 里数的就是它的调用次数;另核数 = 它给 E 那一组);
 //   ㉔ N5 落点 ⊥ 时再点当前页签(「一步回捕获」)也拦:不开记一笔、说原因(在 ⑫ 里);
 //   ㉕ N5 默认看板落点 ⊥ ⇒ 随记「转待办」事前灰(.blocked + aria-disabled)、点了说原因、不打后端(卡仍是随记);恢复后不灰。
 //   另 N4:底栏 / 宽屏导航那枚 data-mode=tasks 写「看板」(中文界面)。
 //   阴性对照(第二波按「手工三步」逐把实跑,红的就是写的那几格):boardColumns 改回 deleted 拼 ⇒ ㉑「中间那列」;holdingColumns 改回
-//   deleted 拼 ⇒ ㉑「收容数」;切换排改用 live_items ⇒ ㉒「每枚的数」;0 也显 ⇒ ㉒「0 不显」;onModeButton 不拦 ⇒ ㉔;promoteBlocked 恒 null ⇒ ㉕;
+//   deleted 拼 ⇒ ㉑「收容数」;单子改用 live_items ⇒ ㉒「每行的数」;0 也显 ⇒ ㉒「0 不显」;onModeButton 不拦 ⇒ ㉔;promoteBlocked 恒 null ⇒ ㉕;
 //   空态归档数取 sealed_counts_by_board 各组之和 ⇒ ⑬「只数这块」与 ㉓。
 //
 // 前置(⛔ 手机自己建不了看板,用户拍 ⑩):当前空间是从一台能建看板的对端引导来的。台架 = 本机 syncd + headless-peer:
@@ -117,11 +117,15 @@ const boards = () => inv("list_boards", { spaceId: space });
 const statusOf = async (id) => (await tasks()).find((t) => t.id === id)?.status ?? null;
 const isIdea = async (id) => (await inv("list_timeline", { spaceId: space })).some((i) => i.id === id && i.kind === "idea");
 
-/** 点看板切换那排里的一枚(id 或 "@holding")。 */
+/** 挑一块看板:点单子里那一行(id 或 "@holding")。合成点击 ⇒ 不必先点开那一层,行一直画着。 */
 const pickBoard = (id) =>
   page(`const b = document.querySelector('#filter-boards [data-board="${id}"]'); if (!b) return false; click(b); await new Promise((r) => setTimeout(r, 300)); return true;`);
-// 状态那排(窄屏)= 当前看板的全部活列;时间轴本身不画空列(146 §2.1),拿它判「画了哪几列」会漏空列。
-const sections = () => page(`return [...document.querySelectorAll("#filter-stages [data-stage]")].map((b) => b.dataset.stage).filter((x) => x !== "all");`);
+// 当前看板的全部活列。窄屏看条上各列那几枚 —— 时间轴本身不画空列(146 §2.1),拿它判「画了哪几列」会漏空列;
+// 横放的看板上条里不放它们(#161),列自己就画着、空的也画(M12)⇒ 看列。
+const sections = () =>
+  page(`return document.body.classList.contains("board")
+    ? [...document.querySelectorAll("#timeline > .tl-group")].map((g) => g.dataset.col)
+    : [...document.querySelectorAll("#filter-stages [data-stage]")].map((b) => b.dataset.stage).filter((x) => x !== "all");`);
 // 点开后再等一拍看它还在不在:「去看看」那一下的平滑滚动还没停时点开,滚动会把刚开的面收掉(滚走 = 收面)—— 列里卡一多就撞上
 // (mbopt 连跑几趟、流程板攒到七张时实撞)⇒ 没开住就隔一会儿再点,至多三回。
 const openPanel = (id) =>
@@ -197,12 +201,12 @@ try {
   // N4:底栏 / 宽屏导航那枚写「看板」(用户 2026-11-12 拍;中文界面)
   const navLabel = await page(`return document.querySelector('[data-mode="tasks"]').textContent.trim();`);
   ok(navLabel === "看板", "N4 底栏「任务」页签改叫「看板」", navLabel);
-  // ① 切换那排
+  // ① 换看板的单子
   const pills = await page(`return [...document.querySelectorAll("#filter-boards [data-board]")].map((b) => b.dataset.board);`);
   const wantPills = [...live.map((b) => b.id), ...(heldCols.length ? ["@holding"] : [])];
-  ok(J(pills) === J(wantPills), "① 切换那排 = 活看板(core 序)+ 收容区", { pills, wantPills });
+  ok(J(pills) === J(wantPills), "① 换看板的单子 = 活看板(core 序)+ 收容区", { pills, wantPills });
   await pickBoard(flow.id);
-  ok(J(await sections()) === J(flowCols), "① 切到流程板:状态那排 = 它的活列(别的看板的列不在)", { got: await sections(), flowCols });
+  ok(J(await sections()) === J(flowCols), "① 切到流程板:画的 = 它的活列(别的看板的列不在)", { got: await sections(), flowCols });
 
   // ② 勾 / 取消勾 / 全部归档
   // 906:卡左边那枚勾完成的圆圈撤了 ⇒ 「勾」= 操作面最前面那枚「完成」;「取消勾」= 操作面「列」那枚里点回落点。判据照旧。
@@ -611,26 +615,27 @@ async function mbopt() {
   ok((await longPress(Y)) === true, "⑯ (M5 对照)流程板上的卡长按:照常拎起");
   await sleep(300);
 
-  // ⑰ M9:过滤框不单占一行
-  const fl = await page(`const r = (e) => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; };
-    return { boards: r(document.getElementById("filter-boards")), stages: r(document.getElementById("filter-stages")), text: r(document.getElementById("filter-text")),
-      topics: document.getElementById("filter-topics").childElementCount, kinds: document.getElementById("filter-kinds").childElementCount };`);
-  const sameLine = (a, b) => a.t < b.b && b.t < a.b;
-  if (board) ok(sameLine(fl.boards, fl.text) && fl.boards.r <= fl.text.l, "⑰ (M9)横放:过滤框并进看板切换那排右端", fl);
-  else if (fl.topics === 0 && fl.kinds === 0) ok(sameLine(fl.stages, fl.text) && fl.stages.r <= fl.text.l, "⑰ (M9)竖放无标签:过滤框并进「列」那排右端", fl);
-  else console.log("· ⑰ 竖放那格跳过(有标签 / 类型行,过滤框本就在标签行右端)");
+  // ⑰ 条上恰一排(#161;此前是 M9「过滤框不单占一行」,那只框已收进「筛选」那一层)
+  const line = await page(`const vis = (e) => e.getClientRects().length > 0; const r = (e) => { const b = e.getBoundingClientRect(); return { m: Math.round(b.top + b.bottom) / 2, l: Math.round(b.left), r: Math.round(b.right) }; };
+    const sw = document.getElementById("filter-board"), op = document.getElementById("filter-open");
+    const mids = [sw, ...document.querySelectorAll("#filter-stages > *, #filter-quick > *"), op].filter(vis).map((e) => r(e).m);
+    return { n: mids.length, spread: Math.max(...mids) - Math.min(...mids), name: sw.querySelector(".flabel").textContent, sw: r(sw), op: r(op), bar: r(document.getElementById("filterbar")) };`);
+  ok(line.n >= (board ? 2 : 3) && line.spread <= 1 && line.name === flow.title && Math.abs(line.sw.l - line.bar.l) <= 1 && Math.abs(line.op.r - line.bar.r) <= 1, "⑰ (#161)条上恰一排:「流程板 ▾」在最左、「筛选」贴右端", line);
 
-  // ⑱ M13:切到切换排里屏外那一块 ⇒ 那枚滚进视野
-  const lastId = live2[live2.length - 1].id;
+  // ⑱ 换看板的单子(#161;此前是 M13「切过去的那枚钮滚进视野」):点「… ▾」开屏底层,一行一块,当前那块带 ✓;挑一块 = 收层、条上换成它的名字
+  const lastB = live2[live2.length - 1];
+  const MENU = `const sh = document.getElementById("filter-sheet"); const R = (e) => e.getBoundingClientRect(); const rows = [...document.querySelectorAll("#filter-boards [data-board]")];
+    return { open: sh.classList.contains("open"), top: Math.round(R(sh).top), n: rows.length, minH: Math.min(...rows.map((b) => R(b).height)), lefts: new Set(rows.map((b) => Math.round(R(b).left))).size,
+      on: rows.filter((b) => b.getAttribute("aria-checked") === "true" && b.querySelector(".fb-on")).map((b) => b.dataset.board), name: document.getElementById("filter-board").querySelector(".flabel").textContent };`;
   await pickBoard(dflt.id);
-  await page(`document.getElementById("filter-boards").scrollLeft = 0; return true;`);
-  await sleep(200);
-  const was = await page(`const row = document.getElementById("filter-boards").getBoundingClientRect(); const p = document.querySelector('#filter-boards [data-board=${J(lastId)}]').getBoundingClientRect(); return p.right > row.right;`);
-  await pickBoard(lastId);
-  await sleep(200);
-  const rv = await page(`const row = document.getElementById("filter-boards").getBoundingClientRect(); const p = document.querySelector('#filter-boards [data-board=${J(lastId)}]').getBoundingClientRect();
-    return { row: [Math.round(row.left), Math.round(row.right)], pill: [Math.round(p.left), Math.round(p.right)] };`);
-  ok(rv.pill[0] >= rv.row[0] - 1 && rv.pill[1] <= rv.row[1] + 1, `⑱ (M13)切过去的那枚看板钮在视野里(切之前${was ? "在屏外" : "本就在屏上"})`, rv);
+  await page(`click(document.getElementById("filter-board")); return true;`);
+  await sleep(500);
+  const m1 = await page(MENU);
+  ok(m1.open && m1.top >= 0 && m1.n >= live2.length && m1.minH >= 44 && m1.lefts === 1 && J(m1.on) === J([dflt.id]), "⑱ (#161)点「默认看板 ▾」:一行一块(≥ 44 高、左对齐),只有当前那块带 ✓", m1);
+  await page(`const b = document.querySelector('#filter-boards [data-board=${J(lastB.id)}]'); b.scrollIntoView({ block: "nearest" }); click(b); return true;`);
+  await sleep(400);
+  const m2 = await page(MENU);
+  ok(!m2.open && J(m2.on) === J([lastB.id]) && m2.name === lastB.title, "⑱ (#161)挑最后一块:收层,条上换成它的名字,✓ 跟着走", m2);
 
   // ⑲ M8:切看板清标签筛选(R5)
   const topicId = await inv("create_topic", { spaceId: space, title: `mbopt标签${Date.now() % 10000}` });
@@ -638,19 +643,13 @@ async function mbopt() {
   await nudge();
   await pickBoard(flow.id);
   await waitFor(`!!document.querySelector('#filter-topics [data-topic-id=${J(topicId)}]')`, "那枚标签钮");
-  if (board) {
-    // ⑰ 续:有标签时(第二行有东西)过滤框仍在切换排那一行右端,标签行断到下一行(index.html `.boards-wrap`)。
-    const f2 = await page(`const r = (e) => { const b = e.getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; };
-      return { boards: r(document.getElementById("filter-boards")), text: r(document.getElementById("filter-text")), topics: r(document.getElementById("filter-topics")) };`);
-    ok(sameLine(f2.boards, f2.text) && f2.boards.r <= f2.text.l && f2.topics.t >= f2.boards.b - 4, "⑰ (M9)横放有标签:过滤框仍在切换排右端、标签行在下一行", f2);
-  }
   await page(`click(document.querySelector('#filter-topics [data-topic-id=${J(topicId)}]')); return true;`);
   await sleep(300);
-  const filtered = await page(`return !document.getElementById("filter-sum").hidden;`);
+  const filtered = await page(`return !document.getElementById("filter-now").hidden;`);
   await pickBoard(one.id);
-  const r8 = await page(`return { sum: !document.getElementById("filter-sum").hidden, cards: document.querySelectorAll("#timeline article.card").length };`);
+  const r8 = await page(`return { sum: !document.getElementById("filter-now").hidden, cards: document.querySelectorAll("#timeline article.card").length };`);
   await pickBoard(flow.id);
-  const r8b = await page(`return { sum: !document.getElementById("filter-sum").hidden, active: !!document.querySelector("#filter-topics .fpill.active[data-topic-id]") };`);
+  const r8b = await page(`return { sum: !document.getElementById("filter-now").hidden, active: !!document.querySelector("#filter-topics .fpill.active[data-topic-id]") };`);
   ok(filtered && !r8.sum && r8.cards > 0 && !r8b.sum && !r8b.active, "⑲ (M8)切看板:标签筛选回「所有」(切回来也不再筛着)", { filtered, r8, r8b });
   await inv("delete_topic", { spaceId: space, id: topicId }).catch((e) => console.log("· 删标签失败", String(e)));
 
@@ -705,7 +704,7 @@ async function wave2(ipc, nudge, E, S) {
   await pickBoard(flow.id);
   await sleep(300);
   const secs = await sections();
-  ok(!secs.includes(mid) && secs.includes(flow.landing), "㉑ (N1)某列的 accepts_cards 读成 false ⇒ 状态那排没有它(不拿 deleted 自己拼)", { secs, mid });
+  ok(!secs.includes(mid) && secs.includes(flow.landing), "㉑ (N1)某列的 accepts_cards 读成 false ⇒ 不画它(不拿 deleted 自己拼)", { secs, mid });
   const landCol = cols0.find((c) => c.id === flow.landing);
   const realHeld = cols0.filter((c) => c.held);
   ipc.colPatch = {
@@ -744,7 +743,7 @@ async function wave2(ipc, nudge, E, S) {
     live: flowRow.live_items,
     r7,
   });
-  ok(J(got) === J(want), "㉒ (N2)切换排每枚的数 = core open_items", { got, want });
+  ok(J(got) === J(want), "㉒ (N2)单子里每行的数 = core open_items", { got, want });
   ok(got[E.id] === null && got[S.id] === null, "㉒ (N2)0 不显(两块空看板不写数)", { E: got[E.id], S: got[S.id] });
   const fnCls = await page(`const n = document.querySelector('#filter-boards [data-board=${J(flow.id)}] .fn'); return n ? n.className : null;`);
   ok(fnCls === "fn", "㉒ (N2)数用收容那枚同一款灰小字(.fn)", fnCls);

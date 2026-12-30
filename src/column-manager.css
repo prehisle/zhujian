@@ -1,4 +1,4 @@
-/* 列管理面(B-f 第 2 段)。视觉沿用 settings / sync 面板那一路的纸墨令牌,保持一致。
+/* 列管理面(B-f 第 2 段)。长相与 settings / sync 面板同一套。
    ⛔ 颜色、圆角、字号一律走令牌(四道视觉门禁的判据);热区靠各按钮自己的 min-height
    自保(check-hit-zone 那道:它问的是「自己声明的东西能不能保证 ≥24」,不是估算)。 */
 
@@ -23,7 +23,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+  background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--float-shadow);
@@ -71,14 +71,13 @@
   flex-direction: column;
   gap: 4px;
   padding: 9px 12px;
-  border: 1px solid var(--seal-line);
   border-radius: var(--radius-sm);
-  background: var(--seal-tint);
+  background: var(--paper);
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   line-height: 1.6;
 }
-.bcm-why { color: var(--seal-ink-on-seal-tint); }
+.bcm-why { color: var(--ink); }
 .bcm-tip { color: var(--ink-soft); }
 
 .bcm-list {
@@ -157,7 +156,6 @@
   height: 31px; /* 909 E9:与同行的「新建 / 保存」同高 = 面板控件高 31(908 D9,同设置面板);钉死,不靠字形撑 */
   padding: 0 10px;
 }
-.bcm-col-input:focus { outline: none; border-color: var(--seal-line); }
 .bcm-col-edit,
 .bcm-new {
   display: flex;
@@ -176,26 +174,26 @@
   font-size: var(--fs-12);
   letter-spacing: 0.03em;
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 0 11px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
-.bcm-btn:hover { color: var(--ink); border-color: var(--seal-line); background: var(--seal-tint); }
-.bcm-btn.danger:hover { color: var(--seal); }
-/* 158 G2 / A18:删列确认的执行钮与看板卡删除确认同一形 —— 红实心。 */
-.bcm-btn.danger.solid { color: var(--on-seal); background: var(--seal); border-color: var(--seal); font-weight: 600; }
-.bcm-btn.danger.solid:hover { color: var(--on-seal); background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
+.bcm-btn:hover { color: var(--ink); border-color: var(--seal-line); }
+.bcm-btn.danger:hover { color: var(--bad-ink); border-color: var(--bad-line); }
+/* 158 G2 / A18:删列确认的执行钮与看板卡删除确认同一形 —— 实心的危险色。 */
+.bcm-btn.danger.solid { color: var(--on-bad); background: var(--bad); }
+.bcm-btn.danger.solid:hover { color: var(--on-bad); background: var(--bad-hover); border-color: transparent; }
 /* 158 G2 / A12(WD-22):有卡删不了的那枚「删除」—— 淡着、悬停不变色(此前悬停变红,像是能删);
    点它在行下写明原因(.bcm-col-note)。 */
 .bcm-btn.blocked,
 .bcm-btn.blocked:hover,
 .bcm-btn:disabled {
   color: var(--ink-faint);
-  border-color: var(--line);
+  border-color: transparent;
   background: transparent;
   cursor: default;
 }
@@ -205,7 +203,7 @@
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   line-height: 1.6;
-  color: var(--seal-ink);
+  color: var(--bad-ink);
 }
 .bcm-err[hidden] { display: none; }
 .bcm-col-note {
@@ -217,20 +215,13 @@
 }
 
 /* ---- 0043 多看板:角色标 + 「这块看板」那一节 ----------------------------------------- */
-/* 列名后面的角色标:落点 = 淡边;完成 = 朱砂淡底(同看板上完成列那一路的 ✓ 色)。 */
+/* 列名后面的角色(落点 / 完成):一行小字,不套框。 */
 .bcm-role {
   flex: none;
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   color: var(--ink-soft);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  height: 19px;
-  padding: 0 7px;
-  display: grid;
-  place-items: center;
 }
-.bcm-role.done { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); border-color: var(--seal-line); }
 
 .bcm-board {
   display: flex;
@@ -260,8 +251,8 @@
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: transparent; /* 没选的不铺底:选中那枚的淡底才认得出 */
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 3px 11px;
   cursor: pointer;
@@ -274,7 +265,7 @@
   text-overflow: ellipsis;
 }
 .bcm-pill:hover { color: var(--ink); border-color: var(--seal-line); }
-.bcm-pill.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); border-color: var(--seal-line); cursor: default; }
+.bcm-pill.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); border-color: transparent; cursor: default; }
 .bcm-board-del { display: flex; align-items: center; gap: 6px; padding-top: 4px; }
 .bcm-board .bcm-col-note { padding-left: 74px; }
 
@@ -299,5 +290,5 @@
 .bn-tpl-title { font-family: var(--font-serif); font-size: var(--fs-14); color: var(--ink); }
 .bn-tpl-sub { font-family: var(--font-sans); font-size: var(--fs-12); color: var(--ink-soft); } /* 908 D14:--ink-faint → --ink-soft(小字说明 / 计数要读得到:§2.2 小字底线 5.0,faint 压纸面约 2.2–2.5) */
 .bn-new-acts { display: flex; justify-content: flex-end; gap: 8px; }
-.bcm-btn.solid-ink { color: var(--on-seal); background: var(--seal); border-color: var(--seal); font-weight: 600; }
-.bcm-btn.solid-ink:hover { color: var(--on-seal); background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
+.bcm-btn.solid-ink { color: var(--on-seal); background: var(--seal); }
+.bcm-btn.solid-ink:hover { color: var(--on-seal); background: var(--seal-hover); border-color: transparent; }

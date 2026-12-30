@@ -27,7 +27,8 @@ use crate::repo::now_iso;
 /// 认不出长图宽图。用的正是上面第 ④ 条那个旋钮,零迁移。
 /// 909 再拧一次 → `192fit-jpeg80-matte`:两端出 JPEG 前先铺固定亮档纸色(透明 PNG 的透明处此前编成黑),
 /// 旧规格行全体未命中、看一次按新做法重算。⚠ 两端 `shrinkToThumb` 都得先铺底,否则会以新规格回存黑边图、再也不刷新。
-pub const THUMB_SPEC: &str = "192fit-jpeg80-matte";
+/// #163 → `192fit-jpeg80-white`:卡面换成纯白,铺底跟着由米色换白。
+pub const THUMB_SPEC: &str = "192fit-jpeg80-white";
 
 /// 缩略图字节上界(与 0032 的 CHECK 同值,`thumb_size_cap_matches_schema` 对拍钉死)。
 ///

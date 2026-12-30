@@ -1,6 +1,9 @@
 // @cdp-run single
-// 251 界面字号(安卓)验收 —— 设置面四档 seg 走 __zhujianTextSize 桥调 WebView textZoom。
+// 251 界面字号验收(三端通用)—— 设置面四档 seg 走 __zhujianTextSize 桥。
 //   node scripts/android-cdp.mjs evalfile scripts/cdp-acceptance-textsize.js
+//   鸿蒙:node scripts/cdp-run.mjs --ohos textsize
+// ⭐ 探针的字号必须写 `var(--fs-15)`:安卓放大的是 WebView 的 textZoom,鸿蒙与 iPhone 放大的是 `--fs-*` 那组令牌
+//   (壳的开场脚本)⇒ 写死 15px 的话后两端恒读成「没变」。
 // 量测铁律:wry 的 zoom() 在安卓是「返回 Ok 什么都不做」的空实现(241/250 教训),所以
 // 这里绝不信「调用成功」——用隐藏探针 span 的**渲染宽度比值**当唯一真相(textZoom 生效
 // = 同一段文字变宽,比值 ≈ 档位比)。
@@ -11,7 +14,7 @@
 
   // 探针:固定文字、nowrap、隐藏不占位;textZoom 重排是异步的,读数前等它稳定。
   const probe = document.createElement("span");
-  probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:15px";
+  probe.style.cssText = "position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:var(--fs-15)";
   probe.textContent = "界面字号量测基准文字 0123456789";
   document.body.appendChild(probe);
   const width = () => probe.getBoundingClientRect().width;

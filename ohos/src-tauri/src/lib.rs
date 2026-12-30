@@ -38,7 +38,8 @@ mod hilog;
 use std::path::PathBuf;
 
 use serde::Serialize;
-use tauri::{Manager, State};
+use tauri::plugin::TauriPlugin;
+use tauri::{Manager, Runtime, State};
 
 // ---- 应用私有目录 ----------------------------------------------------------
 
@@ -148,6 +149,33 @@ fn ohos_paths(app: tauri::AppHandle, shell: State<'_, Shell>) -> Result<PathRepo
     })
 }
 
+// ---- 界面字号(#114) --------------------------------------------------------
+
+/// 共用页面认的「界面字号」那座桥(`android/src/textsize.ts` 与 `index.html` 头里那段脚本认的就是 `__zhujianTextSize`)。
+///
+/// 做法同 iPhone 壳:样式里要读的字一律走 `--fs-<几像素>` 那组令牌(`check-fs-drift` 守着)⇒ 整组乘上倍数就是只放大文字、
+/// 布局自然回流。系统的「字体大小」网页组件不会自己跟 ⇒ 问壳(`shell/FontBridge.ets`)放大了几倍、乘进去,最多两倍
+/// (安卓系统自己也只到两倍);人在系统设置里改了,`EntryAbility` 会来叫 `system()`。
+/// 当场就乘一次:晚一帧就是字号跳一下。
+fn text_size<R: Runtime>() -> TauriPlugin<R> {
+    tauri::plugin::Builder::new("zjtext")
+        .js_init_script(
+            r#"(() => { const root = document.documentElement;
+let step = 100, sys = window.__zhujianFont.scale();
+const apply = () => {
+  const k = step / 100 * Math.min(sys, 2);
+  for (let n = 10; n <= 40; n++) root.style.setProperty("--fs-" + n, (n * k).toFixed(2) + "px");
+};
+window.__zhujianTextSize = {
+  set: (percent) => { step = percent; apply(); },
+  system: (k) => { sys = k; apply(); },
+};
+apply(); })()"#
+                .to_string(),
+        )
+        .build()
+}
+
 // ---- 入口 -----------------------------------------------------------------
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -175,6 +203,7 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(text_size())
         .setup(move |app| {
             app.manage(Shell { data_dir: data_dir.clone() });
             // ⚠ **config_dir 与 data_dir 同一个目录**,这是知情的:安卓那端 tauri 的

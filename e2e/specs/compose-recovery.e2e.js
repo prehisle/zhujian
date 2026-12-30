@@ -334,3 +334,91 @@ describe("草稿断电恢复 · 跨入口互不串", () => {
     await clearInbox();
   });
 });
+
+// 字是同步回来的(localStorage),图是异步回来的(IndexedDB)。开机那会儿盘慢:框里已经有字、图还没到,这时按回车,图得跟着这一条走。
+// 平时这条缝只有几十毫秒,云端 Windows 上自然撞出过一次(run 52297541502:字记下了,图一张没挂上)。这里让另一只窗占住那份库,把缝撑到三秒多。
+describe("草稿断电恢复 · 图还没读回来", () => {
+  const CAPTURE = { name: "捕获浮窗", entry: "capture", input: "#capture", thumbs: "#cap-images .img-thumb", open: () => goShow("/index.html") };
+  const INBOX = { name: "随记", entry: "inbox", input: ".v-inbox .compose-input", thumbs: ".v-inbox .compose .img-pending .img-thumb", open: () => goNotebook("inbox") };
+
+  /** 存好一份「字 + 1 张图」的稿 → 占住草稿图那份库 → 整页重载。回来时字已经在、图还没到(自证真踩进了那条缝)。 */
+  async function reloadWhileImagesPending(c, text) {
+    await c.open();
+    await clearInbox();
+    const ta = await $(c.input);
+    await ta.waitForExist({ timeout: 10000 });
+    await ta.click();
+    await ta.setValue(text);
+    await pasteImage(c.input);
+    await waitImagesOnDisk(c.entry, 1, `${c.name}:存好这份稿`);
+
+    // 另一只窗里开一个读写事务一直不放:同一个 store 上的事务要排队,这期间谁也读不到它。真占上了才往下走。
+    const back = await browser.getWindowHandle();
+    await browser.switchToWindow((await browser.getWindowHandles()).find((h) => h !== back));
+    await browser.executeAsync((done) => {
+      const req = indexedDB.open("zhujian-compose-draft", 1);
+      req.onsuccess = () => {
+        const tx = req.result.transaction("images", "readwrite");
+        const store = tx.objectStore("images");
+        const until = Date.now() + 3500;
+        const keep = () => {
+          if (Date.now() < until) store.count().onsuccess = keep;
+        };
+        store.count().onsuccess = () => {
+          done();
+          keep();
+        };
+        tx.oncomplete = () => req.result.close();
+      };
+    });
+    await browser.switchToWindow(back);
+
+    await c.open(); // ← 断电 proxy:整页重载
+    const again = await $(c.input);
+    await again.waitForExist({ timeout: 10000 });
+    expect(await again.getValue()).toBe(text);
+    expect((await $$(c.thumbs)).length).toBe(0);
+    return again;
+  }
+
+  for (const c of [CAPTURE, INBOX]) {
+    it(`${c.name}:这时按回车,图跟着这一条走,不掉到下一条去`, async () => {
+      const text = `E2E-没读回来-${c.name}`;
+      const ta = await reloadWhileImagesPending(c, text);
+      await ta.click();
+      await browser.keys("Enter");
+      let noteId;
+      await browser.waitUntil(
+        async () => {
+          noteId = (await invoke("list_ideas")).find((n) => n.content === text)?.id;
+          return !!noteId;
+        },
+        { timeout: 10000, timeoutMsg: `${c.name}:图没读回来时按回车,字也没记下` },
+      );
+      await waitItemImages(noteId, 1, `${c.name}·图没读回来就记下`);
+      await waitDraftCleared(c.entry, `${c.name}·记下后`);
+      await clearInbox();
+    });
+  }
+
+  it("这时又贴了一张新的:旧的排在前面,两张都在", async () => {
+    await reloadWhileImagesPending(INBOX, "E2E-没读回来-又贴一张");
+    await pasteImage(INBOX.input);
+    await browser.waitUntil(async () => (await $$(INBOX.thumbs)).length === 2, {
+      timeout: 10000,
+      timeoutMsg: "旧稿的图回来以后该有两张",
+    });
+    await waitImagesOnDisk("inbox", 2, "两张都落了盘");
+    for (let left = 1; left >= 0; left -= 1) {
+      await $(`${INBOX.thumbs} .img-del`).click();
+      await waitImagesOnDisk("inbox", left, "收场:摘掉一张");
+    }
+    // ⚠ 别写 setValue(""):WebKitGTK 的驱动不收空串。
+    await browser.execute((s) => {
+      const box = document.querySelector(s);
+      box.value = "";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    }, INBOX.input);
+    await waitDraftCleared("inbox", "收场");
+  });
+});

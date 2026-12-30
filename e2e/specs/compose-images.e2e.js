@@ -43,7 +43,7 @@ describe("新建入口配图 · 灵感「记下灵感」粘贴", () => {
     await $(".v-inbox .compose .img-pending .img-thumb").waitForExist({ timeout: 5000 });
 
     await input.setValue("E2E-compose-配图-灵感");
-    await browser.keys("Enter"); // capture_note → attachAll
+    await browser.keys("Enter"); // capture_note → attachBatch
 
     let noteId;
     await browser.waitUntil(
@@ -58,7 +58,7 @@ describe("新建入口配图 · 灵感「记下灵感」粘贴", () => {
     const imgs = await waitItemImages(noteId, 1, "compose 配图·灵感");
     expect(imgs[0].seq).toBe(1);
 
-    // 暂存条清空收起(attachAll 后 clear;refresh 重建 bar 也不会把它带回来)。
+    // 暂存条清空收起(attachBatch 后 clear;refresh 重建 bar 也不会把它带回来)。
     await browser.waitUntil(
       async () => (await $$(".v-inbox .compose .img-pending .img-thumb")).length === 0,
       { timeout: 5000, timeoutMsg: "保存后暂存预览未清空" },
@@ -81,7 +81,7 @@ describe("新建入口配图 · 看板「新建任务」粘贴", () => {
     await $(".v-board .compose .img-pending .img-thumb").waitForExist({ timeout: 5000 });
 
     await input.setValue("E2E-compose-配图-任务");
-    await browser.keys("Enter"); // create_task → attachAll
+    await browser.keys("Enter"); // create_task → attachBatch
 
     let taskId;
     await browser.waitUntil(
@@ -288,8 +288,8 @@ async function saveNoiseNote(content, w, h) {
     { timeout: 8000, timeoutMsg: `${content}:回车后未入库` },
   );
   const [img] = await waitItemImages(noteId, 1, content);
-  // ⚠ 只回尺寸:那个 data URL 有几 MB,整份过 WebDriver 太重。
-  const dims = await browser.execute(async (id) => {
+  // ⚠ 只回类型与尺寸:那个 data URL 有几 MB,整份过 WebDriver 太重。
+  return browser.execute(async (id) => {
     const url = await window.__TAURI__.core.invoke("get_item_image", { imageId: id, spaceId: "main" });
     const im = new Image();
     await new Promise((res, rej) => {
@@ -297,9 +297,8 @@ async function saveNoiseNote(content, w, h) {
       im.onerror = rej;
       im.src = url;
     });
-    return [im.naturalWidth, im.naturalHeight];
+    return { mime: url.slice("data:".length, url.indexOf(";")), w: im.naturalWidth, h: im.naturalHeight };
   }, img.id);
-  return { mime: img.mime, w: dims[0], h: dims[1] };
 }
 
 describe("存图压缩 · 默认原图,开着时只按短边缩(用户面 147)", () => {

@@ -1,5 +1,5 @@
 /* 错误文案后面那枚「下一步」(src/err.ts::errNode)。形照正文链接 .link-ref / 关于页 .about-link:
-   墨色 + 朱色细下划线,悬停转朱 —— 它是去别处的路,不是一个动作按钮。字号随所在那行。 */
+   墨色字 + 一道浅下划线,悬停下划线变深 —— 它是去别处的路,不是一个动作按钮。字号随所在那行。 */
 .err-next {
   display: inline;
   padding: 0;
@@ -8,17 +8,14 @@
   font: inherit;
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--seal-line);
+  text-decoration-color: var(--ink-faint);
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.err-next:hover {
-  color: var(--seal-ink);
-  text-decoration-color: var(--seal);
-}
+.err-next:hover { text-decoration-color: currentColor; }
 
 /* 161 / W4 A8(WD-10 / WP-16)/ 清单 C 那条规矩:**错误条一律带图标,「出错:」只给认不出的** —— 认得出的换了人话就不带
-   前缀,此前「连不上」那条两样都没有、只靠红色认(ui-guidelines 头一节「错误与成功不得仅靠颜色区分」)。同手机那枚
+   前缀,此前「连不上」那条两样都没有、只靠颜色认(ui-guidelines 头一节「错误与成功不得仅靠颜色区分」)。同手机那枚
    `!` 圆(android/index.html `.error::before`)的意思,桌面自己的令牌:描边随字色(currentColor)、字号同所在那行。
    挂在 `errNode` 那层(`.err-msg`)上 —— 同步浮层 / 设备名单 / 空间菜单里经它画的错误都带上。 */
 .err-msg::before {

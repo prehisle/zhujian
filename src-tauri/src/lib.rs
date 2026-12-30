@@ -169,6 +169,8 @@ struct ProcessedItem {
     doc_at: Option<String>,
     /// 改过没有(157 G4 / P5,core `repo::revised_sql`):随记卡上标一枚「改过」、⋯ 菜单出「历史」。
     revised: bool,
+    /// 现在这一版写成的那一刻(core `OrganizedRow::revised_at`):长文写「改于 …」;没改过 = null。
+    revised_at: Option<String>,
     /// 进回收站的时刻(W3 159 / WD-37,core `OrganizedRow::archived_at`):回收站卡写「删于 …」。
     /// `list_archived` 的行恒有值,活跃随记 / 长文恒 null。
     archived_at: Option<String>,
@@ -188,6 +190,7 @@ impl From<repo::OrganizedRow> for ProcessedItem {
             born_device: n.born_device,
             doc_at: n.doc_at,
             revised: n.revised,
+            revised_at: n.revised_at,
             archived_at: n.archived_at,
             topics: n.topics.into_iter().map(TopicItem::from).collect(),
         }
@@ -1332,14 +1335,6 @@ fn merge_topics(space_id: String,
     })
 }
 
-/// An image attachment's metadata (no bytes): its id, 「图N」编号, and MIME.
-#[derive(Serialize)]
-struct ImageMeta {
-    id: String,
-    seq: i64,
-    mime: String,
-}
-
 /// 缩略图响应(image-perf-plan §3.2):`thumb=false` 表示未命中、`url` 是全尺寸,
 /// 前端该自己缩一次再回存(规格 token 不出 core,见 `get_item_thumb`)。
 #[derive(serde::Serialize)]
@@ -1350,34 +1345,28 @@ struct ThumbData {
 
 /// Attach a pasted / imported image to an item as its next numbered 「图N」 attachment. The
 /// bytes arrive base64-encoded (compact across the IPC boundary) and are decoded to a real
-/// BLOB. Returns the new image's id + 编号 + MIME. See images::attach.
+/// BLOB. Returns the new image's id + 编号. See images::attach.
 #[tauri::command]
 fn add_item_image(space_id: String, 
     item_id: String,
     mime: String,
     data_b64: String,
     spaces: State<'_, Spaces>,
-) -> Result<ImageMeta, String> {
+) -> Result<repo::ImageRef, String> {
     let bytes = STANDARD
         .decode(data_b64.as_bytes())
         .map_err(|e| format!("图片数据解码失败:{e}"))?;
     spaces.write(&space_id, |mut conn, mut clk| {
         let (id, seq) = images::attach(&mut conn, &mut clk, &item_id, &bytes, &mime)?;
-        Ok(ImageMeta { id, seq, mime })
+        Ok(repo::ImageRef { id, seq })
     })
 }
 
-/// List an item's images (编号 ascending) — id + 编号 + MIME, no bytes. Deleted 编号 leave gaps
+/// List an item's images (编号 ascending) — id + 编号, no bytes. Deleted 编号 leave gaps
 /// (图1、图3); thumbnail bytes load lazily via get_item_image.
 #[tauri::command]
-fn list_item_images(space_id: String, item_id: String, spaces: State<'_, Spaces>) -> Result<Vec<ImageMeta>, String> {
-    spaces.read(&space_id, |conn| {
-        let rows = repo::list_item_images(&conn, &item_id).map_err(|e| e.to_string())?;
-        Ok(rows
-            .into_iter()
-            .map(|r| ImageMeta { id: r.id, seq: r.seq, mime: r.mime })
-            .collect())
-    })
+fn list_item_images(space_id: String, item_id: String, spaces: State<'_, Spaces>) -> Result<Vec<repo::ImageRef>, String> {
+    spaces.read(&space_id, |conn| repo::list_item_images(&conn, &item_id).map_err(|e| e.to_string()))
 }
 
 /// 本空间全部配图的元数据(按 item_id 分组),「导出为 Markdown」排图片链接用(用户面 136)。
@@ -1386,14 +1375,8 @@ fn list_item_images(space_id: String, item_id: String, spaces: State<'_, Spaces>
 fn list_all_item_images(
     space_id: String,
     spaces: State<'_, Spaces>,
-) -> Result<std::collections::HashMap<String, Vec<ImageMeta>>, String> {
-    spaces.read(&space_id, |conn| {
-        let groups = repo::all_item_images(&conn).map_err(|e| e.to_string())?;
-        Ok(groups
-            .into_iter()
-            .map(|(item, rows)| (item, rows.into_iter().map(|r| ImageMeta { id: r.id, seq: r.seq, mime: r.mime }).collect()))
-            .collect())
-    })
+) -> Result<std::collections::HashMap<String, Vec<repo::ImageFile>>, String> {
+    spaces.read(&space_id, |conn| repo::all_item_images(&conn).map_err(|e| e.to_string()))
 }
 
 /// One image's bytes as a ready-to-render `data:` URL (the frontend sets `img.src` directly),
@@ -1504,7 +1487,7 @@ fn list_removed_images(
 // **DTO 直接用 core 的 `comments::Comment` / `CommentPage`,壳里刻意不再抄一份**:
 // §4.14.2 第 1 条要求两壳命令契约同源,而「同源」若靠两个壳各写一份结构体去维持,
 // 就是纪律不是事实。这里让两壳返回同一个类型,漂移在编译期就不可能发生。
-// (壳自定义 DTO 的既有先例——ImageMeta / DeviceEntryItem——都是要挑列或改口径;
+// (壳自定义 DTO 的既有先例——DeviceEntryItem——是要挑列或改口径;
 // 留言这四个命令一个字段都不改口径。)
 
 /// 写一条留言(identity-plan §4.3 第 8 条)。正文长度 / 非空 / 宿主在 / 500 软闸
@@ -2304,7 +2287,7 @@ async fn join_space_inner(
     }
 }
 
-/// 改服务器地址(运营者迁移服务器时用;须已加入账户)。写入即触发重连。
+/// 换服务器地址(须已加入账户)。那边认得这个账户才换过去,没换成照旧连老的。
 #[tauri::command]
 async fn sync_set_server(
     space_id: String,
@@ -2315,26 +2298,27 @@ async fn sync_set_server(
     if let Some(v) = rt.veto() {
         return Err(v);
     }
-    // 生命周期互斥:同 sync_pair_start——Reconfigured 不许打进别人的裁决窗口。
+    // 生命周期互斥:同 sync_pair_start——动的是本空间的同步配置,不许打进别人的裁决窗口。
     let _life = spaces.lifecycle.lock().await;
     // ReopenRequired 复核在 lifecycle 取得之后(codex 二轮 M2:等待锁期间旗可能落下)。
     if let Some(e) = rt.restart_required() {
         return Err(format!("此空间需要重启朱简完成初始同步装配:{e}"));
     }
-    {
-        let conn = rt.db.lock().expect("db mutex poisoned");
-        // ReopenRequired 复核在 db 锁内(codex 三轮 M2:set_server 是裸 db.lock 写,
-        // 不走 write_locks,锁前预检有「查后落旗抢锁」竞态)。
-        if let Some(e) = rt.restart_required() {
-            return Err(format!("此空间需要重启朱简完成初始同步装配:{e}"));
-        }
-        sync::transport::set_server(&conn, &server_url)?;
+    sync::transport::switch_server(&rt.control, &server_url).await
+}
+
+/// 注销账户(#140):服务器上的登记删掉,本空间回到没开同步;笔记一条不动。
+#[tauri::command]
+async fn sync_delete_account(space_id: String, spaces: State<'_, Spaces>) -> Result<(), String> {
+    let rt = spaces.get_writable(&space_id)?;
+    if let Some(v) = rt.veto() {
+        return Err(v);
     }
-    rt.control
-        .send(sync::transport::Control::Reconfigured)
-        .await
-        .map_err(|_| "同步任务未运行".to_string())?;
-    Ok(())
+    let _life = spaces.lifecycle.lock().await; // 同上
+    if let Some(e) = rt.restart_required() {
+        return Err(format!("此空间需要重启朱简完成初始同步装配:{e}"));
+    }
+    sync::transport::delete_account(&rt.control).await
 }
 
 // ---- 空间命令面(sync-plan §六;空间的存在与身份见 spaces.rs) ----
@@ -4186,6 +4170,65 @@ async fn export_markdown(
     .map_err(|e| format!("导出任务没跑起来:{e}"))?
 }
 
+// ── 从别的软件导入(#157,规格 docs/import-plan.md;界面在 `src/import.ts`)──────────
+//
+// 几千条要攥着库锁近一秒 ⇒ 三条都放到后台线程上做,别占着窗口那条线程。
+
+async fn import_job<T: Send + 'static>(
+    app: AppHandle,
+    job: impl FnOnce(&Spaces) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || job(&app.state::<Spaces>()))
+        .await
+        .map_err(|e| format!("导入任务没跑起来:{e}"))?
+}
+
+/// 只读:哪几条已经有了、哪几条太长、会新建哪几个标签、一趟写得下多少。
+#[tauri::command]
+async fn import_check(
+    app: AppHandle,
+    space_id: String,
+    contents: Vec<String>,
+    tags: Vec<String>,
+) -> Result<zhujian_core::import::Check, String> {
+    import_job(app, move |spaces| {
+        spaces.read(&space_id, |conn| zhujian_core::import::check(conn, &contents, &tags))
+    })
+    .await
+}
+
+/// 写一趟,一个事务。`board_id` = 放到哪块看板,不给 = 随记;`earlier` = 同一份前几趟写进去的号。
+#[tauri::command]
+async fn import_items(
+    app: AppHandle,
+    space_id: String,
+    board_id: Option<String>,
+    items: Vec<zhujian_core::import::NewItem>,
+    earlier: Vec<String>,
+) -> Result<zhujian_core::import::Imported, String> {
+    import_job(app, move |spaces| {
+        spaces.write(&space_id, |mut conn, mut clk| {
+            let facts = zhujian_core::board::gate::RuntimeFacts::observe(&spaces.sup, &space_id);
+            zhujian_core::import::import(&mut conn, &mut clk, board_id.as_deref(), &items, &earlier, &facts)
+        })
+    })
+    .await
+}
+
+/// 撤回上一次导入的那一批。
+#[tauri::command]
+async fn import_undo(
+    app: AppHandle,
+    space_id: String,
+    ids: Vec<String>,
+    topics: Vec<String>,
+) -> Result<zhujian_core::import::Undone, String> {
+    import_job(app, move |spaces| {
+        spaces.write(&space_id, |mut conn, mut clk| zhujian_core::import::undo(&mut conn, &mut clk, &ids, &topics))
+    })
+    .await
+}
+
 // ── 设置「关于」页的诊断三块(盈利准备 C10:照抄安卓诊断面)────────────────────
 //
 // 库信息 / 网络自检两条与 `mobile/src/shell.rs` 同名同形(前端两端读同一组字段);
@@ -5134,6 +5177,7 @@ pub fn run() {
             join_space,
             join_space_cancel,
             sync_set_server,
+            sync_delete_account,
             list_spaces,
             create_space,
             reset_space,
@@ -5159,6 +5203,9 @@ pub fn run() {
             backup_open_dir,
             open_log_dir,
             export_markdown,
+            import_check,
+            import_items,
+            import_undo,
             set_crash_diag,
             db_info,
             #[cfg(not(windows))]

@@ -20,7 +20,8 @@
 import { t } from "./i18n";
 import type { ImageMeta } from "./api";
 import { createKbSheet, type KbSheet } from "./kbsheet";
-import { $, confirmBar, esc } from "./ui";
+import { tagPaint } from "../../shared/tag-paint";
+import { $, confirmDanger, esc } from "./ui";
 import { hydrateThumbs } from "./thumbs";
 import { applyChecklistMarker, delegateChecklistNewline } from "./checklist-input";
 
@@ -137,7 +138,7 @@ export function paintEditSheet(v: EditView): void {
   tags.innerHTML = v.topics
     .map(
       (tp) =>
-        `<span class="chip${tp.color ? " tinted" : ""}"${tp.color ? ` style="--tc:${esc(tp.color)}"` : ""}>${esc(tp.title)}</span>`,
+        `<span class="chip topic${tp.color ? " tinted" : ""}"${tp.color ? ` style="--tc:${esc(tagPaint(tp.color))}"` : ""}>${esc(tp.title)}</span>`,
     )
     .join("");
 
@@ -202,7 +203,7 @@ export function initEditSheet(d: Deps): void {
       h.onCancel();
       return;
     }
-    confirmBar(
+    confirmDanger(
       t("cardpanel.discardQ"),
       t("cardpanel.discardYes"),
       () => {

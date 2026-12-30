@@ -14,6 +14,7 @@ import { codeField, initSync, prefillServerUrl, seedSpaceStatuses, serverField, 
 import { forgetGone, goneOf } from "./sync-gone";
 import { initSettings, openSettingsPanel, reopenSettingsAfterReload } from "./settings";
 import { initFeedback } from "./feedback";
+import { closeImport, initImport, openImport } from "./import";
 import { watchSteps } from "../shared/trail";
 import { bootCrashDiag } from "./about";
 import { initZoom } from "./zoom";
@@ -46,7 +47,7 @@ import { closeToTray } from "./tray-hint";
 import { loadHotkeys } from "./hotkey-state";
 import { holdKeyboard, type KeyboardHold } from "./dom";
 import { repaintHeld } from "./hotkey-menu";
-import { armImeGuard, armLinuxUndo, IS_LINUX, MOD, modDown } from "./keys";
+import { armImeGuard, armKeyFocus, armLinuxUndo, IS_LINUX, IS_MAC, MOD, modDown } from "./keys";
 import { initBoardNav, refreshBoardNav } from "./board-nav";
 import "@fontsource-variable/noto-serif-sc/wght.css"; // 正文字体(scripts/lib/serif-font.mjs)
 
@@ -85,6 +86,7 @@ const registry: Record<ViewName, MountFn> = {
 
 // ---- shell ----------------------------------------------------------------
 armImeGuard(); // 要早于这一页别的键盘监听:它在最外层把输入法接走的键截住
+armKeyFocus();
 const win = getCurrentWindow();
 
 const viewRoot = document.getElementById("view") as HTMLElement;
@@ -300,6 +302,23 @@ if (IS_LINUX) {
     true,
   );
 }
+// 「到头」的键(Home / End,mac 上还有 Cmd+↑ / ↓):有占位的长列表(shared/lazy-cards.ts)直接到,不滑过去。滑到哪儿是按下那一刻
+// 算好的,一路上占位的换成真的、高矮一变,停下来就差一截(End 差小半屏、Windows 上 Home 差出过三千多像素)。没有占位的照旧由浏览器滑。
+// 滚哪一只框也照浏览器的规矩:焦点在哪儿;没有焦点,就是刚才点的那儿。挂在 window 冒泡相,同下面 Esc 那只:只收没人要的。
+let pressedAt: Element | null = null;
+document.addEventListener("mousedown", (e) => (pressedAt = e.target as Element), true);
+window.addEventListener("keydown", (e) => {
+  const home = e.key === "Home" || (IS_MAC && e.metaKey && e.key === "ArrowUp");
+  const end = e.key === "End" || (IS_MAC && e.metaKey && e.key === "ArrowDown");
+  if ((!home && !end) || e.defaultPrevented || e.shiftKey || e.altKey) return;
+  const a = document.activeElement;
+  let box = a === null || a === document.body ? pressedAt : a;
+  if (inField(box)) return;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box?.querySelector("[data-lazy]")) return;
+  e.preventDefault();
+  box.scrollTop = home ? 0 : box.scrollHeight;
+});
 // 落点上按 Esc 回搜索(Q11 ★①,WD-24)。挂在 **window 冒泡相**:document 上各层(⋯ 菜单 / 选择器 / 编辑框 / 确认 /
 // 摊开的历史…)的 Esc 都先跑,接了就 preventDefault 或截住 —— 这里只收「没人要的那一记 Esc」。
 window.addEventListener("keydown", (e) => {
@@ -395,6 +414,7 @@ void listen<{ kind: "task" | "idea" }>("captured", (e) => {
 
 function switchSpace(id: string): void {
   if (id === currentSpaceId()) return;
+  closeImport(); // 它钉着打开那一刻的空间
   setCurrentSpace(id);
   refreshSpaceEntry();
   syncSpaceSwitched();
@@ -1111,7 +1131,9 @@ void (async () => {
       switchSpace(id);
       toastAction(t("notebook.switchedTo", { name: label }));
     },
+    openImport,
   });
+  initImport({ openItem: ctx.openItem, refresh: refreshView });
 
   initFeedback();
 

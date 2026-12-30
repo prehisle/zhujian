@@ -7,7 +7,6 @@ import {
   getCurrentSpace,
   listBoardColumns,
   listBoards,
-  listItemImages,
   listRemovedImages,
   listSealedTasks,
   listTrash,
@@ -22,7 +21,6 @@ import {
   searchNotes,
   unsealTask,
   sealTask,
-  type ImageMeta,
   type RemovedGroup,
   type SearchHitItem,
   type SearchStatus,
@@ -38,7 +36,7 @@ import {
   actionBar,
   cardTint,
   colsFor,
-  confirmBar,
+  confirmDanger,
   contentHtml,
   esc,
   fmtWhen,
@@ -49,8 +47,12 @@ import {
   showBar,
   showError,
   showUndone,
+  slotHtml,
   splitCols,
 } from "./ui";
+import { type LazyCards, lazyCards, lazyMemo } from "../../shared/lazy-cards";
+import { tagPaint } from "../../shared/tag-paint";
+import { gliding } from "./glide";
 import { INPUT_DEBOUNCE_MS } from "./timing";
 import { errDetail, showErr } from "./err";
 import {
@@ -101,6 +103,34 @@ function watchCols(box: HTMLElement, rerender: () => void): void {
   }).observe(box);
 }
 
+// 几百上千条时只画眼前那几屏(#158,shared/lazy-cards.ts):三个列表各一份,都是整页滚。
+function lazyOf(attr: "trash" | "sealed" | "hit", drawn: (cards: HTMLElement[]) => void): LazyCards {
+  const heights = lazyMemo();
+  return lazyCards({ memo: () => heights, card: `article.card[data-${attr}]`, id: (c) => c.dataset[attr]!, lane: ".tl-col", scroller: () => null, drawn, wait: gliding });
+}
+const trashLazy = lazyOf("trash", (cards) => {
+  cards.forEach(hydrateThumbs);
+  settleFolds(cards);
+});
+const sealedLazy = lazyOf("sealed", () => {});
+const hitLazy = lazyOf("hit", (cards) => {
+  // Q8(WM-15):命中词标红 —— 只标正文(题目 / 摘要 / 正文),不标卡脚的章与标签。⚠ 排在量折叠之前(标红改字重)。
+  const words = searchWords(shownQuery);
+  for (const c of cards) for (const el of c.querySelectorAll<HTMLElement>(".content, .doc-title, .doc-ex")) markHits(el, words);
+  settleFolds(cards);
+});
+/** 列表整个换掉(重画、或换成一句话):旧卡先交回去记下各多高。 */
+function put(lazy: LazyCards, box: HTMLElement, html: string): void {
+  lazy.reset(box);
+  box.innerHTML = html;
+}
+/** 重画之后滚动位照旧(159 / A17)。 */
+function settleAt(lazy: LazyCards, box: HTMLElement, y: number): void {
+  lazy.settle(box, () => {
+    if (window.scrollY !== y) window.scrollTo(0, y);
+  });
+}
+
 /** 收起底部确认条(重载/切空间时:旧确认不许挂在新列表上)。 */
 function clearConfirm() {
   hideConfirmBar();
@@ -128,9 +158,6 @@ let trashBusy = false;
 let trashRows: import("./api").TrashItem[] = [];
 /** 回收站里的已删配图(用户面 149),按宿主归组;与 trashRows 同批取。 */
 let trashImgs: RemovedGroup[] = [];
-/** 回收站里每条**自己的**配图(159 / W3 A15,WM-10):宿主进回收站时它的图不算删,跟着冻结,还原后原样都在 ——
- *  此前回收站里那条一张图都不显示、也不写有几张。按条目 id 取(`list_item_images`,与时间轴卡同一份元数据)。 */
-let trashRowImgs = new Map<string, ImageMeta[]>();
 const imgCount = (sec: TrashSec): number =>
   trashImgs.filter((g) => secOfStage(g.stage) === sec).reduce((n, g) => n + g.images.length, 0);
 const rowsOf = (sec: TrashSec) => trashRows.filter((r) => secOfStage(r.stage) === sec);
@@ -152,13 +179,10 @@ export async function loadTrash(): Promise<void> {
     // (B-f 第 1 段)。⛔ 别指望主时间轴那轮已经登记过 —— 首轮 refresh 失败时它是空的,
     // 那会让每一行都退化成「灵感」而**不报错**(159 起还会把任务分进「随记」那段)。
     const [rows, cols, imgs] = await Promise.all([listTrash(space), listBoardColumns(space), listRemovedImages(space)]);
-    // 每条自己的配图:逐条取(回收站通常几条到几十条;并发发出)。
-    const own = await Promise.all(rows.map((r) => listItemImages(space, r.id)));
     if (space !== getCurrentSpace() || seq !== trashSeq) return;
     setColumns(cols);
     trashRows = rows;
     trashImgs = imgs;
-    trashRowImgs = new Map(rows.map((r, i) => [r.id, own[i]]));
     // 重载后那张卡可能已经不在(自己刚还原/彻底删了、对端动过):展开态跟着作废(同 sealed)。
     const alive = (k: string): boolean =>
       rows.some((r) => r.id === k) || imgs.some((g) => g.images.some((im) => imgKey(im.id) === k));
@@ -168,11 +192,11 @@ export async function loadTrash(): Promise<void> {
     // A14:从搜索点进来的那一条 —— 画好之后滚过去、挂定位框(只活这一趟)。
     const want = trashLocate;
     trashLocate = null;
-    if (want !== null) applyLocate(box, `[data-trash="${want.id}"]`, want);
+    if (want !== null) applyLocate(trashLazy, box, `[data-trash="${want.id}"]`, want);
   } catch (err) {
     if (space !== getCurrentSpace() || seq !== trashSeq) return;
     trashLocate = null;
-    box.innerHTML = `<p class="empty warn-ink">${t("panes.trashLoadFailed", { error: esc(errDetail(err)) })}</p>`;
+    put(trashLazy, box, `<p class="empty warn-ink">${t("panes.trashLoadFailed", { error: esc(errDetail(err)) })}</p>`);
   }
 }
 
@@ -196,7 +220,7 @@ function trashCardHtml(r: import("./api").TrashItem): string {
   const chips = r.topics
     .map(
       (t) =>
-        `<span class="chip${t.color ? " tinted" : ""}"${t.color ? ` style="--tc:${esc(t.color)}"` : ""}>${esc(t.title)}</span>`,
+        `<span class="chip topic${t.color ? " tinted" : ""}"${t.color ? ` style="--tc:${esc(tagPaint(t.color))}"` : ""}>${esc(t.title)}</span>`,
     )
     .join("");
   // 51:两枚离场动作不常驻 —— 点卡片才出面板,再点收起(同 sealed / 同时间轴)。
@@ -207,10 +231,10 @@ function trashCardHtml(r: import("./api").TrashItem): string {
           <button data-trash-act="purge" class="warn"${trashBusy ? " disabled" : ""}>${t("panes.purge")}</button>
         </div></div>`
       : "";
-  // 配图(A15):与时间轴卡同一形的只读缩略图(字节滚到可视区才拉,hydrateThumbs);点开看大图(只读)。
-  const imgs = trashRowImgs.get(r.id) ?? [];
-  const thumbs = imgs.length
-    ? `<div class="thumbs">${imgs
+  // 配图(159 / W3 A15,WM-10):宿主进回收站时它的图不算删、还原后都在 ⇒ 与时间轴卡同一形的只读缩略图
+  // (字节滚到可视区才拉,hydrateThumbs);点开看大图(只读)。
+  const thumbs = r.images.length
+    ? `<div class="thumbs">${r.images
         .map(
           (im) =>
             `<button class="thumb" data-img="${esc(im.id)}" data-seq="${im.seq}"
@@ -231,15 +255,17 @@ function trashCardHtml(r: import("./api").TrashItem): string {
 function renderTrash() {
   const box = $("trash-list");
   if (!trashRows.length && !trashImgs.length) {
-    box.innerHTML = `<p class="muted empty">${t("panes.trashEmpty")}</p>`;
+    put(trashLazy, box, `<p class="muted empty">${t("panes.trashEmpty")}</p>`);
     return;
   }
   // A17:重画保滚动位 —— 夹子、缩略图落定之后还原(要还的是夹后几何,§3.6「全量重画必须保留滚动位」)。
   const y = window.scrollY;
+  trashLazy.reset(box);
+  let i = 0;
   box.innerHTML = SECS.map((sec) => {
     const rows = rowsOf(sec);
     const m = imgCount(sec);
-    const cards = rows.map(trashCardHtml);
+    const cards = rows.map((r) => slotHtml(trashLazy, i++, "data-trash", r.id, () => trashCardHtml(r), r.id === trashOpenId));
     const head = `<h3 class="tl-sec">${sec === "ideas" ? t("panes.secIdeas") : t("panes.secTasks")}<span class="tl-count">${rows.length}</span></h3>`;
     const inner =
       rows.length === 0 && m === 0
@@ -252,9 +278,8 @@ function renderTrash() {
           }>${sec === "ideas" ? t("panes.emptyIdeas") : t("panes.emptyTasks")}</button></div>`;
     return `<section class="tl-group trash-sec" data-sec="${sec}">${head}${inner}</section>`;
   }).join("");
-  hydrateThumbs(box);
-  settleFolds(box);
-  if (window.scrollY !== y) window.scrollTo(0, y);
+  for (const el of box.querySelectorAll<HTMLElement>(".trash-imgs")) hydrateThumbs(el); // 已删配图那几行不是条目卡
+  settleAt(trashLazy, box, y);
 }
 
 /** 宿主正文首行(组头);空正文给一句占位。行首的 Markdown 标题记号摘掉(长文首行多是「# 题目」,
@@ -306,8 +331,7 @@ function onTrashImageClick(el: HTMLElement): boolean {
   if (!group) return true;
   const thumb = el.closest<HTMLElement>(".thumb[data-img]");
   if (thumb) {
-    const metas = group.images.map((im) => ({ id: im.id, seq: im.seq, mime: im.mime }));
-    void openViewer(metas, metas.findIndex((m) => m.id === id), true);
+    void openViewer(group.images, group.images.findIndex((m) => m.id === id), true);
     return true;
   }
   if (trashBusy) return true;
@@ -321,7 +345,7 @@ function onTrashImageClick(el: HTMLElement): boolean {
   if (act === "restore") {
     void trashRun((space) => restoreItemImage(space, id), t("panes.restoredImage"));
   } else if (act === "purge") {
-    confirmBar(t("panes.purgeImageQ"), t("panes.purge"), () => {
+    confirmDanger(t("panes.purgeImageQ"), t("panes.purge"), () => {
       // 确认期间列表可能已被远端刷新重载:那张图不在了就弃(绝不误删)。
       const still = trashImgs.some((g) => g.images.some((im) => im.id === id));
       if (!still || trashBusy) return;
@@ -366,7 +390,7 @@ function askEmpty(sec: TrashSec, from: HTMLElement): void {
   const images = t("panes.whatImages", { m });
   const what = m === 0 ? items : n === 0 ? images : t("panes.whatBoth", { items, images });
   const q = sec === "ideas" ? t("panes.emptyIdeasQ", { what }) : t("panes.emptyTasksQ", { what });
-  confirmBar(
+  confirmDanger(
     q,
     t("panes.emptyTrashYes"),
     () => {
@@ -400,7 +424,7 @@ function onTrashClick(e: Event) {
       void fillThumb(thumb);
       return;
     }
-    const metas = trashRowImgs.get(thumbCard.dataset.trash!) ?? [];
+    const metas = trashRows.find((r) => r.id === thumbCard.dataset.trash)?.images ?? [];
     const idx = metas.findIndex((m) => m.id === thumb.dataset.img);
     if (idx >= 0) void openViewer(metas, idx, true);
     return;
@@ -448,9 +472,9 @@ function onTrashClick(e: Event) {
   }
   if (act === "purge") {
     // 159(主控补,对齐桌面 trash.purgeOne*Q):确认写「无法恢复」,带图时说清连带删掉几张(这一条自己的配图)。
-    const m = trashRowImgs.get(row.id)?.length ?? 0;
+    const m = row.images.length;
     const q = m > 0 ? t("panes.purgeOneImagesQ", { m }) : t("panes.purgeOneQ");
-    confirmBar(q, t("panes.purge"), () => {
+    confirmDanger(q, t("panes.purge"), () => {
       // 确认期间列表可能已被远端刷新重载:按 id 重取现行,行没了就弃(绝不误删别行)。
       const fresh = trashRows.find((r) => r.id === row.id);
       if (!fresh || trashBusy) return;
@@ -489,7 +513,7 @@ export async function loadSealed(entering = false): Promise<void> {
   const space = getCurrentSpace();
   const seq = ++sealedSeq;
   const box = $("sealed-list");
-  box.innerHTML = `<p class="muted empty">${t("panes.loading")}</p>`;
+  put(sealedLazy, box, `<p class="muted empty">${t("panes.loading")}</p>`);
   try {
     // 列与看板同批取(同回收站那条):每条要按「来自哪块看板」标签 / 筛,⛔ 别指望主时间轴那轮已经登记过。
     const [rows, cols, bds] = await Promise.all([listSealedTasks(space), listBoardColumns(space), listBoards(space)]);
@@ -508,13 +532,13 @@ export async function loadSealed(entering = false): Promise<void> {
     renderSealed();
     const want = sealedLocate; // A14:同回收站那条
     sealedLocate = null;
-    if (want !== null) applyLocate(box, `[data-sealed="${want.id}"]`, want);
+    if (want !== null) applyLocate(sealedLazy, box, `[data-sealed="${want.id}"]`, want);
   } catch (err) {
     if (space !== getCurrentSpace() || seq !== sealedSeq) return;
     sealedLocate = null;
     sealedRows = [];
     sealedOpenId = null;
-    box.innerHTML = `<p class="empty warn-ink">${t("panes.sealedLoadFailed", { error: esc(errDetail(err)) })}</p>`;
+    put(sealedLazy, box, `<p class="empty warn-ink">${t("panes.sealedLoadFailed", { error: esc(errDetail(err)) })}</p>`);
   }
 }
 
@@ -534,17 +558,18 @@ function renderSealed() {
   const tagged = multi || pillBoards.length >= 2;
   if (!tagged || !pillBoards.some((b) => b.id === sealedBoard)) sealedBoard = null;
   if (!tagged && !sealedRows.length) {
-    box.innerHTML = `<p class="muted empty">${t("panes.sealedEmpty")}</p>`;
+    put(sealedLazy, box, `<p class="muted empty">${t("panes.sealedEmpty")}</p>`);
     return;
   }
+  const y = window.scrollY;
+  sealedLazy.reset(box);
   const shown = sealedBoard === null ? sealedRows : sealedRows.filter((r) => fromOf(r) === sealedBoard);
   const pill = (label: string, id: string | null): string =>
     `<button type="button" class="fpill${sealedBoard === id ? " active" : ""}" aria-pressed="${sealedBoard === id}" data-sealed-board="${esc(id ?? "")}">${esc(label)}</button>`;
   const pills = tagged
     ? `<div class="fstages sealed-boards">${pill(t("boards.sealedAll"), null)}${pillBoards.map((b) => pill(boardName(b), b.id)).join("")}</div>`
     : "";
-  const cards = shown
-    .map((r) => {
+  const card = (r: (typeof shown)[number]): string => {
       const panel =
         r.id === sealedOpenId
           ? `<div class="panel"><div class="acts">
@@ -556,7 +581,7 @@ function renderSealed() {
       const chips = r.topics
         .map(
           (tp) =>
-            `<span class="chip${tp.color ? " tinted" : ""}"${tp.color ? ` style="--tc:${esc(tp.color)}"` : ""}>${esc(tp.title)}</span>`,
+            `<span class="chip topic${tp.color ? " tinted" : ""}"${tp.color ? ` style="--tc:${esc(tagPaint(tp.color))}"` : ""}>${esc(tp.title)}</span>`,
         )
         .join("");
       const from = tagged ? boardOfStage(r.status) : undefined;
@@ -570,7 +595,8 @@ function renderSealed() {
             : t("panes.sealedAt", { when: esc(fmtWhen(r.sealed_at!)) })
         }</time>${chips}</footer>${panel}
       </div></article>`;
-    });
+    };
+  const cards = shown.map((r, i) => slotHtml(sealedLazy, i, "data-sealed", r.id, () => card(r), r.id === sealedOpenId));
   // 筛着某块看板而它没有归档 = 「这块看板还没有归档的卡片」;在「全部看板」上还是空的 = 整本都空,照旧那句。
   const list =
     cards.length > 0
@@ -590,6 +616,7 @@ function renderSealed() {
     if (a.left < s.left + pad) strip.scrollLeft += a.left - s.left - pad;
     else if (a.right > s.right - pad) strip.scrollLeft += a.right - s.right + pad;
   }
+  settleAt(sealedLazy, box, y);
 }
 
 function onSealedClick(e: Event) {
@@ -694,17 +721,19 @@ let askedQuery: string | null = "";
 /** 打字停一下再搜(159 / W3 Q8:和桌面一样打完自动出;§2.4 `INPUT_DEBOUNCE`)。 */
 let searchTimer: number | undefined;
 
+/** 屏上这批结果是搜索面藏着时画的(搜着搜着退出去了):折叠与卡高都量不出来 ⇒ 下次开面重画一次。 */
+let hitsHidden = false;
+
 const searchInput = (): HTMLInputElement => $("search-input") as HTMLInputElement;
 const searchWords = (q: string): string[] => q.split(/\s+/).filter((w) => w !== "");
 
 function renderHits() {
   const box = $("search-results");
+  const y = window.scrollY;
+  hitLazy.reset(box);
   // Q8(WM-15):写「N 条匹配」;A4(WM-06):「改过的旧版本也一起搜」那句有结果时也在(此前只在空态露脸)。
   const head = `<p class="hit-head"><b>${t("panes.searchCount", { n: searchHits.length })}</b> · ${t("panes.searchPrompt")}</p>`;
-  box.innerHTML =
-    head +
-    splitCols(
-      searchHits.map((h) => {
+  const card = (h: SearchHitItem): string => {
         // 159 / W3 A16(WM-11):长条目照时间轴卡夹到八行(settleFolds 量)、长文照长文列表卡画(不露 `#`)。
         // 回收站里的长文看 `trash_kind`(core 判的归属,前端不另判)。
         const isDoc = h.status === "doc" || h.trash_kind === "doc";
@@ -719,17 +748,14 @@ function renderHits() {
                   .map((tp) => {
                     // 907 T13②:与时间轴卡脚同一枚长相 —— 有色的带色点,没颜色的(含已删掉的标签)画空心圈。
                     const c = deps.topicColor(tp);
-                    return `<span class="chip topic${c ? " tinted" : ""}"${c ? ` style="--tc:${esc(c)}"` : ""}>${esc(tp)}</span>`;
+                    return `<span class="chip topic${c ? " tinted" : ""}"${c ? ` style="--tc:${esc(tagPaint(c))}"` : ""}>${esc(tp)}</span>`;
                   })
                   .join("")}</footer>
             </div></article>`;
-      }),
-      colsOf(box),
-    );
-  // Q8(WM-15):命中词标红 —— 只标正文(题目 / 摘要 / 正文),不标卡脚的章与标签。⚠ 排在量折叠之前(标红改字重)。
-  const words = searchWords(shownQuery);
-  for (const el of box.querySelectorAll<HTMLElement>(".card .content, .card .doc-title, .card .doc-ex")) markHits(el, words);
-  settleFolds(box);
+  };
+  box.innerHTML = head + splitCols(searchHits.map((h, i) => slotHtml(hitLazy, i, "data-hit", h.id, () => card(h), false)), colsOf(box));
+  hitsHidden = box.clientWidth === 0;
+  settleAt(hitLazy, box, y);
 }
 
 /** 作废在途的查询并把结果区换成「词变了」之后该有的样子(Q8 / WM-24:一改词就先清掉旧结果,别让旧结果挂在新词下面)。 */
@@ -738,7 +764,7 @@ function dropShownHits(q: string, pending: boolean): void {
   searchHits = [];
   shownQuery = "";
   askedQuery = null;
-  $("search-results").innerHTML = `<p class="muted empty">${pending && q !== "" ? t("panes.searching") : t("panes.searchPrompt")}</p>`;
+  put(hitLazy, $("search-results"), `<p class="muted empty">${pending && q !== "" ? t("panes.searching") : t("panes.searchPrompt")}</p>`);
 }
 
 async function runSearch() {
@@ -753,10 +779,10 @@ async function runSearch() {
   searchHits = [];
   shownQuery = "";
   if (!q) {
-    box.innerHTML = `<p class="muted empty">${t("panes.searchPrompt")}</p>`;
+    put(hitLazy, box, `<p class="muted empty">${t("panes.searchPrompt")}</p>`);
     return;
   }
-  box.innerHTML = `<p class="muted empty">${t("panes.searching")}</p>`;
+  put(hitLazy, box, `<p class="muted empty">${t("panes.searching")}</p>`);
   try {
     const hits = await searchNotes(space, q);
     if (space !== getCurrentSpace() || seq !== searchSeq) return;
@@ -819,13 +845,19 @@ function onSearchClick(e: Event) {
 /** 开搜索面(main.ts::openPane 调):空着时把空态那句话画上(UI 一致性 M8)。
  *  ⚠ 只在真空时画:关面再开时上一轮的结果与输入框里的词都还留着(既有行为),别拿空态盖掉。
  *  ⭐ 159 / W3 A17(WM-12):**有结果时不把焦点塞回框里** —— 从结果点进去再回来、或顶栏再开一次,是接着看结果的;
- *  此前一律 focus ⇒ 键盘弹起盖半屏、页面被滚回顶。要换词点一下框就是。 */
-export function focusSearch() {
+ *  此前一律 focus ⇒ 键盘弹起盖半屏、页面被滚回顶。要换词点一下框就是。`y` = 上次读到哪儿。 */
+export function focusSearch(y: number) {
   const box = $("search-results");
   if (box.innerHTML === "") box.innerHTML = `<p class="muted empty">${t("panes.searchPrompt")}</p>`;
+  const cards = box.querySelector(".card") !== null;
+  if (cards && hitsHidden) renderHits();
   // 上次的结果卡留着(不重画),它们的夹线是当时那一档字号按 px 算死的 ⇒ 开面时按现在这一档重量一遍(同时间轴关面那条,fold.ts)。
+  // 卡高可能变了 ⇒ 位置照上次的再落一次。
   resettleFolds("#search-results");
-  if (!box.querySelector(".card")) searchInput().focus();
+  if (!cards) searchInput().focus();
+  const back = (): void => window.scrollTo({ top: y });
+  back();
+  hitLazy.look(back);
 }
 
 // ---- 跳到回收站 / 归档册里那一条(159 / W3 A14,WM-07 / X-07)-------------------------------
@@ -841,7 +873,8 @@ export function locateInPane(pane: "trash" | "sealed", id: string, note: string 
   else sealedLocate = { id, note };
 }
 
-function applyLocate(box: HTMLElement, sel: string, want: Locate): void {
+function applyLocate(lazy: LazyCards, box: HTMLElement, sel: string, want: Locate): void {
+  lazy.real(want.id);
   const card = box.querySelector<HTMLElement>(sel);
   if (!card) {
     showError(t("panes.locateGone")); // 期间被还原 / 彻底删 / 取消归档了:响亮说,不静默停在顶上
@@ -853,7 +886,13 @@ function applyLocate(box: HTMLElement, sel: string, want: Locate): void {
     p.textContent = want.note;
     card.querySelector(".body")?.append(p);
   }
-  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  // 还有占位卡时直接到位(同时间轴 focusTimelineCard)。
+  if (box.querySelector("[data-lazy]") === null) card.scrollIntoView({ block: "center", behavior: "smooth" });
+  else {
+    const center = (): void => card.scrollIntoView({ block: "center" });
+    center();
+    lazy.look(center);
+  }
   markLocated(card);
 }
 
@@ -864,7 +903,6 @@ export function resetPanesForSpaceChange() {
   searchSeq++;
   trashRows = [];
   trashImgs = [];
-  trashRowImgs = new Map();
   trashOpenId = null;
   sealedRows = [];
   sealedOpenId = null;
@@ -876,9 +914,9 @@ export function resetPanesForSpaceChange() {
   window.clearTimeout(searchTimer);
   trashLocate = null;
   sealedLocate = null;
-  $("trash-list").innerHTML = "";
-  $("sealed-list").innerHTML = "";
-  $("search-results").innerHTML = "";
+  put(trashLazy, $("trash-list"), "");
+  put(sealedLazy, $("sealed-list"), "");
+  put(hitLazy, $("search-results"), "");
   ($("search-input") as HTMLInputElement).value = "";
 }
 

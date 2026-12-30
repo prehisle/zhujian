@@ -407,7 +407,7 @@ async function fitWindow(): Promise<void> {
 // 「换一句 alt」;⚠ 交给它的是 **blob** 不是 object URL —— 那玩意跨不了窗。
 const pend = pendingImages({
   // A stale save-error shouldn't linger once the previews change (matches the old paste
-  // handler); the failure message from attachAll is set AFTER it resolves, so it survives.
+  // handler); the failure message from attachBatch is set AFTER it resolves, so it survives.
   onChange: () => {
     errLine.textContent = "";
     void fitWindow();
@@ -521,18 +521,19 @@ input.addEventListener("keydown", async (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
     if (capSaving) return;
-    // 空的待办项提交前摘掉(901);摘完为空就是下面那条「没东西可存」的老路。
-    const content = dropEmptyChecklistLines(input.value).trim();
-    // Nothing to save (no text AND no image) → just close.
-    if (content.length === 0 && pend.count() === 0) {
-      await dismiss();
-      return;
-    }
-
     capSaving = true;
     try {
+      await pend.ready(); // 刚开机、上次没记下的图还在往回读:等它回来,跟着这一条走
+      // 空的待办项提交前摘掉(901);摘完为空就是下面那条「没东西可存」的老路。
+      const content = dropEmptyChecklistLines(input.value).trim();
+      // Nothing to save (no text AND no image) → just close.
+      if (content.length === 0 && pend.count() === 0) {
+        await dismiss();
+        return;
+      }
+
       // 落库目标 = 按下回车这一刻看到的空间(§16.2 提案 B):锁进 invoke 注入层,
-      // 本次保存(建条目 + attachAll 附图)全程用它——期间 notebook 并发切空间,
+      // 本次保存(建条目 + attachBatch 附图)全程用它——期间 notebook 并发切空间,
       // capture_note 会被后端「目标已变」响亮拒(草稿保留);已建成再切,附图仍
       // 注入同一空间,绝不把图挂进别的空间。
       mirrorSpace(targetSpace);

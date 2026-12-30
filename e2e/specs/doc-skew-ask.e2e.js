@@ -35,6 +35,7 @@ const STATUS = {
   clock_skew: false,
   boot_hint: null,
   roster: null,
+  account: null,
 };
 const OFF = { ...STATUS, configured: false, state: "off", account_id: null, device_id: null, server_url: null };
 

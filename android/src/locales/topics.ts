@@ -10,7 +10,7 @@ export const topics = defineMessages({
   "topics.kindClear": { zh: "清", en: "Clear" },
   "topics.kindAdd": { zh: "+ 类型", en: "+ Kind" },
   // 159(W3 Q12,WM-30):类型框下一行小字说它是干什么的。
-  "topics.kindHint": { zh: "类型是给标签归一类(比如「人名」),随记页和看板的筛选条上就能按类型筛;不填就是没有类型。", en: "A kind groups tags (e.g. Person); the filter bars on Notes and the board can then filter by kind. Leave it empty for none." },
+  "topics.kindHint": { zh: "类型是给标签归一类(比如「人名」),随记页和看板的【筛选】里就能按类型筛;不填就是没有类型。", en: "A kind groups tags (e.g. Person); Filter on Notes and the board can then narrow by kind. Leave it empty for none." },
   "topics.dragHint": { zh: "拖动排序", en: "Drag to reorder" },
   // 行上的计数(159 / W3 Q12,WM-27 / X-11):照桌面分开写,可见中文与桌面那两句同(键空间各自独立)。
   "topics.counts": { zh: "{ideas} 条随记 · {tasks} 张卡片", en: "{ideas} {ideas|note|notes} · {tasks} {tasks|card|cards}" },

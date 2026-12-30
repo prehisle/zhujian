@@ -20,30 +20,25 @@
   align-items: center; /* 908 D5:与另四页同一形(标题按行框居中、同一条基线) */
   gap: 14px;
 }
-/* 标题 h1 与它前面那枚朱砂方印:共享件 .view header h1(见 controls.css,339 抽出)。 */
+/* 标题 h1:共享件 .view header h1(见 controls.css,339 抽出)。 */
 
 /* ---- search input row ---- */
 .v-search .searchbar {
   flex: none;
-  padding: 4px 30px 16px;
-  border-bottom: 1px solid var(--line);
+  padding: 4px 30px 12px;
 }
 .v-search .field {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
-  border: 1px solid var(--line-strong);
+  background: var(--raised);
   border-radius: var(--radius-md);
-  padding: 0 14px;
-  box-shadow: var(--card-shadow);
-  transition: border-color 0.16s;
+  padding: 1px 15px;
 }
-.v-search .field:focus-within { border-color: var(--seal-line); }
 /* 焦点那一圈画在外框上(898 A1):看得见的框是 `.field`(圆角),`#q` 自己没边没底 —— theme.css 那条文本框
-   焦点圈落在 `#q` 上就是一圈直角框压在圆角框里面。同色同粗(2px --ink-soft),跟着 `.field` 的圆角走;
-   卡片投影照旧留着。⛔ 判 `#q:focus-visible` 不判 `:focus-within`:焦点在 ✕ 上时 ✕ 自己有那圈墨线,别画两圈。 */
-.v-search .field:has(#q:focus-visible) { box-shadow: 0 0 0 2px var(--ink-soft), var(--card-shadow); }
+   焦点圈落在 `#q` 上就是一圈直角框压在圆角框里面。同色同粗(theme.css 那圈 --focus-ring),跟着 `.field` 的圆角走。
+   ⛔ 判 `#q:focus-visible` 不判 `:focus-within`:焦点在 ✕ 上时 ✕ 自己有那圈墨线,别画两圈。 */
+.v-search .field:has(#q:focus-visible) { box-shadow: 0 0 0 1.5px var(--focus-ring); }
 .v-search #q:focus-visible { box-shadow: none; }
 .v-search .field .mag {
   /* 放大镜是内联 SVG(settings-gear 的形,212「图标一律内联 SVG」)——此前是 Segoe
@@ -85,14 +80,14 @@
   line-height: 1;
   border-radius: var(--radius-sm);
 }
-.v-search .clear:hover { color: var(--seal); }
+.v-search .clear:hover { color: var(--ink); }
 .v-search .clear[hidden] { display: none; }
 
 /* ---- scrolling results ---- */
 .v-search main {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 30px 28px;
+  padding: 6px 30px 28px;
 }
 /* 纸面滚动条住 controls.css(全应用一份,348 统一;新增可滚容器去那边登记)。 */
 
@@ -106,19 +101,18 @@
 
 /* ---- a result card ---- */
 .v-search .hit {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   padding: 13px 15px;
   margin-bottom: 11px;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
-  box-shadow: var(--card-shadow);
+  background: var(--raised);
   transition: border-color 0.16s;
-  animation: rise 0.26s ease both;
 }
+.v-search .hit:not([data-late], [data-lazy]) { animation: rise 0.26s ease both; } /* 滚到了才换上的不演入场;占位的更不许 —— 几千张空卡各起一份动画,打开就卡(shared/lazy-cards.ts) */
 /* 命中可点跳到条目现在住的地方(ui-audit P1 #8);键盘 Tab 聚焦同样可见可达。 */
 .v-search .hit { cursor: pointer; }
 .v-search .hit:hover { border-color: var(--line-strong); }
-/* 键盘焦点框走全局那一圈(theme.css,W5 A18):此前 2px 朱砂实线,和落点红框同色系。 */
+/* 键盘焦点框走全局那一圈(theme.css,W5 A18)。 */
 .v-search .hit-text {
   margin: 0;
   font-family: var(--font-serif);
@@ -133,7 +127,7 @@
 .v-search .hit-text.clamped { max-height: 12.96em; overflow: hidden; }
 .v-search .hit-text mark {
   background: var(--seal-tint);
-  color: var(--seal-ink-on-seal-tint);
+  color: var(--ink);
   border-radius: var(--radius-xs);
   padding: 0 1px;
   font-weight: 700; /* 正文是 500 起的思源宋体(#116),600 与它几乎分不出 */
@@ -142,55 +136,27 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-top: 10px;
+  gap: 3px 12px;
+  margin-top: 8px;
 }
-/* status badge — where the thought currently lives */
+/* 这条现在住在哪:随记 / 任务 / 长文 / 归档 / 回收站。一律是字,不分颜色 —— 字本身已经不同了,再上一层颜色只会读成
+   「这条重要」(622)。样子 = 共享件那一行小字(controls.css)。 */
 .v-search .badge {
   flex: none;
   letter-spacing: 0.03em;
-  border: 1px solid var(--line-strong);
-} /* 其余声明 = 共享件徽记 chip 族(controls.css,352) */
-/* ⭐ 622(用户面 74 / D):`inbox` 与 `processed` 的**字一模一样**(两枚都是「随记」),
-   此前只有颜色不同 —— 而那颜色借的是全局强调色朱砂,一列灰徽记里那枚红的读作「这条重要 /
-   选中了」,不是「这条还没整理」。⛔ 更要紧的是 §4.1 术语表把「未归类 / 已归类 / processed」
-   列为**已废概念** ⇒ 不许给它一个词让它复活,只能把这层颜色去掉。收成同一形之后,朱砂在
-   这一族里只剩 `sealed`(归档)一处,而那枚的**字**本来就与别的不同 ⇒ 颜色不再重复一个词。 */
-.v-search .badge.inbox,
-.v-search .badge.processed { color: var(--ink-soft); }
-.v-search .badge.doc { color: var(--ink); } /* 长文(0042) */
-.v-search .badge.task { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.v-search .badge.archived { color: var(--ink-faint); font-style: italic; }
-/* 只在改过的旧版本里命中(W3 159 / A4):虚线描边的一枚旁注,弱于「在哪」那枚章 —— 它说的是「为什么这条也在」。 */
-.v-search .badge.old-hit { color: var(--ink-soft); border-style: dashed; }
-/* 归档(成就册):正经存档,不是垃圾——朱砂描边、不斜体 */
-.v-search .badge.sealed { color: var(--seal-ink); border-color: var(--seal-line); }
-/* topic (tag) chips */
+}
+/* 在回收站里的斜一点:它不在平常的地方。 */
+.v-search .badge.archived { font-style: italic; }
+/* 标签:样子与那粒色点都在共享件(controls.css)。颜色由 `search_notes` 直接带来(`--tag-color` 由 search.ts 逐枚写),
+   ⛔ 别在这里给它设默认值:没颜色的标签就是不画点,那正是它在别处的样子。 */
 .v-search .chip {
   flex: none;
-  /* 908 D7:补一圈边 —— 此前没写 border,`.tinted` 那句 border-color 落空(宽 0),chip 比旁边的类别徽标矮 2px、
-     暗档里 12% 的标签色底压在卡面上几乎看不见。无色那枚边透明(只占位,与徽标同高),有色那枚由下面 `.tinted` 染色。 */
-  border: 1px solid transparent;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-} /* 其余声明 = 共享件徽记 chip 族(controls.css,352) */
-/* ⭐ 624(用户面 74 / C):有色标签画那颗认标签的点 —— 与随记卡的 `.tag.tinted`
-   (inbox.css)、筛选条的 `.tf-dot` 同一套读法,三处从此一致。颜色由 `search_notes` 直接
-   带来(`--tag-color` 由 search.ts 逐枚写),⛔ 别在这里给它设默认值:没颜色的标签就是
-   不画点,那正是它在别处的样子。 */
-.v-search .chip.tinted {
-  color: var(--ink-soft-on-tint-tcard); /* 染色底上 --ink-soft 只有 4.37(< §2.2 小字 5.0)⇒ 借染色卡那枚,八色最紧 5.60;theme.css 那段注释 */
-  border-color: color-mix(in srgb, var(--tag-color) 55%, var(--line-strong));
-  background: color-mix(in srgb, var(--tag-color) 12%, var(--paper));
 }
-.v-search .chip.tinted::before {
-  content: "●";
-  color: var(--tag-color);
-  margin-right: 3px;
-}
+.v-search .chip.tinted::before { display: inline-block; margin-right: 5px; }
 .v-search .hit-time {
   margin-left: auto;
   flex: none;

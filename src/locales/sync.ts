@@ -14,6 +14,11 @@ export const sync = defineMessages({
   "sync.sideOffline": { zh: "离线", en: "Offline" },
   "sync.goneLeft": { zh: "你已退出这个账户", en: "You have left this account" },
   "sync.goneRevoked": { zh: "这台已不在这个账户里(被移出,或账户被停用)", en: "This device is no longer in this account (it was removed, or the account was suspended)" },
+  // #140:账户在别的设备上被注销了。不走「重置再输码」那条路(没有账户可回了)。
+  "sync.goneClosed": { zh: "这个账户已注销", en: "This account has been deleted" },
+  "sync.goneClosedNext": { zh: "想再同步:先关掉同步,再重新创建账户。", en: "To sync again: turn sync off here, then create a new account." },
+  "sync.turnOff": { zh: "关掉同步", en: "Turn sync off" },
+  "sync.turnedOff": { zh: "同步已关掉,笔记都还在这台上", en: "Sync is off; your notes are still on this device" },
   "sync.goneKeep": { zh: "这台上的内容都还在,之后在这台记的只留在这台。", en: "Everything on this device is still here; what you note from now on stays only on this device." },
   // Q12 ★①:重新加入的指路用桌面自己的话(手机 sync.goneRejoin 只作参考:它的「⋯ →『重置』」在桌面是空间菜单那一行)。
   "sync.goneRejoinDesk": { zh: "想重新加入:先把只在这台上的那几条复制出来,再在空间菜单里点「重置当前空间…」,然后输码加入。", en: "To rejoin: first copy out the entries that exist only on this device, then choose “Reset current space…” in the space menu, and join again with a pairing code." },
@@ -57,9 +62,9 @@ export const sync = defineMessages({
   // 161 / W4 Q15(WP-05):手输那条路两端一个叫法 —— 把那台接进同一本 =「用配对码加入」、另加一本 =「加入空间(输入配对码)」(手机 shell.syncAltPair / shell.joinAlt);Q16(WP-25):写几点失效,不加复制钮。
   // 124:六行收成四行(窗口默认高度下整页不用滚,此前一打开就滚到底、标题被顶出去),并先说「去哪装」—— 没装朱简的人会拿微信去扫,扫出来是一串看不懂的字。扫码 / 手输两条「加入空间」在手机同一页上紧挨着,这里只指到「加入空间」。
   "sync.pairInstructions": { zh: "手机先装好朱简(安卓去 zhujian.app,鸿蒙去应用市场),点「同步」里的「扫码连接电脑」来扫。不扫码就在新设备「同步」里选「用配对码加入」,照上面两行填。新设备已有自己的账户时,改走「空间」→「加入空间」。配对码到 {until} 失效,只能用一次。", en: "On your phone, install Zhujian (Android: zhujian.app, HarmonyOS: AppGallery), then scan this with Sync → “Scan to connect a computer”. Not scanning? On the new device, pick “Join with a pairing code” under Sync and enter the two lines above. If it already has its own account, use Spaces → “Join a space”. Expires at {until}; works once." },
-  "sync.pairKeepOn": { zh: "对方取内容期间,请让这台电脑开着、别切换空间。", en: "Keep this computer on and stay in this space while the other device fetches its content." },
+  "sync.pairKeepOn": { zh: "对方取内容期间,请让这台电脑开着。", en: "Keep this computer on while the other device fetches its content." },
   // 161 / W4 A43(WP-04 / X-03):别叫人等对面那个一闪就过 / 根本不出现的「初始同步中…」—— 指到手机上真会出现的两句(core 的引导完成提示 / 加入空间的回执);写出加入的是哪台;对面一连上就收(sync.ts)。
-  "sync.pairDoneNote": { zh: "「{name}」已加入账户,正在从这台取回全部内容。那台上出现「初始同步完成」或「已加入空间…」就是取完了;在那之前请让这台电脑开着、别切换空间。它一连上,这一页就收起。", en: "“{name}” has joined the account and is fetching everything from this computer. It is done once that device shows “Initial sync complete” or “Joined space…”; until then keep this computer on and stay in this space. This page closes once it connects." },
+  "sync.pairDoneNote": { zh: "「{name}」已加入账户,正在从这台取回全部内容。那台上出现「初始同步完成」或「已加入空间…」就是取完了;在那之前请让这台电脑开着。它一连上,这一页就收起。", en: "“{name}” has joined the account and is fetching everything from this computer. It is done once that device shows “Initial sync complete” or “Joined space…”; until then keep this computer on. This page closes once it connects." },
   "sync.pairDoneOnline": { zh: "「{name}」已连上,正在从这台取回内容:那台出现「初始同步完成」或「已加入空间…」之前,请让这台开着。", en: "“{name}” is connected and fetching from this computer: keep this computer on until that device shows “Initial sync complete” or “Joined space…”." },
   // A43:配对回执里写加入的是哪台 —— 编号取 core「设备 X 已注册」那一拍;那一拍没收到时只能这么叫。
   "sync.newDevice": { zh: "新设备", en: "The new device" },
@@ -68,11 +73,9 @@ export const sync = defineMessages({
   "sync.bootWaiting": { zh: "正在等另一台设备发来初始快照…", en: "Waiting for another device to send the initial snapshot…" },
   "sync.snapshotProgress": { zh: "拉取快照 {received} / {total}({pct}%)", en: "Fetching snapshot {received} / {total} ({pct}%)" },
   "sync.snapshotDone": { zh: "快照 {total} 已收全,校验并导入中…", en: "Snapshot {total} received, verifying and importing…" },
-  "sync.advanced": { zh: "高级…", en: "Advanced…" },
+  "sync.advanced": { zh: "账户…", en: "Account…" },
   "sync.serverKv": { zh: "服务器 {url}", en: "Server {url}" },
-  "sync.accountKv": { zh: "账户号 {id}", en: "Account ID {id}" },
-  "sync.copyAccount": { zh: "复制账户号", en: "Copy account ID" },
-  "sync.changeServer": { zh: "修改服务器", en: "Change server" },
+  "sync.infoAccount": { zh: "账户号", en: "Account ID" },
   // 909 E10:二级页左上那枚(sync.ts backTop),同卡片菜单子层的「‹ …」。
   "sync.back": { zh: "‹ 返回", en: "‹ Back" },
   "sync.createIntro": { zh: "把本机创建为账户的第一台设备,其他设备之后配对加入。", en: "Make this device the account's first device; other devices join later by pairing." },
@@ -92,9 +95,41 @@ export const sync = defineMessages({
   "sync.joinedToast": { zh: "已连接,正在初始同步…", en: "Connected, initial sync in progress…" },
   "sync.close": { zh: "关闭", en: "Close" },
   // W4 Q11 / WD-25:补上指南那条警告(此前只有一句用途,想从官方换到自建的人会以为改个地址就过去了)。
-  "sync.serverIntro": { zh: "运营者迁移服务器时改这里,保存后立即重连。", en: "Change this when the operator migrates the server; it reconnects right after saving." },
-  "sync.serverWarn": { zh: "它只换地址、账户原样不动,是给同一台服务器搬家用的。想从官方服务器换到自建的,不是在这里改:改了会一直「服务器拒绝」、反复重试(改回原地址就好)。做法见用户指南「自建同步服务器 › 已经在用官方服务器,想换过来」。", en: "It only changes the address and keeps the same account; it is for moving the same server. Switching from the official server to your own is not done here: you would get “server refused” and endless retries (changing the address back fixes it). See “Self-hosting a sync server › Already on the official server” in the user guide." },
+  "sync.serverIntro": { zh: "服务器搬了家、地址变了,在这里改。保存时先用新地址登录一次:那边认得这个账户才换,不认就照旧连原来那台。", en: "Change this when the same server moves to a new address. Saving first signs in at the new address: it switches only if that server knows this account; otherwise you stay on the old one." },
+  "sync.serverWarn": { zh: "它只换地址、账户原样不动。想换到另一台服务器(比如从官方换到自己搭的),不是在这里改:那边没有这个账户。做法见用户指南「自建同步服务器 › 已经在用官方服务器,想换过来」。", en: "It only changes the address and keeps the same account. Moving to a different server (for example from the official one to your own) is not done here: that server has no such account. See “Self-hosting a sync server › Already on the official server” in the user guide." },
   "sync.save": { zh: "保存", en: "Save" },
+  // 「账户」页(#140):两端逐字同(android/src/locales/sync.ts;登记在 check-i18n-drift 的 CROSS_END_KEYS)。⛔ 不写价格与「免费几台」——
+  // 那些写在付款的网页上,应用里只说这个账户现在什么样。
+  "plan.unknown": { zh: "连上服务器才看得到台数和用量。", en: "Connect to the server to see the device limit and usage." },
+  "plan.unknownOld": { zh: "这台服务器的版本旧,看不到台数和用量。", en: "This server runs an older version, so the device limit and usage aren't shown." },
+  "plan.devices": { zh: "设备", en: "Devices" },
+  "plan.devicesOf": { zh: "{n} 台,最多 {max} 台", en: "{n}, up to {max}" },
+  "plan.devicesMax": { zh: "最多 {max} 台", en: "Up to {max}" },
+  "plan.usage": { zh: "本月用量", en: "This month" },
+  "plan.usageUnder": { zh: "{used}({quota} 以内不变慢,{date}重新算)", en: "{used} (full speed up to {quota}; starts over {date})" },
+  "plan.usageOver": { zh: "{used}(超过 {quota} 了,{date}之前会慢一些,不会断)", en: "{used} (over {quota}: slower until {date}, but never cut off)" },
+  "plan.until": { zh: "有效期", en: "Valid until" },
+  "plan.untilDate": { zh: "到{date}", en: "{date}" },
+  "plan.untilPast": { zh: "{date}到期了", en: "{date} (ended)" },
+  "plan.sideSoon": { zh: "快到期", en: "Expiring" },
+  "plan.sidePast": { zh: "已到期", en: "Expired" },
+  "plan.homeSoon": { zh: "账户的有效期到{date}。到期后能连的台数和每月流量会变少,笔记都在。", en: "This account is valid until {date}. After that it covers fewer devices and less monthly data; your notes all stay." },
+  "plan.homePast": { zh: "账户的有效期{date}到了,能连的台数和每月流量变少了,笔记都在。", en: "This account ended on {date}: it now covers fewer devices and less monthly data. Your notes are all still here." },
+  "plan.homeOver": { zh: "这个月用了 {used},{date}之前同步会慢一些,不会断。", en: "You've used {used} this month: sync is slower until {date}, but never cut off." },
+  "plan.payNew": { zh: "想连更多设备?付一次管一年,价格写在打开的网页上。", en: "Need more devices? One payment covers a year; the price is on the web page that opens." },
+  "plan.payMore": { zh: "没到期也能付,从原来的到期日往后加。", en: "You can pay before it ends; the new year is added after the current end date." },
+  "plan.payAgain": { zh: "再付一年,台数和每月流量就回来。", en: "Pay for another year to get the devices and monthly data back." },
+  "plan.goPay": { zh: "去付款", en: "Go to payment" },
+  "plan.goPayMore": { zh: "再付一年", en: "Pay for another year" },
+  "plan.close": { zh: "注销账户…", en: "Delete account…" },
+  "plan.closeOffline": { zh: "想注销账户,得先连着服务器。", en: "To delete the account, this device has to be connected to the server first." },
+  "plan.closeNotAdmin": { zh: "想注销账户,去带「管理」徽章的那台上做(「设备名单」里看得到是哪台)。", en: "To delete the account, do it on a device with the “Admin” badge (see Devices)." },
+  "plan.closeQ": { zh: "注销这个账户?", en: "Delete this account?" },
+  "plan.closeL1": { zh: "服务器上这个账户的登记、设备名单、还没送到的加密内容都会删掉,找不回来,账户号也不能再用。", en: "The server deletes this account's record, its device list, and any encrypted content not yet delivered. This cannot be undone, and the account ID can't be used again." },
+  "plan.closeL2": { zh: "笔记一条不少,都留在各台设备上;只是它们之后不再互相同步。所以先等几台都同步完,再来注销。", en: "Your notes all stay on each device, but the devices stop syncing with each other. So let them finish syncing first." },
+  "plan.closePaid": { zh: "付过的剩余时间也一起没了;付款还不到 14 天的,会全额退给你。", en: "The paid time you have left goes too; if you paid less than 14 days ago, you get a full refund." },
+  "plan.closeYes": { zh: "注销账户", en: "Delete account" },
+  "plan.closed": { zh: "账户已注销,笔记都还在这台上", en: "Account deleted; your notes are still on this device" },
   // 设备管理面(identity-plan §5.8/§5.9;src/devices.ts)。§5.9 那段话术**一句都不能省**:
   // 「踢掉 ≠ 数据收回」是团队场景下最危险的误解,三层边界必须逐条讲全。
   "devices.entry": { zh: "设备名单", en: "Devices" },

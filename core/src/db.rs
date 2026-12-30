@@ -156,6 +156,10 @@ const MIGRATIONS: &[(i64, ForeignKeys, &str)] = &[
     (43, ForeignKeys::Enforced, include_str!("../migrations/0043_board.sql")),
 ];
 
+/// 每条连接缓住多少句编译好的 SQL(`prepare_cached`)。rusqlite 缺省 16 句,而收一枚对端的 op
+/// 就要用到二十来句 —— 装不下就互相挤,等于没缓(#158)。
+pub(crate) const STATEMENT_CACHE: usize = 64;
+
 /// Open the database at `path`, enforce foreign keys, and apply migrations.
 ///
 /// Also switches the file into WAL mode and arms a busy timeout: WAL is a
@@ -164,6 +168,7 @@ const MIGRATIONS: &[(i64, ForeignKeys, &str)] = &[
 /// the rollback journal, which `pragma_update` alone would not surface).
 pub fn open(path: &Path) -> rusqlite::Result<Connection> {
     let mut conn = Connection::open(path)?;
+    conn.set_prepared_statement_cache_capacity(STATEMENT_CACHE);
     conn.busy_timeout(std::time::Duration::from_secs(5))?;
     // 降级闸先于任何写(codex 设计审 M3 尾注):打开「比本程序新」的库要在切 WAL
     // 之前就 fail-fast——否则会先改掉 journal mode 才 panic,白改一笔。

@@ -41,7 +41,7 @@ const KNIFE = process.env.PICKSQ_KNIFE === "css";
 const M = "PICKSQ";
 const KNIFE_CSS = [
   ".card footer .chip,.panel button.p{white-space:normal !important;max-width:4.5em !important;overflow:visible !important}",
-  ".space-row.sub .act{border:none !important;min-height:0 !important;padding:2px 6px !important;flex:none !important;font-size:12px !important}",
+  ".space-row.sub .act{background:none !important;min-height:0 !important;padding:2px 6px !important;flex:none !important;font-size:12px !important}",
   "#sealed-list > .sealed-boards{overflow:visible !important}",
 ].join("\n");
 
@@ -193,9 +193,7 @@ const main = async () => {
       // 英文档 + 字号最大档
       await reload({ "zhujian.lang": "en" });
       if (step("Q1 英文档已生效", (await evalJs(`document.documentElement.lang`)) === "en")) {
-        // 鸿蒙没有字号桥(`HAS_TEXT_ZOOM` 关着,905 真机上撞到)⇒ 那台只验默认字号,报在 skipped 里。
-        if (await evalJs(`typeof window.__zhujianTextSize?.set==="function"`)) await evalJs(`(()=>{window.__zhujianTextSize.set(130);return 1})()`);
-        else (out.skipped ??= []).push("Q1 / Q3 最大字号:这台没有字号桥,按默认字号量的");
+        await evalJs(`(()=>{window.__zhujianTextSize.set(130);return 1})()`);
         await sleep(900);
         await pickBoard(homeBoard);
         await until(`!!${card(seedId)}`, 5000);
@@ -301,12 +299,12 @@ const main = async () => {
           const pts=[[r.left+r.width/2,r.top+r.height/2],[r.left+2,r.top+2],[r.right-2,r.top+2],[r.left+2,r.bottom-2],[r.right-2,r.bottom-2]];
           const hits=pts.map(([x,y])=>{const e=document.elementFromPoint(x,y);return !!e&&(e===b||b.contains(e))});
           return {text:b.textContent,h:r.height,w:r.width,refW:rr.width,refH:rr.height,
-            bw:parseFloat(cs.borderTopWidth),bs:cs.borderTopStyle,bc:cs.borderTopColor,refBc:rs.borderTopColor,refBw:parseFloat(rs.borderTopWidth),
+            bg:cs.backgroundColor,refBg:rs.backgroundColor,edge:cs.borderTopStyle==="none"||cs.borderTopColor==="rgba(0, 0, 0, 0)",
             fs:cs.fontSize,refFs:rs.fontSize,color:cs.color,refColor:rs.color,radius:cs.borderTopLeftRadius,refRadius:rs.borderTopLeftRadius,
             subBorder:parseFloat(ss.borderTopWidth),gapPrev:r.top-prev.bottom,gapNext:next?next.top-r.bottom:null,hits}})()`);
         step("Q3 文案逐字没动", q.text === "重置(删除本机此空间数据)…", q.text);
         step("Q3 高 ≥ 44、整行宽(与「全部同步…」同宽)", q.h >= 44 && Math.abs(q.w - q.refW) < 2, { h: q.h, w: q.w, refW: q.refW });
-        step("Q3 与同页白钮同一形:实线边框同色同粗、同字号、同字色、同圆角", q.bs === "solid" && q.bw >= 0.5 && Math.abs(q.bw - q.refBw) < 0.1 && q.bc === q.refBc && q.fs === q.refFs && q.color === q.refColor && q.radius === q.refRadius, q);
+        step("Q3 与同页白钮同一形:有底、同底色、不描边、同字号、同字色、同圆角", q.bg !== "rgba(0, 0, 0, 0)" && q.bg === q.refBg && q.edge && q.fs === q.refFs && q.color === q.refColor && q.radius === q.refRadius, q);
         step("Q3 子行自己不再画框(不框套框)", q.subBorder === 0, q.subBorder);
         step("Q3 五点都打在它身上;与上下邻不叠", q.hits.every(Boolean) && q.gapPrev >= 0 && (q.gapNext === null || q.gapNext >= 0), { hits: q.hits, gapPrev: q.gapPrev, gapNext: q.gapNext });
         await snap("Q3-reset-entry");

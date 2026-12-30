@@ -10,20 +10,10 @@
 //     ⚠ 这条路要 manifest 的 `<queries>` 声明(targetSdk 30+ 的包可见性:没声明
 //     则 `resolveActivity` 返 null,wry **静默回落成文件选择器** = 点了拍照弹出
 //     相册,不报错)。
+import { toBase64 } from "../../shared/base64";
+import { encodeCanvas } from "../../shared/encode";
 import { addItemImage } from "./api";
 import { t } from "./i18n";
-
-/** Blob → base64(不带 data: 前缀,过 IPC 给 add_item_image)。分块喂 btoa,
- *  免大图一次 fromCharCode(...几百万) 爆栈(与桌面 item-images.ts::toBase64 同法)。 */
-export async function toBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let bin = "";
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(bin);
-}
 
 // ---- 挂图失败时,能对用户说的那句话(538,backlog 用户面 56)-------------------
 // **病**:批量挂图(compose)失败时只数得出「N 张」,配的话是「可在该卡片『加图』重贴」
@@ -75,26 +65,6 @@ export function setCompressImages(on: boolean): void {
 const UPLOAD_MAX_SHORT = 1920; // 4000×3000 的照片 → 2560×1920,与 147 之前那版对照片的结果一样
 const UPLOAD_HEAVY_BYTES = 1_500_000; // ~1.5MB:尺寸内但比这肥的 JPEG 照片也压
 
-/** canvas → JPEG。⚠ 内核是**趁页面空闲**一小段一小段编的,而安卓网页部件上页面一静下来就不再给空闲
- *  ⇒ 干等到它自己的保底时限:一张照片恒 4 秒多、偶尔 13 秒,真正干活只要 0.3 秒(#158,vivo / Chrome 159 量的)。
- *  编的时候一直要着帧,空闲就一直有。桌面没有这一档(几十毫秒),⛔ 不用照抄过去。 */
-function encodeJpeg(c: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => {
-    let going = true;
-    const tick = (): void => {
-      if (going) requestAnimationFrame(tick);
-    };
-    tick();
-    c.toBlob(
-      (b) => {
-        going = false;
-        resolve(b);
-      },
-      "image/jpeg",
-      0.85,
-    );
-  });
-}
 async function downsampleForUpload(file: File): Promise<File> {
   if (!compressImagesOn() || !file.type.startsWith("image/")) return file;
   const url = URL.createObjectURL(file);
@@ -118,7 +88,7 @@ async function downsampleForUpload(file: File): Promise<File> {
     const ctx = c.getContext("2d");
     if (!ctx) return file;
     ctx.drawImage(img, 0, 0, w, h);
-    const blob = await encodeJpeg(c);
+    const blob = await encodeCanvas(c, "image/jpeg", 0.85);
     if (!blob || blob.size >= file.size) return file; // 编码失败 / 缩后反更大:放行原图
     return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
   } catch {
@@ -368,8 +338,8 @@ export type ComposeImages = {
   takeBatch: () => File[];
   putBack: (batch: File[]) => void;
   clear: () => void;
-  /** 逐张挂到刚建好的条目;返回挂失败张数(fail-fast,调用方告诉用户)。 */
-  attachBatch: (space: string, itemId: string, batch: File[]) => Promise<AttachOutcome>;
+  /** 逐张挂到刚建好的条目;返回挂失败张数(fail-fast,调用方告诉用户)。`onEach(k)` = 要存第 k 张了(从 1 数)。 */
+  attachBatch: (space: string, itemId: string, batch: File[], onEach: (k: number) => void) => Promise<AttachOutcome>;
   /** 启动回填:从 IndexedDB 读回上次没记下的暂存图(仅当前无暂存时,不覆盖已贴的)。 */
   restore: () => Promise<void>;
 };
@@ -539,10 +509,11 @@ export function composeImages(
       for (const s of [...slots]) drop(s);
       persist();
     },
-    async attachBatch(space, itemId, batch) {
+    async attachBatch(space, itemId, batch, onEach) {
       let failed = 0;
       const whys: string[] = [];
-      for (const file of batch) {
+      for (const [i, file] of batch.entries()) {
+        onEach(i + 1);
         try {
           await addItemImage(space, itemId, file.type, await toBase64(file));
         } catch {
@@ -562,9 +533,19 @@ export function composeImages(
       } catch {
         return; // IndexedDB 不可用/读失败:恢复尽力而为,不拦启动
       }
-      if (!items.length || slots.length) return; // await 期间可能已被贴入:再核一次
+      // ⛔ 字节在这里就读进内存,别攥着 IndexedDB 背书的 Blob 走(同桌面 item-images.ts::restore,526):「记下」先把这些
+      // 记录删掉、隔一整趟过桥才来读字节。安卓 / 鸿蒙的内核删了还读得动,iPhone 的没人担保。
+      const loaded: { id: string; file: File }[] = [];
+      for (const it of items) {
+        try {
+          loaded.push({ id: it.id, file: new File([await it.blob.arrayBuffer()], "", { type: it.blob.type }) });
+        } catch {
+          // 这一张此刻就读不出字节:跳过,别回填一张注定挂不上的(下次 persist 顺手删掉它)
+        }
+      }
+      if (slots.length) return; // await 期间可能已被贴入:再核一次
       // **id 原样带回**:这些字节库里已经有了,下一次 persist 只写清单不重写它们。
-      for (const it of items) appendFilled(it.blob as File, it.id);
+      for (const it of loaded) appendFilled(it.file, it.id);
     },
   };
 }

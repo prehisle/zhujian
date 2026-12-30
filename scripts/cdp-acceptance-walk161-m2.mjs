@@ -1,5 +1,5 @@
 // 161(W4「设置与连接」走查,用户 2026-11-06 全取推荐)手机那组 M2 —— 同步 / 设备 / 配对 / 加入 / 被移除 / 断网 —— 的真机回归网。
-// 驱动形:自己起一台本机同步服务器(`server/target/{release,debug}/zhujian-syncd.exe`,临时数据目录 + admin 口)、`adb reverse`,
+// 驱动形:自己起一台本机同步服务器(`server/target/{release,debug}/zhujian-syncd.exe`,临时数据目录)、`adb reverse`,
 // 用户动作一律 `adb input`(真点 / 真返回键);CDP 只读状态、摆前置(往框里写地址 / 码)、量样式。
 //
 //   node scripts/android-cdp.mjs forward
@@ -31,7 +31,7 @@
 //      那份完整副本也拿不回来」排在「不删它的」之后)、末尾「想彻底隔离…移除不够」+ 一枚「反馈」;真点它 ⇒ 开反馈那一页(#154);
 //      返回键 ⇒ 回同步面。
 //  S10 M1 留下的那条:一篇长文都没有时,记一笔 →「长文」→ 一个字不写退出 ⇒ 回到随记、面收起。
-//  S8  Q12 被拒:服务器吊销这台 ⇒ 同步页「这台已不在这个账户里(被移出,或账户被停用)」、不写「重连中」、收起「添加设备」与名单、
+//  S8  Q12 被拒:账户被停用 ⇒ 同步页「这台已不在这个账户里(被移出,或账户被停用)」、不写「重连中」、收起「添加设备」与名单、
 //      不给「现在重连」;随记页顶挂同一句;空间页那一行标「已不再同步」;「重置」确认点出「之后在这台记的那几条只在这里」;重置后账清掉。
 //  S9  Q12 自己退出 / Q13:无界面对端(`core/target/debug/examples/headless-peer.exe`,没编就 SKIPPED 并印怎么编)建号出码 →
 //      空间页「加入空间(输入配对码)」⇒ 回执「对方那本没起过名,这里先叫…」+「改名」;它不是管理设备 ⇒ 名单里能「退出账户」⇒
@@ -41,13 +41,13 @@
 //   本资产会:建 / 删两个测试空间、在本机服务器上建两个一次性账户、临时改写 `zhujian.last-server`(收尾还原)。⛔ 不碰主空间的数据。
 //
 // 诚实边界:
-//  ① 另一台改别名名单跟着换(A14)、两本同名的回执(Q13 后半)、电脑那头「移除」(Q12 走的是服务器吊销这条等价路:手机收到的是同一句
+//  ① 另一台改别名名单跟着换(A14)、两本同名的回执(Q13 后半)、电脑那头「移除」(Q12 走的是停用账户这条等价路:手机收到的是同一句
 //     AUTH_FAILED)—— 要第二台有界面的设备,真机 + 桌面隔离实例手走过,截图在 .zjshots/W4-fix/M2/。
 //  ② 「已重新连上」只说这一句:状态里没有待发条数,「断开时记的已发出」证不了(没写)。
 //  ③ 断网造的是「服务器停了」;只断手机那一形(`adb reverse --remove` + `adb reconnect`)和真断 Wi-Fi 没在这里跑。
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,6 @@ const ROOT = resolve(fileURLToPath(import.meta.url), "../..");
 const PORT = 9222;
 const PKG = "app.zhujian.notebook";
 const SYNC_PORT = Number(process.env.ZJ_M2_PORT ?? 8797);
-const ADMIN_PORT = SYNC_PORT + 1;
 const URL_ = `ws://127.0.0.1:${SYNC_PORT}`;
 const argv = process.argv.slice(2);
 const ONLY = argv.includes("--only") ? new Set(argv[argv.indexOf("--only") + 1].split(",")) : null;
@@ -138,15 +137,13 @@ async function connect() {
   throw new Error("无 page target——先 `node scripts/android-cdp.mjs forward`,且 app 在前台");
 }
 
-// ── 本机同步服务器(临时目录;admin 口用来「吊销这台」)────────────────────────────────
+// ── 本机同步服务器(临时目录)────────────────────────────────
 const SRV_DIR = join(tmpdir(), `zj-m2-syncd-${process.pid}`);
-const TOKEN = randomBytes(32).toString("hex");
 let srv = null;
-async function startServer() {
+async function startServer(ban = "") {
   mkdirSync(SRV_DIR, { recursive: true });
-  writeFileSync(join(SRV_DIR, "banlist.txt"), "# 空\n");
-  writeFileSync(join(SRV_DIR, "admin-token"), TOKEN);
-  srv = spawn(SYNCD, ["--listen", `127.0.0.1:${SYNC_PORT}`, "--admin-listen", `127.0.0.1:${ADMIN_PORT}`, "--admin-token-file", join(SRV_DIR, "admin-token"), "--data-dir", SRV_DIR], { stdio: ["ignore", "pipe", "pipe"] });
+  writeFileSync(join(SRV_DIR, "banlist.txt"), `# 封着谁\n${ban}\n`);
+  srv = spawn(SYNCD, ["--listen", `127.0.0.1:${SYNC_PORT}`, "--data-dir", SRV_DIR], { stdio: ["ignore", "pipe", "pipe"] });
   await new Promise((res, rej) => {
     const to = setTimeout(() => rej(new Error("本机同步服务器 10 秒没起来")), 10000);
     // 日志走哪一路没约定(量过是 stderr),两路都听。
@@ -168,9 +165,13 @@ async function stopServer() {
   p.kill();
   await new Promise((r) => (p.exitCode !== null ? r() : p.once("exit", r)));
 }
-async function revoke(device) {
-  const r = await fetch(`http://127.0.0.1:${ADMIN_PORT}/admin/revoke?device=${device}`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` } });
-  return `${r.status} ${(await r.text()).trim()}`;
+/** 停用这台所在的账户。⛔ 别改回「吊销这台」:它是账户里唯一一台,吊销完账户当场注销(#140),说的就是另一句「这个账户已注销」了。 */
+async function suspend(device) {
+  const book = JSON.parse(readFileSync(join(SRV_DIR, "registry.json"), "utf8")).accounts;
+  const account = Object.keys(book).find((a) => device in book[a]);
+  if (!account) throw new Error("本机服务器的登记表里没有这台");
+  await stopServer();
+  await startServer(account);
 }
 
 // ── 无界面对端(S9)───────────────────────────────────────────────────────────────
@@ -612,11 +613,11 @@ const main = async () => {
       const st = await status();
       if (!step("S8 前置-这一本开着同步", st.configured, JSON.stringify({ c: st.configured, s: st.state }))) return;
       await closePanes();
-      const r = await revoke(st.device_id);
+      await suspend(st.device_id);
       const gone = await until(`/^这台已不在这个账户里\\(被移出,或账户被停用\\)/.test(document.getElementById("sync-state").innerText)`, 15000);
       // 随记页顶那一条
       const bar = await evalJs(`(()=>{const b=document.getElementById("sync-gone-bar");return {h:b.hidden,t:b.innerText}})()`);
-      step("S8 Q12 随记页顶挂同一句(连同「内容都还在、之后记的只留在这台」)", gone && !bar.h && /这台已不在这个账户里/.test(bar.t) && /之后在这台记的只留在这台/.test(bar.t), `${r} ${JSON.stringify(bar)}`);
+      step("S8 Q12 随记页顶挂同一句(连同「内容都还在、之后记的只留在这台」)", gone && !bar.h && /这台已不在这个账户里/.test(bar.t) && /之后在这台记的只留在这台/.test(bar.t), JSON.stringify(bar));
       // ⚠ 顶上那条提示条(回执 / 「已重新连上」)正好落在这一条上面,点下去先收的是提示条 —— 等它自己收完再点(人也是这么点的)。
       await until(`document.getElementById("error").hidden`, 12000);
       await tapSel("#sync-gone-bar");

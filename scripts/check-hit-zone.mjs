@@ -81,7 +81,7 @@ const LH_BELOW_ONE = [
 const REGISTRY = [
   // ---- accepted:拍过板的在册例外(357)---------------------------------------------
   { selector: ".tf-caret", cls: "accepted", why: "折叠箭头嵌在 .tf-pill **内**、距 pill 文字 1px:自己比 24 窄,扩展横向必从宿主 pill 嘴里抢点击(筛选↔折叠是两个动作),权衡后维持现状;pill 本体已有热区扩展" },
-  { selector: ".seg-btn", cls: "accepted", why: "明暗三档连体分段钮:.seg 容器 overflow:hidden 裁掉纵向外扩、段间 0 间隙裁掉横向,扩展一寸都伸不出去;实际高 23 差 1px,权衡后接受" },
+  { selector: ".seg-btn", cls: "accepted", why: "分段钮:高度由外面那条 31 高的槽撑开(自己不写上下衬垫),段间 0 间隙,横向伸不出去" },
   { selector: ".v-topics .color-swatch", cls: "accepted", why: "标签色板格 17×17 成栅格密排,扩展会互相抢点击,放大格子或拉开间距都动观感 —— 用户 2026-08-09 拍板不动观感、登记接受(点错再点一次的低频操作)" },
   { selector: ".v-topics .mb-chip-label", cls: "accepted", why: "合并条 chip 文字段(可点=设存续):自带 overflow:hidden 做 ellipsis,::before 被自己裁掉、扩展是死的(357 真机实测);摘 overflow 会破长名截断,权衡后接受 —— 点击面 = 文字全宽、高 ≈17" },
   { selector: "#cap-space", cls: "accepted", why: "捕获窗空间徽章:自带 overflow:hidden 截断长空间名,同上一条、本技法用不了;行盒 18、点击面 = 徽章全宽,权衡后接受" },

@@ -448,6 +448,7 @@ pub fn open_space(desc: &SpaceDescriptor) -> Result<Connection, String> {
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(|e| format!("空间 {} 库打不开 {}:{e}", desc.id, desc.path.display()))?;
+    conn.set_prepared_statement_cache_capacity(db::STATEMENT_CACHE);
     conn.busy_timeout(std::time::Duration::from_secs(5)).map_err(|e| e.to_string())?;
     let uv: i64 = conn
         .pragma_query_value(None, "user_version", |r| r.get(0))

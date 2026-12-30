@@ -13,10 +13,11 @@
 //!
 //! 核心机械(顺序有讲究,codex 评审定稿):
 //!
-//!   * **每 op 一个事务**:置回放标志(sync_replay_active 单行表,0022 的守护触发器
+//!   * **每 op 一个保存点**:置回放标志(sync_replay_active 单行表,0022 的守护触发器
 //!     WHEN 查它豁免)→ **先记账**(oplog::append_remote,保留远端 op_id/HLC)→ 分发
-//!     应用 → observe 推 HLC 水位 → 清标志 → 提交。任何 Err 整体回滚,标志随事务
-//!     消失,不存在泄漏到正常写路径的窗口。
+//!     应用 → observe 推 HLC 水位 → 清标志 → 放下保存点。任何 Err 只退这一枚,标志随它
+//!     消失,不存在泄漏到正常写路径的窗口。单独调用时保存点就是一个事务;引擎把一趟里的
+//!     许多枚包进同一个事务一起落盘(#158,`sync::engine` 的 `drain`)。
 //!   * **先记账再应用**:全部判定(tombstone sticky / 字段 LWW / OR-set 存活)都查
 //!     oplog,当前 op 必须已在场——否则 OR-set 重算看不到自己,两端必分叉。
 //!   * **字段级 LWW**:某字段的赢家 = 该实体 create + 该字段全部 set_field 里 HLC 最大
@@ -209,7 +210,7 @@ pub enum Outcome {
     },
 }
 
-/// 应用一条远端 op。见模块注释;错误 = 拒收整条 op(事务回滚,不记账不推水位),
+/// 应用一条远端 op。见模块注释;错误 = 拒收整条 op(只退它自己,不记账不推水位),
 /// 且按 [`OpError`] 分型(epoch-plan §4)。
 pub fn apply_remote_op(
     conn: &mut Connection,
@@ -221,9 +222,9 @@ pub fn apply_remote_op(
     // 词汇表校验并在其中(未知 entity/kind = UnsupportedVocab)。
     validate_op_shape(op)?;
 
-    let tx = conn.transaction().map_err(local)?;
+    let tx = conn.savepoint().map_err(local)?;
     match logged_op_matches(&tx, op).map_err(local)? {
-        Some(true) => return Ok(Outcome::AlreadySeen), // 事务无写,drop 即回滚。
+        Some(true) => return Ok(Outcome::AlreadySeen), // 没写过东西,drop 即退。
         Some(false) => {
             return Err(OpError::InvalidOp(format!(
                 "op {} 已在日志但内容/坐标不同(分叉或数据损坏),拒收",
@@ -232,7 +233,8 @@ pub fn apply_remote_op(
         }
         None => {}
     }
-    tx.execute("INSERT INTO sync_replay_active (flag) VALUES (1)", [])
+    tx.prepare_cached("INSERT INTO sync_replay_active (flag) VALUES (1)")
+        .and_then(|mut s| s.execute([]))
         .map_err(local)?;
     oplog::append_remote(
         &tx,
@@ -276,7 +278,9 @@ pub fn apply_remote_op(
     };
 
     clock.observe(&tx, &hlc).map_err(local)?;
-    tx.execute("DELETE FROM sync_replay_active", []).map_err(local)?;
+    tx.prepare_cached("DELETE FROM sync_replay_active")
+        .and_then(|mut s| s.execute([]))
+        .map_err(local)?;
     tx.commit().map_err(local)?;
     Ok(outcome)
 }
@@ -341,24 +345,25 @@ fn apply_item_create(tx: &Connection, op: &RemoteOp) -> Result<Outcome, OpError>
     // 会让两者分道** —— stage = 压实时刻现值、born_stage = 史实(epoch-plan §2.3)⇒ 判严
     // 只会把一条无害的史实变成永久挂起。读它的只有 `idea_stats`(只数 born_stage='inbox'
     // 的已知出生行),悬空值在那儿既不计入也不报错。
-    tx.execute(
+    tx.prepare_cached(
         "INSERT INTO items (id, content, stage, created_at, updated_at, archived_at, \
                             due_on, priority, position, sealed_at, born_stage, born_device) \
          VALUES (?1, ?2, ?3, ?4, ?4, NULL, ?5, ?6, ?7, NULL, ?8, ?9)",
-        (
-            &op.entity_id,
-            str_field(p, "content").map_err(inv)?,
-            &stage,
-            str_field(p, "created_at").map_err(inv)?,
-            opt_str_field(p, "due_on").map_err(inv)?,
-            opt_int_field(p, "priority").map_err(inv)?,
-            opt_str_field(p, "position").map_err(inv)?,
-            opt_str_field(p, "born_stage").map_err(inv)?,
-            // 缺键 → None(0033):老端发的 create op 永远没有这个键,而 op 是不可改写的
-            // 史实。「缺键 = 未知」是它唯一诚实的读法,也是不把老设备打进隔离的唯一读法。
-            opt_str_field(p, "born_device").map_err(inv)?,
-        ),
     )
+    .map_err(local)?
+    .execute((
+        &op.entity_id,
+        str_field(p, "content").map_err(inv)?,
+        &stage,
+        str_field(p, "created_at").map_err(inv)?,
+        opt_str_field(p, "due_on").map_err(inv)?,
+        opt_int_field(p, "priority").map_err(inv)?,
+        opt_str_field(p, "position").map_err(inv)?,
+        opt_str_field(p, "born_stage").map_err(inv)?,
+        // 缺键 → None(0033):老端发的 create op 永远没有这个键,而 op 是不可改写的
+        // 史实。「缺键 = 未知」是它唯一诚实的读法,也是不把老设备打进隔离的唯一读法。
+        opt_str_field(p, "born_device").map_err(inv)?,
+    ))
     .map_err(|e| db_err(&format!("回放 item create 失败({})", op.entity_id), e))?;
     Ok(Outcome::Applied)
 }
@@ -397,7 +402,7 @@ fn apply_item_set_field(tx: &Connection, op: &RemoteOp) -> Result<Outcome, OpErr
         "UPDATE items SET {field} = ?1, \
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?2"
     );
-    let write = |c: &Connection| c.execute(&sql, (&value, &op.entity_id));
+    let write = |c: &Connection| c.prepare_cached(&sql)?.execute((&value, &op.entity_id));
     // 0039(用户面 63):对端勾了一下方框,本机回放时**同样**不长那一版历史 —— 豁免绑的是
     // 「这次编辑只有几个勾变了」,与 op 从哪来无关,故两端的历史仍然各自完整、仍然对称。
     // ⛔ 别把它读成第二个「回放豁免」:0022 那条「item_revisions 是本地派生数据、回放照样
@@ -886,7 +891,8 @@ fn apply_comment_create(tx: &Connection, op: &RemoteOp) -> Result<Outcome, OpErr
 /// 清 link/image/counter/revisions——与单机彻底删除同一条共享 schema 知识)。行本就
 /// 不在 = 幂等(本地已删过 / 已被父级联),同样 Applied:op 的语义「该实体已死」成立。
 fn apply_entity_tombstone(tx: &Connection, table: &str, id: &str) -> Result<Outcome, OpError> {
-    tx.execute(&format!("DELETE FROM {table} WHERE id = ?1"), [id])
+    tx.prepare_cached(&format!("DELETE FROM {table} WHERE id = ?1"))
+        .and_then(|mut s| s.execute([id]))
         .map_err(|e| db_err(&format!("回放 tombstone 失败({table} {id})"), e))?;
     Ok(Outcome::Applied)
 }
@@ -941,7 +947,7 @@ fn apply_link(tx: &Connection, op: &RemoteOp) -> Result<Outcome, OpError> {
     // 进不了日志(live 入口与 boot 审计同拒),压实把存量史实消灭——boot.rs 审计的
     // 重算与此同口径,两处必须一起改。
     let alive: i64 = tx
-        .query_row(
+        .prepare_cached(
             "SELECT COUNT(*) FROM oplog a \
              WHERE a.entity = 'link' AND a.entity_id = ?1 AND a.kind = 'link_add' \
                AND NOT EXISTS ( \
@@ -949,15 +955,12 @@ fn apply_link(tx: &Connection, op: &RemoteOp) -> Result<Outcome, OpError> {
                         json_each(COALESCE(json_extract(r.payload, '$.observed'), '[]')) je \
                    WHERE r.entity = 'link' AND r.entity_id = ?1 AND r.kind = 'link_remove' \
                      AND je.value = a.op_id)",
-            [&op.entity_id],
-            |r| r.get(0),
         )
+        .and_then(|mut s| s.query_row([&op.entity_id], |r| r.get(0)))
         .map_err(|e| local(format!("OR-set 存活重算失败({}):{e}", op.entity_id)))?;
     if alive > 0 {
-        tx.execute(
-            "INSERT OR IGNORE INTO item_topic (item_id, topic_id) VALUES (?1, ?2)",
-            (&item_id, &topic_id),
-        )
+        tx.prepare_cached("INSERT OR IGNORE INTO item_topic (item_id, topic_id) VALUES (?1, ?2)")
+            .and_then(|mut s| s.execute((&item_id, &topic_id)))
     } else {
         tx.execute(
             "DELETE FROM item_topic WHERE item_id = ?1 AND topic_id = ?2",
@@ -1561,13 +1564,14 @@ pub(crate) fn referenced_image_seqs(text: &str) -> HashSet<i64> {
 /// 共用此单一判定。
 pub(crate) fn logged_op_matches(conn: &Connection, op: &RemoteOp) -> Result<Option<bool>, String> {
     let row: Option<(String, String, String, String, String, i64)> = conn
-        .query_row(
+        .prepare_cached(
             "SELECT hlc, entity, entity_id, kind, payload, origin_seq FROM oplog WHERE op_id = ?1",
-            [&op.op_id],
-            |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
-            },
         )
+        .and_then(|mut s| {
+            s.query_row([&op.op_id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+            })
+        })
         .optional()
         .map_err(|e| e.to_string())?;
     Ok(row.map(|(hlc, entity, entity_id, kind, payload, origin_seq)| {
@@ -1584,11 +1588,10 @@ pub(crate) fn logged_op_matches(conn: &Connection, op: &RemoteOp) -> Result<Opti
 /// 实体是否已有 tombstone(契约①的记忆——行已硬删,记忆在日志)。
 fn has_tombstone(conn: &Connection, entity: &str, entity_id: &str) -> Result<bool, String> {
     let kind = if entity == "image" { "image_tombstone" } else { "tombstone" };
-    conn.query_row(
+    conn.prepare_cached(
         "SELECT 1 FROM oplog WHERE entity = ?1 AND entity_id = ?2 AND kind = ?3 LIMIT 1",
-        (entity, entity_id, kind),
-        |_| Ok(()),
     )
+    .and_then(|mut s| s.query_row((entity, entity_id, kind), |_| Ok(())))
     .optional()
     .map(|o| o.is_some())
     .map_err(|e| e.to_string())
@@ -1607,20 +1610,20 @@ fn is_latest_field_write(
     hlc: &str,
 ) -> Result<bool, String> {
     let max: Option<String> = conn
-        .query_row(
+        .prepare_cached(
             "SELECT MAX(hlc) FROM oplog \
              WHERE entity = ?1 AND entity_id = ?2 \
                AND (kind IN ('create', 'create_in_board') \
                     OR (kind = 'set_field' AND json_extract(payload, '$.field') = ?3))",
-            (entity, entity_id, field),
-            |r| r.get(0),
         )
+        .and_then(|mut s| s.query_row((entity, entity_id, field), |r| r.get(0)))
         .map_err(|e| e.to_string())?;
     Ok(max.as_deref() == Some(hlc))
 }
 
 fn row_exists(conn: &Connection, table: &str, id: &str) -> Result<bool, String> {
-    conn.query_row(&format!("SELECT 1 FROM {table} WHERE id = ?1"), [id], |_| Ok(()))
+    conn.prepare_cached(&format!("SELECT 1 FROM {table} WHERE id = ?1"))
+        .and_then(|mut s| s.query_row([id], |_| Ok(())))
         .optional()
         .map(|o| o.is_some())
         .map_err(|e| e.to_string())
@@ -2169,7 +2172,7 @@ fn validate_due_on_value(v: &Value) -> Result<(), String> {
 
 /// 严格 YYYY-MM-DD 真实公历日(至少与 SQLite `date(x)=x` 同严;更严只让 boot/live 一致地
 /// 多拒、不生分歧)。诚实生产值都是命令层产的规范日,不会误伤。
-fn is_canonical_date(s: &str) -> bool {
+pub(crate) fn is_canonical_date(s: &str) -> bool {
     let b = s.as_bytes();
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return false;

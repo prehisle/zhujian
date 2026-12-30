@@ -12,7 +12,7 @@
 //
 // 收起时怎么腾地方(index.html「顶栏收起」那段):顶栏与筛选条按 `--chrome-shift`(收的那一刻量的:两样里靠下那条的下沿)
 // 往上平移出屏;看板借一个负的上外边距长到状态栏下 8;随记是整页滚,平移就够了(内容本来就从它们底下过)。
-// 筛着的时候屏顶留一条细条,写着筛的是什么(复用 #filter-sum 那句),点它露出 —— 别让「看着少了几张」变成猜谜。
+// 筛着的时候屏顶留一条细条,写着筛的是什么(复用筛选条底下 #filter-sum 那句),点它露出 —— 别让「看着少了几张」变成猜谜。
 //
 // ⚠ 光靠 scroll 事件不够(892 用户真机:空列上往上划,顶栏不收):空列、短列、已经滚到头的列 / 整页**根本不发 scroll**。
 // ⇒ 再挂一路手势兜底(时间轴上的触摸):竖着划过 GESTURE_PX、竖向占优,而手下那个滚动盒**在手指那个方向已经滚不动了**,
@@ -80,17 +80,17 @@ export function showChrome(): void {
   set(false);
 }
 
-/** 屏顶那条细条:收着、且(筛着 —— #filter-sum 露着 —— 或有看板切换排)才露。字 = 当前看板名(切换排在时;mbopt M11:
- *  收起后看不出眼前是哪块看板)· 那句筛选摘要(筛着时)。筛选 / 看板变了(main.ts::paintFilterSum,每次投影都调)也调一次。 */
+/** 屏顶那条细条:收着、且(筛着 —— #filter-now 露着 —— 或条上有「任务 ▾」那枚)才露。字 = 当前看板名(mbopt M11:
+ *  收起后看不出眼前是哪块看板)· 那句筛选摘要(筛着时)。筛选 / 看板变了(main.ts::paintFilterNow,每次投影都调)也调一次。 */
 export function syncPeek(): void {
   // 收着时筛选也会变(点卡上的标签胶囊就筛):筛选条多出 / 少了「筛出 N 条」那一行,高度变了,收起那一刻量的位移就不够,
   // 它的底边会从屏顶漏下来(890 截图实撞)⇒ 每次筛选变了重量一次。
   if (hidden) measureShift();
   const peek = document.getElementById("chrome-peek")!;
-  const sum = document.getElementById("filter-sum")!;
-  // 切换排只在任务面 ∧ 有 ≥ 2 块看板(或收容区有卡)时才画(main.ts renderBoardPills)⇒ 读得到当前那枚就是「该说看板名」。
-  const board = document.querySelector<HTMLElement>("#filter-boards .fpill.active")?.dataset.label ?? "";
-  const filtered = !sum.hidden && sum.textContent !== "" ? sum.textContent! : "";
+  // 「任务 ▾」只在任务面 ∧ 有 ≥ 2 块看板(或收容区有卡)时才画(main.ts renderBoardSwitch)⇒ 它露着就是「该说看板名」。
+  const sw = document.getElementById("filter-board")!;
+  const board = sw.hidden ? "" : sw.dataset.label!;
+  const filtered = document.getElementById("filter-now")!.hidden ? "" : document.getElementById("filter-sum")!.textContent!;
   const text = [board, filtered].filter((x) => x !== "").join(" · ");
   const on = hidden && text !== "";
   peek.hidden = !on;
@@ -129,6 +129,14 @@ function onScroll(target: object, y: number): void {
     down = 0;
     if (hidden && (up > SHOW_AFTER || y <= 0)) set(false);
   }
+}
+
+/** 眼前上方有卡换了高,滚动位跟着挪了这么多,手没动(#158 的占位卡换成真的)⇒ 基线一起挪。不扣的话,往上划着划着
+ *  上面换进来一张高的,就被当成手在往下划,顶栏一收一露地闪。 */
+export function chromeMoved(scroller: HTMLElement | null, dy: number): void {
+  const target = scroller ?? window;
+  const prev = last.get(target);
+  if (prev !== undefined) last.set(target, prev + dy);
 }
 
 /** 手指下那个竖向滚动盒:看板上是它那一列(889 起列自己滚),落在列间空白 / 别处 = 无;随记是整页。 */

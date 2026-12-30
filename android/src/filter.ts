@@ -6,6 +6,7 @@
 // 该类型内,可再钻到具体某枚;切类型即把标签轴归零。per-item 的 topics 只带 id/title/color
 // (不带 kind),类型真相只在 allTopics(来自 list_topics_full)。
 import { t } from "./i18n";
+import { tagPaint } from "../../shared/tag-paint";
 
 export type FilterTopic = { id: string; title: string; color: string | null; kind: string | null };
 // kind: "all" / 某个类型字符串;topics: 被选中的标签集,**OR/并集语义**——空数组 =
@@ -132,15 +133,15 @@ export function groupPills<T extends { id: string; title: string }>(
 
 function pill(label: string, active: boolean, onClick: () => void, count?: number, color?: string | null): HTMLButtonElement {
   const b = document.createElement("button");
-  b.className = `fpill${active ? " active" : ""}`;
+  b.className = `fpill${color ? " tinted" : ""}${active ? " active" : ""}`;
   b.type = "button";
   if (color) {
     const d = document.createElement("span");
     d.className = "fdot";
-    d.style.setProperty("--tc", color);
+    d.style.setProperty("--tc", tagPaint(color));
     b.append(d);
   }
-  // 名字单独一格(157 G3 / WM-13):摊开态里超长标签按行宽省略,计数那格照旧露在右端。
+  // 名字单独一格(157 G3 / WM-13):筛选层里超长标签按行宽省略,计数那格照旧露在右端。
   const l = document.createElement("span");
   l.className = "flabel";
   l.textContent = label;

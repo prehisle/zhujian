@@ -4,7 +4,7 @@
 //
 // 覆盖六件(桌面 e2e 那两例的手机对应物 + 手机独有的三件):
 //   ① N=0 不显徽章、写入口在卡片操作面板的「留言」上(没有它第一条留言无从写起);
-//   ② 开层 → 写一条 → 徽章 `💬 1` → 点徽章重开(徽章是第二个入口);
+//   ② 开层 → 写一条 → 徽章(气泡 + 1) → 点徽章重开(徽章是第二个入口);
 //   ③ 两拍销毁走底部固定确认条,第一拍不删、第二拍才删,徽章跟着退回不显;
 //   ④ 点徽章**不连带开合卡片操作面板**(cardpanel 不抢这一格);
 //   ⑤ 返回键关层的 popstate 那一半(history.back();**原生 keyevent 4 那一半在驱动侧发**,
@@ -91,7 +91,7 @@
     check("本机写的不显作者", !$("cm-list").querySelector(".cm-author"));
     // 徽章由整轴重拉带出来(写命令 → deps.refresh → loadCommentCounts → renderCard)。
     const badge1 = await until(() => badgeOf(itemId), 5000);
-    check("卡上徽章出现且计数为 1", !!badge1 && badge1.textContent.trim() === "💬 1", badge1?.textContent ?? "");
+    check("卡上徽章出现:线条气泡 + 1(不是表情字符)", !!badge1 && badge1.textContent.trim() === "1" && !!badge1.querySelector("svg"), badge1?.textContent ?? "");
 
     // 关层(✕),再从徽章开一次:徽章是第二个入口。
     click($("cm-close"));

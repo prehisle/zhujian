@@ -1,10 +1,10 @@
 // 手机 T 组(907,907 观感巡检挑出、用户 2026-11-13 晚逐条拍板的十六条)的真机回归网。每条至少一格量几何 / 计算样式:
 //   T1  五座屏底层收着时不带影(不漏回屏内压着底栏);开着时有影。
-//   T2  收起态标签行只露整枚的钮(不许半截),「更多 N」的 N 对得上,过滤框照旧贴右。
+//   T2  (撤了:标签行连同「更多 N」随 #161 收进「筛选」那一层;条与那一层由 timeline-filter ⑪⑫ 与 picks-s S1 守)
 //   T3  筛选条吸顶后药丸顶离顶栏底线仍有缝(静止 10、吸顶 6–10)。
-//   T4  覆盖面 / 卡内输入框聚焦是应用自己的样子(没有引擎那圈框、边框朱砂)。
+//   T4  覆盖面 / 卡内输入框聚焦是应用自己的样子(没有引擎那圈框、边框换成 --ink-faint)。
 //   T5  带清单的卡:普通正文行与没清单的卡同一行距;清单行仍是 2.2、勾选触区不变小;方框与那一行字的中线对齐。
-//   T6  英文档:选中的那一列整枚露在「列」那一排清楚的那一段里(不被挤出屏、不压在淡出里),「Column」也在;到期汇总钮自己也整枚露着。
+//   T6  英文档:选中的那一列整枚露在条上清楚的那一段里(不被挤出屏、不压在淡出里);到期汇总钮自己也整枚露着。
 //   T7  操作面第二排「列 / 截止 / 优先级」排进一行(字号 ≥ 12、触区没变小)。
 //   T8  子面的「返回」是这一排最前面一枚画出来的小「‹」(读屏名「返回」、触区 44 × 44、不单占一行);真点 / 返回键都回主面。
 //   T9  面板里的钮是全圆药丸;单字钮不是正圆小球。
@@ -25,20 +25,19 @@
 //     ⇒ 名字里带「〔刀〕」的格应当全红(「〔刀〕」= 这一格的判据吃得到那把刀;不带的是行为格 / 前置 / 自证)。
 //       不带「〔刀〕」的里头有五格会被连带打红,是刀的后果、不是判据松:T10「撤销钮可辨」(bar 那把把条身换回绿)、
 //       T13②「对照」(dots)、T13①「真点 ‹ 设置回首页 / 同步 → 空间 / 点它回同步」(sub 那把把钮藏了,点不着)。
-//     也可以单下一把:PICKST_KNIFE=sheets|tags|sticky|focus|lines|props|back|shape|bar|head|topics|sub|dots|gap|viewer|about
+//     也可以单下一把:PICKST_KNIFE=sheets|sticky|focus|lines|props|back|shape|bar|head|topics|sub|dots|gap|viewer|about
 //
 // 前置:devtools 包、app 在前台、首启告知已同意、界面语言中文、竖屏、没开任何面。⚠ 从**刚拉起**的 app 上跑(905:真返回键那几格)。
 // 会写库:只写**默认空间**(main)—— 10 枚标签、13 张待办、4 条随记(一条改过、一条进回收站),名字 / 正文都带 `PICKST` 记号;
 //   收尾 archive → purge、标签 delete,并自证零残留。起跑时人在别的空间就切到 main 跑,跑完切回。
-//   本机开关(标签行摊没摊开、明暗、语言)用前读、用后还。
+//   本机开关(明暗、语言)用前读、用后还。
 // 诚实边界:
 //  ① 刀都是页内注入的 CSS:证的是「判据真看几何 / 计算样式」,不是「删掉那几行源码会红」。T6(滚进视野是 JS)没有 CSS 刀,
 //     那一格自带一趟反证:把那一排手动滚回开头 ⇒ 判据当场不成立,再重画 ⇒ 又成立。
 //  ② T13④ 看大图层是把层临时摆出来量两枚钮(不真开一张图:播种不带图);层的开合手势不在本支(cdp-acceptance-android-viewer-close.js)。
 //  ③ T4 判的是 `:focus` 那一刻的计算样式;暗档只换令牌、不换规则,没另跑一遍。
-//  ④ T2 的「不许半截」按标签行歇在开头、没选着标签时判(选着某枚标签时这一行会横滚到它,那时不裁,见 main.ts syncTagsToggle)。
-//  ⑤ T8「移动」子面要 ≥ 2 个空间、「挪到看板」要 ≥ 2 块看板才出得来:这台没有就记 SKIPPED(同形同一个 backBtn)。长文阅读页那两枚不在本支。
-//  ⑥ 横放 / 平板的样子不在本支(board-wide / wide-engine 在截图台上守)。
+//  ④ T8「移动」子面要 ≥ 2 个空间、「挪到看板」要 ≥ 2 块看板才出得来:这台没有就记 SKIPPED(同形同一个 backBtn)。长文阅读页那两枚不在本支。
+//  ⑤ 横放 / 平板的样子不在本支(board-wide / wide-engine 在截图台上守)。
 // @cdp-run driver
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -59,7 +58,6 @@ const argv = process.argv.slice(2);
 const SHOTS = argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null;
 const KNIFE = process.env.PICKST_KNIFE ?? null;
 const M = "PICKST";
-const TAGS_KEY = "zhujian.filter-tags-open";
 const THEME_KEY = "zhujian.theme";
 const LANG_KEY = "zhujian.lang";
 const LONG = `${M}一个特别特别特别长的标签名字用来看标签页那一行会不会一行省略掉后面的字`;
@@ -67,7 +65,6 @@ const LONG = `${M}一个特别特别特别长的标签名字用来看标签页�
 // 每把刀 = 把那一条改回去的样式(页内注入)。
 const KNIVES = {
   sheets: ".compose:not(.open),.cmsheet:not(.open){box-shadow:0 -8px 28px rgba(0,0,0,.18)!important}",
-  tags: "#filter-topics{flex:1 1 0!important}",
   sticky: "#filterbar{margin-top:0!important;padding-top:0!important}",
   focus: "input:focus,textarea:focus{outline:2px solid #000!important;border-color:#888!important}",
   lines: ".content:has(.ckbox){line-height:2.2!important}.ckbox{margin-top:.25em!important}",
@@ -164,6 +161,8 @@ const main = async () => {
   /** 真点一下(`Input.dispatchTouchEvent`)。坐标连读两拍相同才取;`done` 没成立就重取坐标再点一次,还不成立退到合成 click(538)。 */
   const tap = async (expr, done = null) => {
     const rect = `(()=>{const e=${expr};if(!e||e.getClientRects().length===0)return null;const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`;
+    // 设置首页一屏放不下(#163 多了「配色」一行)⇒ 在屏外的先滚进来,不然点到的是底栏。
+    await evalJs(`(()=>{const e=${expr};if(!e||!e.closest("#settings-pane"))return 0;const r=e.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-90)e.scrollIntoView({block:"center"});return 1})()`);
     for (let n = 1; n <= 3; n++) {
       let p = await evalJs(rect);
       for (let i = 0; i < 6 && p; i++) {
@@ -237,7 +236,6 @@ const main = async () => {
   const spaces = await evalJs(`window.__TAURI_INTERNALS__.invoke("list_spaces")`);
   const startSpace = spaces.find((x) => x.current)?.id;
   const keep = {
-    tags: await evalJs(`localStorage.getItem(${J(TAGS_KEY)})`),
     theme: await evalJs(`localStorage.getItem(${J(THEME_KEY)})`),
     lang: await evalJs(`localStorage.getItem(${J(LANG_KEY)})`),
   };
@@ -260,7 +258,7 @@ const main = async () => {
     const propId = await inv("create_task", { title: `${M}-属性待办`, dueOn: ymd(new Date(today.getTime() + 40 * 864e5)), priority: 3, topicId: null });
     const ckId = await inv("create_task", { title: `${M}-清单卡\n第二行普通字\n- [ ] 没勾的\n- [x] 勾了的\n尾巴一行`, dueOn: null, priority: null, topicId: null });
     const lateId = await inv("create_task", { title: `${M}-逾期的`, dueOn: ymd(new Date(today.getTime() - 864e5)), priority: null, topicId: null });
-    // 今天到期 + 两天后到期各一张:到期汇总钮写满三段(英文档「1 late · 1 today · 1 in 3d」),T6 量的是它最长的那一形
+    // 今天到期 + 两天后到期各一张:到期汇总钮的三段(逾期 / 今天 / 3 天内)都有数
     made.push(await inv("create_task", { title: `${M}-今天到期`, dueOn: ymd(today), priority: null, topicId: null }));
     made.push(await inv("create_task", { title: `${M}-后天到期`, dueOn: ymd(new Date(today.getTime() + 2 * 864e5)), priority: null, topicId: null }));
     const plainId = await inv("capture_idea", { content: `${M}-两行随记\n第二行` });
@@ -271,7 +269,7 @@ const main = async () => {
     const binId = await inv("capture_idea", { content: `${M}-进回收站` });
     await inv("archive_note", { id: binId });
     made.push(propId, ckId, lateId, plainId, revId, longNote, binId);
-    await reload({ [TAGS_KEY]: "0", [THEME_KEY]: "light" });
+    await reload({ [THEME_KEY]: "light" });
     await clearBar();
 
     // ── T1 屏底层收着时不带影 ───────────────────────────────────────────────────
@@ -285,41 +283,8 @@ const main = async () => {
       await snap("T1-bottom-light");
     }
 
-    // ── T2 标签行收起态只露整枚 ─────────────────────────────────────────────────
-    await mode("tasks");
-    {
-      const ROW = `const tp=document.getElementById("filter-topics"),btn=document.getElementById("filter-expand"),ft=document.getElementById("filter-text"),fb=document.getElementById("filterbar");
-        const kids=[...tp.children].filter(k=>k.offsetWidth>0);const pills=kids.filter(k=>k.classList.contains("fpill"));const tr=R(tp);const edge=tr.l+tp.clientWidth;
-        const part=e=>{const r=R(e);return r.l<edge-1&&r.r>edge+1};const outside=e=>R(e).l>=edge-1;
-        const keepFlex=tp.style.flex;tp.style.flex="1 1 0";const e0=tp.getBoundingClientRect().left+tp.clientWidth;const natural=kids.filter(k=>{const r=k.getBoundingClientRect();return r.left<e0-1&&r.right>e0+1}).length;tp.style.flex=keepFlex;
-        return {sl:tp.scrollLeft,text:btn.textContent,hidden:btn.hidden,cutCls:fb.classList.contains("tags-cut"),open:fb.classList.contains("tags-open"),
-          partial:kids.filter(part).map(k=>k.textContent),whole:pills.filter(k=>!part(k)&&!outside(k)).length,out:pills.filter(outside).length,pills:pills.length,
-          seeded:pills.filter(p=>p.textContent.includes(${J(M)})).length,natural,btnGap:R(btn).l-tr.r,ftR:R(ft).r,mainR:R(ft.parentElement).r,
-          fade:getComputedStyle(tp).webkitMaskImage||getComputedStyle(tp).maskImage}`;
-      const a = await P(ROW);
-      step("T2 前置:播种的 8 枚标签都在标签行里、收起态、钮在、行歇在开头", a.seeded === 8 && !a.open && !a.hidden && a.sl === 0, a);
-      if (a.natural === 0 && a.partial.length === 0) step("T2 自证:不裁的话行尾正好有一枚半截的(这台上行宽恰好卡在缝里 ⇒ 下一格是空测)", "skip", a);
-      else step("T2 自证:不裁的话行尾有半截的钮(这一格才不是空测)", a.natural >= 1 || a.partial.length >= 1, { natural: a.natural, partial: a.partial });
-      step("T2〔刀〕收起态标签行里没有半截的钮(每一枚要么整枚露着、要么整枚不露)", a.partial.length === 0 && a.whole >= 1, a);
-      const m = /^更多 (\d+)▾$/.exec(a.text ?? "");
-      step("T2 「更多 N」的 N = 没露出来的枚数(另量一遍,≥ 1)", !!m && Number(m[1]) === a.out + a.partial.length && Number(m[1]) >= 1, { text: a.text, out: a.out, partial: a.partial.length });
-      step("T2 「更多 N」紧跟在标签行后面(缝 ≤ 12),过滤框贴主行右端", a.btnGap >= 0 && a.btnGap <= 12 && Math.abs(a.ftR - a.mainR) <= 1.5, a);
-      await snap("T2-tags-collapsed");
-      // 选着一枚标签时不裁:选中那枚整枚在行里(摊开 → 点第 7 枚 → 收回单行)
-      await tap(`document.getElementById("filter-expand")`, `document.getElementById("filterbar").classList.contains("tags-open")`);
-      await sleep(300);
-      await tap(`[...document.querySelectorAll("#filter-topics .fpill")].find(p=>p.textContent.includes(${J(`${M}签7`)}))`, `!document.getElementById("filterbar").classList.contains("tags-open")`);
-      await sleep(400);
-      const b = await P(`const tp=document.getElementById("filter-topics");const a=tp.querySelector(".fpill.active[data-topic-id]");if(!a)return null;const r=R(a),tr=R(tp);return {text:a.textContent,inRow:r.l>=tr.l-1&&r.r<=tr.l+tp.clientWidth+1,cut:document.getElementById("filterbar").classList.contains("tags-cut")}`);
-      step("T2 选着一枚标签时:选中那枚整枚在这一行里(这一态不裁)", !!b && b.text.includes(`${M}签7`) && b.inRow && !b.cut, b);
-      await evalJs(`(()=>{[...document.querySelectorAll("#filter-topics .fpill")].find(p=>!p.dataset.topicId).click();return 1})()`);
-      await sleep(300);
-      await evalJs(`(()=>{localStorage.setItem(${J(TAGS_KEY)},"0");return 1})()`);
-      await reload({ [TAGS_KEY]: "0" });
-      await mode("tasks");
-    }
-
     // ── T3 吸顶后药丸离顶栏线有缝 ───────────────────────────────────────────────
+    await mode("tasks");
     {
       const GAP = `const h=R(document.querySelector("body>header"));const fb=document.getElementById("filterbar");const p=[...fb.querySelectorAll(".fpill")].find(vis);
         return {gap:R(p).t-h.b,barTop:R(fb).t-h.b,y:scrollY,max:document.scrollingElement.scrollHeight-innerHeight}`;
@@ -404,14 +369,14 @@ const main = async () => {
       step("T8 真点「‹」⇒ 回到两行主面", n1 > 0 && (await evalJs(mainPanel)), { tapTry: n1 });
       await sub("due", "「截止」子面", null);
       await back();
-      step("T8 子面里真按返回键 ⇒ 回到两行主面(操作面还开着),app 还在前台", (await evalJs(mainPanel)) && (await foreground()));
+      step("T8 子面里真按返回键 ⇒ 回到两行主面(操作面还开着),app 还在前台", (await until(mainPanel, 3000)) && (await foreground()), await evalJs(`(document.querySelector("#timeline .panel")?.innerText??"没有操作面").slice(0,80)+" | "+document.visibilityState`));
       await sub("prio", "「优先级」子面", null);
       await click(`#timeline .panel [data-pact="back"]`);
       await sleep(250);
       await sub("tags", "「标签」子面", "T8-sub-tags");
       // T4 顺路:卡内「新标签名」框聚焦
-      const tg = await P(`const i=document.querySelector("#timeline .panel input.tagnew");if(!i)return null;i.focus();const cs=getComputedStyle(i);const r={focused:document.activeElement===i,outline:cs.outlineStyle,ow:parseFloat(cs.outlineWidth),border:cs.borderTopColor,seal:tok("--seal")};i.blur();return r`);
-      step("T4〔刀〕卡内「新标签名」框聚焦:没有引擎那圈框、边框朱砂", !!tg && tg.focused && (tg.outline === "none" || tg.ow === 0) && tg.border === tg.seal, tg);
+      const tg = await P(`const i=document.querySelector("#timeline .panel input.tagnew");if(!i)return null;i.focus();const cs=getComputedStyle(i);const r={focused:document.activeElement===i,outline:cs.outlineStyle,ow:parseFloat(cs.outlineWidth),border:cs.borderTopColor,want:tok("--ink-faint")};i.blur();return r`);
+      step("T4〔刀〕卡内「新标签名」框聚焦:没有引擎那圈框、边框是 --ink-faint", !!tg && tg.focused && (tg.outline === "none" || tg.ow === 0) && tg.border === tg.want, tg);
       await sleep(400);
       await click(`#timeline .panel [data-pact="back"]`);
       await sleep(250);
@@ -422,14 +387,14 @@ const main = async () => {
       await tap(`${card(propId)}.querySelector('.panel [data-pact="complete"]')`, `${card(propId)}?.classList.contains("done")`);
       const BAR = `const e=document.getElementById("error");if(e.hidden)return null;const cs=getComputedStyle(e);const a=e.querySelector(".bar-act");const ca=a?getComputedStyle(a):null;
         const d=document.createElement("div");d.className="error";d.style.cssText="position:absolute;left:-9999px;top:-9999px";d.textContent="x";document.body.append(d);const red=getComputedStyle(d).backgroundColor;d.remove();
-        return {cls:e.className,text:e.textContent,bg:cs.backgroundColor,fg:cs.color,act:ca?ca.color:null,actBorder:ca?ca.borderTopColor:null,actW:ca?parseFloat(ca.borderTopWidth):0,
-          ink:tok("--ink"),paper:tok("--paper"),ok:tok("--ok"),seal:tok("--seal"),page:getComputedStyle(document.body).backgroundColor,red}`;
+        return {cls:e.className,text:e.textContent,bg:cs.backgroundColor,fg:cs.color,act:ca?ca.color:null,actBg:ca?ca.backgroundColor:null,
+          ink:tok("--ink"),paper:tok("--paper"),ok:tok("--ok"),bad:tok("--bad"),page:getComputedStyle(document.body).backgroundColor,red}`;
       const bar = await until(`(()=>{const e=document.getElementById("error");return !e.hidden&&e.textContent.includes("已完成")})()`, 4000);
       const a = bar ? await P(BAR) : null;
       step("T10 前置:点「完成」出了回执(notice 形、带「撤销」)", !!a && /notice/.test(a.cls) && a.text.includes("撤销"), a);
       step("T10〔刀〕亮档回执:深墨底(= --ink,不是绿)、纸色字,字压底 ≥ 7:1,条与页面底色分得开(≥ 3:1)", !!a && a.bg === a.ink && a.bg !== a.ok && a.fg === a.paper && ratio(a.fg, a.bg) >= 7 && ratio(a.bg, a.page) >= 3, a && { bg: a.bg, fg: a.fg, text: ratio(a.fg, a.bg), vsPage: ratio(a.bg, a.page) });
-      step("T10 「撤销」钮可辨:描边 ≥ 1px、描边与字压条身 ≥ 7:1", !!a && a.actW >= 0.9 && ratio(a.act, a.bg) >= 7 && ratio(a.actBorder, a.bg) >= 7, a && { act: a.act, border: a.actBorder });
-      step("T10 出错的红条没变(裸 .error 仍是朱砂底)", !!a && a.red === a.seal, a && { red: a.red, seal: a.seal });
+      step("T10 「撤销」钮可辨:与条身反过来的一枚实心药丸(钮底压条身 ≥ 7:1、字压钮底 ≥ 7:1)", !!a && a.actBg === a.paper && ratio(a.actBg, a.bg) >= 7 && ratio(a.act, a.actBg) >= 7, a && { act: a.act, actBg: a.actBg, bg: a.bg });
+      step("T10 出错的条是危险色底(裸 .error = --bad,和回执那条的墨底分得开)", !!a && a.red === a.bad && a.red !== a.bg, a && { red: a.red, bad: a.bad });
       await snap("T10-receipt-light");
       await evalJs(`(document.documentElement.dataset.theme="dark",1)`);
       await sleep(250);
@@ -488,8 +453,8 @@ const main = async () => {
     const headOk = (a) => a.shown && a.line === 0 && a.fs >= 17 && a.color === a.ink && a.weight >= 600 && a.top >= 0 && a.top < 40;
     const SHAPE = (expr) => `const b=${expr};if(!vis(b))return null;const r=R(b);const cs=getComputedStyle(b);return {text:b.textContent.trim(),w:r.w,h:r.h,radius:parseFloat(cs.borderTopLeftRadius)}`;
     const pill = (a) => !!a && a.radius >= a.h / 2 - 0.5;
-    const FOCUS = (expr) => `const i=${expr};if(!vis(i))return null;i.focus();const cs=getComputedStyle(i);const r={focused:document.activeElement===i,outline:cs.outlineStyle,ow:parseFloat(cs.outlineWidth),border:cs.borderTopColor,seal:tok("--seal")};i.blur();return r`;
-    const focusOk = (a) => !!a && a.focused && (a.outline === "none" || a.ow === 0) && a.border === a.seal;
+    const FOCUS = (expr) => `const i=${expr};if(!vis(i))return null;i.focus();const cs=getComputedStyle(i);const r={focused:document.activeElement===i,outline:cs.outlineStyle,ow:parseFloat(cs.outlineWidth),border:cs.borderTopColor,want:tok("--ink-faint")};i.blur();return r`;
+    const focusOk = (a) => !!a && a.focused && (a.outline === "none" || a.ow === 0) && a.border === a.want;
     {
       // 标签面
       await openPaneBy("#topics-toggle", "topics-pane");
@@ -526,7 +491,7 @@ const main = async () => {
       await click("#topics-new");
       await until(`document.querySelector("#topics-list .tn-input")!==null`, 2000);
       const nf = await P(FOCUS(`document.querySelector("#topics-list .tn-input")`));
-      step("T4〔刀〕新建标签框聚焦:没有引擎那圈框、边框朱砂", focusOk(nf), nf);
+      step("T4〔刀〕新建标签框聚焦:没有引擎那圈框、边框是 --ink-faint", focusOk(nf), nf);
       const jian = await P(SHAPE(`document.querySelector("#topics-list .tn-edit .tn-save")`));
       const quxiao = await P(SHAPE(`document.querySelector("#topics-list .tn-edit button.ghost")`));
       step("T9〔刀〕标签面「建」「取消」是全圆药丸;单字的「建」不是正圆(宽 ≥ 1.4 × 高)", pill(jian) && pill(quxiao) && jian.w >= jian.h * 1.4, { jian, quxiao });
@@ -546,22 +511,22 @@ const main = async () => {
       const hs = await P(HEAD("search-pane"));
       step("T11〔刀〕搜索面:没有虚线,页标题达标", headOk(hs) && hs.title === "搜索", hs);
       const sf = await P(FOCUS(`document.getElementById("search-input")`));
-      step("T4〔刀〕搜索框聚焦:没有引擎那圈框、边框朱砂", focusOk(sf), sf);
+      step("T4〔刀〕搜索框聚焦:没有引擎那圈框、边框是 --ink-faint", focusOk(sf), sf);
       const sou = await P(SHAPE(`document.getElementById("search-btn")`));
       step("T9〔刀〕「搜」是全圆药丸、不是正圆小球(宽 ≥ 1.4 × 高)、高 ≥ 44", pill(sou) && sou.w >= sou.h * 1.4 && sou.h >= 44, sou);
       await evalJs(`(()=>{const i=document.getElementById("search-input");i.value=${J(`${M}-挂签待办`)};i.dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("search-btn").click();return 1})()`);
       await until(`document.querySelectorAll("#search-results .card").length>=8`, 5000);
       const dots = await P(`const pick=t=>[...document.querySelectorAll("#search-results .card")].find(c=>c.textContent.includes(t));const chip=c=>c?c.querySelector("footer .chip.topic"):null;
-        const d=e=>{if(!e)return null;const b=getComputedStyle(e,"::before");return {text:e.textContent,content:b.content,color:b.color,tinted:e.classList.contains("tinted")}};
-        const p=document.createElement("i");p.style.cssText="display:none;color:#3f7a99";document.body.append(p);const want=getComputedStyle(p).color;p.remove();
-        return {a:d(chip(pick(${J(`${M}-挂签待办1`)}))),b:d(chip(pick(${J(`${M}-挂签待办2`)}))),want}`);
-      step("T13②〔刀〕搜索结果里有颜色的标签带实心色点(色 = 标签色)", !!dots.a && dots.a.tinted && /●/.test(dots.a.content) && dots.a.color === dots.want, dots);
-      step("T13②〔刀〕没颜色的标签画空心圈(与时间轴卡脚同形)", !!dots.b && !dots.b.tinted && /○/.test(dots.b.content), dots.b);
+        const d=e=>{if(!e)return null;const b=getComputedStyle(e,"::before");return {text:e.textContent,content:b.content,bg:b.backgroundColor,bw:parseFloat(b.borderTopWidth),edge:b.borderTopColor,w:parseFloat(b.width),h:parseFloat(b.height),tinted:e.classList.contains("tinted")}};
+        const want=tok("--tag-blue"),faint=tok("--ink-faint");
+        return {a:d(chip(pick(${J(`${M}-挂签待办1`)}))),b:d(chip(pick(${J(`${M}-挂签待办2`)}))),want,faint}`);
+      step("T13②〔刀〕搜索结果里有颜色的标签带实心色点(画出来的一粒 7px 圆,色 = 标签色那枚令牌)", !!dots.a && dots.a.tinted && dots.a.content === '""' && Math.abs(dots.a.w - 7) < 0.6 && dots.a.bg === dots.want && dots.a.bw === 0, dots);
+      step("T13②〔刀〕没颜色的标签画空心圈(与时间轴卡脚同形)", !!dots.b && !dots.b.tinted && dots.b.content === '""' && Math.abs(dots.b.w - 7) < 0.6 && dots.b.bw >= 0.5 && dots.b.edge === dots.faint && dots.b.bg === "rgba(0, 0, 0, 0)", dots);
       await snap("T13-search-dots");
       await closePane();
       await mode("tasks");
-      const tl = await P(`const c=${card(made[0])};const e=c?c.querySelector("footer .chip.topic"):null;if(!e)return null;const b=getComputedStyle(e,"::before");return {content:b.content,color:b.color}`);
-      step("T13② 对照:时间轴上同一枚标签的色点是同一个字、同一个色", !!tl && !!dots.a && tl.content === dots.a.content && tl.color === dots.a.color, { timeline: tl, search: dots.a });
+      const tl = await P(`const c=${card(made[0])};const e=c?c.querySelector("footer .chip.topic"):null;if(!e)return null;const b=getComputedStyle(e,"::before");return {content:b.content,bg:b.backgroundColor,w:parseFloat(b.width)}`);
+      step("T13② 对照:时间轴上同一枚标签的色点一样大、同一个色", !!tl && !!dots.a && tl.content === dots.a.content && tl.bg === dots.a.bg && tl.w === dots.a.w, { timeline: tl, search: dots.a });
 
       // 同步面
       await openPaneBy("#sync-toggle", "sync");
@@ -690,14 +655,14 @@ const main = async () => {
       await reload({ [LANG_KEY]: "en" });
       await mode("tasks");
       await sleep(600);
-      const ROW = `const row=document.getElementById("filter-stages");const a=row.querySelector(".fpill.active[data-stage]");const ax=row.querySelector(".faxis");const due=row.querySelector(".fdue");if(!a)return null;
-        const r=R(row),p=R(a),x=R(ax);const more=!!a.nextElementSibling;
+      const ROW = `const row=document.getElementById("filter-stages");const a=row.querySelector(".fpill.active[data-stage]");const due=row.querySelector(".fdue");if(!a)return null;
+        const r=R(row),p=R(a);const more=!!a.nextElementSibling;
         return {lang:document.documentElement.lang,active:a.textContent,sl:row.scrollLeft,max:row.scrollWidth-row.clientWidth,clear:p.l>=r.l-1&&p.r<=r.r-(more?32:0)+1,inScreen:p.r<=innerWidth&&p.l>=0,
-          axis:ax.textContent,axisIn:x.l>=r.l-1&&x.r<=r.r+1,due:due?due.textContent:null,dueW:due?R(due).w:0,rowW:r.w,p,r}`;
+          due:due?due.textContent:null,dueIn:!!due&&R(due).l>=r.l-1&&R(due).r<=r.r+1,dueW:due?R(due).w:0,rowW:r.w,p,r}`;
       const a = await P(ROW);
       step("T6 前置:英文档、看板页、选中的是「All」、到期汇总钮在", !!a && a.lang === "en" && a.active === "All" && !!a.due, a);
-      step("T6 选中的「All」整枚在屏内、且在淡出那一截之外;「Column」也在这一排里", !!a && a.clear && a.inScreen && a.axisIn && a.axis === "Column", a);
-      step("T6 到期汇总钮自己也整枚露着(三段各一位数时那一排放得下,不用滚)", !!a && a.sl === 0, a && { sl: a.sl, dueW: a.dueW, rowW: a.rowW });
+      step("T6 选中的「All」整枚在屏内、且在淡出那一截之外", !!a && a.clear && a.inScreen, a);
+      step("T6 到期汇总钮自己也整枚露着(一进面那一排歇在开头,不用滚)", !!a && a.sl === 0 && a.dueIn, a && { sl: a.sl, due: a.due, dueW: a.dueW, rowW: a.rowW });
       await snap("T6-en-board");
       // 「滚进来」拿最后一列验:它离得最远,这一排在哪台手机上都放不下
       const pick = (last) => evalJs(`(()=>{const ps=[...document.querySelectorAll("#filter-stages .fpill[data-stage]")];(${last}?ps[ps.length-1]:ps.find(p=>p.dataset.stage==="all")).click();return 1})()`);
@@ -743,13 +708,13 @@ const main = async () => {
         topics: (await inv("list_topics_full")).filter((x) => String(x.title).includes(M)).length,
       };
       step("清场:时间轴 / 回收站 / 标签都没有种子", left.timeline + left.trash + left.topics === 0, left);
-      const restore = { [TAGS_KEY]: keep.tags, [THEME_KEY]: keep.theme, [LANG_KEY]: keep.lang };
+      const restore = { [THEME_KEY]: keep.theme, [LANG_KEY]: keep.lang };
       if (startSpace && startSpace !== "main") {
         await evalJs(`(()=>{const o=${J(restore)};for(const k in o){if(o[k]===null)localStorage.removeItem(k);else localStorage.setItem(k,o[k])}return 1})()`);
         await toSpace(startSpace);
       } else await reload(restore);
-      const now = await evalJs(`({tags:localStorage.getItem(${J(TAGS_KEY)}),theme:localStorage.getItem(${J(THEME_KEY)}),lang:localStorage.getItem(${J(LANG_KEY)}),gate:document.getElementById("gate").hidden})`);
-      step("收尾:回到起跑时的空间、本机开关(标签行 / 明暗 / 语言)还原", now.gate && now.tags === keep.tags && now.theme === keep.theme && now.lang === keep.lang, { now, keep });
+      const now = await evalJs(`({theme:localStorage.getItem(${J(THEME_KEY)}),lang:localStorage.getItem(${J(LANG_KEY)}),gate:document.getElementById("gate").hidden})`);
+      step("收尾:回到起跑时的空间、本机开关(明暗 / 语言)还原", now.gate && now.theme === keep.theme && now.lang === keep.lang, { now, keep });
     } catch (e) {
       step("收尾没抛异常", false, String(e?.stack ?? e));
     }

@@ -1,0 +1,8 @@
+- A quieter new look with five colour themes; new icon
+- Board and notes: the rows on top are now one, so one more card fits
+- Thousands of notes open without lag
+- Feedback, at the top of Settings: write a few lines, read the reply there
+- Account, under Sync: devices, usage, account deletion
+- System buttons no longer cover the bottom bar; works on Android 11
+- Checking two boxes in a row no longer loses the first
+- No Google library for QR scanning; the app is 7 MB smaller

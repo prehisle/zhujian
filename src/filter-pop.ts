@@ -7,10 +7,11 @@
 // 同一个节点有两种摆法 —— pill 只此一份,拖放接线也只接一遍:
 //   · 弹层:贴在「筛选」钮底下;
 //   · 标签条(`.as-strip`):拖起一张卡片时盖住页头那一带、只留标签,拖上去 = 给这张卡打上它。
+import { tagPaint } from "../shared/tag-paint";
 import { el, holdKeyboard, type KeyboardHold } from "./dom";
 import { t } from "./i18n";
 
-/** 正在生效的一条(标题旁的一枚小块)。`neutral` = 它不是筛选(「顺序」不在手动那一档),样子不染朱砂。 */
+/** 正在生效的一条(标题旁的一枚小块)。`neutral` = 它不是筛选(「顺序」不在手动那一档),不铺选中那层淡底。 */
 export type Cond = { label: string; color?: string | null; neutral?: boolean; title?: string; off: () => void };
 
 export type FilterPop = {
@@ -132,7 +133,7 @@ export function wireFilterPop(o: {
           const b = el("button", { className: c.neutral ? "hchip neutral" : "hchip", type: "button", title: c.title ?? t("board.condOff") });
           if (c.color) {
             const dot = el("span", { className: "tf-dot" });
-            dot.style.setProperty("--tag-color", c.color);
+            dot.style.setProperty("--tag-color", tagPaint(c.color));
             b.append(dot);
           }
           b.append(el("span", { className: "flabel", textContent: c.label }), el("span", { className: "hchip-x", textContent: "×", ariaHidden: "true" }));

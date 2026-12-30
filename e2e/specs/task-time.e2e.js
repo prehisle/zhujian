@@ -164,7 +164,7 @@ describe("任务时间维度 · 到期汇总", () => {
     expect(c.text).toBe(
       late + now === 0 ? `${SOON_DAYS} 天内到期 ${soon}` : soon === 0 ? head : head + tail,
     );
-    // ⛔ 朱砂只跟着逾期走:快到期不是坏消息,不该抢眼。
+    // ⛔ 那个颜色只跟着逾期走:快到期不是坏消息,不该抢眼。
     expect(c.late).toBe(late > 0);
   }
   const cardTitles = () =>
@@ -198,9 +198,43 @@ describe("任务时间维度 · 到期汇总", () => {
     }
   });
 
-  it("有逾期 → 顶栏报出逾期与今天各几条,并描成朱砂", async () => {
+  it("有逾期 → 顶栏报出逾期与今天各几条,只有「逾期 N」那一截上颜色;那张卡不挂彩条", async () => {
     await expectChip(base.now + 1, base.late + 1, base.soon + 1);
     expect((await chip()).active).toBe(false);
+    // #163:有颜色的只有「逾期 N」那一截字和卡上那枚日期;整张卡和别的卡一个样 —— 没有左边彩条、没有描边、没有投影。
+    const look = await browser.execute(([late, free]) => {
+      const card = (t) => [...document.querySelectorAll(".v-board .tcard")].find((c) => c.textContent.includes(t));
+      const tok = (v) => {
+        const d = document.createElement("i");
+        d.style.color = `var(${v})`;
+        document.body.append(d);
+        const c = getComputedStyle(d).color;
+        d.remove();
+        return c;
+      };
+      const plain = (c) => {
+        const s = getComputedStyle(c);
+        return { w: [s.borderLeftWidth, s.borderRightWidth], edge: s.borderLeftColor === s.borderRightColor, before: getComputedStyle(c, "::before").content, img: s.backgroundImage, bg: s.backgroundColor, shadow: s.boxShadow };
+      };
+      const btn = document.querySelector("#due-soon");
+      const chip = getComputedStyle(card(late).querySelector(".chip.due"));
+      return {
+        due: tok("--due"),
+        soft: tok("--ink-soft"),
+        lateText: btn.querySelector(".due-late").textContent,
+        late: getComputedStyle(btn.querySelector(".due-late")).color,
+        rest: getComputedStyle(btn).color,
+        chip: { color: chip.color, bg: chip.backgroundColor, edge: chip.borderTopColor },
+        lateCard: plain(card(late)),
+        freeCard: plain(card(free)),
+      };
+    }, [LATE, FREE]);
+    expect(look.lateText).toBe(`逾期 ${base.late + 1}`);
+    expect(look.late).toBe(look.due);
+    expect(look.rest).toBe(look.soft);
+    expect(look.chip).toEqual({ color: look.due, bg: "rgba(0, 0, 0, 0)", edge: "rgba(0, 0, 0, 0)" });
+    expect(look.lateCard).toEqual(look.freeCard);
+    expect(look.lateCard).toEqual({ w: ["1px", "1px"], edge: true, before: "none", img: "none", bg: look.lateCard.bg, shadow: "none" });
   });
 
   // 60-A 的边界:窗口是「今天之后 SOON_DAYS 天内(含)」。⭐ **判据要能证伪** —— 只断言
@@ -249,9 +283,9 @@ describe("任务时间维度 · 到期汇总", () => {
   });
 
   // 60-A 的核心价值那一格:今天什么事都没有、但后天有 —— 钮**仍要在**,只说快到期那一段,
-  // 且**不描朱砂**。⛔ 这一例正是「按 late+now 藏起」那个旧条件的阴性对照:不改 paintDueSoon
+  // 且**不上颜色**。⛔ 这一例正是「按 late+now 藏起」那个旧条件的阴性对照:不改 paintDueSoon
   // 的隐藏条件,这一例必红(钮会整枚藏起)。
-  it("今天与逾期都为零、只有快到期 → 钮仍在,只说「N 天内到期 K」且不描朱砂", async () => {
+  it("今天与逾期都为零、只有快到期 → 钮仍在,只说「N 天内到期 K」且不上颜色", async () => {
     const today = ymd(0);
     // 把全库「今天到期 / 已逾期」的那些临时摘掉截止(含基线那几张),只留窗口内的。
     const others = (await invoke("list_tasks")).filter(
@@ -299,7 +333,7 @@ describe("任务时间维度 · 到期汇总", () => {
     }
   });
 
-  it("完成的任务不再计入逾期/今天,卡片也不再带朱砂强调(G)", async () => {
+  it("完成的任务不再计入逾期/今天,卡片也不再带逾期记号(G)", async () => {
     const DONE_LATE = "到期戊-已完成但曾逾期";
     const before = await dueCounts(); // dueCounts() 已排除 done,这是「加一张 done 卡不该变」的基线
     const id = await invoke("create_task", { title: DONE_LATE });
@@ -310,7 +344,7 @@ describe("任务时间维度 · 到期汇总", () => {
       await $(".col.done").$(`.tcard*=${DONE_LATE}`).waitForExist({ timeout: 8000 });
       // 顶栏汇总:done 卡不该把逾期数顶上去(数字不变,或本就该藏起的仍然藏着)。
       await expectChip(before.now, before.late, before.soon);
-      // 卡片本身:done 列里那张不该再带 due-overdue 朱砂强调。
+      // 卡片本身:done 列里那张不该再带 due-overdue。
       // ⚠ 这一句要求卡的截止日**此刻仍是过去的**,否则它恒真 ⇒ ⛔ 下面那格挪截止日的动作
       // 必须排在它后面,别图顺手往上搬。
       const accent = await browser.execute((title) => {
@@ -487,7 +521,7 @@ describe("任务时间维度 · 窄列里行内编辑器不折行也不撑破卡
   // ⇒ 在同一次 execute 里把页头**钉进字母态**(= FIT_TIERS 末档)、量、再原样还回(同步完成,观察者插不进来)。
   it("顶栏字母态:「到期汇总」不是空椭圆", async () => {
     const m = await browser.execute(() => {
-      const shown = (el) => [...el.querySelectorAll("span")].filter((s) => getComputedStyle(s).display !== "none").map((s) => s.textContent.trim());
+      const shown = (el) => [...el.querySelectorAll("span")].filter((s) => s.getClientRects().length > 0).map((s) => s.textContent.trim());
       const hdr = document.querySelector(".v-board header");
       const was = hdr.getAttribute("class") ?? "";
       hdr.classList.remove("hdr-nok", "hdr-letter");

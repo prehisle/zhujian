@@ -7,7 +7,14 @@
     <description>朱简电脑版与安卓版的每一次更新</description>
     <language>zh-CN</language>
     <atom:link href="https://zhujian.app/changelog.xml" rel="self" type="application/rss+xml" />
-    <pubDate>Wed, 18 Nov 2026 00:00:00 +0800</pubDate>
+    <pubDate>Wed, 30 Dec 2026 00:00:00 +0800</pubDate>
+    <item>
+      <title>2026 年 12 月 30 日:电脑版 0.2.51 · 安卓版 0.3.47</title>
+      <link>https://zhujian.app/changelog.html#2026-12-30</link>
+      <guid isPermaLink="true">https://zhujian.app/changelog.html#2026-12-30</guid>
+      <pubDate>Wed, 30 Dec 2026 00:00:00 +0800</pubDate>
+      <description>&lt;ul&gt;&lt;li&gt;&lt;strong&gt;电脑版 0.2.51&lt;/strong&gt;:换了素净的新样子,设置里五套配色可选;能从别的软件导入;几千条也不卡了;左下角能直接写反馈&lt;/li&gt;&lt;li&gt;&lt;strong&gt;安卓版 0.3.47&lt;/strong&gt;:换了素净的新样子,设置里五套配色可选;顶上几排收成一排;几千条也不卡了;设置里能写反馈&lt;/li&gt;&lt;/ul&gt;</description>
+    </item>
     <item>
       <title>2026 年 11 月 18 日:电脑版 0.2.50 · 安卓版 0.3.46</title>
       <link>https://zhujian.app/changelog.html#2026-11-18</link>

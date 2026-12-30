@@ -1,7 +1,6 @@
-/* 设置(232):侧栏底部入口 + 居中面板。视觉沿用 sync 面板的纸墨令牌,保持一致。 */
+/* 设置(232):侧栏底部入口 + 居中面板。长相与同步面板同一套。 */
 
-/* 字号与色档跟着 .sync-entry 走(那两枚是刻意的一对)—— 判据、读数与「为什么停在
-   --ink-soft」全文在 sync.css 该处注,⛔ 别在这儿抄第二份。 */
+/* 字号与色档跟着 .sync-entry 走(那两枚是刻意的一对)—— 为什么停在这一档写在 sync.css 该处注,⛔ 别在这儿抄第二份。 */
 .settings-entry {
   display: flex;
   align-items: center;
@@ -9,7 +8,7 @@
   font-family: var(--font-serif);
   font-size: var(--fs-14);
   letter-spacing: 0.03em;
-  color: var(--ink-soft);
+  color: var(--side-soft);
   background: transparent;
   border: 0;
   border-radius: var(--radius-sm);
@@ -19,8 +18,8 @@
   transition: background 0.14s, color 0.14s;
 }
 .settings-entry:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--side-ink) 6%, transparent);
+  color: var(--side-ink);
 }
 /* 齿轮图标:与窗控同风格的细线 SVG(描边随文字色、hover 变深),不用彩色 emoji。
    图标槽宽度对齐 .sync-dot(7px),让「设置」文字与「同步」左对齐;齿轮本体 13px 溢出
@@ -83,7 +82,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+  background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--float-shadow);
@@ -125,7 +124,7 @@
   padding: 0;
 }
 .settings-close:hover {
-  color: var(--seal);
+  color: var(--ink);
 }
 .settings-cols {
   display: flex;
@@ -194,7 +193,7 @@
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   color: var(--ink);
 }
-/* 选中态与 `.seg-btn.on` 同一形(朱砂 + 淡朱底),整个面板里"当前是哪一档"只有一种读法。 */
+/* 选中 = 铺一层淡底,同侧栏、筛选药丸。 */
 .settings-cat.on {
   color: var(--seal-ink-on-seal-tint);
   background: var(--seal-tint);
@@ -215,7 +214,7 @@
   cursor: pointer;
   transition: color 0.14s;
 }
-.settings-guide:hover { color: var(--seal-ink); }
+.settings-guide:hover { color: var(--ink); }
 .settings-content {
   flex: 1;
   min-width: 0;
@@ -231,13 +230,7 @@
    summary / .hkset-desc / .settings-foot)从 --ink-faint 升一档到 --ink-soft。
    判据是 336 那条判例(「那句话是这个区的**全部说明**,轻到读不出来就不是提示了」)+
    §2.2 的数值底线(<14px ≥ 5.0:1);⛔ 不是「--ink-faint 不许承载文字」那条 —— 那个形
-   343 拍板否掉过,别照它去改别处(ui-guidelines §2.1 第一条旁边那行写着)。
-   读数取自真 DOM 探针(面板底是 --raised → --raised-edge 的**渐变**,故按各自在渐变上的
-   位置算,不是压 --raised):亮档 2.35–2.45 → 5.27–5.48,暗档 3.38–3.51 → 5.64–5.84。
-   ⚠ 渐变最底端 --ink-soft 只有 4.93 —— 今天这四类没有一处落到那儿(最深的 .settings-foot
-   在 38% 处 = 5.27),但**面板长高或说明搬到底部就会掉下 5.0**,搬之前重量一次。
-   ⚠ 这个渐变正是对比度门禁判不到这一族的原因(祖先背景是 background-image),
-   ⇒ 改完不会有闸替你守,靠 ui-shots 的图与探针。 */
+   343 拍板否掉过,别照它去改别处(ui-guidelines §2.1 第一条旁边那行写着)。 */
 .settings-sub {
   margin: 0 0 16px;
   font-size: var(--fs-12);
@@ -344,17 +337,14 @@
   align-items: center;
   gap: 8px;
 }
-/* ⭐ 622(用户面 74 / H):这一行里**只读的当前绑定此前比能按的那枚重** —— 键帽是实底
-   + `--ink`(屏上最重的一档),「更改」是淡描边 + `--ink-soft`;暗档里键帽近白、ghost 的
-   描边几乎看不见,差得更远。⇒ 两头各走一档把倒置扳回来:键帽降到 `--ink-soft`(它仍是
-   要**读**的信息,不能再低)、「更改」升到 `--ink`。⛔ 别把键帽的底和边一起摘掉 ——
-   那个盒子正是「这是一枚按键」的读法。 */
+/* 键帽只读,「更改」能按 ⇒ 字色一浅一深(622:此前倒着,只读的比能按的重)。键帽 = 一块淡底、不描边;
+   ⛔ 别把底也摘掉,那块底正是「这是一枚按键」的读法。 */
 .hkset-combo {
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   color: var(--ink-soft);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 4px 9px;
   min-width: 82px;
@@ -366,11 +356,11 @@
   border-color: var(--seal);
   background: var(--seal-tint);
 }
-/* 「没生效:被占用」(W4 A6 / Q8 ①):被别的程序占着的那枚键帽旁一行朱砂小字。与 .hkset-msg.err
+/* 「没生效:被占用」(W4 A6 / Q8 ①):被别的程序占着的那枚键帽旁一行小字。与 .hkset-msg.err
    同色 —— 说的同是「这一行出了问题」;不做成徽章(不带底不带框),它不是可以点的东西。 */
 .hkset-dead {
   font-size: var(--fs-12);
-  color: var(--seal-ink);
+  color: var(--bad-ink);
   white-space: nowrap;
 }
 /* 622:静息升到 --ink(见上面 .hkset-combo 那段;备份页那两枚动作走的也是这个类,
@@ -386,25 +376,21 @@
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   color: var(--ink);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   min-height: 31px;
   padding: 4px 12px;
   cursor: pointer;
   transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
-/* ⚠ 静息已经是 --ink ⇒ hover 不能再靠**字色**说话(那会是空规则):底走 337 那道 6% 水痕,
-   边框借 .hbtn hover 的朱砂细线,两个信号都在。 */
-.hkset-change:hover {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border-color: var(--seal-line);
-}
+/* 悬停描一圈细线,同 .hbtn(静息已经是 --ink ⇒ 字色说不了话)。 */
+.hkset-change:hover { border-color: var(--seal-line); }
 
-/* 说明格兼当结果格的那几行(W4 A19 / A4:「立即备份」的结果、「还没有备份」):出了岔子 / 该你动手时走朱砂。 */
-.hkset-desc.err { color: var(--seal-ink); }
+/* 说明格兼当结果格的那几行(W4 A19 / A4:「立即备份」的结果、「还没有备份」):出了岔子 / 该你动手时上危险色。 */
+.hkset-desc.err { color: var(--bad-ink); }
 
-/* 行下的一句话:成功=墨绿淡提示,失败=朱砂。
+/* 行下的一句话:成功 = 次级墨,失败 = 危险色。
    ⭐ 444 加 `overflow-wrap` —— 这里显的是**后端原话**(路径 / 错误串),Windows 路径里
    没有浏览器肯断的字符,长了就整条捅出面板右缘。⛔ 这不是"藏起来"是"让它读得到":
    备份那一族到处写着「原样摊开后端那句」,溢到面板外面的话等于没摊开。 */
@@ -416,7 +402,7 @@
   overflow-wrap: anywhere;
 }
 .hkset-msg.ok { color: var(--ink-soft); }
-.hkset-msg.err { color: var(--seal-ink); }
+.hkset-msg.err { color: var(--bad-ink); }
 
 .settings-foot {
   margin: 14px 0 0;
@@ -447,48 +433,48 @@
   font-size: var(--fs-15);
   line-height: 1;
   color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border: 1px solid var(--line);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill); /* 908 D9:圆头(正方 31 ⇒ 正圆),高同本面控件高 31(见 .hkset-change) */
   width: 31px;
   height: 31px;
   cursor: pointer;
-  transition: background 0.14s;
+  transition: border-color 0.14s;
 }
-.zoom-btn:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.zoom-btn:hover { border-color: var(--seal-line); }
 /* 到头那枚变灰(W4 A21):此前到 200% 再点「＋」没反应、钮照常,也不说到顶。 */
 .zoom-btn:disabled { opacity: 0.4; cursor: default; }
-.zoom-btn:disabled:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.zoom-btn:disabled:hover { border-color: transparent; }
 /* 字号那一行下面常在的一句(范围 / 已到最大 / 已到最小):到头时升一档墨色,读得出「到头了」。 */
 .zoom-limit.at-limit { color: var(--ink); }
-/* 三档分段(明暗:自动 / 亮 / 暗):三枚连体按钮,选中那枚上朱砂。 */
-/* 908 D9 补:高度钉 31(= 本面控件高,含上下 1px 边)。此前靠字形撑高,Windows 恰 31,
+/* 三档分段(明暗:自动 / 亮 / 暗):一条淡墨的槽,选中那枚是槽里浮起的一块。 */
+/* 908 D9 补:高度钉 31(= 本面控件高,含槽的上下内边)。此前靠字形撑高,Windows 恰 31,
    Linux CI(缺中文字体、按替身字体量)撑出别的数,与同行钉死 31 的时刻框 / 「试一条」差开。
    界面字号走 WebView 原生缩放,钉 px 不怕放大档。 */
 .seg {
   flex: none;
   display: flex;
+  box-sizing: border-box;
   height: 31px;
-  border: 1px solid var(--line);
+  padding: 3px;
   border-radius: var(--radius-sm);
-  overflow: hidden;
+  background: var(--seg);
 }
 .seg-btn {
   font-family: var(--font-sans);
   font-size: var(--fs-13);
   color: var(--ink-soft);
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  background: transparent;
   border: 0;
-  border-left: 1px solid var(--line);
-  padding: 5px 14px;
+  border-radius: var(--radius-xs);
+  padding: 0 13px;
   cursor: pointer;
   transition: background 0.14s, color 0.14s;
 }
-.seg-btn:first-child { border-left: 0; }
-.seg-btn:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.seg-btn:hover { color: var(--ink); }
 .seg-btn.on {
-  color: var(--seal-ink-on-seal-tint);
-  background: var(--seal-tint);
+  color: var(--ink);
+  background: var(--seg-on);
 }
 /* 165 / W5 A41(WD-30):选中那段前面一枚勾 —— 状态不单靠颜色(§五)。勾的位置每段都先占着(看不见),选中换段时
    各段宽度不变、整排不挪(原则 1);⛔ 别改成字加粗:粗体更宽,点一下整排往旁边挤。读屏靠 aria-pressed(settings.ts segOn)。 */
@@ -500,6 +486,66 @@
   visibility: hidden;
 }
 .seg-btn.on::before { visibility: visible; }
+
+/* ---- 配色那一排(#163,shared/palettes.ts `palettePicks`)----
+   一枚 = 一小块样子(左边一条侧栏色、右边纸色上一粒主色)+ 名字。`.pal` 身上挂着它自己那套令牌,
+   所以下面写的 --side / --paper / --seal 都是**那一套**的,不是当前这套的。
+   格子定宽 = 那小块的宽:名字比它宽的(英文「Deep indigo」)两边匀着伸出去,小块之间的距离不变。 */
+.pal-picks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px 18px;
+  padding-bottom: 4px; /* 名字与行下那句说明之间留一口气 */
+}
+.pal-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 46px;
+  min-height: 52px; /* 色板 32 + 缝 8 + 字 12 */
+  padding: 0;
+  font: var(--fs-12)/1 var(--font-sans);
+  white-space: nowrap;
+  color: var(--ink-soft);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.pal-pick:hover,
+.pal-pick.on { color: var(--ink); }
+.pal {
+  position: relative;
+  box-sizing: border-box;
+  width: 46px;
+  height: 32px;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.pal::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 34%;
+  background: var(--side);
+}
+.pal::after {
+  content: "";
+  position: absolute;
+  right: 20%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  border-radius: var(--radius-circle);
+  background: var(--seal);
+}
+.pal-pick.on .pal { outline: 2px solid var(--seal); outline-offset: 2px; }
 
 .zoom-val {
   font-family: var(--font-sans);
@@ -513,7 +559,7 @@
    复用热键那一族的行/按钮/提示(.hkset-*)与别名那只输入框(.alias-input),
    这里只加三件它们没有的:码的展示块、路径输入框加宽、结果清单。 */
 
-/* 备份码:与配对码同一族形(sync.css 的 .sync-code)——等宽、虚线朱框,外加只在组边界
+/* 备份码:与配对码同一族形(sync.css 的 .sync-code)——等宽、虚线框,外加只在组边界
    换行(52 位长码别断成长蛇)。⛔ 刻意可选中但**没有复制按钮**:一写剪贴板,剪贴板就成了
    新的所有者,而系统剪贴板我们清不干净(backup-plan §3.4.1 第 11 格)。 */
 .bkup-code {
@@ -523,7 +569,7 @@
   line-height: 1.8;
   color: var(--ink);
   background: var(--paper);
-  border: 1px dashed var(--seal-line);
+  border: 1px dashed var(--line-strong);
   border-radius: var(--radius-md);
   padding: 12px 14px;
   margin: 8px auto;
@@ -695,7 +741,7 @@
   flex-basis: 100%;
 }
 .bkup-item-state.ok { color: var(--ok); }
-.bkup-item-state.err { color: var(--seal-ink); }
+.bkup-item-state.err { color: var(--bad-ink); }
 /* 123:行尾从一枚「验证」变成三枚(验证 / 恢复这一份 / 复制路径),包成一组整体靠右 ——
    各自挂 margin-left:auto 会把空隙均分到三枚之间。窄到放不下时整组折到下一行,不拆开。 */
 .bkup-item-acts {
@@ -724,10 +770,6 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm); /* 909 E11:输入框圆角统一 8(同步 / 管理看板 / 留言 / 标签页那几只);此前 4 */
 }
-.alias-input:focus {
-  outline: none;
-  border-color: var(--seal-line);
-}
 .alias-input:disabled {
   opacity: 0.5;
 }
@@ -753,16 +795,12 @@
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm); /* 909 E11:输入框圆角统一 8(同步 / 管理看板 / 留言 / 标签页那几只);此前 4 */
 }
-.remind-time:focus {
-  outline: none;
-  border-color: var(--seal-line);
-}
 .remind-time:disabled {
   opacity: 0.5;
 }
 
 /* 应用里的单键速查(123):只读两栏 —— 左键帽、右说明。键帽与热键行的 .hkset-combo 同族
-   (淡底 + 细边 + 小圆角,「这是一枚按键」的读法),但不设 82px 最小宽:这里多是单个字母。
+   (一块淡底、小圆角,「这是一枚按键」的读法),但不设 82px 最小宽:这里多是单个字母。
    分组小标题比 .settings-sect 再低一档,靠字重与留白分组,不画线(456 那条判据)。 */
 .keysheet-head {
   margin: 14px 0 4px;
@@ -786,13 +824,10 @@
 .keysheet-list kbd {
   font-family: var(--font-sans);
   font-size: var(--fs-12);
-  /* 键位表里键帽就是正文:--ink-soft 压自己那层 6% 墨底再叠面板渐变,渲染后只有 4.4–4.49(12px 该 5.0),
-     静态门禁判不了这一格(backlog 174 / progress-log 900)⇒ 走 --ink。 */
-  color: var(--ink);
+  color: var(--ink); /* 键位表里键帽就是正文(900) */
   background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  padding: 1px 7px;
+  padding: 2px 8px;
   white-space: nowrap;
 }
 
@@ -816,7 +851,7 @@
   flex-wrap: wrap;
   gap: 0 18px;
 }
-/* 形照正文链接 .link-ref(墨色 + 朱色细下划线,悬停转朱)。min-height 自保 §2.3 热区。 */
+/* 形照正文链接 .link-ref(墨色字 + 一道浅下划线,悬停下划线变深)。min-height 自保 §2.3 热区。 */
 .about-link {
   display: inline-flex;
   align-items: center;
@@ -824,17 +859,11 @@
   font-size: var(--fs-13);
   color: var(--ink);
   text-decoration: underline;
-  text-decoration-color: var(--seal-line);
+  text-decoration-color: var(--ink-faint);
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.about-link:hover {
-  color: var(--seal-ink);
-  text-decoration-color: var(--seal);
-}
-/* 暗档那条下划线(898 A2):--seal-line 是 45% 透明的朱砂,压在暗面板上细细一条几乎看不见(亮档 38% 压浅纸看得清),
-   一排链接读成一排粗体字。暗档直接走实色 --seal;悬停仍由字色转朱分得出。 */
-:root[data-theme="dark"] .about-link { text-decoration-color: var(--seal); }
+.about-link:hover { text-decoration-color: currentColor; }
 .about-block {
   padding: 10px 0;
 }
@@ -869,13 +898,13 @@
   user-select: text;
 }
 .about-step.ok .about-mark { color: var(--ok); }
-.about-step.fail .about-mark { color: var(--seal); }
+.about-step.fail .about-mark { color: var(--bad-ink); }
 .about-step > :last-child { color: var(--ink-soft); word-break: break-all; }
 .about-dim { color: var(--ink-soft); }
 /* 「检查更新」的结论那一格(W4 A26):常占一行的位置 —— 结果出来时原地出字,不把下面的作者一句往下推。 */
 .about-update-msg { min-height: 1.5em; }
-.about-err { margin: 0; color: var(--seal-ink); }
-/* 自检的人话结论(W4 Q5 ★①):六行术语上面那一句。比术语行大一档、正文色,连不上时走朱砂 ——
+.about-err { margin: 0; color: var(--bad-ink); }
+/* 自检的人话结论(W4 Q5 ★①):六行术语上面那一句。比术语行大一档、正文色,连不上时上危险色 ——
    它是这一节唯一要先读的那句;地址里没有浏览器肯断的字符,长了照样折行(同 .hkset-msg)。 */
 .about-verdict {
   margin: 4px 0 6px;
@@ -885,13 +914,13 @@
   overflow-wrap: anywhere;
   user-select: text;
 }
-.about-verdict.fail { color: var(--seal-ink); }
+.about-verdict.fail { color: var(--bad-ink); }
 /* 读库失败那行落在 `.about-kv` 里,`.about-kv dd`(0,1,1)会压过上一条:字色回墨、字体成等宽。
    错误是一句人话不是读数 ⇒ 回正文字体、按词换行;没有 dt 配对,独占 max-content 那列会整句撑出面板
    被裁掉 ⇒ 跨满两列(134)。 */
 .about-kv dd.about-err {
   grid-column: 1 / -1;
-  color: var(--seal-ink);
+  color: var(--bad-ink);
   font-family: inherit;
   word-break: normal;
   overflow-wrap: anywhere;

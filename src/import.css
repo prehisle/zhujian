@@ -1,0 +1,32 @@
+/* 从别的软件导入(#157,import.ts)。遮罩、框、标题、底下那一行借反馈框的 .fb-*(feedback.css),勾选条借它的 .fb-scene 那一形;
+   这里只有导入自己的。整只框一根滚动条:清单往下长,「导入 N 条」那一行贴在框底,滚到哪儿都够得着。 */
+.im-panel { width: min(620px, calc(100vw - 48px)); padding-bottom: 0; }
+.im-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; font-size: var(--fs-13); color: var(--ink); }
+.im-text { min-height: 84px; height: 84px; }
+.im-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 12px; font-size: var(--fs-14); color: var(--ink); background: var(--paper); border-radius: var(--radius-sm); }
+.im-file-name { overflow-wrap: anywhere; }
+.im-text[hidden], .im-file[hidden], .im-row[hidden], .im-tick[hidden], .im-last[hidden] { display: none; }
+
+.im-out { margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.im-count { margin: 0; font-family: var(--font-serif); font-size: var(--fs-15); font-weight: 600; font-variant-numeric: lining-nums; color: var(--ink); }
+.im-out .seg { height: auto; min-height: 31px; flex-wrap: wrap; } /* 看板多了折行 */
+.im-tick { display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 6px 0 0; font-size: var(--fs-13); color: var(--ink); cursor: pointer; }
+.im-tick input[type="checkbox"] { flex: none; accent-color: var(--tick); width: 15px; height: 15px; margin: 0; }
+.im-done-stay { margin: 6px 0 0; color: var(--ink-soft); cursor: default; }
+.im-tag { flex: none; width: 180px; }
+.im-notes { margin: 10px 0 0; padding: 0; list-style: none; font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); }
+.im-notes li { min-height: 24px; overflow-wrap: anywhere; }
+.im-notes:empty { display: none; }
+
+.im-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.im-list li { padding: 7px 0; border-top: 1px solid var(--line); }
+.im-words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: pre-line; overflow-wrap: anywhere; font-family: var(--font-serif); font-size: var(--fs-14); line-height: 1.6; color: var(--ink); }
+.im-meta { margin: 1px 0 0; font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+.im-more { margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+
+.im-panel .fb-foot { position: sticky; bottom: 0; margin: 14px -20px 0; padding: 12px 20px; background: var(--raised); border-top: 1px solid var(--line); }
+.im-panel .fb-foot .hbtn { flex: none; }
+
+/* 上一次导入的那条:说一句 + 去看看 / 撤回。 */
+.im-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; padding: 8px 10px 8px 12px; background: var(--paper); border-radius: var(--radius-sm); }
+.im-last p { flex: 1 1 240px; margin: 0; font-size: var(--fs-13); line-height: 1.6; color: var(--ink); }

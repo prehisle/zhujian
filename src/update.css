@@ -1,5 +1,5 @@
 /* 自动更新提示(88)。右下角交互 banner(带按钮、不自动消失)。
-   视觉令牌沿用 sync-toast(theme.css:纸面卡片 + 朱砂左沿);按钮吃 controls.css 的 .hbtn。 */
+   长相同 sync-toast(一张白卡、细边、投影);按钮吃 controls.css 的 .hbtn。 */
 .update-banner {
   position: fixed;
   right: 18px;
@@ -9,9 +9,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+  background: var(--raised);
   border: 1px solid var(--line-strong);
-  border-left: 3px solid var(--seal);
   border-radius: var(--radius-md);
   box-shadow: var(--float-shadow);
   padding: 12px 14px;
@@ -49,11 +48,15 @@
   gap: 8px;
 }
 .update-acts:empty { display: none; }
-/* 「更新」是主行动:朱砂描边点出来(与 sync 面板主按钮一致的强调法)。 */
+/* 「更新」是主行动:实心主色。 */
 .hbtn.update-go {
-  color: var(--seal-ink-on-seal-tint);
-  border-color: var(--seal-line);
-  background: var(--seal-tint);
+  color: var(--on-seal);
+  background: var(--seal);
+}
+.hbtn.update-go:hover {
+  color: var(--on-seal);
+  background: var(--seal-hover);
+  border-color: transparent;
 }
 
 /* (W4 A26 起手动「检查更新」的回话写在「关于」页那一行上,右下角那张一次性卡 `.update-flash` 已撤。) */

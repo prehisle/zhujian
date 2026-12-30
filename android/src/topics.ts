@@ -38,7 +38,8 @@ import { setColumns, stageLabel } from "./columns";
 import { docTitle } from "./docs";
 import { groupPills } from "./filter";
 import { t } from "./i18n";
-import { $, confirmBar, contentHtml, esc, fmtWhen, showBar } from "./ui";
+import { tagPaint } from "../../shared/tag-paint";
+import { $, confirmBar, confirmDanger, contentHtml, esc, fmtWhen, showBar } from "./ui";
 import { errDetail, showErr } from "./err";
 
 type Deps = {
@@ -60,8 +61,8 @@ let tasksByTopic = new Map<string, TaskItem[]>(); // topic id → 挂着它的�
 // ⚠ 它**不进 topicsInteracting**:只读、不怕被后台刷新重画(重画按 id 套回来即可)。
 let expandedId: string | null = null;
 // 把子标签组**收起来**的那些父标签(user-44 第六刀)。⭐ 默认展开(不在集里 = 显子行),
-// 与桌面标签视图同、与本端**筛选条相反** —— 判据是这两处的活儿不同:筛选条是一行横向
-// pill,子标签摊开会把父挤出屏,而这里是竖列表、且它是**管理**面,默认藏起来的行等于
+// 与桌面标签视图同、与本端**筛选条相反** —— 判据是这两处的活儿不同:筛选条上是一行横向
+// pill,子标签展开会把父挤出屏,而这里是竖列表、且它是**管理**面,默认藏起来的行等于
 // 没有改名 / 删除入口。⚠ 它与 expandedId 同属只读 UI 偏好,不进 topicsInteracting
 // (后台刷新重画后按 id 套回来即可)。
 const collapsedKids = new Set<string>();
@@ -80,8 +81,8 @@ let dragging = false; // 拖排序进行中
 
 // 调色板:与桌面 src/tag-color.ts 的 TAG_COLORS **同一组八色、同一顺序**,加色/改色两边一起动
 // (没有闸压这两份 —— 色值存库存的是 hex,调色板漂了最坏是两端候选不同,已挂色的标签不受影响)。
-// 避开纯朱红(--seal 是截止/新生脉冲的强调色,别撞)。⛔ 颜色名刻意不带:触屏没有 tooltip,
-// 桌面那份的 name 字段今天也无人读。
+// 画出来是哪一枚由 shared/tag-paint.ts 换算,加色要连那张表与 palettes.css 的 --tag-* 一起加。
+// ⛔ 颜色名刻意不带:触屏没有 tooltip,桌面那份的 name 字段今天也无人读。
 const PALETTE = [
   "#c0563f", "#cc8b3c", "#7f8b3a", "#3f8272",
   "#3f7a99", "#6b5b95", "#a8577e", "#7a7166",
@@ -262,7 +263,7 @@ function rowHtml(tp: TopicTreeItem, label: string, kidCount: number): string {
     const swatches = PALETTE.map(
       (hex) =>
         `<button class="tc-swatch${cur === hex ? " current" : ""}" data-swatch="${hex}"
-                     style="--tc:${hex}" aria-label="${hex}"></button>`,
+                     style="--tc:${tagPaint(hex)}" aria-label="${hex}"></button>`,
     ).join("");
     return `<article class="trow${busy ? " off" : ""}" data-topic="${esc(tp.id)}">
           <span class="tc-edit">
@@ -316,7 +317,7 @@ function rowHtml(tp: TopicTreeItem, label: string, kidCount: number): string {
         <button class="tname" data-rename="${esc(tp.id)}" title="${t("topics.renameHint")}">${esc(label)}</button>
         ${caret}
         <button class="tcolor" data-color="${esc(tp.id)}" aria-label="${t("topics.colorHint")}">${
-          tp.color ? `<i class="tdot" style="--tc:${esc(tp.color)}"></i>` : `<i class="tdot none"></i>`
+          tp.color ? `<i class="tdot" style="--tc:${esc(tagPaint(tp.color))}"></i>` : `<i class="tdot none"></i>`
         }</button>
         <button class="tcount" data-expand="${esc(tp.id)}" aria-expanded="${tp.id === expandedId}"
                 title="${t("topics.expandHint")}" aria-label="${esc(countsText(tp))}">${countTotal(tp)}</button>
@@ -475,7 +476,7 @@ function askDelete(id: string): void {
   const space = getCurrentSpace();
   renameId = null;
   render();
-  confirmBar(
+  confirmDanger(
     n > 0
       ? t("topics.deleteQ", { name: row.title, n })
       : t("topics.deleteQEmpty", { name: row.title }),
@@ -687,8 +688,7 @@ function onClick(e: Event): void {
     return;
   }
   // 折叠 / 展开子标签组(user-44 第六刀)。⛔ 与下面那个「展开名下内容」是**两根轴**,
-  // 别并到一枚钮上(筛选条那边同一条判例:摊开标签行 vs 父子折叠各有各的钮,一枚钮担两义
-  // 会让「展开」有两种意思)。
+  // 别并到一枚钮上(一枚钮担两义会让「展开」有两种意思)。
   const kidsFor = el.closest<HTMLElement>("[data-kids]")?.dataset.kids;
   if (kidsFor) {
     if (busy || deps.isSwitching()) return;

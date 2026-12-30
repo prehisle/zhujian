@@ -541,13 +541,11 @@ if (ONLY.includes("hist")) {
     return ${VERSIONS};
   })()`, 1800000);
   note(`写入 ${wrote} 版用时`, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  // 165 / W5 Q15:手机的长文列表卡 / 阅读页另写「改于 …」,读的是同一条目录命令(每篇一发首页目录,按正文缓存)⇒ 进到阅读页之前
-  // 就会有几发 list_revisions。判据拆成两半:①一路上的每一发目录都不带正文(< 16 KiB);②点「历史」那一下只多一发目录。
+  // 长文列表卡 / 阅读页上的「改于 …」随列表一次带出(#158;此前每篇各问一次目录)⇒ 进到阅读页之前一发目录都不该有。
   const oNav = await obs();
   if (!(await openDoc(id, `${TAG}·历史接口`))) throw new Error("历史接口:阅读页没打开");
   await sleep(500);
   const navCalls = await obsSince(oNav);
-  await fillBytes(navCalls.calls);
   const navCat = navCalls.calls.filter((c) => c.cmd === "list_revisions");
   const o0 = await obs();
   ok(await barBtn("历史"), "点「历史」");
@@ -559,8 +557,7 @@ if (ONLY.includes("hist")) {
   const cat = o1.calls.filter((c) => c.cmd === "list_revisions");
   const tx = o1.calls.filter((c) => c.cmd === "revision_texts");
   note("打开历史页的 IPC", o1.calls.filter((c) => /revision/.test(c.cmd)));
-  note("进阅读页一路上的目录(「改于」那几发,只手机有)", navCat.map((c) => c.resBytes));
-  ok(navCat.every((c) => c.resBytes < 16 * 1024), "进阅读页一路上的目录(「改于」)每发都不带正文(< 16 KiB)", navCat.map((c) => c.resBytes));
+  ok(navCat.length === 0, "进阅读页一路上不问目录(「改于」随列表来)", navCat.length);
   ok(cat.length === 1 && cat[0].resBytes < 16 * 1024, `打开目录 = 一发 list_revisions、回包 < 16 KiB(${VERSIONS} 版 × 200 KiB 的正文一个字节都没跟来)`, cat.map((c) => c.resBytes));
   ok(tx.length === 1 && tx[0].resBytes > 2 * 195000 && tx[0].resBytes < 3 * 204800, "默认比对 = 一发 revision_texts、回包恰两份全文", tx.map((c) => c.resBytes));
   const rows0 = await ev(`document.querySelectorAll("${R} .hv-row").length`);

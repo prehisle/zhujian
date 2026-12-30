@@ -42,6 +42,7 @@ import { FOLD_SLACK_PX, hasBoxBelowFold } from "./fold";
 import { type ImageMeta, REPASTE_HINT, attachBlob, imageStrip, listImages, openLightbox, renderContent, wirePasteToAttach } from "./item-images";
 import { withMissingRefs } from "../shared/markdown";
 import { toggleChecklistLine } from "../shared/checklist";
+import { blanksAbove, type LazyMemo, lazyCards, lazyMemo } from "../shared/lazy-cards";
 import {
   closeComments,
   commentBadge,
@@ -63,7 +64,7 @@ import { dropEmptyChecklistLines, wireChecklistInput } from "./checklist-input";
 import { goneOf, onGoneChange } from "./sync-gone";
 import { openSyncPanel } from "./sync";
 import "./inbox.css";
-import { el, GLIDE, onDragTarget } from "./dom";
+import { blankCard, el, GLIDE, onDragTarget } from "./dom";
 import { mountHistory } from "./history-panel";
 import { errBox, errDetail, errText, putErr } from "./err";
 import { ideasMarkdown } from "./export-md";
@@ -174,12 +175,14 @@ type SpaceMemo = {
   scroll: number;
   wasFiltered: boolean;
   unfilteredScroll: number;
+  /** 画过的卡各多高(#158):上面两格滚动位靠它落回原处。没筛、筛着各一份。 */
+  heights: { all: LazyMemo; some: LazyMemo };
 };
 const memos = new Map<string, SpaceMemo>();
 function memoFor(space: string): SpaceMemo {
   let m = memos.get(space);
   if (m === undefined) {
-    m = { filter: { kind: "all", topics: [], text: "" }, time: "all", scroll: 0, wasFiltered: false, unfilteredScroll: 0 };
+    m = { filter: { kind: "all", topics: [], text: "" }, time: "all", scroll: 0, wasFiltered: false, unfilteredScroll: 0, heights: { all: lazyMemo(), some: lazyMemo() } };
     memos.set(space, m);
   }
   return m;
@@ -267,7 +270,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   const copySlot = view.querySelector("#inbox-copy-slot") as HTMLElement;
   const filterRow = view.querySelector("#filter-row") as HTMLElement;
   const filterBar = view.querySelector("#idea-topic-filter") as HTMLElement;
-  const offFilterFold = wireFilterFold(filterBar, view); // 标签行两行折叠(902 F5)
+  const filterFold = wireFilterFold(filterBar, view); // 标签行两行折叠(902 F5)
   const kindBar = view.querySelector("#idea-kind-filter") as HTMLElement;
   const timeBar = view.querySelector("#idea-time-filter") as HTMLElement;
   const filterInput = view.querySelector("#idea-filter") as HTMLInputElement;
@@ -328,14 +331,14 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const gone = goneOf(mountSpace);
     goneBanner.hidden = gone === null;
     (goneBanner.querySelector(".gone-head") as HTMLElement).textContent =
-      gone === "left" ? t("sync.goneLeft") : gone === "revoked" ? t("sync.goneRevoked") : "";
+      gone === "left" ? t("sync.goneLeft") : gone === "revoked" ? t("sync.goneRevoked") : gone === "closed" ? t("sync.goneClosed") : "";
     (goneBanner.querySelector(".gone-keep") as HTMLElement).textContent = gone === null ? "" : t("sync.goneKeep");
   }
   renderGoneBanner();
   const offGone = onGoneChange(renderGoneBanner);
 
   // 悬停选中 + ⋯ 速查菜单 + 单键派发,统一走共享控制器(单一真相源跨视图一致)。
-  const hk = createHotkeyController();
+  const hk = createHotkeyController({ beside: (c, step) => lazy.beside(c, step) });
 
   // 单一编辑态(全局只允许一张卡进编辑)。开一张前先关掉上一张:closeActiveEdit 既拆掉编辑态
   // 的文档级按键监听、又把上一张卡 showView 回视图态。Esc/Enter 因此永远只对当前编辑态生效。
@@ -630,6 +633,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   // 只给「读取失败」(refresh 整批拉取挂了)用;卡级操作失败走卡上的就地错误行。
   // 带「重试」——错误页把列表整个替换掉了,总得给一条不切视图的回头路(ui-audit P0 #6)。
   function renderError(message: string): void {
+    lazy.reset(list);
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: t("inbox.loadFailed") }),
@@ -784,15 +788,16 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     paint();
     return b;
   }
-  /** 读写分两趟(同看板):先一次性量完「夹到东西没有」「褶子下有没有没勾的框」,再统一改。 */
-  function settleFolds(): void {
+  /** 读写分两趟(同看板):先一次性量完「夹到东西没有」「褶子下有没有没勾的框」,再统一改。⛔ 每张只许量一遍:折着的卡
+   *  一直带着 `.clamped`,再量就长出第二枚钮。 */
+  function settleFolds(cards: HTMLElement[]): void {
     // 藏着开起来的那一趟(开机自启、只弹小窗):Linux 上没露过面的窗还没有尺寸,照那一点点宽量,一行字的卡也成了长卡(#136)
     // ⇒ 等有了真宽再量。线划在 300:主窗最窄 900,界面放到 200% 也还有 450。
     if (window.innerWidth < 300) {
-      window.addEventListener("resize", settleFolds, { once: true });
+      window.addEventListener("resize", () => settleFolds(cards), { once: true });
       return;
     }
-    const bodies = [...list.querySelectorAll<HTMLElement>(".note-text.clamped")];
+    const bodies = cards.flatMap((c) => [...c.querySelectorAll<HTMLElement>(".note-text.clamped")]);
     const read = bodies.map((p) => ({ over: p.scrollHeight > p.clientHeight + FOLD_SLACK_PX, boxCut: hasBoxBelowFold(p) }));
     bodies.forEach((p, i) => {
       const id = p.closest<HTMLElement>(".note")?.dataset.noteId;
@@ -808,8 +813,19 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     });
   }
 
+  // ---- 几千条时只画眼前那几屏(#158)----
+  let heights = memo.heights.all;
+  const lazy = lazyCards({ memo: () => heights, card: ".note", id: (c) => c.dataset.id as string, scroller: () => list, drawn: settleFolds });
+  /** 列上的第 `i` 张:靠前的、马上要用到的当场画,其余先占个位。 */
+  function slot(item: CardItem, mode: Mode, i: number): HTMLElement {
+    const must = [locateId, pulseId, restoreComment?.itemId, hk.keeping()].includes(item.id);
+    const far = lazy.far(i, item.id, () => row(item, mode), must);
+    return far === null ? row(item, mode) : blankCard("article", noteClass(mode), { id: item.id }, far);
+  }
+  const noteClass = (mode: Mode): string => (mode === "archived" ? "note archived" : "note");
+
   function row(item: CardItem, mode: Mode): HTMLElement {
-    const note = el("article", { className: mode === "archived" ? "note archived" : "note" });
+    const note = el("article", { className: noteClass(mode) });
     note.dataset.id = item.id; // A46:远端插入时按它认回「人正看着的那张」(scrollAnchor)
     // 入场动画只给「上一发还不在列上」的卡(601 补;CSS 那半在 .note.fresh 上写着为什么)。
     // 每次 refresh 都是整列 replaceChildren ⇒ 卡片恒是新 DOM ⇒ 不按 id 判就等于每次重绘
@@ -1571,7 +1587,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       const box = el("div", { className: "confirm" }, [
         el("span", { className: "confirm-q", textContent: q }),
         no,
-        el("button", { className: "do", textContent: t("inbox.deleteForever"), onclick: confirmPurge }),
+        el("button", { className: "do danger", textContent: t("inbox.deleteForever"), onclick: confirmPurge }),
       ]);
       note.replaceChildren(body, box);
       // W5 Q3 ★①(WD-39):确认一出来焦点停【取消】—— 回车不做破坏的事,要删就 Tab 一下到执行钮。此前这一条
@@ -1772,7 +1788,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         err.textContent = msg;
         err.hidden = false;
       },
-      buttons: { yes: "do", no: "no" },
+      buttons: { yes: "do danger", no: "no" },
     });
     section.append(err);
     return section;
@@ -1950,6 +1966,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       refreshOpenComments(mountSpace, aliveIds);
       disarmConfirm(); // 卡片将被整批替换:在场确认的文档级监听一并收走(codex M3)
       if (closeActiveEdit) closeActiveEdit();
+      lazy.reset(list);
       counts.ideas = ideas.length;
       // 顶栏计数报回收站里「有几样东西」:条目 + 已删配图(只剩几张图时钮上不能写 0)。
       // 173:回收站页按页上的列表数(与 trashBar 的拆分同源);随记页走计数命令。
@@ -1980,6 +1997,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       // 这一发真的画成卡片的那批(空态 / 筛空时就是空)。⚠ 必须在 row() 全部调用完之后
       // 才写回 renderedIds —— row() 读的是**上一发**那份,提前写等于把 fresh 判据抹平。
       let painted: string[] = [];
+      let scrollTo: number | null = null; // 筛选加了 / 清了:这一发该停在哪儿
       if (active === "ideas") {
         // 筛选行:有想法才出现(同看板);pills 计数从全量想法派生(不随文本过滤
         // 收缩,三维正交——口径在共享件 filter-bar.ts,与看板同源)。时间轴(461)
@@ -1995,6 +2013,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         // 157 G4 / P11:从「没筛」进「筛着」那一刻记下读到哪儿,筛选全清掉时滚回去(此前回到顶部,WD-21)。
         const nowFiltered = filterActive(filter) || timeFilter !== "all";
         if (nowFiltered && !wasFiltered) unfilteredScroll = list.scrollTop;
+        heights = nowFiltered ? memo.heights.some : memo.heights.all;
         const filterKey = filterKeyOf();
         const filterChanged = filterKey !== lastFilterKey;
         lastFilterKey = filterKey;
@@ -2059,7 +2078,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
           const tl = el("div", { className: "timeline" });
           let key = "";
           let group: HTMLElement | null = null;
-          for (const i of shown) {
+          shown.forEach((i, n) => {
             const k = dayKey(i.created_at);
             if (k !== key) {
               key = k;
@@ -2068,20 +2087,19 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
               ]);
               tl.append(group);
             }
-            group!.append(row(i, "ideas"));
-          }
+            group!.append(slot(i, "ideas", n));
+          });
           // 898 G2:教学期在列表下方说一句 ⋯ 里有什么(⋯ 常驻着,但没人知道点开是什么)。条件就是上面 `.hk-teach` 那一个,
           // ⛔ 不另记状态:转过第一条,下一发 refresh 这行自己没了。只在画出卡片的这一支里出(空态 / 筛空 / 回收站都不出)。
           list.replaceChildren(bar, tl, ...(teaching ? [el("p", { className: "teach-hint", textContent: t("inbox.teachHint") })] : []));
-          settleFolds(); // ⚠ 在下面还原滚动位之前:还的是夹后几何里的位置
-          if (wasFiltered && !nowFiltered) list.scrollTop = unfilteredScroll;
-          else if (nowFiltered && filterChanged) list.scrollTop = 0; // A5:筛出来那一串从最新那条看起
-          else if (anchor) keepAnchor(anchor); // A46:人正看着的那张卡留在原处
+          if (wasFiltered && !nowFiltered) scrollTo = unfilteredScroll;
+          else if (nowFiltered && filterChanged) scrollTo = 0; // A5:筛出来那一串从最新那条看起
           painted = shown.map((i) => i.id);
         }
         wasFiltered = nowFiltered;
       } else {
         filterRow.hidden = true; // 回收站不筛(同看板的回收站/归档视图)
+        heights = memo.heights.all;
         paintFilterCount(filterCount, null);
         copySlot.replaceChildren(); // 回收站不复制(同看板的回收站 / 归档视图没有「复制看板」)
         if (archived.length === 0 && removed.length === 0) renderEmpty("archived");
@@ -2089,16 +2107,12 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
           const imgs = removed.length === 0 ? [] : [trashImagesSection(removed)];
           list.replaceChildren(
             ...trashBar(removedImageCount(removed)),
-            ...archived.map((a) => row(a, "archived")),
+            ...archived.map((a, n) => slot(a, "archived", n)),
             ...imgs,
           );
-          settleFolds(); // 回收站里也折(W3 159 / A16);⚠ 在下面还原滚动位之前,同时间轴那一发
           painted = archived.map((a) => a.id);
         }
       }
-      renderedIds = new Set(painted);
-      // 跳转定位:落 DOM 后滚到高亮卡(row() 渲染时已消费 locateId 加上 .just-located)。
-      if (focus) list.querySelector<HTMLElement>(".just-located")?.scrollIntoView({ block: "center" });
       // 回收站 tab 没有输入框:草稿过桥进模块态,切回想法 tab 由 composeBar 灌回
       // (P1 #9d;原先 querySelector 落空即静默丢稿)。
       const newCompose = view.querySelector<HTMLTextAreaElement>(".compose-input");
@@ -2117,18 +2131,26 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       if (hadComposeFocus) newCompose?.focus({ preventScroll: true });
       else if (composeFocusWanted && newCompose) newCompose.focus({ preventScroll: true });
       if (newCompose) composeFocusWanted = false;
+      // 滚动位一处定(记一笔框这时已按草稿长好),从上到下谁先成立归谁。
+      const restoring = restorePending;
+      restorePending = false;
+      filterFold.now();
+      lazy.settle(list, () => {
+        // 跳转定位:滚到高亮卡(row() 渲染时已消费 locateId 加上 .just-located)。
+        if (focus) list.querySelector<HTMLElement>(".just-located")?.scrollIntoView({ block: "center" });
+        // First render after a (re)mount: drop back to where the user was reading before
+        // they switched away. scrollTop clamps itself if the list is now shorter.
+        else if (restoring) list.scrollTop = active === "ideas" ? savedScroll : 0;
+        else if (scrollTo !== null) list.scrollTop = scrollTo;
+        else if (anchor) keepAnchor(anchor); // A46:人正看着的那张卡留在原处
+      });
+      renderedIds = new Set(painted);
       // 卡片已进文档:把就地展开的留言重挂回去(草稿、已读水位、焦点都在 restoreComment
       // 里)。放在 compose 还焦之后——两者互斥,谁真的握着焦点谁拿回去。
       const runRestore = restoreCommentRun;
       restoreCommentRun = null;
       restoreComment = null; // 那条卡被筛掉了(row 没渲染到它)也就此作废,不留隔轮的残值
       runRestore?.();
-      // First render after a (re)mount: drop back to where the user was reading before
-      // they switched away. scrollTop clamps itself if the list is now shorter.
-      if (restorePending) {
-        restorePending = false;
-        list.scrollTop = active === "ideas" ? savedScroll : 0;
-      }
     } catch (err) {
       if (seq !== refreshSeq) return; // 旧请求晚失败:新请求已成功渲染,别用旧错误盖掉(codex 三审 H2)
       lastSig = ""; // error path painted — let the next refresh re-render even if data matches
@@ -2192,7 +2214,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     // 157 G4 / P8:已在随记页再点侧栏「随记」= 回顶;在回收站里 = 回随记(同「← 随记」那枚钮)。
     reselect() {
       if (active === "archived") switchTo("ideas");
-      else list.scrollTo({ top: 0, behavior: GLIDE });
+      else list.scrollTo({ top: 0, behavior: blanksAbove(list) ? "auto" : GLIDE });
       return true;
     },
     unmount() {
@@ -2205,6 +2227,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       memo.scroll = savedScroll;
       memo.wasFiltered = wasFiltered;
       memo.unfilteredScroll = unfilteredScroll;
+      lazy.reset(list);
       composeCtl.setLiveReload(null); // navigate 恒先 unmount 再 mount:新 mount 会立即接管
       refreshDeferred = false; // 压住的刷新随 mount 一起作废(下面 teardown 会经过 leaveEdit)
       dismissUndo(); // 撤销钮指着这棵 mount 的条目:切视图 / 切空间就收(716)
@@ -2223,7 +2246,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       closeComments(); // 浮层 portal 在 body 上,不随视图根节点走:切视图/切空间必须自己收
       offHotkeys();
       offGone();
-      offFilterFold();
+      filterFold.off();
       composeFocusWanted = false; // 「光标进记一笔框」只对这一棵 mount 说
       teardownViewKeys();
       hk.destroy(); // tear down the document keydown + any lingering menu listeners

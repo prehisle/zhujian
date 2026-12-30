@@ -7,7 +7,6 @@
 
       <section class="page-head">
         <div class="wrap">
-          <span class="eyebrow" data-i18n="page.securityEyebrow">隐私与安全</span>
           <h1 class="section-title" data-i18n="page.securityTitle">你的数据在哪,谁看得到</h1>
           <p class="section-lead" data-i18n="page.securityLead">朱简把数据存在你自己的设备上。下面是几件先说清的事,和开了同步之后服务器看得到什么。</p>
         </div>
@@ -16,7 +15,6 @@
       <!-- ───────── 事实表 ───────── -->
       <section class="trust" id="facts">
         <div class="wrap">
-          <span class="eyebrow" data-i18n="trust.eyebrow">几件事先说清</span>
           <!-- 一行一件事,六行不再多。⛔ 每一行都要能指到仓里的一处地面(哪个字段、
                哪条代码路径),指不到的话就不许写在这儿 —— 这一节是「自述的事实」,
                不是卖点(点名对比与极限词见 copy-plan §8)。 -->
@@ -40,8 +38,7 @@
       <!-- ───────── 同步服务器看得到什么 ───────── -->
       <section class="seen" id="server">
         <div class="wrap">
-          <span class="eyebrow" data-i18n="seen.eyebrow">同步服务器</span>
-          <h2 class="section-title" data-i18n="seen.title">它看得到什么,看不到什么</h2>
+          <h2 class="section-title" data-i18n="seen.title">同步服务器看得到什么,看不到什么</h2>
           <!-- ⛔ 每一格照 docs/sync-protocol.md §3(信封 = 服务器唯一可读面)与 §11(威胁模型、
                落盘清单)写,协议变了这里跟着改。「看不到」那栏只许写在密文里的东西:HLC / op 类型 /
                图字节 / 设备别名都在内层;⛔ 别写「看不到你什么时候写的」—— 在线时存一下就发一帧,

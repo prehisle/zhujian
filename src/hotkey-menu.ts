@@ -88,13 +88,20 @@ export type HotkeyController = {
   leave(card: HTMLElement): void;
   /** 下一次重画后选中这一条;`focus` = 焦点也给它(的 ⋯)。跳转落点(W5 Q11)、撤销回来的那张用。 */
   want(id: string, focus: boolean): void;
+  /** 重画之后要接回选中的是哪一条(`reset` 之后、画之前问)。长列表里它得画成真卡,不然会被当成「不在了」(#158)。 */
+  keeping(): string | null;
   /** 卸载视图时调:摘掉 document 上的 keydown 与任何打开的菜单。 */
   destroy(): void;
 };
 
 /** 控制器的选项。`lane` = 卡所在的那一条泳道(看板的列);给了,← → 就是换道:选中跳到隔壁那一道
  *  最上面那张(空道跳过)—— W5 Q10。不给 = ← → 不管(随记 / 长文是一条时间轴)。 */
-export type HotkeyOpts = { lane?: (card: HTMLElement) => HTMLElement | null };
+export type HotkeyOpts = {
+  lane?: (card: HTMLElement) => HTMLElement | null;
+  /** ↑ ↓ 要挪到 `from` 的隔壁(`null` = 没选中时按 ↑,从最后一张进来):长列表里那张可能还占着位(#158)⇒ 先让它真画出来,
+   *  画了返回 true。 */
+  beside?: (from: HTMLElement | null, step: 1 | -1) => boolean;
+};
 
 /** 焦点落在卡里哪一枚控件上(⋯ 以外的):重画后按「同标签同类名的第几枚」找回来。 */
 type FocusMark = { tag: string; cls: string; idx: number } | "btn";
@@ -213,9 +220,16 @@ export function createHotkeyController(hopts: HotkeyOpts = {}): HotkeyController
 
   /** 挪选中:↑ ↓(看板另有 ← →)。焦点跟过去(规矩 ②)。 */
   function move(key: string): boolean {
-    const alive = navOrder();
+    let alive = navOrder();
     if (alive.length === 0) return false;
-    const at = activeRow ? alive.indexOf(activeRow) : -1;
+    let at = activeRow ? alive.indexOf(activeRow) : -1;
+    if (key === "ArrowUp" || (key === "ArrowDown" && at >= 0)) {
+      const from = at < 0 ? null : alive[at];
+      if (hopts.beside?.(from?.card ?? null, key === "ArrowUp" ? -1 : 1)) {
+        alive = navOrder();
+        at = from ? alive.indexOf(from) : -1;
+      }
+    }
     let next: Row | undefined;
     if (key === "ArrowDown") next = alive[at < 0 ? 0 : Math.min(at + 1, alive.length - 1)];
     else if (key === "ArrowUp") next = alive[at < 0 ? alive.length - 1 : Math.max(at - 1, 0)];
@@ -740,6 +754,10 @@ export function createHotkeyController(hopts: HotkeyOpts = {}): HotkeyController
     // 等下一批 register(同一次重画里已经注册过的,register 时已经排了接力)。
   }
 
+  function keeping(): string | null {
+    return keep === null ? null : keep.id;
+  }
+
   function destroy(): void {
     openMenuCloser?.();
     rows = [];
@@ -749,7 +767,7 @@ export function createHotkeyController(hopts: HotkeyOpts = {}): HotkeyController
     document.removeEventListener("mousedown", onDownAnywhere, true);
   }
 
-  return { register, reset, leave, want, destroy };
+  return { register, reset, leave, want, keeping, destroy };
 }
 
 // ---- 视图级全局单键 --------------------------------------------------------

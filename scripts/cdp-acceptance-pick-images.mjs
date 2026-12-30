@@ -455,10 +455,9 @@ const main = async () => {
       const url = await window.__TAURI__.core.invoke("get_item_image", { spaceId: ${JSON.stringify(space)}, imageId: ${JSON.stringify(big.id)} });
       const im = new Image();
       await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = url; });
-      return im.naturalWidth + "x" + im.naturalHeight;   // ⚠ 只回尺寸:那个 dataURL 有几 MB,整份序列化会把工具输出撑爆
+      return im.naturalWidth + "x" + im.naturalHeight + " " + url.slice(5, url.indexOf(";"));   // ⚠ 只回尺寸与类型:那个 dataURL 有几 MB,整份序列化会把工具输出撑爆
     })()`);
-    step("④ 大图默认原样入库(尺寸不变)", dims === "2600x1000", dims);
-    step("④ 且没被转成 JPEG", big.mime === "image/png", big.mime);
+    step("④ 大图默认原样入库(尺寸不变、没被转成 JPEG)", dims === "2600x1000 image/png", dims);
 
     // ---- ⑤ 超上界:选 10 张 ⇒ 一张都不收(不是静默截断掉前 9 张) ----
     const c5 = await openChooser(`document.getElementById("compose-addimg").click()`);

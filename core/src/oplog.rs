@@ -73,20 +73,13 @@ fn append_returning(
 ) -> Result<(String, String), String> {
     let hlc = clock.tick(conn)?;
     let origin_seq: i64 = conn
-        .query_row(
-            "SELECT COALESCE(MAX(origin_seq), 0) + 1 FROM oplog WHERE origin = ?1",
-            [hlc.device_id.as_str()],
-            |r| r.get(0),
-        )
+        .prepare_cached("SELECT COALESCE(MAX(origin_seq), 0) + 1 FROM oplog WHERE origin = ?1")
+        .and_then(|mut s| s.query_row([hlc.device_id.as_str()], |r| r.get(0)))
         .map_err(|e| e.to_string())?;
     let op_id = Ulid::new().to_string();
     let hlc = hlc.encode();
-    conn.execute(
-        "INSERT INTO oplog (op_id, hlc, entity, entity_id, kind, payload, origin_seq) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        (&op_id, &hlc, entity, entity_id, kind, payload.to_string(), origin_seq),
-    )
-    .map_err(|e| e.to_string())?;
+    append_remote(conn, &op_id, &hlc, entity, entity_id, kind, &payload, origin_seq)
+        .map_err(|e| e.to_string())?;
     Ok((op_id, hlc))
 }
 
@@ -107,11 +100,11 @@ pub fn append_remote(
 ) -> Result<(), rusqlite::Error> {
     // 裸 rusqlite 错误外抛:调用方(replay::apply_remote_op)按错误码分型
     // (约束违例 = 数据驱动的 InvalidOp,其余 = LocalFault),不在这里压成字符串。
-    conn.execute(
+    conn.prepare_cached(
         "INSERT INTO oplog (op_id, hlc, entity, entity_id, kind, payload, origin_seq) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-        (op_id, hlc, entity, entity_id, kind, payload.to_string(), origin_seq),
-    )?;
+    )?
+    .execute((op_id, hlc, entity, entity_id, kind, payload.to_string(), origin_seq))?;
     Ok(())
 }
 

@@ -3,6 +3,7 @@
 
 import { t } from "./i18n";
 import { parseChecklistLine } from "../../shared/checklist";
+import type { LazyCards } from "../../shared/lazy-cards";
 import { BAR_RETIRE_MS, CONFIRM_REVERT_MS, TOAST_ERROR_MS, toastSuccessMs } from "./timing";
 
 export const $ = (id: string) => document.getElementById(id)!;
@@ -170,9 +171,21 @@ export function splitCols(cards: string[], n: number): string {
   return `<div class="tl-cols">${cols.map((c) => `<div class="tl-col">${c.join("")}</div>`).join("")}</div>`;
 }
 
+/** 一列里的第 `i` 张卡(`html` = 怎么画它):靠前的当场画,其余先放一张占位的,快滚到了才换成真的(#158,shared/lazy-cards.ts)。
+ *  `attr` = 这一面的卡拿哪枚属性记 id;`must` = 排在再后面也要真的(操作面正开着的那张)。 */
+export function slotHtml(lazy: LazyCards, i: number, attr: string, id: string, html: () => string, must: boolean): string {
+  const draw = (): HTMLElement => {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html();
+    return tpl.content.firstElementChild as HTMLElement;
+  };
+  const far = lazy.far(i, id, draw, must);
+  return far === null ? html() : `<article class="card" ${attr}="${esc(id)}" data-lazy style="${far}"></article>`;
+}
+
 // ---- 定位落点的标记(159 / W3 A14,WM-07 / X-07)--------------------------------------
 // 从搜索结果跳过去,落点那张卡此前只有 1.2 s 的 `.flash` 脉冲 —— 平滑滚动还没停它就过完了,卡落在一串长得一样的卡中间
-// 认不出来。⇒ 冷着陆换成**常亮一会儿再褪**的框(同桌面 `.just-located`:朱砂描边 + 淡朱底),几秒后自己淡掉。
+// 认不出来。⇒ 冷着陆换成**常亮一会儿再褪**的框(同桌面 `.just-located`:主色描边 + 选中淡底),几秒后自己淡掉。
 // ⚠ 桌面那枚等「下一次点击 / 滚轮」才褪;手机上手指一碰屏就是 pointerdown(划一下也算),那样刚落地一划就没了 ⇒ 这边按时褪。
 // ⛔ 「你自己刚建的那张」(新建 / 挪卡回执的「去看看」)照旧用 `.flash`:那是你知道在哪儿的,不是冷着陆。
 /** 落点框常亮多久(含平滑滚动那一段)。元素级节奏,不进 §2.4 表(同 `.flash` 的 1200)。 */
@@ -372,8 +385,21 @@ export type HeavyConfirm = { from: HTMLElement };
 /** 878(混版提醒):一句读不完 6 秒的问话。
  *  `sticky` = 不起到期计时器(⛔ 不自动作罢:读不完就被收走,人只好再点一次、再读半截);只有点钮 / 返回键 / 换面收它。
  *  `body` = 问句下面另起一行的正文:问句加粗当标题;版式借重破坏那档的三行(问句独占整宽,否则 360 宽下字挤在左边一窄条里),
- *  ⛔ 但不躲触发钮(这条是异步弹的,没有「点出它的那枚钮」可量)。既有调用点都不给,行为一字不变。 */
-export type ConfirmOpts = { sticky?: boolean; body?: string };
+ *  ⛔ 但不躲触发钮(这条是异步弹的,没有「点出它的那枚钮」可量)。既有调用点都不给,行为一字不变。
+ *  `danger` = 执行钮换危险色(index.html `#confirmbar.danger`),走下面 `confirmDanger` 那个名字给。 */
+export type ConfirmOpts = { sticky?: boolean; body?: string; danger?: boolean };
+
+/** 删掉、丢掉、移除、注销这一类的确认:问法与 `confirmBar` 一样,执行钮是危险色。撤回、归档、并入、移动这类照用主色那一枚。 */
+export function confirmDanger(
+  question: string,
+  yesLabel: string,
+  onYes: () => void,
+  noLabel?: string,
+  heavy?: HeavyConfirm,
+  opts?: ConfirmOpts,
+): void {
+  confirmBar(question, yesLabel, onYes, noLabel, heavy, { ...opts, danger: true });
+}
 
 /** `noLabel`:左钮的字,不给就是「取消」。158 G1(W2 走查 WM-24):编辑层点「取消」问「丢掉这次的修改?」,
  *  条上左钮再印一个「取消」,读不出是「取消丢掉」还是「取消编辑」⇒ 那种问句给左钮换一个不歧义的词。
@@ -390,6 +416,7 @@ export function confirmBar(
   const bar = $("confirmbar");
   const body = opts?.body;
   bar.classList.toggle("heavy", heavy !== undefined || body !== undefined);
+  bar.classList.toggle("danger", opts?.danger === true);
   bar.style.transform = "";
   const q = $("confirmbar-q");
   if (body === undefined) q.textContent = question;
@@ -435,7 +462,7 @@ export function hideConfirmBar(): void {
   cbSticky = false;
   clearTimeout(cbTimer);
   const bar = $("confirmbar");
-  bar.classList.remove("retiring", "heavy");
+  bar.classList.remove("retiring", "heavy", "danger");
   bar.style.transform = "";
   bar.hidden = true;
   document.body.classList.remove("confirm-up");

@@ -13,10 +13,7 @@
 // 与明暗(250)、桌面字号(241)同一条规矩。首帧之前的应用由 index.html 头里的内联小
 // 脚本负责(桥在页面加载前就挂上了),晚一帧放大就是字号跳一下。
 //
-// ⭐ **471(用户面 33)加的那一格**:桥不在的端(鸿蒙)由**构建期**的 `HAS_TEXT_ZOOM=false`
-// 把设置面里那一整节摘掉,这里跟着一起早退。⛔ 早先只有 `window.__zhujianTextSize?.set()`
-// 那个可选链 —— 那不是降级,是**静默兜底**:469 真机上四档点了会高亮、屏幕纹丝不动。
-import { HAS_TEXT_ZOOM } from "./platform";
+// 鸿蒙与 iPhone 的桥同名、做法不同(壳的开场脚本把 `--fs-*` 整组乘上倍数,见各自的 `src-tauri/src/lib.rs`)。
 
 const KEY = "zhujian.textsize";
 const STEPS = [90, 100, 115, 130] as const;
@@ -31,10 +28,9 @@ declare global {
 }
 
 function apply(): void {
-  if (!HAS_TEXT_ZOOM) return; // 这一端整节都不渲染 ⇒ 没有档可应用(⛔ 不是"应用失败")
-  // ⚠ 这里**照旧**是可选链,而这不是自相矛盾:声明有桥却没挂上是**构建坏了**,
+  // ⚠ 这枚可选链不是降级:桥没挂上 = **构建坏了**(四档点了会高亮、屏幕纹丝不动),
   // 而 `initTextSize()` 跑在启动闸之前 —— 为一个字号把整个 app 拦在白屏上不成比例。
-  // 那一格的守卫在验收里(安卓侧直接断言桥在,见本文件头与 `MainActivity.kt`)。
+  // 那一格的守卫在验收里(`cdp-acceptance-textsize.js` 第一格直接断言桥在)。
   window.__zhujianTextSize?.set(size);
 }
 

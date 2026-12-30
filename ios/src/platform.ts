@@ -6,13 +6,9 @@
 import { invoke } from "../../android/src/ipc";
 import * as phone from "../../android/src/platform";
 
-/** 界面字号:桥在壳的开场脚本里(`src-tauri/src/lib.rs` 的 `__zhujianTextSize`)。 */
-export const HAS_TEXT_ZOOM = true;
-
 /** 备份:放进「文件」应用里「朱简」那个文件夹,前端那半换成 `ios/src/saf.ts`。 */
 export const HAS_SAF_BRIDGE = true;
 
-export const HAS_NOTIFICATION = true;
 export const HAS_BROWSER = true;
 export const HAS_SCANNER = true;
 

@@ -8,7 +8,7 @@
 import { deleteItemImage, getCurrentSpace, restoreItemImage, type ImageMeta } from "./api";
 import { t } from "./i18n";
 import { fetchImageUrl } from "./thumbs";
-import { $, actionBar, confirmBar, hideConfirmBar, showBar, showUndone } from "./ui";
+import { $, actionBar, confirmDanger, hideConfirmBar, showBar, showUndone } from "./ui";
 import { showErr } from "./err";
 
 type Deps = {
@@ -454,7 +454,7 @@ export function initViewer(d: Deps): void {
     if (shown.kind === "local") {
       // 暂存图还没入库 ⇒ 这一下**不是永久销毁**,只是从暂存条里摘掉(与缩略图上那枚 ×
       // 同一件事),故文案说的是「移除」。两拍照给:同一枚按钮不该有两种拍数。
-      confirmBar(t("viewer.removeQ"), t("viewer.removeYes"), () => {
+      confirmDanger(t("viewer.removeQ"), t("viewer.removeYes"), () => {
         if (viewerShown !== shown) return; // 期间换图/关闭:这一拍作废
         shown.remove(); // 暂存条那侧 drop + persist(objectURL 由它 revoke,本模块不碰)
         closeViewerNow();
@@ -465,7 +465,7 @@ export function initViewer(d: Deps): void {
     }
     const id = shown.id;
     const space = getCurrentSpace();
-    confirmBar(t("viewer.deleteQ"), t("viewer.deleteYes"), () => {
+    confirmDanger(t("viewer.deleteQ"), t("viewer.deleteYes"), () => {
       if (viewerShown?.kind !== "stored" || viewerShown.id !== id || getCurrentSpace() !== space) return;
       void (async () => {
         try {

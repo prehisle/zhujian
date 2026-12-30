@@ -401,7 +401,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
     });
     expect(narrow.h).toBeLessThan(narrow.lh * 1.5);
 
-    // 看板卡 vs 随记卡:同一枚无色标签,底色 / 描边 / 字色一样,前面不画东西
+    // 看板卡 vs 随记卡:同一枚无色标签,底色 / 描边 / 字色一样,前面不画东西;两边都不套框、不铺底(#163)
     const nid = await invoke("capture_note", { content: "W159-A22 随记" });
     const tagId = (await invoke("list_topics")).find((t) => t.title === "W159-无色").id;
     await invoke("file_note_to_topic", { id: nid, topicId: tagId, newTitle: null });
@@ -429,6 +429,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
     });
     const i = await look("#w159-inbox-tag");
     expect(b).toEqual(i);
+    expect([b.bg, b.border]).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
     expect(b.before).toBe("");
   });
 

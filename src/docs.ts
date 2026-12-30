@@ -43,7 +43,8 @@ import { renderTagPicker } from "./tag-picker";
 import { when } from "./tasktime";
 import type { TrashCounts } from "./trash-images";
 import { applyEdit, wireChecklistInput } from "./checklist-input";
-import { el } from "./dom";
+import { blankCard, el } from "./dom";
+import { lazyCards, lazyMemo } from "../shared/lazy-cards";
 import { modDown } from "./keys";
 import { errBox, errDetail, errText, putErr } from "./err";
 import { askDocSkew } from "./doc-skew-ask";
@@ -51,7 +52,8 @@ import "./docs.css";
 
 // lib.rs `ProcessedItem` 里这个视图用到的字段(`list_docs` 恒带非空 doc_at)。
 type DocTag = { id: string; title: string; color: string | null };
-type DocItem = { id: string; content: string; created_at: string; doc_at: string; topics: DocTag[] };
+// `revised_at` = 现在这一版写成的那一刻(「改于 …」);没改过 = null。
+type DocItem = { id: string; content: string; created_at: string; doc_at: string; revised_at: string | null; topics: DocTag[] };
 type TopicItem = { id: string; title: string; color: string | null; kind: string | null };
 // history.rs 的两条读命令(1b):目录不带正文,点了才取两份全文。
 type RevisionMeta = { revision_id: number; archived_at: string; chars: number };
@@ -63,8 +65,9 @@ type VersionPair = { a: VersionText; b: VersionText };
 type Page = { kind: "list" } | { kind: "doc"; id: string } | { kind: "new" };
 
 let page: Page = { kind: "list" };
-// 列表页的滚动位置(同 inbox.ts savedScroll):切走再回来落回原处。
+// 列表滚到哪(离开它那一刻记下,clearPage)与画过的卡各多高:读完一篇、切走再回来都落回原处。
 let savedScroll = 0;
+const heights = lazyMemo();
 // 写到哪 / 读到哪不丢(153 走查 D-M16:存完回阅读页再点编辑,光标与画面跳到全文末尾):离开编辑器那一刻的光标按篇记着
 // (`${space}/${id}`,只在内存,同手机 docs.ts)。
 const caretMemo = new Map<string, number>();
@@ -215,12 +218,11 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   view.append(header, main);
   root.replaceChildren(view);
 
-  const hk = createHotkeyController();
+  const hk = createHotkeyController({ beside: (c, step) => lazy.beside(c, step) });
   let unmounted = false;
   let refreshSeq = 0;
   let lastSig = "";
   let docs: DocItem[] = [];
-  let restorePending = true;
   // 编辑器开着时:离开它的那一条路(保存再走)。null = 没在编辑。
   let leaveEditor: ((then: () => void) => void) | null = null;
   // unmount 用:不等结果,尽力把正文落一版(同 leaveEditor,但不碰 DOM)。
@@ -245,19 +247,13 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
   const docById = (id: string): DocItem | undefined => docs.find((d) => d.id === id);
 
-  // 每篇「改于」那一刻(165 / W5 Q15,WD / WM-32:改过一版,列表卡与阅读页仍只写第一次写的时间)= 历史目录里最新那一版
-  // 被换下的那一刻(= 现在这版写成的那一刻);没改过 = null。按正文缓存:正文没变不重问(纯勾方框不落版本,0039 ——
-  // 正文变了、目录没变,重问一次答的还是同一个时刻,对)。mount 级:换空间 = 视图重挂,缓存跟着换。
-  const editedMemo = new Map<string, { content: string; at: string | null }>();
-  function editedAtOf(d: DocItem): string | null {
-    const m = editedMemo.get(d.id);
-    return m !== undefined && m.content === d.content ? m.at : null;
-  }
-  async function fetchEditedAt(d: DocItem): Promise<void> {
-    const m = editedMemo.get(d.id);
-    if (m !== undefined && m.content === d.content) return;
-    const cat = await invokeInSpace<RevisionCatalog>(mountSpace, "list_revisions", { id: d.id, before: null });
-    editedMemo.set(d.id, { content: d.content, at: cat.entries.length > 0 ? cat.entries[0].archived_at : null });
+  // 几百篇时列表只画眼前那几屏(#158)。
+  const lazy = lazyCards({ memo: () => heights, card: ".doc-card", id: (c) => c.dataset.id as string, scroller: () => main, drawn: () => {} });
+  /** 这一页要整个换掉。是列表的话,记下滚到哪、让那些卡收摊。 */
+  function clearPage(): void {
+    if (main.querySelector(".doc-list")) savedScroll = main.scrollTop;
+    lazy.reset(main);
+    hk.reset();
   }
 
   // 可移入的其他空间(同 inbox.ts):挂载时取一次 —— 空间集变了必经切换 / 新建,视图随之重挂。
@@ -273,7 +269,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   }
 
   function go(next: Page): void {
-    if (page.kind === "list") savedScroll = main.scrollTop;
     page = next;
     lastSig = "";
     void refresh();
@@ -451,6 +446,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   function card(d: DocItem): HTMLElement {
     const title = docTitle(d.content);
     const art = el("article", { className: "doc-card" });
+    art.dataset.id = d.id;
     if (d.id === locateId) {
       locateId = null;
       art.classList.add("just-located");
@@ -466,13 +462,12 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const partialBar = movePartialBar(d);
     // Q15(WD-35):没写 `#` 的第一行不加粗(阅读页里它是普通字);写了 `#` 的照旧是标题样子。
     const titleCls = title === "" ? "doc-card-title untitled" : docTitleIsHeading(d.content) ? "doc-card-title" : "doc-card-title plain";
-    const edited = editedAtOf(d);
     const body = el("div", { className: "doc-card-body" }, [
       el("h2", { className: titleCls, textContent: title === "" ? t("docs.untitled") : title }),
       el("p", { className: "doc-card-ex", textContent: excerpt(d.content, title) }),
       el("div", { className: "doc-card-time" }, [
         el("time", { textContent: when(d.created_at) }),
-        ...(edited === null ? [] : [el("time", { className: "doc-edited", textContent: t("docs.editedAt", { time: when(edited) }) })]),
+        ...(d.revised_at === null ? [] : [el("time", { className: "doc-edited", textContent: t("docs.editedAt", { time: when(d.revised_at) }) })]),
       ]),
       tagChips(d),
       ...(partialBar ? [partialBar] : []),
@@ -515,13 +510,26 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   }
 
   function renderList(): void {
-    hk.reset();
+    clearPage();
     if (docs.length === 0) {
       main.replaceChildren(centerNode(t("docs.emptyTitle"), t("docs.emptyHint")));
       return;
     }
-    main.replaceChildren(el("div", { className: "doc-list" }, docs.map(card)));
-    main.querySelector<HTMLElement>(".just-located")?.scrollIntoView({ block: "center" });
+    main.replaceChildren(
+      el(
+        "div",
+        { className: "doc-list" },
+        docs.map((d, i) => {
+          const far = lazy.far(i, d.id, () => card(d), d.id === locateId || d.id === hk.keeping());
+          return far === null ? card(d) : blankCard("article", "doc-card", { id: d.id }, far);
+        }),
+      ),
+    );
+    lazy.settle(main, () => {
+      const at = main.querySelector<HTMLElement>(".just-located");
+      if (at) at.scrollIntoView({ block: "center" });
+      else main.scrollTop = savedScroll;
+    });
   }
 
   // ---- 阅读页 ----------------------------------------------------------------------
@@ -614,7 +622,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   }
 
   function renderDoc(d: DocItem): void {
-    hk.reset();
+    clearPage();
     pickerOff?.();
     const art = el("article", { className: "doc-page" });
     const err = el("p", { className: "form-err", hidden: true });
@@ -761,11 +769,10 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         },
       });
     };
-    const editedAt = editedAtOf(d);
     const meta = el("div", { className: "doc-meta" }, [
       el("time", { textContent: t("docs.writtenAt", { time: when(d.created_at) }) }),
       // Q15:改过一版的另写「改于 …」(此前只写第一次写的时间,改过也不变,像补的那段没存上)
-      ...(editedAt === null ? [] : [el("time", { className: "doc-edited", textContent: t("docs.editedAt", { time: when(editedAt) }) })]),
+      ...(d.revised_at === null ? [] : [el("time", { className: "doc-edited", textContent: t("docs.editedAt", { time: when(d.revised_at) }) })]),
     ]);
     const badge = commentBadge(mountSpace, d.id, () => void refresh(), () => toggleComments());
     if (badge) meta.append(badge);
@@ -845,7 +852,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   /** `d = null` = 新建。`seed` = 从草稿接着改时的起始文字(否则用正文)。`at` = 光标放哪(阅读页给的是正读着 / 双击的那一块;
    *  不给 = 末尾:新篇、从草稿接着写)。 */
   function openEditor(d: DocItem | null, seed: string | null, at?: number): void {
-    hk.reset();
+    clearPage();
     trashBtn.hidden = true; // 写着的时候不摆去别处的路(点了 = 离开编辑器落一版再走,同「新建长文」那枚在编辑页收起);离开后 refresh 摆回来
     pinReader = null;
     pickerOff?.();
@@ -1458,7 +1465,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
   // ---- 历史与比对(§4)--------------------------------------------------------------
   function openHistory(d: DocItem): void {
-    hk.reset();
+    clearPage();
     pickerOff?.();
     closeComments();
     const listEl = el("div", { className: "hv-list" });
@@ -1655,6 +1662,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     } catch (e) {
       if (seq !== refreshSeq) return;
       lastSig = "";
+      clearPage();
       main.replaceChildren(
         el("div", { className: "center" }, [
           el("div", { className: "big", textContent: t("docs.loadFailed") }),
@@ -1664,9 +1672,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       );
       return;
     }
-    if (seq !== refreshSeq || unmounted) return;
-    // 「改于」(165 / W5 Q15):每篇问一次目录首页(正文没变的不重问)。问不到只是少那一行字,正文照常(装饰不陪葬)。
-    await Promise.all(list.map((d) => fetchEditedAt(d).catch(() => undefined)));
     if (seq !== refreshSeq || unmounted) return;
     docs = list;
 
@@ -1681,10 +1686,9 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         page = { kind: "list" };
         toastError(t("docs.notFound"));
       }
-      restorePending = false;
     }
 
-    const sig = JSON.stringify([page, list, list.map(editedAtOf), commentSig()]);
+    const sig = JSON.stringify([page, list, commentSig()]);
     if (refocus === true && sig === lastSig) return;
     lastSig = sig;
 
@@ -1718,10 +1722,6 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     restoreComment = null;
     shownDocId = null;
     renderList();
-    if (restorePending) {
-      restorePending = false;
-      main.scrollTop = savedScroll;
-    }
   }
   // 留言计数进指纹:别的设备写了一条留言,列表一个字节没变,只有徽章要变(同 inbox.ts)
   function commentSig(): number[] {
@@ -1758,7 +1758,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
 
   return {
     unmount() {
-      if (page.kind === "list") savedScroll = main.scrollTop;
+      clearPage();
       // 离开编辑器 = 落一版(§2);钉在 mountSpace 上,切空间引起的 unmount 也写回原空间
       flushEditor?.();
       if (page.kind === "doc" && historyOpen) historyOpen = false;

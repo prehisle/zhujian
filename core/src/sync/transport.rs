@@ -44,12 +44,12 @@ use serde::Serialize;
 use sync_proto::{
     auth_sig_payload, device_admin_sig_payload, err_code, register_device_sig_payload,
     register_first_sig_payload, seat_lease_sig_payload, ClientMsg, Lane as WireLane, PairEvent,
-    ServerMsg, CAP_DEVICE_ROSTER_V1, HEARTBEAT_SECS, SILENCE_TIMEOUT_SECS,
+    ServerMsg, CAP_ACCOUNT_STATUS_V1, CAP_DEVICE_ROSTER_V1, HEARTBEAT_SECS, SILENCE_TIMEOUT_SECS,
 };
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot, Notify};
 use tokio::time::{timeout, Instant};
-use tokio_tungstenite::tungstenite::Message as WsMsg;
+use tokio_tungstenite::tungstenite::{Error as WsError, Message as WsMsg};
 use tokio_tungstenite::{connect_async, MaybeTlsStream, WebSocketStream};
 
 use crate::clock::Clock;
@@ -88,7 +88,7 @@ mod roster;
 mod selftest;
 mod session_loop;
 
-pub use account::{create_account, pair_join};
+pub use account::{create_account, delete_account, pair_join, switch_server};
 /// 「加入空间」引导那半的收场判据(用户面 34;⛔ 两只壳共用这一份,别各写一份)。
 pub use join_watch::{JoinBootVerdict, JoinBootWatch, MAX_BOOT_FAILURES, SILENCE_SECS};
 pub use selftest::{net_probe, ProbeStep};
@@ -125,6 +125,14 @@ const HANDSHAKE_SECS: u64 = 10;
 /// 引导:发出 Req 后等 Offer / 块间活性超时,超了换一台在线设备重试(§6.2 步骤 1;
 /// 对方也在引导时不应答,靠这只超时轮转)。
 const BOOT_STEP_SECS: u64 = 30;
+/// 供初始快照时,发出去还没等到回执的至多这么几块(一块 256 KiB;#162)。
+///
+/// 对面收得慢时服务器把大帧的回执扣着不回,扣满 [`sync_proto::HELD_ACKS_MAX`] 枚就停读这条
+/// 连接 —— 那时堵住的是本机的 `ws.send`,名单 / 配对 / 本机刚写的都排在后面。直投的大帧只有两种:
+/// 快照块,和图字节块(后者走全局数据窗口,恒至多一枚在飞)⇒ 只要「这几块 + 1」不到那个数,
+/// 服务器手里就恒有空位、一直读着。对面收得动(或服务器是旧的)时回执当场就到,这道不拦人。
+const BOOT_UNACKED_MAX: usize = sync_proto::HELD_ACKS_MAX / 2;
+const _: () = assert!(BOOT_UNACKED_MAX + 1 < sync_proto::HELD_ACKS_MAX);
 /// 引导中**一台同伴都不在线**时,等这么久还没人来就把原因写进状态面 [`SyncStatus::boot_hint`]
 /// (用户面 121)。此前 `try_boot_request` 没同伴时静默保持 booting、一个字不说 —— 老设备
 /// 关机 / 锁屏,新设备挂一整晚只见「初始同步中…」。取一个引导步长:同伴刚好在重连的常态
@@ -301,6 +309,27 @@ pub struct SyncStatus {
     /// 名册只带 device_id 与管理标记,**不带别名**(别名是 E2EE 的,服务器根本不知道)。
     /// 界面上的名字 = 本快照 ⋈ 本地 `device_profile`。
     pub roster: Option<Vec<RosterEntry>>,
+    /// 账户的档位、到期与本月用量。`None` = **不知道**(没连着 / 服务器版本旧),与
+    /// [`Self::roster`] 同一套规矩:会话结束即清。
+    pub account: Option<AccountFace>,
+}
+
+/// 账户这一刻的样子,抄自服务器的 [`ServerMsg::AccountStatusV1`]。登录时来一枚,之后跟着名册
+/// 每几分钟一枚。「现有几台」不在这里:读名册的长度,一件事不留两份。
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AccountFace {
+    /// 设过的档位;`None` = 从没付过。
+    pub tier: Option<String>,
+    /// 到哪天(RFC3339);`None` = 不过期。过了期这一格照样在 ⇒ 界面拿它比本机时钟,别等服务器推。
+    pub expires_at: Option<String>,
+    /// 最多几台。
+    pub seat_quota: u32,
+    /// 本月已用的字节数。
+    pub used: u64,
+    /// 本月不变慢的字节数;`used` 超过它 = 正在变慢(不会断)。
+    pub quota: u64,
+    /// 这个月的量什么时候重新算(RFC3339,UTC 月初)。
+    pub period_end: String,
 }
 
 /// 传输任务 → UI 桥的事件(lib.rs 把它转 tauri emit;测试直接读通道)。
@@ -384,6 +413,38 @@ pub enum Control {
     DeviceAdmin { target: String, action: DeviceAction, reply: AdminReply },
     /// 拉一枚当前名册(UI 打开设备面板时)。回执**自带名单**,见 [`RosterReply`]。
     RosterRefresh { reply: RosterReply },
+    /// 要等没有会话才能办的事。命令面别直接发,走 [`delete_account`] / [`switch_server`]。
+    Errand(Errand),
+}
+
+/// 换掉或清掉本库同步配置的两件事([`Control::Errand`])。
+///
+/// ⛔ 不许当着在跑的会话办:它手里还攥着旧的账户与游标,一枚在途的 Ack 会把旧账户的
+/// `last_pushed` 写回刚清干净的库 ⇒ 下一个账户首连就当「已经推过」,静默不推(引导导入同理会
+/// 写回 `bootstrapped_at`)。故协调者先收掉会话,回到 `run` 的循环顶再办 —— 那里是唯一办事的地方。
+pub enum Errand {
+    /// 注销账户(#140):服务器删了(或早就删过),再清本机的同步配置。笔记一条不动。
+    DeleteAccount { reply: Done },
+    /// 换服务器地址:拿新地址真登录一次,那边认得这个账户才写进库,不认就连回老的。
+    SwitchServer { url: String, reply: Done },
+}
+
+/// 一件 [`Errand`] 的回话;没回就丢掉 = 没办成或说不准(命令面据此请用户再试)。
+type Done = oneshot::Sender<Result<(), String>>;
+
+impl Errand {
+    fn reply(self) -> Done {
+        match self {
+            Errand::DeleteAccount { reply } | Errand::SwitchServer { reply, .. } => reply,
+        }
+    }
+
+    /// 点的人已经不等了(等太久 / 界面关了)⇒ 别再替他办。
+    fn abandoned(&self) -> bool {
+        match self {
+            Errand::DeleteAccount { reply } | Errand::SwitchServer { reply, .. } => reply.is_closed(),
+        }
+    }
 }
 
 /// 传输任务的全部依赖(lib.rs setup 装配;测试直接构造)。
@@ -592,9 +653,8 @@ fn save_config(
     tx.commit().map_err(|e| e.to_string())
 }
 
-/// 改服务器地址(运营者迁服务器时用;须已配置)。只验形态不试连——写入后由调用方
-/// poke `Control::Reconfigured`,连不连得上在状态面里响亮。
-pub fn set_server(conn: &Connection, url: &str) -> Result<(), String> {
+/// 把服务器地址写进库(须已配置)。只由 [`Errand::SwitchServer`] 在新地址认下这个账户之后调。
+fn set_server(conn: &Connection, url: &str) -> Result<(), String> {
     ws_endpoint(url)?;
     if meta_get(conn, "account_id")?.is_none() {
         return Err("尚未加入账户(先创建账户或用配对码加入)".into());
@@ -977,6 +1037,8 @@ fn ws_endpoint(server_url: &str) -> Result<String, String> {
 fn human_err(code: &str, msg: &str) -> String {
     match code {
         err_code::AUTH_FAILED => "服务器拒绝(账户被封禁,或本设备未注册/已吊销)".into(),
+        // 两端界面按这一句认「账户已注销」那一档(`isClosed`),改字要三处一起改。
+        err_code::ACCOUNT_GONE => "这个账户已经注销了".into(),
         err_code::NOT_FIRST => {
             "该账户已有设备:在老设备上「添加设备」出配对码加入".into()
         }
@@ -1787,22 +1849,23 @@ async fn run_inner(
         lan_faults,
         lan_hello_due: None,
     };
+    let mut errand: Option<Errand> = None;
     loop {
         if *shutdown.borrow() {
             return TransportExit::Stopped;
         }
+        // 取走放在读配置之前:下面哪一支先 `continue` 都算没办成(回话随之丢掉),不会留到以后突然办。
+        let todo = errand.take().filter(|e| !e.abandoned());
         let cfg = {
             let conn = t.db.lock().expect("db mutex poisoned");
             load_config(&conn)
         };
-        let cfg = match cfg {
+        let mut cfg = match cfg {
             Ok(Some(cfg)) => cfg,
             Ok(None) => {
                 // 未配置:同步整个面零打扰,睡等配置/停机信号(链路一起拆)。
                 retire_all(&t, &mut pumps);
-                set_status(&t.status, &t.events, |s| {
-                    *s = SyncStatus { state: "off".into(), ..Default::default() };
-                });
+                set_status(&t.status, &t.events, not_configured);
                 match offline_wait(&mut t, &mut pumps, &mut shutdown, None, None, "尚未加入账户").await {
                     Idle::Stopped => return TransportExit::Stopped,
                     _ => continue,
@@ -1849,6 +1912,35 @@ async fn run_inner(
             {
                 Idle::Stopped => return TransportExit::Stopped,
                 _ => continue,
+            }
+        }
+        // 办事([`Errand`]):这里没有会话,库里的同步配置只有这一处在动。
+        // `trial` = 这一轮在试新地址;认下了由 [`session`] 写进库并取走,没认下在会话收场后回话。
+        let mut trial: Option<Done> = None;
+        match todo {
+            None => {}
+            Some(Errand::SwitchServer { url, reply }) => {
+                cfg.server_url = url;
+                trial = Some(reply);
+            }
+            Some(Errand::DeleteAccount { reply }) => {
+                let done = tokio::select! {
+                    biased;
+                    _ = wait_shutdown(&mut shutdown) => return TransportExit::Stopped,
+                    r = account::delete_on_server(&cfg) => r,
+                };
+                let done = done.and_then(|()| {
+                    clear_config(&mut t.db.lock().expect("db mutex poisoned"))
+                });
+                let closed = done.is_ok();
+                if closed {
+                    // 状态先说「没开同步」,再回话:点的人一收到就去读状态。
+                    set_status(&t.status, &t.events, not_configured);
+                }
+                let _ = reply.send(done);
+                if closed {
+                    continue;
+                }
             }
         }
         // 引擎装配(不变量 6:**不等任何链路**)。未引导则槽保持空(引导完成后由会话
@@ -1908,6 +2000,7 @@ async fn run_inner(
             .await
             {
                 Idle::Stopped => return TransportExit::Stopped,
+                Idle::Errand(e) => (errand, backoff) = (Some(e), 1),
                 Idle::Reconfigured => backoff = 1,
                 Idle::Elapsed => {}
             }
@@ -1936,7 +2029,7 @@ async fn run_inner(
             // 跑完才到 await 点,撕不裂;Ctx::Drop 清 boot 临时文件;已发未 ack 的
             // op 未提升 last_pushed,下次连接重发、对端幂等吸收。
             _ = wait_shutdown(&mut shutdown) => return TransportExit::Stopped,
-            r = session(&mut t, &cfg, &mut backoff, &mut pumps, lan_ad_ready) => r,
+            r = session(&mut t, &cfg, &mut backoff, &mut pumps, lan_ad_ready, &mut trial) => r,
         };
         // 会话收场(任何原因):全部对端的 relay 腿置 Absent + 只作废 relay 在飞拉流
         // (§6 会话级)。引擎活过会话之后**必须**有这一手,否则它会一直以为大家的中转
@@ -1952,11 +2045,19 @@ async fn run_inner(
         if pumps.lan_hello_due.is_none() {
             pumps.lan_hello_due = Some(Instant::now() + lan_hello_first_delay());
         }
+        if let (Some(reply), Err(e)) = (trial.take(), &end) {
+            // 新地址没走到「认得这个账户」那一步:库里还是老地址。为什么没成只回给点的人,
+            // 不进状态面 —— 接着就连回老的,那句话说的不是它。
+            let _ = reply.send(Err(e.clone()));
+            backoff = 1;
+            continue;
+        }
         match end {
             Ok(SessionEnd::Reconfigured) => {
                 backoff = 1;
                 continue;
             }
+            Ok(SessionEnd::Errand(e)) => (errand, backoff) = (Some(e), 1),
             Ok(SessionEnd::HostGone) => return TransportExit::Stopped,
             Ok(SessionEnd::ReopenRequired(e)) => {
                 // 引导已提交、连接须重开(§3.2 三轮 M2):**不进重连循环**。状态面
@@ -1986,6 +2087,7 @@ async fn run_inner(
                 .await
                 {
                     Idle::Stopped => return TransportExit::Stopped,
+                    Idle::Errand(e) => (errand, backoff) = (Some(e), 1),
                     Idle::Reconfigured => backoff = 1,
                     Idle::Elapsed => {}
                 }
@@ -2008,6 +2110,7 @@ async fn run_inner(
                 .await
                 {
                     Idle::Stopped => return TransportExit::Stopped,
+                    Idle::Errand(e) => (errand, backoff) = (Some(e), 1),
                     Idle::Reconfigured => backoff = 1,
                     Idle::Elapsed => {}
                 }
@@ -2016,12 +2119,19 @@ async fn run_inner(
     }
 }
 
+/// 状态面的「没开同步」。
+fn not_configured(s: &mut SyncStatus) {
+    *s = SyncStatus { state: "off".into(), ..Default::default() };
+}
+
 /// [`offline_wait`] 的结局。
 enum Idle {
     /// 睡到点了(只在传了 resume 时出现)。
     Elapsed,
     /// 收到配置变更:立即重来。
     Reconfigured,
+    /// 有事要办,回循环顶去办(只在传了 cfg 时出现)。
+    Errand(Errand),
     /// 停机信号 / 宿主消亡:整体退出。
     Stopped,
 }
@@ -2099,6 +2209,11 @@ async fn offline_wait(
                 }
                 Some(Control::RosterRefresh { reply }) => {
                     let _ = reply.send(Err(busy.to_string()));
+                    Woke::Handled
+                }
+                Some(Control::Errand(e)) if cfg.is_some() => return Idle::Errand(e),
+                Some(Control::Errand(e)) => {
+                    let _ = e.reply().send(Err(busy.to_string()));
                     Woke::Handled
                 }
             },
@@ -2242,6 +2357,8 @@ enum Pumped {
 enum SessionEnd {
     Reconfigured,
     HostGone,
+    /// 有事要在没有会话的时候办,回循环顶去办。
+    Errand(Errand),
     /// 引导空间不足:主动断连止住源端供流,外层固定等 [`BOOT_SPACE_RETRY_SECS`]
     /// 再连(不走 1s 起步的普通退避)。
     SpaceBlocked,
@@ -2257,11 +2374,27 @@ fn jitter_ms() -> u64 {
 }
 
 async fn dial(url: &str) -> Result<Ws, String> {
-    let (ws, _) = timeout(Duration::from_secs(HANDSHAKE_SECS), connect_async(url))
+    try_dial(url).await?.map_err(refused)
+}
+
+/// 那头应声了、但用 HTTP 状态回绝了这次连接。
+fn refused(status: u16) -> String {
+    match status {
+        503 => "连不上服务器:它正忙(连着的设备满了)或正在重启,过会儿再试".into(),
+        n => format!("连不上服务器:HTTP {n}"),
+    }
+}
+
+/// 里层的 `Err(n)` = 那头应声了,但用 HTTP 状态 n 回绝了这次连接。
+async fn try_dial(url: &str) -> Result<Result<Ws, u16>, String> {
+    let dialed = timeout(Duration::from_secs(HANDSHAKE_SECS), connect_async(url))
         .await
-        .map_err(|_| format!("连接服务器超时:{url}"))?
-        .map_err(|e| format!("连不上服务器:{e}"))?;
-    Ok(ws)
+        .map_err(|_| format!("连接服务器超时:{url}"))?;
+    match dialed {
+        Ok((ws, _)) => Ok(Ok(ws)),
+        Err(WsError::Http(resp)) => Ok(Err(resp.status().as_u16())),
+        Err(e) => Err(format!("连不上服务器:{e}")),
+    }
 }
 
 async fn send_client(ws: &mut Ws, msg: &ClientMsg) -> Result<(), String> {
@@ -2271,6 +2404,11 @@ async fn send_client(ws: &mut Ws, msg: &ClientMsg) -> Result<(), String> {
 }
 
 async fn recv_server(ws: &mut Ws, secs: u64) -> Result<ServerMsg, String> {
+    recv_as(ws, secs).await
+}
+
+/// 收一枚 `M`(注销那条连接上的回执不是 [`ServerMsg`],同一套收法)。
+async fn recv_as<M: serde::de::DeserializeOwned>(ws: &mut Ws, secs: u64) -> Result<M, String> {
     loop {
         let frame = timeout(Duration::from_secs(secs), ws.next())
             .await
@@ -2405,8 +2543,9 @@ enum Sent {
     ReconcileCtl { discharges: Option<ReconcileToken> },
     /// 引导请求(direct):nack = 对方不在线,换一台。
     BootReq,
-    /// 引导快照块(direct):nack = 接收方掉线,作废本次供流。
-    BootOut,
+    /// 引导快照块(direct):nack = 接收方掉线,作废**那一份**供流。带着是哪一份:对面换了一条
+    /// 连接、这边已经另起一份之后,旧那份的 nack 还可能晚到,不许误伤新的(#162)。
+    BootOut { transfer: String },
     /// **中转全局数据窗口里那一枚图字节块**(direct;L-d″ 第④笔)。ack = 窗口腾出、
     /// 该笔供流推进一块。带 `to` 是因为 `not_online` 那一格要 `on_relay_peer_down`;
     /// 带 `ticket` 是因为**光有分类标签不够**(codex 实现审 L1):它得能在运行期证明
@@ -4174,6 +4313,8 @@ struct Ctx<'a> {
     err_attribution_poisoned: bool,
     /// 名册调度机(§5.4 那台;`roster.rs`)。恒在轴、UI 搭车、能力位、当前名册都在它里面。
     roster: RosterSched,
+    /// 收过的账户状态里最大的那个 `status_revision`(更小的是迟到的旧数,不看)。
+    account_rev: Option<u64>,
     /// 本连接鉴权用过的那枚 challenge nonce。**`DeviceAdmin` 的签名绑它**(§5.5):
     /// 移除不是幂等动作,一枚签名在别的连接上重放可能命中一台同 id 被重新注册的设备;
     /// 而 nonce 本来就在手里,代价为零的封闭窗口就该封。

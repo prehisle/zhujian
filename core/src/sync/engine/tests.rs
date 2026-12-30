@@ -24,6 +24,12 @@ fn fresh() -> (Connection, Clock, Engine) {
     (conn, clock, engine)
 }
 
+/// 拿授权器数「问了几次库」、或掐断第 N 次读之前先叫它:授权器只在**编译**语句时被问,而水位那句
+/// 走语句缓存,同一句第二次起不再编译、授权器就看不见了 —— 计数会少报、掐断会掐空。
+fn compile_every_time(conn: &Connection) {
+    conn.set_prepared_statement_cache_capacity(0);
+}
+
 /// 手搓一枚异设备 op(engine 测试只关心编排机械,payload 用最简的 topic create)。
 fn topic_op(device: &str, wall_ms: u64, seq: i64, topic_id: &str) -> RemoteOp {
     RemoteOp {
@@ -262,21 +268,22 @@ fn cross_frame_seq_hlc_order_breach_freezes() {
         "跨帧双序矛盾必须冻结:{outs:?}"
     );
     assert_eq!(watermark(&conn, DEV).unwrap(), 0, "矛盾 op 一条都不落地");
-    // 对照组:与已应用日志衔接的下界。正常应用 seq1 后,伪造「seq2 但 hlc 早于
-    // seq1」的帧 → 前驱(日志 MAX hlc)拦下。
+    // 对照组:与已应用日志衔接的下界。正常应用 seq1、seq2 后,伪造「seq3 但 hlc 早于 seq2」的
+    // 帧 → 前驱(日志里最后一条的 hlc)拦下。它**晚于 seq1**:下界要是错取成别的哪一条就拦不住。
     let (mut conn2, mut clock2, mut eng2) = fresh();
     let a1 = topic_op(DEV, 5_000, 1, "01TOPICH000000000000000001");
-    eng2.on_relay_msg(&mut conn2, &mut clock2, DEV, Msg::Ops { origin: DEV.into(), ops: vec![a1] })
+    let a2 = topic_op(DEV, 7_000, 2, "01TOPICH000000000000000002");
+    eng2.on_relay_msg(&mut conn2, &mut clock2, DEV, Msg::Ops { origin: DEV.into(), ops: vec![a1, a2] })
         .unwrap();
-    let a2_early_hlc = topic_op(DEV, 1_000, 2, "01TOPICH000000000000000002");
+    let a3_early_hlc = topic_op(DEV, 6_000, 3, "01TOPICH000000000000000003");
     let outs = eng2
-        .on_relay_msg(&mut conn2, &mut clock2, DEV, Msg::Ops { origin: DEV.into(), ops: vec![a2_early_hlc] })
+        .on_relay_msg(&mut conn2, &mut clock2, DEV, Msg::Ops { origin: DEV.into(), ops: vec![a3_early_hlc] })
         .unwrap();
     assert!(
         outs.iter().any(|o| matches!(o, Output::Event(Event::OriginFrozen { .. }))),
         "与已应用日志的双序矛盾同样冻结:{outs:?}"
     );
-    assert_eq!(watermark(&conn2, DEV).unwrap(), 1);
+    assert_eq!(watermark(&conn2, DEV).unwrap(), 2);
 }
 
 #[test]
@@ -551,6 +558,7 @@ fn a_mid_loop_read_failure_leaves_the_rotation_cursor_untouched() {
     let (mut conn, _clock, mut eng) = fresh();
     let theirs = BTreeMap::from([(format!("{:026}", 1), 5), (format!("{:026}", 2), 5)]);
     let vetted = ops_serve::vet_watermarks(theirs).expect("两枚都是规范 id");
+    compile_every_time(&conn);
     let selects = std::cell::Cell::new(0usize);
     conn.authorizer(Some(move |ctx: AuthContext| match ctx.action {
         AuthAction::Select => {
@@ -616,6 +624,7 @@ fn one_hello_costs_a_bounded_number_of_watermark_reads() {
     // 200 项,全部「我齐你齐」(两边都是 0)→ 一枚 Want 都不该产。
     let theirs: BTreeMap<String, i64> = (1..=200).map(|i| (format!("{i:026}"), 0)).collect();
     let vetted = ops_serve::vet_watermarks(theirs).expect("全是规范 id");
+    compile_every_time(&conn);
     let selects = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let counter = selects.clone();
     conn.authorizer(Some(move |ctx: AuthContext| {
@@ -629,10 +638,10 @@ fn one_hello_costs_a_bounded_number_of_watermark_reads() {
 
     let n = selects.load(std::sync::atomic::Ordering::SeqCst);
     assert!(outs.is_empty(), "水位全齐,一枚都不该问:{outs:?}");
-    assert!(
-        n <= HELLO_GAP_SCAN_STEPS,
+    assert_eq!(
+        n, HELLO_GAP_SCAN_STEPS,
         "一枚 Hello 的查库次数必须由 HELLO_GAP_SCAN_STEPS({HELLO_GAP_SCAN_STEPS})定,\
-         不由图有多大定;实见 {n} 次"
+         不由图有多大定(少于它 = 没数到,也不算过);实见 {n} 次"
     );
     // 下界同样要断:游标必须**推过已看过的那些**,否则每枚 Hello 都从头重扫、
     // 排在后面的 origin 永远轮不到(那是「有闸但不前进」的假绿)。
@@ -2467,7 +2476,7 @@ fn freeze_at_cap_keeps_the_slot_when_the_breaker_write_fails() {
 ///
 /// 排在 apply 之后的话,那两下查询就成了「op 已写进 oplog、水位已推进、它自己也已经
 /// 离开队列」之后的失败点 —— 缺字节登记 / 死图清理从此**没有人重来**(`settle_pending`
-/// 只记得「还欠一次 drain」,重放不了「哪一枚 op 还欠 settle」)。
+/// 只记得「还欠一次 outbound」,重放不了「哪一枚 op 还欠 settle」)。
 ///
 /// 「收尾不会失败」这件事本身由**类型**钉死:`settle_outcome` 不返回 `Result`,想在
 /// 里面查库都编译不过。剩下要钉的只有「预查排在 apply 之前」—— 行为测在这里造不出
@@ -2549,13 +2558,9 @@ fn on_msg_defers_the_frame_error_until_after_its_exit_work() {
     );
 }
 
-/// **H2:行已放出隔离表,`drain` 却失败了——这笔债只有 `settle_pending` 记得**。
-///
-/// `DELETE` 一成功,那些行就**永远不会再被 `WHERE` 选中**。原先的续做位只表示「SQL
-/// 里还可能有行」,下一拍 `rows` 空就把它清成 false:既不会再 drain 也不会 outbound,
-/// 留下「已归池却没结算的 op」和「翻案产出却没推出去的本机修正 op」两类无主义务。
+/// 放出来那一趟没走成(本地故障):隔离行还在、它照旧隔离着、续做位还置着,故障一没下一拍就落地。
 #[test]
-fn reverify_still_owes_a_drain_after_the_row_is_gone() {
+fn a_release_that_failed_keeps_its_row_and_is_done_over() {
     let (mut conn, mut clock, mut eng) = fresh();
     seed_reverifiable(&mut conn, &mut clock, &mut eng, 1);
     // **可逆**的本地故障:触发器体在执行时才解析名字,故这是 SQLITE_ERROR(→
@@ -2570,10 +2575,11 @@ fn reverify_still_owes_a_drain_after_the_row_is_gone() {
     let mut out = vec![];
     let r = eng.reverify_quarantined(&mut conn, &mut clock, &mut out);
     assert!(r.is_err(), "drain 必须真失败:{r:?}");
-    assert_eq!(quarantine_count(&conn), 0, "行确实已经放出表了——不然跑的不是这条路");
+    assert_eq!(quarantine_count(&conn), 1, "它还没落地,那份材料不许先删");
+    assert!(eng.quarantined.contains(&reverify_dev(0)), "行还在,名册里就得有它");
+    assert!(!eng.slots.contains_key(&reverify_dev(0)), "没放成,池里就不留");
     assert!(eng.needs_reverify_tick(), "债还欠着,门槛必须还是 true");
 
-    // 故障消失,下一拍:`WHERE` 已经一行都选不到,只有那一位记得还欠着 drain。
     conn.execute("DROP TRIGGER tmp_boom", []).unwrap();
     let mut out2 = vec![];
     eng.reverify_quarantined(&mut conn, &mut clock, &mut out2).expect("这一拍该成");
@@ -2583,7 +2589,52 @@ fn reverify_still_owes_a_drain_after_the_row_is_gone() {
         1,
         "那枚 op 必须在这一拍真落地,而不是躺在池里等一枚偶然的 Ops 帧"
     );
+    assert_eq!(quarantine_count(&conn), 0, "落了地,行就该走了");
     assert!(!eng.needs_reverify_tick(), "两件都做成了才许落位");
+}
+
+/// **H2:行随回放那一趟删掉了,outbound 却没做成——这笔债只有 `settle_pending` 记得**。
+///
+/// 删掉的行**永远不会再被 `WHERE` 选中**;续做位只表示「SQL 里还可能有行」,下一拍 `rows` 空就把
+/// 它清成 false,「翻案产出却没推出去的本机修正 op」就此无主。
+#[test]
+fn reverify_still_owes_an_outbound_after_the_row_is_gone() {
+    use rusqlite::hooks::{AuthContext, Authorization};
+    let (mut conn, mut clock, mut eng) = fresh();
+    seed_reverifiable(&mut conn, &mut clock, &mut eng, 1);
+    notes::capture(&mut conn, &mut clock, "这一笔要由尾部那次 outbound 推出去").unwrap();
+    // 回放那一趟提交成的那一刻起,后面的查询全断(⛔ 别拿 progress_handler 断:它断在 COMMIT 自己
+    // 身上 —— 提交成了却报错,跑的就是「提交没成」那条路了)。
+    compile_every_time(&conn);
+    let landed = Arc::new(AtomicU32::new(0));
+    let (set, get) = (Arc::clone(&landed), Arc::clone(&landed));
+    conn.commit_hook(Some(move || {
+        set.store(1, Ordering::SeqCst);
+        false
+    }))
+    .unwrap();
+    conn.authorizer(Some(move |_: AuthContext| match get.load(Ordering::SeqCst) {
+        0 => Authorization::Allow,
+        _ => Authorization::Deny,
+    }))
+    .unwrap();
+
+    let mut out = vec![];
+    let r = eng.reverify_quarantined(&mut conn, &mut clock, &mut out);
+    conn.commit_hook(None::<fn() -> bool>).unwrap();
+    conn.authorizer(None::<fn(AuthContext<'_>) -> Authorization>).unwrap();
+    assert!(r.is_err(), "outbound 必须真失败:{r:?}");
+    assert!(!eng.slots.contains_key(&reverify_dev(0)), "夹具前提:回放那趟走完了,断的是推出去那一步");
+    assert_eq!(quarantine_count(&conn), 0, "行确实已经走了——不然跑的不是这条路");
+    assert_eq!(watermark(&conn, &reverify_dev(0)).unwrap(), 1, "它确实落地了");
+    assert!(eng.needs_reverify_tick(), "债还欠着,门槛必须还是 true");
+
+    let outs = reverify_ok(&mut eng, &mut conn, &mut clock);
+    assert!(
+        outs.iter().any(|o| matches!(o, Output::ServeOps(s) if s.to == OpsServeTo::Broadcast)),
+        "下一拍要把欠的那次推出去补上:{outs:?}"
+    );
+    assert!(!eng.needs_reverify_tick());
 }
 
 /// 冻结表到顶后,breaker 闸口升级为「拒收一切尚未 frozen/quarantine 在册的 origin」
@@ -2616,6 +2667,503 @@ fn breaker_at_frozen_cap_rejects_even_registered_origins() {
         "冻结表到顶后必须拒收未在册 origin 的帧:{outs:?}"
     );
     assert_eq!(watermark(&conn, KNOWN).unwrap(), 1, "拒收 = 不落地");
+}
+
+// ---- 一趟回放 = 一个事务(#158) ---------------------------------------------------
+
+/// [`DEV`] 连着的 `n` 枚 `topic create`,seq 从 `from` 起。
+fn topic_run(from: i64, n: i64) -> Vec<RemoteOp> {
+    (from..from + n)
+        .map(|s| topic_op(DEV, 1_000 + s as u64, s, &format!("01TPCRVN{s:018}")))
+        .collect()
+}
+
+/// 喂一枚帧,输出与结果都交回来(要看失败路径,故不走收成返回值的那只薄壳)。
+fn feed_dev(
+    conn: &mut Connection,
+    clock: &mut Clock,
+    eng: &mut Engine,
+    ops: Vec<RemoteOp>,
+) -> (Result<(), String>, Vec<Output>) {
+    let mut out = vec![];
+    let r = eng.on_msg(conn, clock, DEV, Route::Relay, Msg::Ops { origin: DEV.into(), ops }, &mut out);
+    (r, out)
+}
+
+fn count(conn: &Connection, sql: &str) -> i64 {
+    conn.query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+/// 一枚帧里有多少枚 op 都只提交一次。逐枚提交 = 逐枚等盘,收一次大的导入要半分钟。
+#[test]
+fn one_frame_commits_once() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let commits = Arc::new(AtomicU32::new(0));
+    let seen = Arc::clone(&commits);
+    conn.commit_hook(Some(move || {
+        seen.fetch_add(1, Ordering::SeqCst);
+        false
+    }))
+    .unwrap();
+    let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(1, 100));
+    r.unwrap();
+    assert_eq!(watermark(&conn, DEV).unwrap(), 100, "夹具前提:一百枚都落了地");
+    assert_eq!(commits.load(Ordering::SeqCst), 1, "一百枚只许提交一次");
+}
+
+/// 包在同一个事务里,一枚毒 op 仍只退它自己:前面的照落、它不进日志、隔离行随同一趟落盘。
+#[test]
+fn a_poison_op_takes_only_itself_out_of_the_pass() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let mut ops = topic_run(1, 3);
+    ops[2].entity_id = ops[0].entity_id.clone(); // 撞上第一枚建的那一行:apply 层才判得出的毒。
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, ops);
+    r.unwrap();
+    assert!(conn.is_autocommit(), "一趟收了尾就不许还开着事务");
+    assert_eq!(watermark(&conn, DEV).unwrap(), 2, "它前面的两枚照落");
+    assert_eq!(count(&conn, "SELECT COUNT(*) FROM oplog"), 2, "它自己一个字都不进日志");
+    assert_eq!(count(&conn, "SELECT COUNT(*) FROM sync_replay_active"), 0, "旗子随它退掉");
+    assert!(quarantine_row(&conn, DEV).is_some(), "隔离行要落下");
+    assert!(out.iter().any(|o| matches!(o, Output::Event(Event::OriginQuarantined { .. }))));
+}
+
+/// 一趟走到一半撞上本地故障:前面落地的照样算数,故障那枚留在池里,下一枚帧来了接着走。
+#[test]
+fn a_local_fault_midway_keeps_what_already_landed() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let ops = topic_run(1, 5);
+    // 跑到这一行才炸、且不是约束违例(那会被判成毒 op 进隔离,走的就不是这条路了)。
+    conn.execute(
+        &format!(
+            "CREATE TRIGGER tmp_boom BEFORE INSERT ON topics WHEN NEW.id = '{}' \
+             BEGIN SELECT json(NEW.id); END",
+            ops[2].entity_id
+        ),
+        [],
+    )
+    .unwrap();
+    let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, ops);
+    assert!(r.is_err(), "本地故障要响亮报出:{r:?}");
+    assert!(conn.is_autocommit());
+    assert_eq!(watermark(&conn, DEV).unwrap(), 2, "前两枚已经落地,不许跟着它退掉");
+    assert_eq!(quarantine_count(&conn), 0, "夹具前提:它没被当成毒 op");
+
+    conn.execute("DROP TRIGGER tmp_boom", []).unwrap();
+    let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(6, 1));
+    r.unwrap();
+    assert_eq!(watermark(&conn, DEV).unwrap(), 6, "留在池里的三枚与新来的一枚接着落地");
+}
+
+/// 从第 `from` 次提交起(从 0 数)连着拒 `n` 次:SQLite 把那次提交改成回滚,别的照常。
+fn refuse_commits(conn: &mut Connection, from: u32, n: u32) {
+    let seen = AtomicU32::new(0);
+    conn.commit_hook(Some(move || {
+        (from..from + n).contains(&seen.fetch_add(1, Ordering::SeqCst))
+    }))
+    .unwrap();
+}
+
+/// 提交没成 = 这一趟什么都没发生:库里一枚不多、说的都不许投出去、出了队的放回池里 —— 下一枚帧
+/// 一来就接着落,不必等对端重喂。挂起位不清的话会卡死:第三枚的还在,前两枚就再也轮不到。
+#[test]
+fn a_refused_commit_puts_everything_back() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    refuse_commits(&mut conn, 0, 1);
+    let mut ops = topic_run(1, 3);
+    ops[2].kind = "kind_from_the_future".into(); // 挂起:这一趟里有一句要说的话。
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, ops);
+    assert!(r.is_err(), "没存住要响亮报出:{r:?}");
+    assert!(conn.is_autocommit(), "不许留一个开着的事务");
+    assert_eq!(count(&conn, "SELECT COUNT(*) FROM oplog"), 0);
+    assert!(out.is_empty(), "没发生的事不许说出去:{out:?}");
+
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(4, 1));
+    r.unwrap();
+    assert_eq!(watermark(&conn, DEV).unwrap(), 2, "放回池里的前两枚要落地");
+    assert!(out.iter().any(|o| matches!(o, Output::Event(Event::OriginSuspended { .. }))), "{out:?}");
+}
+
+/// 池子、名册、闸此刻的样子,排好了好比。
+fn picture(eng: &Engine) -> String {
+    let mut slots: Vec<String> = eng
+        .slots
+        .iter()
+        .map(|(o, s)| {
+            let ops: Vec<String> = s.queue.iter().map(|(n, p)| format!("{n}:{}", p.op.op_id)).collect();
+            format!("{o} {ops:?} {:?} {:?} {:?} {}", s.suspended, s.suspend_reported, s.wanted, s.touched)
+        })
+        .collect();
+    slots.sort();
+    let mut roster: Vec<&String> = eng.quarantined.iter().collect();
+    roster.sort();
+    format!("{slots:#?}\n{roster:?}\n{:?}", eng.breaker)
+}
+
+/// 同上,逐格比:一趟里各种下落都有(落地、解锁后落地、判毒连累身后的、新挂起、有洞等着),提交没成
+/// 之后引擎与开头那一刻一模一样 —— 早就挂着的那台照旧挂着、说过的不重说,驱逐的先后也不变。
+#[test]
+fn a_refused_commit_leaves_the_engine_exactly_as_it_was() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let item = notes::capture(&mut conn, &mut clock, "本机的一条").unwrap();
+    let ops = topic_run(1, 4);
+    let (waits, holed, newer) = ("WA1TDEV0000000000000000001", "GAPPYDEV000000000000000001", "NEWERDEV000000000000000001");
+    // 等 DEV 第一枚建的那个标签:早就挂着、报过了。
+    let topic = ops[0].entity_id.clone();
+    let mut link = topic_op(waits, 5_000, 1, &format!("{item}:{topic}"));
+    link.entity = "link".into();
+    link.kind = "link_add".into();
+    link.payload = json!({"item_id": item, "topic_id": topic});
+    for (origin, op) in [(waits, link), (holed, topic_op(holed, 5_000, 2, "01TPCGAPPY0000000000000001"))] {
+        eng.on_relay_msg(&mut conn, &mut clock, origin, Msg::Ops { origin: origin.into(), ops: vec![op] }).unwrap();
+    }
+    assert!(eng.is_suspended(waits) && eng.slots[holed].wanted.is_some(), "夹具前提");
+    // 这一趟要走的:DEV 四枚(第三枚有毒),加一枚认不得的。
+    let mut future = topic_op(newer, 5_000, 1, "01TPCNEWER0000000000000001");
+    future.kind = "kind_from_the_future".into();
+    let mut ops = ops;
+    ops[2].entity_id = topic;
+    for (origin, op) in ops.into_iter().map(|op| (DEV, op)).chain([(newer, future)]) {
+        eng.slot_insert(&conn, origin, PendingOp { op, relay_from: "R".into() }, &mut vec![]).unwrap();
+    }
+
+    let before = picture(&eng);
+    refuse_commits(&mut conn, 0, 1);
+    let mut out = vec![];
+    let r = eng.drain(&mut conn, &mut clock, &[], &mut out);
+    assert!(r.is_err(), "{r:?}");
+    assert!(out.is_empty(), "没发生的事不许说出去:{out:?}");
+    assert_eq!(picture(&eng), before);
+
+    // 夹具自证:同一趟真走成了,该有的下落一样不少。
+    eng.drain(&mut conn, &mut clock, &[], &mut out).unwrap();
+    assert_eq!([DEV, waits, holed, newer].map(|o| watermark(&conn, o).unwrap()), [2, 1, 0, 0]);
+    assert!(eng.quarantined.contains(DEV) && eng.is_suspended(newer));
+    let mut left: Vec<&String> = eng.slots.keys().collect();
+    left.sort();
+    assert_eq!(left, [holed, newer], "DEV 整槽拆掉,等着的那台落地后放掉");
+}
+
+/// 那一趟里只有一枚挂起的:它那句也作废了 ⇒ 下一趟要重新说。「同因不重报」不许拿一句没投出去的话
+/// 当说过了,不然这台设备卡在哪儿就再也没人知道。
+#[test]
+fn a_refused_commit_still_owes_the_suspend_notice() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    refuse_commits(&mut conn, 0, 1);
+    let (item, topic) = ("01TPCRVNM0000000000000000A", "01TPCRVNM0000000000000000B");
+    let mut link = topic_op(DEV, 1_001, 1, &format!("{item}:{topic}"));
+    link.entity = "link".into();
+    link.kind = "link_add".into();
+    link.payload = json!({"item_id": item, "topic_id": topic}); // 父行都没到 ⇒ 写到一半才退回来的挂起。
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, vec![link]);
+    assert!(r.is_err(), "夹具前提:这一趟真的没提交成:{r:?}");
+    assert!(out.is_empty(), "{out:?}");
+
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(2, 1));
+    r.unwrap();
+    assert!(out.iter().any(|o| matches!(o, Output::Event(Event::OriginSuspended { .. }))), "{out:?}");
+}
+
+/// 同上,那一趟里判出一枚毒 op、还顶到了隔离额度:隔离行与 breaker 那一行都随事务退掉了,内存里的
+/// 名册与闸也要跟着退。只退一半 = 这台设备的帧从此一律丢,而库里没有那一行、也没人报过。
+#[test]
+fn a_refused_commit_takes_the_quarantine_back_too() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    for i in 0..QUARANTINE_MAX_ROWS - 1 {
+        let dev = format!("PSNDEV{i:03}00000000000000000");
+        let bad = poison_op(&dev, 1_000 + i as u64, 1);
+        eng.on_relay_msg(&mut conn, &mut clock, "R", Msg::Ops { origin: dev, ops: vec![bad] }).unwrap();
+    }
+    assert!(eng.breaker.is_none(), "夹具前提:还差一枚才到顶");
+    refuse_commits(&mut conn, 0, 1);
+    let mut ops = topic_run(1, 2);
+    ops[1].entity_id = ops[0].entity_id.clone();
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, ops);
+    assert!(r.is_err(), "{r:?}");
+    assert!(out.is_empty(), "没发生的事不许说出去:{out:?}");
+    assert!(!eng.quarantined.contains(DEV), "库里没有它的隔离行,名册里就不许有它");
+    assert!(eng.breaker.is_none(), "闸那一行也退掉了");
+
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(3, 1));
+    r.unwrap();
+    assert_eq!(watermark(&conn, DEV).unwrap(), 1, "前一枚照落");
+    assert!(quarantine_row(&conn, DEV).is_some(), "毒的那枚这回要真的存下来");
+    assert!(out.iter().any(|o| matches!(o, Output::Event(Event::OriginQuarantined { .. }))));
+    assert!(out.iter().any(|o| matches!(o, Output::Event(Event::PoisonBreakerTripped { .. }))));
+}
+
+/// 从隔离里放出来的那枚:隔离行里那份材料可能是世上唯一的一份,落地与删行必须是同一次提交。
+/// 提交没成 = 应用在这一趟半路被杀,库里是同一个样子:换一只新装起来的引擎,照样认得它、照样放得出来。
+#[test]
+fn an_op_let_out_of_quarantine_keeps_its_row_until_it_lands() {
+    // 挨个试「第几次提交没成」:先删行、后落地的写法有两次提交,漏在第二次上。
+    for nth in 0..3 {
+        let (mut conn, mut clock, mut eng) = fresh();
+        seed_reverifiable(&mut conn, &mut clock, &mut eng, 1);
+        refuse_commits(&mut conn, nth, 1);
+        let r = eng.reverify_quarantined(&mut conn, &mut clock, &mut vec![]);
+        conn.commit_hook(None::<fn() -> bool>).unwrap();
+        let landed = watermark(&conn, &reverify_dev(0)).unwrap();
+        assert!(nth > 0 || landed == 0, "夹具前提:头一次提交里就有它落地那一下");
+        assert_eq!(landed + quarantine_count(&conn), 1, "第 {nth} 次:不在日志里,就得在隔离表里");
+        assert_eq!(eng.quarantined.contains(&reverify_dev(0)), landed == 0, "第 {nth} 次:名册与表是同一份");
+        assert_eq!(r.is_ok(), landed == 1, "没存住要响亮报出:{r:?}");
+
+        let mut reborn = Engine::new_solo(&conn, BlobPolicy::Full).expect("engine");
+        reverify_ok(&mut reborn, &mut conn, &mut clock);
+        assert_eq!(watermark(&conn, &reverify_dev(0)).unwrap(), 1);
+        assert_eq!(quarantine_count(&conn), 0);
+    }
+}
+
+/// 放出来那一趟没存住以后,它照旧隔离着:这时来一枚占着同一个序号的别的 op,既不许落地、也不许就地判成分叉
+/// (唯一的那份材料还在表里,由重验去判)。下一拍落地的是原来那枚。
+#[test]
+fn a_release_that_did_not_take_leaves_the_door_shut() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let dev = reverify_dev(0);
+    seed_reverifiable(&mut conn, &mut clock, &mut eng, 1);
+    refuse_commits(&mut conn, 0, 1);
+    assert!(eng.reverify_quarantined(&mut conn, &mut clock, &mut vec![]).is_err());
+
+    let other = topic_op(&dev, 5_000, 1, "01TPC0THER0000000000000001");
+    eng.on_relay_msg(&mut conn, &mut clock, "R", Msg::Ops { origin: dev.clone(), ops: vec![other] }).unwrap();
+    assert_eq!(watermark(&conn, &dev).unwrap(), 0, "占座的那枚不许落地");
+    assert!(!eng.frozen.contains_key(&dev), "也不许拿它判分叉");
+
+    reverify_ok(&mut eng, &mut conn, &mut clock);
+    assert_eq!(count(&conn, "SELECT COUNT(*) FROM topics WHERE id LIKE '01TPCRVB%'"), 1, "落地的是原来那枚");
+    assert_eq!((watermark(&conn, &dev).unwrap(), quarantine_count(&conn)), (1, 0));
+}
+
+/// 放出来两台,回放到一半出了本地故障:先落地的那台,行就在这一次提交里删掉、后面的照收;没轮到的那台照旧
+/// 隔离着。一枚走不通,不许把同一批的全扣在里面。
+#[test]
+fn a_release_that_failed_halfway_lets_out_the_ones_that_landed() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    seed_reverifiable(&mut conn, &mut clock, &mut eng, 2);
+    // 谁先谁后不定(HashMap 的次序):头一枚照落,第二枚必炸。(⛔ 别用「查一张不存在的表」:名字在编译
+    // 语句时就要解析,WHEN 拦不住,头一枚也落不了 —— 这里要的是跑到那儿才溢出。)
+    conn.execute_batch(
+        "CREATE TRIGGER tmp_boom BEFORE INSERT ON topics WHEN (SELECT COUNT(*) FROM topics) > 0 \
+         BEGIN SELECT abs(-9223372036854775807 + 25 - length(NEW.id)); END",
+    )
+    .unwrap();
+    assert!(eng.reverify_quarantined(&mut conn, &mut clock, &mut vec![]).is_err());
+    let at = |conn: &Connection, i: usize| watermark(conn, &reverify_dev(i)).unwrap();
+    let (free, kept) = if at(&conn, 0) == 1 { (0, 1) } else { (1, 0) };
+    assert_eq!((at(&conn, free), at(&conn, kept)), (1, 0), "夹具前提:恰好落了一台");
+    assert_eq!(quarantine_count(&conn), 1, "落了地的那台,行随它走");
+    assert!(quarantine_row(&conn, &reverify_dev(kept)).is_some(), "没轮到的那台,材料还在");
+    assert!(eng.quarantined.contains(&reverify_dev(kept)) && !eng.quarantined.contains(&reverify_dev(free)));
+
+    conn.execute_batch("DROP TRIGGER tmp_boom").unwrap();
+    let next = topic_op(&reverify_dev(free), 9_000, 2, "01TPCAFTER0000000000000001");
+    eng.on_relay_msg(&mut conn, &mut clock, "R", Msg::Ops { origin: reverify_dev(free), ops: vec![next] }).unwrap();
+    assert_eq!(at(&conn, free), 2, "出来了的,后面的照收");
+
+    reverify_ok(&mut eng, &mut conn, &mut clock);
+    assert_eq!((at(&conn, kept), quarantine_count(&conn)), (1, 0));
+}
+
+/// 同一批里一台挂起了(等的东西还没到),另一台拖垮了这一趟。没存住 ⇒ 挂起那一下也没发生过,它照旧隔离着;
+/// 存住了、只是后一台自己走不通 ⇒ 挂起就是它的下落,行随它走。哪一头都不许停在「行还在、名册里没有」上。
+#[test]
+fn a_released_op_that_parks_beside_a_failing_one_is_never_half_out() {
+    const TOPIC: &str = "01TPCWA1TEDF0R000000000001";
+    let (parked, other) = (reverify_dev(0), reverify_dev(1));
+    let rename = RemoteOp {
+        kind: "set_field".into(),
+        payload: json!({"field": "title", "value": "改过名"}),
+        ..topic_op(&parked, 2_000, 1, TOPIC)
+    };
+    // 一次是提交没成,其余是后一台必炸:谁先谁后不定(HashMap 的次序),多来几回两种先后都走到。
+    let mut parked_first = 0;
+    for round in 0..17 {
+        let (mut conn, mut clock, mut eng) = fresh();
+        seed_reverifiable(&mut conn, &mut clock, &mut eng, 2);
+        conn.execute(
+            "UPDATE sync_quarantine SET op_blob = ?2 WHERE origin = ?1",
+            rusqlite::params![parked, serde_json::to_vec(&rename).unwrap()],
+        )
+        .unwrap();
+        if round == 0 {
+            refuse_commits(&mut conn, 0, 1);
+        } else {
+            conn.execute_batch(
+                "CREATE TRIGGER tmp_boom BEFORE INSERT ON topics \
+                 BEGIN SELECT abs(-9223372036854775807 + 25 - length(NEW.id)); END",
+            )
+            .unwrap();
+        }
+        assert!(eng.reverify_quarantined(&mut conn, &mut clock, &mut vec![]).is_err());
+        for dev in [&parked, &other] {
+            let filed = quarantine_row(&conn, dev).is_some();
+            assert_eq!(eng.quarantined.contains(dev), filed, "第 {round} 回 {dev}:名册与表是同一份");
+            assert_eq!(eng.slots.contains_key(dev), !filed, "第 {round} 回 {dev}:隔离着的池里不留,放出来的在池里等");
+        }
+        assert!(quarantine_row(&conn, &other).is_some(), "没落成的那台,材料还在");
+        assert!(round > 0 || quarantine_row(&conn, &parked).is_some(), "没存住:挂起那一下也不算");
+        if eng.is_suspended(&parked) {
+            parked_first += 1;
+        }
+
+        conn.execute_batch("DROP TRIGGER IF EXISTS tmp_boom").unwrap();
+        reverify_ok(&mut eng, &mut conn, &mut clock);
+        assert_eq!((watermark(&conn, &other).unwrap(), quarantine_count(&conn)), (1, 0));
+        assert!(eng.is_suspended(&parked), "第 {round} 回:还在等它要的那个标签");
+        eng.on_relay_msg(&mut conn, &mut clock, "R", Msg::Ops { origin: DEV.into(), ops: vec![topic_op(DEV, 1_000, 1, TOPIC)] })
+            .unwrap();
+        assert_eq!(watermark(&conn, &parked).unwrap(), 1, "第 {round} 回:等的一到就落");
+    }
+    assert!((1..16).contains(&parked_first), "夹具前提:两种先后都要走到,挂起在先的有 {parked_first} 回");
+}
+
+/// 那一行删不掉 = 这一趟没存住:整趟退掉,不许它落了地、行却还在。
+#[test]
+fn a_row_that_cannot_be_deleted_takes_the_whole_pass_back() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let dev = reverify_dev(0);
+    seed_reverifiable(&mut conn, &mut clock, &mut eng, 1);
+    conn.execute_batch(
+        "CREATE TRIGGER tmp_boom BEFORE DELETE ON sync_quarantine \
+         BEGIN SELECT 1 FROM no_such_table_boom; END",
+    )
+    .unwrap();
+    let r = eng.reverify_quarantined(&mut conn, &mut clock, &mut vec![]);
+    assert!(r.is_err(), "没存住要响亮报出:{r:?}");
+    assert!(conn.is_autocommit(), "不许留一个开着的事务");
+    assert_eq!((watermark(&conn, &dev).unwrap(), quarantine_count(&conn)), (0, 1));
+    assert!(eng.quarantined.contains(&dev));
+
+    conn.execute_batch("DROP TRIGGER tmp_boom").unwrap();
+    reverify_ok(&mut eng, &mut conn, &mut clock);
+    assert_eq!((watermark(&conn, &dev).unwrap(), quarantine_count(&conn)), (1, 0));
+}
+
+/// 放出来又被判成毒的,是把它那一行换掉、不是多一行:行数差一枚到顶时重验,闸不许因此跳。
+#[test]
+fn filing_the_same_origin_again_does_not_count_its_own_row() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(1, 1));
+    r.unwrap();
+    for i in 0..QUARANTINE_MAX_ROWS as usize - 1 {
+        let bad = poison_op(&reverify_dev(i), 1_000 + i as u64, 1);
+        eng.on_relay_msg(&mut conn, &mut clock, "R", Msg::Ops { origin: reverify_dev(i), ops: vec![bad] }).unwrap();
+    }
+    assert!(eng.breaker.is_none(), "夹具前提:还差一枚才到顶");
+    // 换成单看过得去、撞上已有的那个标签才判得出的毒。
+    let clash = topic_op(&reverify_dev(0), 2_000, 1, &topic_run(1, 1)[0].entity_id);
+    conn.execute(
+        "UPDATE sync_quarantine SET validator_ver = 0, op_blob = ?2 WHERE origin = ?1",
+        rusqlite::params![reverify_dev(0), serde_json::to_vec(&clash).unwrap()],
+    )
+    .unwrap();
+    reverify_ok(&mut eng, &mut conn, &mut clock);
+    let (op_id, .., ver) = quarantine_row(&conn, &reverify_dev(0)).expect("又判成毒的,行要留着");
+    assert_eq!((op_id, ver), (clash.op_id, crate::replay::VALIDATOR_VER), "夹具前提:真放出来重判过");
+    assert_eq!(quarantine_count(&conn), QUARANTINE_MAX_ROWS as i64 - 1);
+    assert!(eng.breaker.is_none(), "一行没多,闸不许跳");
+}
+
+/// 缺字节的图那张清单不随提交没成退回去。同一批重来以后,它要和照库里重算的一份对得上:新来的图在,
+/// 删掉的不在。
+#[test]
+fn the_missing_picture_list_comes_right_after_a_refused_commit() {
+    let (mut a_conn, mut a_clock, _a) = fresh();
+    let (mut conn, mut clock, mut eng) = fresh();
+    let a_id = a_clock.device_id().to_string();
+    let send = |a: &Connection, from: i64| -> Msg {
+        let frames = ops_frames(a, &a_id, from, watermark(a, &a_id).unwrap(), "X").unwrap();
+        match frames.into_iter().next() {
+            Some(Output::Send { msg, .. }) => msg,
+            other => panic!("夹具前提:一枚帧装得下:{other:?}"),
+        }
+    };
+    let item = notes::capture(&mut a_conn, &mut a_clock, "两张图").unwrap();
+    let (kept, _) = images::attach(&mut a_conn, &mut a_clock, &item, &[1u8; 9], "image/png").unwrap();
+    let (gone, _) = images::attach(&mut a_conn, &mut a_clock, &item, &[2u8; 9], "image/png").unwrap();
+    let mut refused_then_again = |conn: &mut Connection, eng: &mut Engine, msg: Msg| {
+        refuse_commits(conn, 0, 1);
+        assert!(eng.on_relay_msg(conn, &mut clock, &a_id, msg.clone()).is_err(), "夹具前提:头一回没存住");
+        eng.on_relay_msg(conn, &mut clock, &a_id, msg).unwrap();
+    };
+
+    refused_then_again(&mut conn, &mut eng, send(&a_conn, 1));
+    assert_eq!(eng.missing_blobs, derive_missing_blobs(&conn).unwrap());
+    assert_eq!(eng.missing_blobs.len(), 2, "夹具前提:两张都缺");
+
+    let from = watermark(&a_conn, &a_id).unwrap() + 1;
+    images::remove(&mut a_conn, &mut a_clock, &gone).unwrap();
+    images::purge(&mut a_conn, &mut a_clock, &gone).unwrap();
+    refused_then_again(&mut conn, &mut eng, send(&a_conn, from));
+    assert_eq!(eng.missing_blobs, derive_missing_blobs(&conn).unwrap());
+    assert_eq!(eng.missing_blobs.iter().collect::<Vec<_>>(), [&kept]);
+}
+
+/// 提交不成而事务还开着(上一只里 SQLite 自己已经退干净了,这里没有)⇒ 要替它退掉,不然这条连接
+/// 往后每一笔都写在一个永远不会落盘的事务里。
+#[test]
+fn a_commit_that_fails_with_the_transaction_still_open_is_rolled_back() {
+    let (mut conn, mut clock, mut eng) = fresh();
+    // 拖到提交才查的外键:每枚 op 自己都过得去,到提交那一下才发现欠着。
+    conn.execute_batch(
+        "CREATE TABLE tmp_owes (id TEXT REFERENCES items(id) DEFERRABLE INITIALLY DEFERRED); \
+         CREATE TRIGGER tmp_owe AFTER INSERT ON topics BEGIN INSERT INTO tmp_owes VALUES (NEW.id); END",
+    )
+    .unwrap();
+    let (r, out) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(1, 3));
+    assert!(r.is_err(), "没存住要响亮报出:{r:?}");
+    assert!(conn.is_autocommit(), "不许留一个开着的事务");
+    assert_eq!(count(&conn, "SELECT COUNT(*) FROM oplog"), 0);
+    assert!(out.is_empty(), "没发生的事不许说出去:{out:?}");
+
+    conn.execute("DROP TRIGGER tmp_owe", []).unwrap();
+    let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(4, 1));
+    r.unwrap();
+    assert_eq!(watermark(&conn, DEV).unwrap(), 4, "放回池里的三枚与新来的一枚都要落地");
+}
+
+/// 收一枚 op 的活不随日志变长。头一版每收一帧都把这台的日志从头翻一遍,记得越多收得越慢。
+/// 数的是 SQLite 走了多少步,不是时间 ⇒ 快机慢机、忙不忙都是同一个数。
+#[test]
+fn receiving_one_op_costs_the_same_however_long_the_log_is() {
+    let steps_after = |n: i64| {
+        let (mut conn, mut clock, mut eng) = fresh();
+        let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(1, n));
+        r.unwrap();
+        let steps = Arc::new(AtomicU32::new(0));
+        let seen = Arc::clone(&steps);
+        conn.progress_handler(
+            1,
+            Some(move || {
+                seen.fetch_add(1, Ordering::SeqCst);
+                false
+            }),
+        )
+        .unwrap();
+        let (r, _) = feed_dev(&mut conn, &mut clock, &mut eng, topic_run(n + 1, 1));
+        r.unwrap();
+        assert_eq!(watermark(&conn, DEV).unwrap(), n + 1);
+        steps.load(Ordering::SeqCst)
+    };
+    let (short, long) = (steps_after(10), steps_after(500));
+    assert!(short > 0, "一步都没数到:这只测就什么也没证");
+    assert!(long < short + 50, "日志长了 490 枚,收一枚从 {short} 步变成 {long} 步");
+}
+
+/// 一趟一个事务的前提:库里没有哪只触发器 / 约束会把**整个事务**一起退掉(那样一枚毒 op 会
+/// 带走整趟),也没有拖到提交才查的外键(那样毒 op 会让每一趟都提交不成、又轮不到隔离它)。
+#[test]
+fn nothing_in_the_schema_reaches_past_its_own_op() {
+    let (conn, _, _) = fresh();
+    let mut stmt = conn
+        .prepare(
+            "SELECT name FROM sqlite_master \
+             WHERE upper(sql) LIKE '%ROLLBACK%' OR upper(sql) LIKE '%DEFER%'",
+        )
+        .unwrap();
+    let bad: Vec<String> = stmt.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    assert!(bad.is_empty(), "{bad:?}");
 }
 
 // ---- 引擎活到 runtime 生命期(lan-direct-plan 不变量 6,L-c2a) --------------------

@@ -95,20 +95,20 @@
 .tf-more:hover { color: var(--ink); }
 .tf-more-arrow { align-self: center; } /* 字号跟钮走(12px 令牌);⛔ 别照 .tf-caret 写 9px —— 那是字号门禁登记在册的例外,不新增 */
 /* 文本过滤框:与 pills 同排同形(胶囊),常驻元素——renderFilterPills 只重建 pills,
-   打字过程中的重渲不碰它,焦点/光标不丢。 */
+   打字过程中的重渲不碰它,焦点/光标不丢。压在纸上 ⇒ 白底不描边(随记页);「筛选」弹层里那枚压在白面板上,
+   底与边在 board.css 的 `.filter-pop` 那边改写。 */
 .filter-text {
   flex: none;
   font: inherit;
   font-size: var(--fs-12);
   letter-spacing: 0.02em;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 4px 12px;
   width: 13em;
 }
-.filter-text:focus { outline: none; border-color: var(--seal-line); }
 /* 筛着时过滤框旁那句「筛出 N 条」(W3 159 / Q8,filter-bar.ts::paintFilterCount):同搜索页 `.count` 的字档。 */
 /* 贴着过滤框那一行对齐(标签 pill 折成两行时,居中会让它掉到框下面去 —— 真实例截图看出来的)。 */
 .filter-count {
@@ -122,7 +122,7 @@
   white-space: nowrap;
 }
 .filter-count[hidden] { display: none; }
-/* 卡上被过滤词命中的字(markFilterHits):与搜索页命中同一套朱砂淡底。 */
+/* 卡上被过滤词命中的字(markFilterHits):与搜索页命中同一套淡底。 */
 mark.filter-hit {
   background: var(--seal-tint);
   color: var(--seal-ink-on-seal-tint);
@@ -132,13 +132,14 @@ mark.filter-hit {
 }
 /* 占位字是这枚框唯一的说明(框外没有标签)⇒ --ink-soft,不走 --ink-faint(336 判例;progress-log 896)。 */
 .filter-text::placeholder { color: var(--ink-soft); }
+/* 不描边(#163):一排全带框 = 一排都在喊。只有选中的那枚铺一层底。 */
 .tf-pill {
   font: inherit;
   font-size: var(--fs-12);
   letter-spacing: 0.02em;
   color: var(--ink-soft);
   background: transparent;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 4px 11px;
   cursor: pointer;
@@ -157,19 +158,17 @@ mark.filter-hit {
 .tf-pill:hover { color: var(--ink); border-color: var(--seal-line); }
 .tf-pill.active {
   color: var(--seal-ink-on-seal-tint);
-  border-color: var(--seal-line);
   background: var(--seal-tint);
-  font-weight: 600;
 }
 /* 计数留淡(622 用户拍 A2:纯计数说的是屏上就摆着的那堆;908 / 909 误改深过,911 用户拍退回) */
 .tf-n { font-size: var(--fs-12); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .tf-pill.active .tf-n { color: var(--seal-ink-on-seal-tint); }
 /* 有色标签的筛选钮带一颗色点,让整条筛选条读出颜色分布(无色标签无点)。 */
 .tf-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: var(--radius-circle);
-  background: var(--tag-color);
+  background-color: var(--tag-color);
   align-self: center;
   flex: 0 0 auto;
 }
@@ -178,10 +177,10 @@ mark.filter-hit {
 .tf-pill.hidden { display: none; } /* 收起态:子标签 pill 藏起来 */
 /* 计数为 0 的 pill(499:一族里的空位,整族有内容就连它一起画出来,层级才看得见)——
    弱一档表示「这儿现在是空的」,但仍是可点的筛选钮(点了走筛空空态)。选中态照常压过。 */
-.tf-pill.empty { color: var(--ink-faint); border-color: var(--line); }
-.tf-pill.empty:hover { color: var(--ink-soft); border-color: var(--seal-line); }
+.tf-pill.empty { color: var(--ink-faint); }
+.tf-pill.empty:hover { color: var(--ink-soft); }
 /* 拖拽打标签的 pill 两态(看板与随记共用;卡片那半各住 board.css / inbox.css):
-   卡片拖到 pill 上 = 落点点亮成朱砂;pill 自己被拖走时半透明,呼应卡片 .dragging 的手感。
+   卡片拖到 pill 上 = 落点描一圈主色;pill 自己被拖走时半透明,呼应卡片 .dragging 的手感。
    带容器选择器是为了压过上面 .empty / .empty:hover —— 零计数的 pill(499 起整族画出)一样是落点。 */
 .topic-filter .tf-pill.tag-drop-hover {
   border-color: var(--seal);
@@ -189,8 +188,7 @@ mark.filter-hit {
   color: var(--seal-ink-on-seal-tint);
 }
 .topic-filter .tf-pill.tag-dragging { opacity: 0.45; }
-/* 子标签 pill:虚线描边 + 一枚淡连接符,一眼读作「父的子项」(横排里以皮肤区分,不缩进)。 */
-.tf-pill.child { border-style: dashed; }
+/* 子标签 pill:前面一枚淡连接符,一眼读作「父的子项」(横排里以皮肤区分,不缩进)。 */
 .tf-pill.child::before {
   content: "↳";
   color: var(--ink-faint);
@@ -207,5 +205,5 @@ mark.filter-hit {
   align-self: center;
   transition: color 0.14s;
 }
-.tf-caret:hover { color: var(--seal); }
-.tf-pill.active .tf-caret { color: var(--seal); }
+.tf-caret:hover { color: var(--ink); }
+.tf-pill.active .tf-caret { color: var(--seal-ink-on-seal-tint); }

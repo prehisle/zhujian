@@ -1,16 +1,19 @@
 // 手机 S 组(906,用户 2026-11-13 下午在日常手机上当面拍的三条)的真机回归网:
-//   S1 标签行那枚钮写字(收起态「更多 N ▾」/ 摊开态「收起 ▴」排在标签块最后一枚,过滤框回到「标签 所有 无标签」那一行右端);
+//   S1 筛选条一排(#161 换的:906 拍的是「标签行那枚摊开钮写字」,那一行连同那枚钮已撤)——「筛选」真点开层、返回键只收层、点一枚标签 = 收层 +
+//      底下一行写着在筛它、真点「不筛了」清掉;随记面条上那排标签真点得中;几枚钮的触区。逐枚相同 / 多选 / 类型那些细处归 timeline-filter ⑪⑫;
 //   S2 卡片「更多…」改成屏底菜单(一行一项、删除单独一段、没有「返回」钮);
-//   S3 设置首页只留短的(外观 / 界面字号 / 语言),其余各收成一行入口、点进去是单独一页;「反馈」那一行在页最上面(#154);
-//   S4 任务卡左边那枚勾完成的圆圈撤了:正文左缘与随记卡同线,「完成」是操作面最前面那一枚(主色实底),已完成的卡正文前带朱砂 ✓。
+//   S3 设置首页只留短的(外观 / 配色 / 界面字号 / 语言),其余各收成一行入口、点进去是单独一页;「反馈」那一行在页最上面(#154);
+//   S4 任务卡左边那枚勾完成的圆圈撤了:正文左缘与随记卡同线,「完成」是操作面最前面那一枚(主色实底),已完成的卡正文前带次墨的 ✓。
 // 驱动形(要真点、要真按返回键;CDP 摆前置、读状态、量几何)。
 //
 //   node scripts/android-cdp.mjs forward
 //   node scripts/cdp-acceptance-picks-s.mjs                      # 打印 {pass, steps};设了 ANDROID_SERIAL 就只认那一台
 //   node scripts/cdp-acceptance-picks-s.mjs --shots <目录>        # 关键几拍各截一张真屏
-//   node scripts/cdp-acceptance-picks-s.mjs --ohos               # 鸿蒙真机(返回键走 hdc、截图走 CDP;没有通知 / 字号桥的那几行按「不在」判)
-//   PICKSS_KNIFE=tags node scripts/cdp-acceptance-picks-s.mjs     # 阴性对照(S1):页内注入 —— 垫片抹掉、过滤框退回流内、钮上的字抹成空
-//     ⇒ 应当红:「钮上写着更多 N」「数对得上」「过滤框与『所有』同一行」「摊开态钮写收起」「再点收起回到更多 N」;其余照绿。
+//   node scripts/cdp-acceptance-picks-s.mjs --ohos               # 鸿蒙真机(返回键走 hdc、截图走 CDP;通知与字号两行照安卓一样判)
+//   node scripts/cdp-acceptance-picks-s.mjs --stand              # 宽屏截图台(ui-shots-wide --keep 的 :9245,按 360×800 摆;返回键走页内入口、
+//                                                                #   不问前台)—— 只为写这支时快跑,⛔ 不算真机结论
+//   PICKSS_KNIFE=bar node scripts/cdp-acceptance-picks-s.mjs      # 阴性对照(S1):页内注入 —— 条折成两排、两枚钮的 halo 抹掉、「不筛了」的点击吞掉
+//     ⇒ 应当红:「条上恰一排」「「筛选」的触区」「「不筛了」的触区」「真点「不筛了」」;其余照绿。
 //   PICKSS_KNIFE=more node scripts/cdp-acceptance-picks-s.mjs     # 阴性对照(S2):行高压到 30、删除那一段的间隔抹掉、菜单上的点击吞掉
 //     ⇒ 应当红:「行高 ≥ 48」「删除单独一段」「选复制 = 收层 + 回执」「选历史进历史面」「删除一点即删」「撤回出确认条」;S1 / S3 照绿。
 //   PICKSS_KNIFE=settings node scripts/cdp-acceptance-picks-s.mjs # 阴性对照(S3):入口行压到 30 高、「反馈」那一行藏掉、摘要抹掉、二级页的返回钮吞掉
@@ -26,10 +29,10 @@
 //   连跑几支之后红、重新拉起就绿;页内插桩看得到两记返回都只有 popstate、原生入口一次没被问到)。
 // 会写库:只写**默认空间**(main)—— 8 枚标签(各挂一张待办)+ 一张待办 + 两条随记(一条改过一次),名字 / 正文都带 `PICKSS` 记号;
 //   收尾 archive → purge、标签 delete,并自证零残留。起跑时人在别的空间就切到 main 跑,跑完切回。
-//   本机开关(标签行摊没摊开 `zhujian.filter-tags-open`、压缩大图)用前读、用后还。
+//   本机开关(压缩大图)用前读、用后还。
 // 诚实边界:
 //  ① 刀都是页内注入(CSS / 吞事件):证的是「判据真看几何与行为」,不是「删掉那几行源码会红」;后者 = 在 905 的包上跑这支(三段都红)。
-//  ② S1 的「N」按「标签行歇在开头时没露全的枚数」判(与产品同一个口径,另写一份量法);横划之后 N 不跟着变是产品的取舍,本支不判。
+//  ② S1 的触区是页内打点(elementFromPoint),手指真落在 halo 里那一下没单独点:真点的是钮心。
 //  ③ S2「换卡 / 切空间 / 刷新清态 / 滚走 / 转屏时菜单跟着收」只靠代码构造(都走 cardpanel 的 setState → syncShell):层开着时遮罩压着
 //     时间轴,真手点不出这几种,本支只验了「返回键」「点遮罩」「选一项」三条收层路。
 //  ④ S3 的备份页只验到「进得去、那一节画出来了、摘要与状态对得上」;列表行(文件名收起)要挑过文件夹才有,这台没挑就记 SKIPPED。
@@ -47,6 +50,7 @@ const execFileAsync = promisify(execFile);
 const adb = (args) => execFileAsync("adb", args, { encoding: "utf8", maxBuffer: 1 << 24 });
 // --ohos:鸿蒙真机上跑(9222 那条转发照 skill `zhujian-ohos-verify` 自己建)。设备侧只有两样要换:返回键走 hdc、截图走 CDP。
 const OHOS = process.argv.includes("--ohos");
+const STAND = process.argv.includes("--stand");
 const shell = async (...a) => {
   if (!OHOS) return (await adb(["shell", ...a])).stdout.trim();
   if (a.join(" ") === "input keyevent 4") return (await execFileAsync(hdcPath(), hdcArgs(["shell", "uitest uiInput keyEvent Back"]), { encoding: "utf8" })).stdout.trim();
@@ -56,7 +60,6 @@ const argv = process.argv.slice(2);
 const SHOTS = argv.includes("--shots") ? argv[argv.indexOf("--shots") + 1] : null;
 const KNIFE = process.env.PICKSS_KNIFE ?? null;
 const M = "PICKSS";
-const TAGS_KEY = "zhujian.filter-tags-open";
 
 const out = { pass: false, knife: KNIFE, steps: [] };
 process.exitCode = 2; // 转发没建好时连接永不兑现、node 会一声不响地以 0 退出 ⇒ 先垫一个非零,跑完由末尾改写
@@ -66,7 +69,15 @@ const main = async () => {
     console.error(`${ok === "skip" ? "SKIP" : ok ? "ok  " : "RED "} ${name}`);
     return !!ok;
   };
-  let s = await openSession((await pageTarget()).webSocketDebuggerUrl, { timeoutMs: 30000 });
+  const connect = async () => {
+    const x = await openSession((await pageTarget(STAND ? 9245 : 9222)).webSocketDebuggerUrl, { timeoutMs: 30000 });
+    if (STAND) {
+      await x.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 800, deviceScaleFactor: 2, mobile: true });
+      await x.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
+    }
+    return x;
+  };
+  let s = await connect();
   const evalJs = async (expression) => {
     for (let i = 0; ; i++) {
       try {
@@ -79,7 +90,7 @@ const main = async () => {
         } catch {
           /* 旧连接已断 */
         }
-        s = await openSession((await pageTarget()).webSocketDebuggerUrl, { timeoutMs: 30000 });
+        s = await connect();
       }
     }
   };
@@ -98,7 +109,7 @@ const main = async () => {
   const click = (sel) => evalJs(`(()=>{const e=document.querySelector(${J(sel)});if(!e)return false;e.click();return true})()`);
   const snap = async (name) => {
     if (!SHOTS) return;
-    if (OHOS) {
+    if (OHOS || STAND) {
       const r = await s.send("Page.captureScreenshot", { format: "png" });
       writeFileSync(`${SHOTS}/${name}.png`, Buffer.from(r.data, "base64"));
       return;
@@ -110,6 +121,8 @@ const main = async () => {
    *  `done` = 点完该成立的页内表达式:没成立就重取坐标再点一次,还不成立退到合成 click(538 那记偶发不落;落在第几次记在返回值里)。 */
   const tap = async (expr, done = null) => {
     const rect = `(()=>{const e=${expr};if(!e||e.getClientRects().length===0)return null;const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`;
+    // 设置首页一屏放不下(#163 多了「配色」一行)⇒ 在屏外的先滚进来,不然点到的是底栏(picks-t 同一处)
+    await evalJs(`(()=>{const e=${expr};if(!e||!e.closest("#settings-pane"))return 0;const r=e.getBoundingClientRect();if(r.top<60||r.bottom>innerHeight-90)e.scrollIntoView({block:"center"});return 1})()`);
     for (let n = 1; n <= 3; n++) {
       let p = await evalJs(rect);
       for (let i = 0; i < 6 && p; i++) {
@@ -132,12 +145,12 @@ const main = async () => {
   const armKnife = async () => {
     if (!KNIFE) return;
     await evalJs(`(()=>{if(document.getElementById("pickss-knife"))return 1;const st=document.createElement("style");st.id="pickss-knife";const k=${J(KNIFE)};
-      st.textContent=k==="tags"?".fspacer{display:none!important}body:not(.board) #filterbar.tags-open .ftext{position:static!important}#filter-expand{font-size:0!important;color:transparent!important}#filter-expand>*{display:none!important}"
+      st.textContent=k==="bar"?".fbar{flex-wrap:wrap!important}.fbar>.fstages{flex:0 0 100%!important}#filterbar .fpill::after,.foff::after{display:none!important}"
         :k==="more"?".ms-item{min-height:30px!important}.ms-tail{margin-top:0!important}"
         :k==="done"?'#timeline .panel [data-pact="complete"]{display:none!important}.card.done .content::before{content:none!important}body[data-view="tasks"] #timeline .card .body{margin-left:48px!important}'
         :k==="settings"?".set-row{min-height:30px!important}.set-first{display:none!important}.set-sum{display:none!important}":"";
       document.head.append(st);
-      if(k==="tags"){const b=document.getElementById("filter-expand");new MutationObserver(()=>{if(b.textContent!=="")b.textContent=""}).observe(b,{childList:true,subtree:true,characterData:true});b.textContent=""}
+      if(k==="bar")document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#filter-off"))e.stopImmediatePropagation()},true);
       if(k==="more")document.getElementById("more-list").addEventListener("click",e=>e.stopImmediatePropagation(),true);
       if(k==="settings")document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("[data-set-back]"))e.stopImmediatePropagation()},true);
       return 1})()`);
@@ -164,15 +177,15 @@ const main = async () => {
       await sleep(300);
     }
   };
-  const foreground = async () => OHOS || /app\.zhujian\.notebook/.test(await shell("dumpsys", "window", "|", "grep", "mCurrentFocus"));
+  const foreground = async () => OHOS || STAND || /app\.zhujian\.notebook/.test(await shell("dumpsys", "window", "|", "grep", "mCurrentFocus"));
   const back = async () => {
-    await shell("input", "keyevent", "4");
+    if (STAND) await evalJs(`window.__zhujianHandleBack()`);
+    else await shell("input", "keyevent", "4");
     await sleep(700);
   };
 
   const spaces = await evalJs(`window.__TAURI_INTERNALS__.invoke("list_spaces")`);
   const startSpace = spaces.find((x) => x.current)?.id;
-  const tags0 = await evalJs(`localStorage.getItem(${J(TAGS_KEY)})`);
   const made = [];
   const topics = [];
   let compress0 = null;
@@ -180,79 +193,96 @@ const main = async () => {
     if (!step("前置:界面语言是中文", (await evalJs(`document.documentElement.lang`)) === "zh")) return;
     if (!step("前置:竖屏", await evalJs(`innerWidth < innerHeight`))) return;
     if (startSpace !== "main") await toSpace("main");
-    // 播种(页内直调写库后时间轴是旧快照 ⇒ 重载):8 枚标签各挂一张待办(撑出一行放不下的标签行)、一张没改过的待办、一条改过一次的随记。
+    // 播种(页内直调写库后时间轴是旧快照 ⇒ 重载):8 枚标签各挂一张待办、第 8 枚另挂一条随记、一张没改过的待办、一条改过一次的随记。
     for (let i = 1; i <= 8; i++) {
       const tid = await inv("create_topic", { title: `${M}签${i}` });
       topics.push(tid);
       made.push(await inv("create_task", { title: `${M}-挂签待办${i}`, dueOn: null, priority: null, topicId: tid }));
     }
+    const tagged = await inv("capture_idea", { content: `${M}-挂签随记` });
+    await inv("file_note_to_topic", { id: tagged, topicId: topics[7], newTitle: null });
+    made.push(tagged);
     const taskId = await inv("create_task", { title: `${M}-菜单待办`, dueOn: null, priority: null, topicId: null });
     const noteId = await inv("capture_idea", { content: `${M}-菜单随记 初版` });
     await inv("edit_note", { id: noteId, content: `${M}-菜单随记 改过` });
     const delId = await inv("capture_idea", { content: `${M}-删我` });
     made.push(taskId, noteId, delId);
-    await reload({ [TAGS_KEY]: "0" });
+    await reload();
     await clearBar();
 
-    // ── S1 标签行 ──────────────────────────────────────────────────────────────
+    // ── S1 筛选条一排 ──────────────────────────────────────────────────────────
     await mode("tasks");
+    // 触区照手指判:打点(elementFromPoint)落在这枚钮自己身上才算;上下各探到 halo 里 1px 处
     const BAR = `(()=>{const R=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
-      const tp=document.getElementById("filter-topics"),btn=document.getElementById("filter-expand"),ft=document.getElementById("filter-text"),fb=document.getElementById("filterbar");
-      const pills=[...tp.querySelectorAll(":scope > .fpill")].filter(p=>p.offsetWidth>0);const tr=R(tp);const edge=tr.l+tp.clientWidth;
-      const all=pills.find(p=>!p.dataset.topicId);const mid=r=>(r.t+r.b)/2;const br=btn&&btn.getClientRects().length?R(btn):null;
-      const hit=(x,y)=>{const e=document.elementFromPoint(x,y);return !!e&&(e===btn||btn.contains(e))};
-      return {open:fb.classList.contains("tags-open"),fit:fb.classList.contains("tags-fit"),text:btn?btn.textContent:null,hidden:!btn||btn.hidden,inTopics:!!btn&&btn.parentElement===tp,last:tp.lastElementChild===btn,
-        aria:btn?btn.getAttribute("aria-label"):null,expanded:btn?btn.getAttribute("aria-expanded"):null,btn:br,ft:R(ft),topics:tr,fmainR:R(ft.parentElement).r,
-        cut:pills.filter(p=>p.getBoundingClientRect().right+tp.scrollLeft>edge+1).length,pills:pills.length,seeded:pills.filter(p=>p.textContent.includes(${J(M)})).length,
-        seededShown:pills.filter(p=>p.textContent.includes(${J(M)})).every(p=>{const r=R(p);return r.l>=tr.l-1&&r.r<=tr.r+1&&r.r<=innerWidth}),
-        allMid:all?mid(R(all)):null,ftMid:mid(R(ft)),overlap:pills.some(p=>{const r=R(p),f=R(ft);return r.l<f.r-1&&r.r>f.l+1&&r.t<f.b-1&&r.b>f.t+1}),
-        hits:br?[hit(br.l+br.w/2,br.t+br.h/2),hit(br.l+3,br.t+3),hit(br.r-3,br.b-3),hit(br.l+br.w/2,br.t-2),hit(br.l+br.w/2,br.b+2)]:[],
-        active:(()=>{const a=tp.querySelector(".fpill.active[data-topic-id]");if(!a)return null;const r=R(a);return {text:a.textContent,inRow:r.l>=tr.l-1&&r.r<=tr.l+tp.clientWidth+1}})(),
-        pref:localStorage.getItem(${J(TAGS_KEY)})}})()`;
+      const E=id=>document.getElementById(id);const vis=e=>!!e&&e.getClientRects().length>0;
+      const own=(el,x,y)=>{const e=document.elementFromPoint(x,y);return !!e&&(e===el||el.contains(e))};
+      const hits=(el,up,down)=>{if(!vis(el))return [];const r=R(el),cx=r.l+r.w/2,cy=r.t+r.h/2;return [own(el,cx,cy),own(el,r.l+2,cy),own(el,r.r-2,cy),own(el,cx,r.t-up),own(el,cx,r.b+down)]};
+      const fb=E("filterbar"),open=E("filter-open"),off=E("filter-off"),sh=E("filter-sheet"),qk=E("filter-quick");
+      const mids=[E("filter-board"),...E("filter-stages").children,...qk.children,open].filter(vis).map(e=>{const r=R(e);return (r.t+r.b)/2});
+      const mine=[...E("filter-topics").querySelectorAll(":scope > .fpill")].filter(p=>vis(p)&&p.textContent.includes(${J(M)}));const s=R(sh),q=R(qk);
+      const on=qk.querySelector(".fpill.active[data-topic-id]");
+      return {n:mids.length,spread:mids.length?Math.max(...mids)-Math.min(...mids):null,h:R(fb).h,right:R(fb).r-R(open).r,red:open.classList.contains("active"),
+        openW:R(open).w,openH:R(open).h,openHits:hits(open,5,5),sheet:sh.classList.contains("open"),scrim:!E("filter-scrim").hidden,mine:mine.length,
+        inSheet:mine.every(p=>{const r=R(p);return r.l>=s.l-1&&r.r<=s.r+1&&r.r<=innerWidth}),now:E("filter-now").hidden?null:E("filter-sum").textContent,
+        offH:vis(off)?R(off).h:0,offHits:hits(off,0,17),quick:on?{text:on.textContent,inRow:R(on).l>=q.l-1&&R(on).r<=q.r+1}:null}})()`;
+    const inSheet = (name) => `[...document.querySelectorAll("#filter-topics .fpill")].find(p=>p.textContent.includes(${J(name)}))`;
+    const sheetUp = `document.getElementById("filter-sheet").classList.contains("open")`;
+    const openFilter = async () => {
+      const n = await tap(`document.getElementById("filter-open")`, sheetUp);
+      await sleep(550); // 过场 0.22 s + 遮罩那记漏点的抑制窗 450 ms
+      return n;
+    };
     {
+      if (OHOS) await sleep(1200); // 5.0 的系统滚动条刚露脸那不到一秒盖着右边 30 像素、整屏高,打点落在它上面
       const a = await evalJs(BAR);
-      step("S1 前置:播种的 8 枚标签都在标签行里、一行放不下(收起态、钮在)", a.seeded === 8 && !a.open && !a.hidden, a);
-      const m = /^更多 (\d+)▾$/.exec(a.text ?? "");
-      step("S1 收起态:钮上写着「更多 N ▾」", !!m, { text: a.text });
-      step("S1 收起态:N = 这一行没露全的标签枚数(另量一遍,且 ≥ 1)", !!m && Number(m[1]) === a.cut && a.cut >= 1, { text: a.text, cut: a.cut, pills: a.pills });
-      step("S1 收起态:钮在标签行外(过滤框左边)、读屏名「摊开全部标签」、aria-expanded=false", !a.inTopics && a.aria === "摊开全部标签" && a.expanded === "false", a);
-      step("S1 钮的触区:宽 ≥ 44、高 ≥ 30 且上下那层 halo 打点命中(五点)", !!a.btn && a.btn.w >= 44 && a.btn.h >= 30 && a.hits.every(Boolean), { btn: a.btn, hits: a.hits });
-      await snap("S1-collapsed");
-      const n = await tap(`document.getElementById("filter-expand")`, `document.getElementById("filterbar").classList.contains("tags-open")`);
-      step("S1 真点那枚钮 ⇒ 摊开", n > 0, { tapTry: n });
-      await sleep(350);
+      step("S1 条上恰一排:几样中线对齐、整条高 ≤ 50、「筛选」贴右端", a.n >= 3 && a.spread <= 1.5 && a.h <= 50 && Math.abs(a.right) <= 1.5, a);
+      // halo 上下各 7 从边框里沿算 ⇒ 探出边框 6;两头各打 5(6 正好在边上)
+      step("S1 「筛选」的触区:宽 ≥ 44、高(钮 + 上下 halo)≥ 42,打点命中(五点)", a.openW >= 44 && a.openH + 12 >= 42 && a.openHits.length === 5 && a.openHits.every(Boolean), { w: a.openW, h: a.openH, hits: a.openHits });
+      await snap("S1-bar");
+      const n = await openFilter();
       const b = await evalJs(BAR);
-      step("S1 摊开态:钮写「收起 ▴」、是标签块的最后一枚、读屏名「收起标签行」", b.text === "收起▴" && b.inTopics && b.last && b.aria === "收起标签行" && b.expanded === "true", b);
-      step("S1 摊开态:播种的 8 枚标签全露在屏内", b.seeded === 8 && b.seededShown, b);
-      step("S1 摊开态:过滤框与「所有」同一行、贴主行右端、不压着任何一枚标签", b.allMid !== null && Math.abs(b.ftMid - b.allMid) <= 3 && Math.abs(b.ft.r - b.fmainR) <= 1.5 && !b.overlap, b);
-      step("S1 摊没摊开记进本机开关", b.pref === "1", { pref: b.pref });
-      await snap("S1-open");
-      // 既有规矩(157 G3):摊开态点一枚标签 = 收回单行、选中那枚在这一行里看得见、存着的偏好不变。
-      await tap(`[...document.querySelectorAll("#filter-topics .fpill")].find(p=>p.textContent.includes(${J(`${M}签7`)}))`, `!document.getElementById("filterbar").classList.contains("tags-open")`);
-      await sleep(350);
+      step("S1 真点「筛选」⇒ 屏底升起筛选层,播种的 8 枚标签都在里头、左右都没被裁", n > 0 && b.sheet && b.scrim && b.mine === 8 && b.inSheet, { tapTry: n, ...b });
+      await snap("S1-sheet");
+      await back();
       const c = await evalJs(BAR);
-      step("S1 摊开态点一枚标签 ⇒ 收回单行,选中那枚仍在这一行里看得见,偏好不变", !c.open && !!c.active && c.active.text.includes(`${M}签7`) && c.active.inRow && c.pref === "1", c);
-      await evalJs(`(()=>{[...document.querySelectorAll("#filter-topics .fpill")].find(p=>!p.dataset.topicId).click();return 1})()`);
-      await sleep(300);
-      await click("#filter-expand"); // 摊开(内存态)→ 再点收起,偏好落回 0
-      await sleep(250);
-      await click("#filter-expand");
-      await sleep(250);
+      step("S1 真按返回键 ⇒ 只收这一层,还在看板那一面,app 还在前台", !c.sheet && !c.scrim && (await evalJs(`document.body.dataset.view==="tasks"&&!document.body.classList.contains("pane-open")`)) && (await foreground()), c);
+      await openFilter();
+      await evalJs(`(()=>{${inSheet(`${M}签7`)}.scrollIntoView({block:"center"});return 1})()`);
+      const n7 = await tap(inSheet(`${M}签7`), `!${sheetUp}`);
+      await sleep(350);
       const d = await evalJs(BAR);
-      step("S1 再点「收起 ▴」⇒ 回到单行、钮回到「更多 N ▾」、偏好记成收起", !d.open && /^更多 \d+▾$/.test(d.text ?? "") && !d.inTopics && d.pref === "0", d);
+      step("S1 层里真点一枚标签 ⇒ 收层、「筛选」变红、底下一行写着在筛它", n7 > 0 && !d.sheet && d.red && d.now === `筛出 1 条 · 标签「${M}签7」`, { tapTry: n7, ...d });
+      step("S1 「不筛了」的触区:字高 + 往下探 17 还是它(≥ 34)", d.offHits.length === 5 && d.offHits.every(Boolean) && d.offH + 17 >= 34, { h: d.offH, hits: d.offHits });
+      await snap("S1-filtering");
+      const n0 = await tap(`document.getElementById("filter-off")`, `document.getElementById("filter-now").hidden`);
+      const e = await evalJs(BAR);
+      step("S1 真点「不筛了」⇒ 那一行没了、「筛选」不红", n0 > 0 && e.now === null && !e.red, { tapTry: n0, ...e });
+      // 随记面:条上中间那截就是标签
+      await mode("ideas");
+      const pill = `[...document.querySelectorAll("#filter-quick .fpill")].find(p=>p.textContent.includes(${J(`${M}签8`)}))`;
+      if (!step("S1 随记面:条上那排里有挂着的那枚标签", await evalJs(`!!${pill}`))) throw new Error("随记面条上没有播种的那枚标签");
+      await evalJs(`(()=>{const r=document.getElementById("filter-quick"),p=${pill};r.scrollLeft+=p.getBoundingClientRect().left-r.getBoundingClientRect().left-40;return 1})()`);
+      const n8 = await tap(pill, `!document.getElementById("filter-now").hidden`);
+      await sleep(350);
+      const g = await evalJs(BAR);
+      step("S1 …真点它 ⇒ 筛上了,那枚亮着、整枚露在条上", n8 > 0 && g.red && g.now === `筛出 1 条 · 标签「${M}签8」` && !!g.quick && g.quick.text.includes(`${M}签8`) && g.quick.inRow, { tapTry: n8, ...g });
+      await tap(`document.getElementById("filter-off")`, `document.getElementById("filter-now").hidden`);
+      if (await evalJs(`!document.getElementById("filter-now").hidden`)) await reload(); // 刀下清不掉 ⇒ 重载(筛选只在内存里),别连累后面几节
     }
 
     // ── S2 「更多…」屏底菜单 ───────────────────────────────────────────────────
     const SHEET = `(()=>{const R=e=>{const b=e.getBoundingClientRect();return {l:b.left,t:b.top,r:b.right,b:b.bottom,w:b.width,h:b.height}};
       const sh=document.getElementById("more-sheet"),items=[...document.querySelectorAll("#more-list .ms-item")];const p=document.querySelector("#timeline .panel");
-      const probe=document.createElement("span");probe.style.color="var(--seal-ink)";document.body.append(probe);const seal=getComputedStyle(probe).color;probe.remove();
+      const probe=document.createElement("span");probe.style.color="var(--bad-ink)";document.body.append(probe);const bad=getComputedStyle(probe).color;probe.remove();
       const tail=document.querySelector("#more-list .ms-tail");const lastMain=[...document.querySelectorAll("#more-list .ms-group:not(.ms-tail) .ms-item")].pop();
       return {open:sh.classList.contains("open"),scrim:!document.getElementById("more-scrim").hidden,labels:items.map(b=>b.textContent),
         minH:items.length?Math.min(...items.map(b=>R(b).h)):0,lefts:[...new Set(items.map(b=>Math.round(R(b).l)))],align:[...new Set(items.map(b=>getComputedStyle(b).textAlign))],
         lines:items.filter(b=>b.previousElementSibling).every(b=>parseFloat(getComputedStyle(b).borderTopWidth)>=0.5),
         tailLabels:tail?[...tail.querySelectorAll(".ms-item")].map(b=>b.textContent):[],tailGap:tail&&lastMain?R(tail.querySelector(".ms-item")).t-R(lastMain).b:0,
-        warn:items.filter(b=>getComputedStyle(b).color===seal).map(b=>b.textContent),plain:items.filter(b=>getComputedStyle(b).color!==seal).length,
+        warn:items.filter(b=>getComputedStyle(b).color===bad).map(b=>b.textContent),plain:items.filter(b=>getComputedStyle(b).color!==bad).length,
         sheet:R(sh),vh:innerHeight,panel:p?[...p.querySelectorAll("[data-pact]")].map(b=>b.dataset.pact):null,panelCard:p?p.closest("article.card").dataset.id:null}})()`;
+    // #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 要看卡里头的东西,先滚过去、等它画出来。
+    const DRAWN = (id, then = "true") => `(()=>{const c=document.querySelector('#timeline article.card[data-id="${id}"]');if(!c)return false;if(c.dataset.lazy!==undefined){c.scrollIntoView({block:"center"});return false}return ${then}})()`;
     const openPanel = async (id) => {
       await evalJs(`(()=>{document.querySelector('#timeline article.card[data-id="${id}"]').scrollIntoView({block:"center"});return 1})()`);
       await sleep(400);
@@ -278,7 +308,7 @@ const main = async () => {
       const got = a.labels.filter((l) => l !== "放进看板"); // 看板那一枚按库里有几块放得进卡的看板出,不在本支的播种里
       step("S2 随记(改过)的菜单:项目与次序同原来那一面,没有「返回」", J(got) === J(want), { got: a.labels, want });
       step("S2 一行一项、左对齐、行高 ≥ 48、行间有细线", a.minH >= 48 && a.lefts.length === 1 && a.align.join() === "left" && a.lines, a);
-      step("S2 「删除」在最底下单独一段(与上一项隔开 ≥ 8)、朱砂字;其余是墨色", J(a.tailLabels) === J(["删除"]) && a.tailGap >= 8 && a.warn.join() === "删除" && a.plain === a.labels.length - 1, a);
+      step("S2 「删除」在最底下单独一段(与上一项隔开 ≥ 8)、危险色的字;其余是墨色", J(a.tailLabels) === J(["删除"]) && a.tailGap >= 8 && a.warn.join() === "删除" && a.plain === a.labels.length - 1, a);
       step("S2 层贴着屏底、没顶出屏", Math.abs(a.sheet.b - a.vh) <= 1.5 && a.sheet.t >= 0, a.sheet);
       await snap("S2-sheet-note");
       // 返回键 = 收层,操作面还在;再按 = 收操作面;app 还在前台
@@ -317,7 +347,7 @@ const main = async () => {
       await evalJs(`(()=>{[...document.querySelectorAll("#error .bar-act")].find(b=>b.textContent==="撤销").click();return 1})()`).catch(() => 0);
       step("S2 点「撤销」⇒ 那条回来了", !!(await until(`document.querySelector('#timeline article.card[data-id="${delId}"]')!==null`, 5000)));
       await clearBar();
-      // 任务卡:没改过 ⇒ 没有「历史」;落点列 ⇒ 有「撤回为随记」(朱砂),选它出确认条(两拍照旧)
+      // 任务卡:没改过 ⇒ 没有「历史」;落点列 ⇒ 有「撤回为随记」(能反悔 ⇒ 不是危险色,#163),选它出确认条(两拍照旧)
       await mode("tasks");
       step("S2 前置:待办卡的操作面开了", await openPanel(taskId));
       await openMore();
@@ -325,7 +355,7 @@ const main = async () => {
       // S4:有「完成」那一枚的待办,「留言」让进这张菜单的最上面(第一层四枚封顶)
       const wantT = ["留言", "复制", "复制链接", ...(spaceN >= 2 ? ["移动"] : []), "撤回为随记", "删除"];
       step("S2 待办(没改过、在落点列)的菜单:「留言」在最上面,没有「转成长文 / 历史 / 归档」,有「撤回为随记」", J(t.labels.filter((l) => l !== "挪到看板")) === J(wantT), { got: t.labels, want: wantT });
-      step("S2 「撤回为随记」「删除」是朱砂字", J(t.warn) === J(["撤回为随记", "删除"]), t.warn);
+      step("S2 只有「删除」是危险色的字(「撤回为随记」能反悔,和别的一样墨色)", J(t.warn) === J(["删除"]), t.warn);
       await snap("S2-sheet-task");
       await tap(`[...document.querySelectorAll("#more-list .ms-item")].find(b=>b.textContent==="撤回为随记")`, closed);
       const q = await until(`(()=>{const c=document.getElementById("confirmbar");return !c.hidden&&document.getElementById("confirmbar-q").textContent})()`, 3000);
@@ -362,16 +392,16 @@ const main = async () => {
       await snap("S4-panel");
       const st0 = (await inv("list_tasks")).find((x) => x.id === taskId)?.status;
       await clearBar();
-      const n = await tap(`document.querySelector('#timeline article.card[data-id="${taskId}"] .panel [data-pact="complete"]')`, `document.querySelector('#timeline article.card[data-id="${taskId}"]')?.classList.contains("done")`);
+      const n = await tap(`document.querySelector('#timeline article.card[data-id="${taskId}"] .panel [data-pact="complete"]')`, DRAWN(taskId, `c.classList.contains("done")`));
       const row = (await inv("list_timeline")).find((x) => x.id === taskId);
       step("S4 真点「完成」⇒ 写进库(换到完成列、盖了完成时刻)", n > 0 && !!row && row.stage !== st0 && row.done_at !== null, { tapTry: n, st0, stage: row?.stage, done_at: row?.done_at });
       const bar = await until(`(()=>{const e=document.getElementById("error");return !e.hidden&&e.textContent.includes("已完成")?{acts:[...e.querySelectorAll(".bar-act")].map(b=>b.textContent)}:false})()`, 4000);
       step("S4 回执「已完成」带「撤销」,操作面跟着收了", !!bar && bar.acts.includes("撤销") && (await evalJs(`document.querySelector("#timeline .panel")===null`)), bar);
       const DONE = `(()=>{const c=document.querySelector('#timeline article.card[data-id="${taskId}"]');if(!c)return null;const cs=getComputedStyle(c.querySelector(".content"),"::before");
-        const probe=document.createElement("span");probe.style.color="var(--seal)";document.body.append(probe);const seal=getComputedStyle(probe).color;probe.remove();
-        return {done:c.classList.contains("done"),mark:cs.content,sealInk:cs.color===seal,tick:!!c.querySelector(".tick")}})()`;
+        const probe=document.createElement("span");probe.style.color="var(--ink-soft)";document.body.append(probe);const soft=getComputedStyle(probe).color;probe.remove();
+        return {done:c.classList.contains("done"),mark:cs.content,softInk:cs.color===soft,tick:!!c.querySelector(".tick")}})()`;
       const dn = await evalJs(DONE);
-      step("S4 已完成的卡:正文前带朱砂 ✓、没有圆圈", !!dn && dn.done && /✓/.test(dn.mark) && dn.sealInk && !dn.tick, dn);
+      step("S4 已完成的卡:正文前带次墨的 ✓、没有圆圈", !!dn && dn.done && /✓/.test(dn.mark) && dn.softInk && !dn.tick, dn);
       await snap("S4-done");
       const undo = await evalJs(`(()=>{const b=[...document.querySelectorAll("#error .bar-act")].find(b=>b.textContent==="撤销");if(!b)return false;b.click();return true})()`);
       const backTo = await until(`window.__TAURI_INTERNALS__.invoke("list_tasks",{spaceId:"main"}).then(l=>(l.find(x=>x.id===${J(taskId)})||{}).status===${J(st0)})`, 5000);
@@ -428,9 +458,9 @@ const main = async () => {
       };
       await openSettings();
       const h = await evalJs(HOME);
-      const wantH2 = OHOS ? ["设置", "外观", "语言"] : ["设置", "外观", "界面字号", "语言"];
-      const wantRows = OHOS ? ["反馈", "空间", "压缩大图", "本机别名", "备份", "关于", "诊断"] : ["反馈", "空间", "压缩大图", "截止提醒", "本机别名", "备份", "关于", "诊断"];
-      step("S3 首页只剩这几节:设置 / 外观 / 界面字号 / 语言", J(h.h2) === J(wantH2), h.h2);
+      const wantH2 = ["设置", "外观", "配色", "界面字号", "语言"];
+      const wantRows = ["反馈", "空间", "压缩大图", "截止提醒", "本机别名", "备份", "关于", "诊断"];
+      step("S3 首页只剩这几节:设置 / 外观 / 配色 / 界面字号 / 语言", J(h.h2) === J(wantH2), h.h2);
       step("S3 其余各收成一行入口,次序:反馈 / 空间 / 压缩大图 / 截止提醒 / 本机别名 / 备份 / 关于 / 诊断", J(h.rows) === J(wantRows), h.rows);
       step("S3 入口行高 ≥ 48", h.rowH >= 48, { rowH: h.rowH });
       step("S3 「反馈」那一行在页最上面、不用划就看得见(⛔ 国内安卓商店的硬门槛)", h.feedback, h);
@@ -439,10 +469,10 @@ const main = async () => {
       const bst = await evalJs(`window.__TAURI_INTERNALS__.invoke("backup_status").catch(()=>null)`);
       step("S3 摘要:空间写个数、关于写版本号", h.sums["空间"] === `${spaceN} 个` && h.sums["关于"] === `v${ver}`, h.sums);
       step("S3 摘要:压缩大图是「开 / 关」", ["开", "关"].includes(h.sums["压缩大图"]), h.sums);
-      if (!OHOS) step("S3 摘要:截止提醒是「每天 HH:MM」或「关着」", /^每天 \d\d:\d\d$/.test(h.sums["截止提醒"] ?? "") || h.sums["截止提醒"] === "关着", h.sums);
+      step("S3 摘要:截止提醒是「每天 HH:MM」或「关着」", /^每天 \d\d:\d\d$/.test(h.sums["截止提醒"] ?? "") || h.sums["截止提醒"] === "关着", h.sums);
       step(
         "S3 摘要:备份没设置过写「还没设置」;设置过写「上次 MM-DD HH:MM」或不写(⛔ 不编)",
-        bst && bst.configured === false && !bst.problem && !bst.blocked && !OHOS ? h.sums["备份"] === "还没设置" : h.sums["备份"] === "" || /^上次 \d\d-\d\d \d\d:\d\d$/.test(h.sums["备份"] ?? ""),
+        bst && bst.configured === false && !bst.problem && !bst.blocked && !OHOS && !STAND ? h.sums["备份"] === "还没设置" : h.sums["备份"] === "" || /^上次 \d\d-\d\d \d\d:\d\d$/.test(h.sums["备份"] ?? ""),
         { sum: h.sums["备份"], bst },
       );
       await snap("S3-home");
@@ -525,13 +555,12 @@ const main = async () => {
         topics: (await inv("list_topics_full")).filter((x) => String(x.title).includes(M)).length,
       };
       step("清场:时间轴 / 回收站 / 标签都没有种子", left.timeline + left.trash + left.topics === 0, left);
-      await evalJs(`(()=>{const v=${J(tags0)};if(v===null)localStorage.removeItem(${J(TAGS_KEY)});else localStorage.setItem(${J(TAGS_KEY)},v);return 1})()`);
       if (startSpace && startSpace !== "main") await toSpace(startSpace);
       else {
         await evalJs(`(()=>{location.reload();return 1})()`).catch(() => 1);
         await sleep(2500);
       }
-      step("收尾:回到起跑时的空间、本机开关还原", !!(await until(`document.getElementById("gate").hidden`, 10000)) && (await evalJs(`localStorage.getItem(${J(TAGS_KEY)})`)) === tags0);
+      step("收尾:回到起跑时的空间", !!(await until(`document.getElementById("gate").hidden`, 10000)));
     } catch (e) {
       step("收尾没抛异常", false, String(e?.stack ?? e));
     }

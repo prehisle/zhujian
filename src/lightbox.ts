@@ -37,6 +37,7 @@ import {
 import "./lightbox.css";
 import { followZoom, followedZoom } from "./zoom-follow";
 import { el } from "./dom";
+import { encodeCanvas } from "../shared/encode";
 
 // 与 item-images.ts 那份同源的小 DOM helper(两个模块各留一份、互不 import:遮罩窗
 // 只该拖进它真正用得上的东西,`item-images.ts` 拖着的是整条配图 / 粘贴 / 草稿依赖链)。
@@ -71,7 +72,7 @@ async function copyImageToClipboard(img: HTMLImageElement): Promise<void> {
     await shellInvoke("copy_rgba", new Uint8Array(data.buffer), { headers: { width: `${width}`, height: `${height}` } });
     return;
   }
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+  const blob = await encodeCanvas(c, "image/png");
   if (!blob) throw new Error("图片编码失败");
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);

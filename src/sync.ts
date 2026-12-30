@@ -17,7 +17,7 @@ import {
   shortIds,
 } from "./devices";
 import { aliasOf, loadIdentity } from "./identity";
-import { goneOf, onGoneChange, pruneGone, settleGone } from "./sync-gone";
+import { type GoneWhy, goneOf, onGoneChange, pruneGone, settleGone } from "./sync-gone";
 import { listen } from "@tauri-apps/api/event";
 import { generate } from "lean-qr";
 import { toSvg } from "lean-qr/extras/svg";
@@ -28,9 +28,15 @@ import { elText as el, btn, focusables, holdKeyboard, segOn, type KeyboardHold }
 import { errDetail, errLine, errNode, setErrSpaceLabel } from "./err";
 import { copyButton } from "./clipboard";
 import { noteFold } from "./backup";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { type AccountFace, dayText, expiryOf, overQuota, payable, payMatters, payPage, sizeText } from "../shared/plan";
+import { currentLang } from "./i18n";
+import { fromMsStore } from "./update";
 
 // 同步服务器默认地址(官网下载版那台)——创建账户/加入设备(本文件)+ 加入空间(notebook.ts)三处入口:从没连上过任何服务器时预填它。
 export const DEFAULT_SYNC_URL = "wss://sync.zhujian.app";
+/** 官网。桌面只从 zhujian.app 分发(国内版 / 境外版那道渠道接缝只在手机端),故写死境外站。 */
+export const SITE = "https://zhujian.app";
 
 // ---- 选服务器(161 / W4 Q2 ★① / Q3 ★①;115 起几选一,同手机 android/src/sync.ts 那一节)--------------------------
 // 官方服务器有两台:官网下载的朱简默认连 .app,应用商店装的(鸿蒙等)默认连 .cool,账户各是一套、互不相通。加入一个账户就得连它所在的
@@ -41,10 +47,11 @@ const LAST_SERVER_KEY = "zhujian.last-server";
 
 const STORE_SYNC_URL = "wss://sync.zhujian.cool";
 const hostOf = (url: string): string => new URL(url).host;
-type OfficialServer = { url: string; name: string; hint: string };
+/** `home` = 付款网页认它的那个字(pay 的 `home`):账户在哪台服务器上。 */
+type OfficialServer = { url: string; home: "app" | "cool"; name: string; hint: string };
 export const OFFICIAL_SERVERS: OfficialServer[] = [
-  { url: DEFAULT_SYNC_URL, name: t("sync.serverSite"), hint: t("sync.serverSiteHint", { host: hostOf(DEFAULT_SYNC_URL) }) },
-  { url: STORE_SYNC_URL, name: t("sync.serverStore"), hint: t("sync.serverStoreHint", { host: hostOf(STORE_SYNC_URL) }) },
+  { url: DEFAULT_SYNC_URL, home: "app", name: t("sync.serverSite"), hint: t("sync.serverSiteHint", { host: hostOf(DEFAULT_SYNC_URL) }) },
+  { url: STORE_SYNC_URL, home: "cool", name: t("sync.serverStore"), hint: t("sync.serverStoreHint", { host: hostOf(STORE_SYNC_URL) }) },
 ];
 const findOfficial = (url: string): OfficialServer | undefined => OFFICIAL_SERVERS.find((s) => s.url === url.trim());
 
@@ -125,6 +132,7 @@ type Mode =
   | "pair"
   | "server"
   | "advanced"
+  | "close"
   | "devices";
 
 const STATE_WORD: Record<string, string> = {
@@ -142,45 +150,39 @@ const spaceNames = new Map<string, string>();
 let overlay: HTMLDivElement | null = null;
 let hold: KeyboardHold | null = null;
 let mode: Mode = "home";
-// 一次性展示材料(关面板即弃,不留 DOM 外的副本)。
-let pairCode = "";
-let pairNote = "";
-let pairFailed = false;
-// 716:配对是**活在 core 里**的东西(槽到码过期为止,10 分钟),面板关了它也不消失。所以出码
-// 那几格不再「关面板即弃」:pairSpace 记下发起它的空间,done / failed 之前关掉再开仍回到出码页。
-let pairDone = false;
-let pairSpace = "";
-// 161 / W4 A43(WP-04 / X-03):「新设备已加入」那句写出加入的是哪台、对面一连上就收。
-//  · `pairJoinedDevice` = core「设备 X 已注册」那一拍里的编号(sync-pair `registering` 的 detail);
-//  · `pairPeersBase`    = 对方来到配对槽那一刻,这个空间「另有 N 台在线」的 N —— 新设备注册完、用自己的身份连上服务器,N 就涨一台。
+// 出码那一页:每个空间各一场(#150)。配对是**活在 core 里**的东西(槽到码过期为止,10 分钟),每个空间各管各的,面板关了、
+// 人切到别的空间去了它都不消失 ⇒ done / failed 之前,关掉再开(716)、切走再回来,都仍是原来那串码。
+type Pairing = {
+  code: string;
+  note: string;
+  failed: boolean;
+  done: boolean;
+  // 161 / W4 A43(WP-04 / X-03):「新设备已加入」那句写出加入的是哪台、对面一连上就收。
+  /** core「设备 X 已注册」那一拍里的编号(sync-pair `registering` 的 detail)。 */
+  joined: string | null;
+  /** 对方来到配对槽那一刻,这个空间「另有 N 台在线」的 N —— 新设备注册完、用自己的身份连上服务器,N 就涨一台。 */
+  peersBase: number | null;
+};
+const pairs = new Map<string, Pairing>();
 // 配对码几点失效(Q16 / WP-25):码到手那一刻起算 10 分钟(core `PAIR_TIMEOUT_SECS` = 600,码到手才起算)。
-let pairJoinedDevice: string | null = null;
-let pairPeersBase: number | null = null;
-let pairUntil: number | null = null;
 const PAIR_TTL_MS = 600_000;
 // 引导进度(用户面 121):每空间一份,只在该空间 state === "booting" 时画;状态一离开
 // booting 就丢。此前 `sync-boot` 桥出来了却没人听 —— 桌面做加入方时只有一句「初始同步中…」。
 const bootProgress = new Map<string, { received: number; total: number }>();
 const fmtMb = (b: number) => `${(b / 1048576).toFixed(1)} MB`;
 
-function clearPair(): void {
-  pairCode = "";
-  pairNote = "";
-  pairFailed = false;
-  pairDone = false;
-  pairSpace = "";
-  pairJoinedDevice = null;
-  pairPeersBase = null;
-  pairUntil = null;
+/** 那一场变了:出码页正看着就重画;没人看着、又已经收了场的,没什么可留给下次开面板看的。 */
+function pairChanged(space: string, p: Pairing): void {
+  if (overlay && mode === "pair" && space === currentSpaceId()) renderPanel();
+  else if (p.failed || p.done) pairs.delete(space);
 }
 
 /** 刚加入的那台在屏上叫什么:起过名用名,没起过用名单那一档的编号(最短唯一前缀,同设备名单 / A30)。 */
-function pairJoinedName(): string {
-  const id = pairJoinedDevice;
+function pairJoinedName(space: string, id: string | null): string {
   if (!id) return t("sync.newDevice");
-  const alias = aliasOf(pairSpace, id);
+  const alias = aliasOf(space, id);
   if (alias) return alias;
-  const ids = statuses.get(pairSpace)?.roster?.map((r) => r.device) ?? [];
+  const ids = statuses.get(space)?.roster?.map((r) => r.device) ?? [];
   return shortIds(ids.includes(id) ? ids : [...ids, id]).get(id) ?? id;
 }
 
@@ -196,8 +198,9 @@ function hhmm(ms: number): string {
 // ⚠ 断开之后状态在「离线 ↔ 连接中」之间来回(每次重拨都过一下「连接中」)⇒ 侧栏那个「离线」与浮层的「现在重连」在整段断开期间都在、
 // 连接中那几拍只把钮置灰 —— 跟着状态显隐的话每隔几秒跳一下(手机真机量过)。
 const offlineSeen = new Set<string>();
-let reconnectBusy = false;
-let reconnectErr: string | null = null;
+// 首页上要等一会儿的那一下(「现在重连」/「关掉同步」)在不在办、上一次没办成的话:状态事件一来整页重画,记在页面里会丢。
+let homeBusy = false;
+let homeErr: string | null = null;
 
 /** 喂一份状态,交回「这一拍是不是刚从断开里连回来」。已不在账户里的那一本不算断开(那不是网络的事)。 */
 function trackOffline(space: string, s: SyncStatus): boolean {
@@ -220,7 +223,8 @@ function disconnected(space: string, s: SyncStatus): boolean {
 
 /** 这个空间是否还有一场没收场的配对(码已到、或还在申请中)。 */
 function pairAlive(): boolean {
-  return pairSpace !== "" && pairSpace === currentSpaceId() && !pairFailed && !pairDone;
+  const p = pairs.get(currentSpaceId());
+  return p !== undefined && !p.failed && !p.done;
 }
 
 function cur(): SyncStatus | null {
@@ -278,7 +282,8 @@ function nameOf(space: string): string {
 export function syncSpaceSwitched(): void {
   renderDot();
   if (!overlay) return;
-  if (mode === "home" || mode === "advanced") renderPanel();
+  if (mode === "pair" && !pairAlive()) mode = "home"; // 出码页是上一本自己的(#150)
+  if (mode === "home" || mode === "advanced" || mode === "pair") renderPanel();
 }
 
 /** 单空间时的空间入口兜底(411/D2):侧栏徽章藏起来了,菜单由 notebook.ts 注入这里打开。 */
@@ -293,12 +298,17 @@ export async function initSync(opts: {
   if (!entry) throw new Error("侧栏缺 #sync-entry(notebook.html 漂移?)");
   entry.addEventListener("click", () => openPanel());
   openSpaces = opts.openSpaces;
-  // Q12:「已不在账户里」那一档变了(自己退出的回执 / 被拒 / 重置)⇒ 侧栏那个字与浮层跟着换;设备名单那一页要一条被服务器认的
-  // 会话才有意义,已不在账户里就回首页(首页写明是哪一种)。
+  void fromMsStore().then((v) => (msStore = v));
+  // 从付款的网页切回来:账户页开着就重问一次,付好了当场就看得见。
+  window.addEventListener("focus", () => {
+    if (overlay && mode === "advanced") askAccount();
+  });
+  // Q12:「已不在账户里」那一档变了(自己退出的回执 / 被拒 / 账户注销 / 重置)⇒ 侧栏那个字与浮层跟着换;正开着设备名单、账户、
+  // 注销确认那几页的回首页 —— 是哪一种、接下来怎么办只写在首页(之后照样能再点进账户页看账户号)。
   onGoneChange(() => {
     renderDot();
     if (!overlay) return;
-    if (mode === "devices" && goneOf(currentSpaceId()) !== null) mode = "home";
+    if ((mode === "devices" || mode === "advanced" || mode === "close") && goneOf(currentSpaceId()) !== null) mode = "home";
     if (mode === "home" || mode === "advanced") renderPanel();
   });
 
@@ -311,7 +321,7 @@ export async function initSync(opts: {
       settleGone(e.payload.space, e.payload.status);
       noteLastServer(e.payload.status);
       const reconnected = trackOffline(e.payload.space, e.payload.status);
-      if (e.payload.status.state === "online") reconnectErr = null;
+      if (e.payload.status.state === "online") homeErr = null;
       renderAlert();
       // 名册变短 → 给**其它在线设备**一条提示(§5.8 末:「移除很安静」这个真问题的解法
       // 是**用透明代替权限**)。会话内差分、零持久状态、零协议增量;放在空间过滤**之前**
@@ -328,8 +338,8 @@ export async function initSync(opts: {
       if (reconnected) showToast(t("sync.reconnected"));
       pairPeerArrived(e.payload.status);
       renderDot();
-      // 面板开着且在状态页/高级页/设备页(均只读画状态):跟着最新快照走(配对/仪式等
-      // 一次性页面不被打断)。改服务器保存回高级页,事件晚到也不至于显旧地址。
+      // 面板开着且在状态页/账户页/设备页(均只读画状态):跟着最新快照走(配对/仪式等
+      // 一次性页面不被打断)。改服务器保存回账户页,事件晚到也不至于显旧地址。
       if (overlay && (mode === "home" || mode === "advanced" || mode === "devices")) {
         if (mode === "devices" && goneOf(e.payload.space) !== null) mode = "home";
         renderPanel();
@@ -362,25 +372,22 @@ export async function initSync(opts: {
     }),
     listen<{ space: string; phase: string; detail: string }>("sync-pair", (e) => {
       // 配对进度只属于发起它的空间。716 起面板关着也记账:出码页可以关掉再开(码留在模块态),
-      // 所以 done / failed 来时不管面板开没开、人此刻在哪个空间,都要落到这份状态上。
-      if (e.payload.space !== pairSpace) return;
-      const { phase, detail } = e.payload;
+      // 所以 done / failed 来时不管面板开没开、人此刻在哪个空间,都要落到那一场的账上。
+      const { space, phase, detail } = e.payload;
+      const p = pairs.get(space);
+      if (!p) return;
       // A43:对方来到配对槽那一刻记下「另有 N 台在线」的 N(它注册完、用自己的身份连上来,N 就涨一台);
       // 「设备 X 已注册」那一拍摘出编号(core ctx_impl 的诊断串;摘不到就叫「新设备」)。
-      if (pairPeersBase === null && (phase === "joined" || phase === "registering" || phase === "done")) {
-        pairPeersBase = statuses.get(pairSpace)?.peers_online ?? 0;
+      if (p.peersBase === null && (phase === "joined" || phase === "registering" || phase === "done")) {
+        p.peersBase = statuses.get(space)?.peers_online ?? 0;
       }
-      if (phase === "registering") pairJoinedDevice = /设备 (\S+) 已注册/.exec(detail)?.[1] ?? null;
-      pairNote = detail;
-      if (phase === "failed") pairFailed = true;
-      if (phase === "done") pairDone = true;
-      if (!overlay) {
-        if (pairFailed || pairDone) clearPair(); // 已收场的配对没什么可留给下次开面板看的
-        return;
-      }
+      if (phase === "registering") p.joined = /设备 (\S+) 已注册/.exec(detail)?.[1] ?? null;
+      p.note = detail;
+      if (phase === "failed") p.failed = true;
+      if (phase === "done") p.done = true;
       // done 不再自动关面板(用户面 121):done = 对方注册完成 ≠ 对方引导完成,它此刻正从
       // 这台拉初始快照 —— 页面留着,把「这台别关」说出来,人看着对方显示已连接再关。
-      if (mode === "pair") renderPanel();
+      pairChanged(space, p);
     }),
     listen<{ space: string; received: number; total: number }>("sync-boot", (e) => {
       const { space, received, total } = e.payload;
@@ -405,23 +412,39 @@ function renderDot(): void {
   const status = cur();
   const gone = goneOf(currentSpaceId());
   dot.className = `sync-dot ${dotClass(status)}`;
-  const word = gone === "left" ? t("sync.goneLeft") : gone === "revoked" ? t("sync.goneRevoked") : status ? (STATE_WORD[status.state] ?? status.state) : "";
+  const word = gone !== null ? goneWord(gone) : status ? (STATE_WORD[status.state] ?? status.state) : "";
   entry.title = status?.configured ? t("sync.entryTitle", { state: word }) : t("sync.entryTitleOff");
   // Q14 ★①(WP-09):「同步」后面直接写出来,不用悬停 —— 此前只有一颗 7px 的点变色,字要悬停才见,色弱的人分不出。
-  // 只在断开着(整段断开期间都在,见 `disconnected`)与已不在账户里时写;连着 / 连接中 / 没开同步都不写(零打扰)。
-  const sideText = gone !== null ? t("main.tagUnsynced") : status && disconnected(currentSpaceId(), status) ? t("sync.sideOffline") : "";
+  // 只在断开着(整段断开期间都在,见 `disconnected`)、已不在账户里、有效期快到 / 刚过时写;连着 / 连接中 / 没开同步都不写(零打扰)。
+  const due = status?.account ? expiryOf(status.account) : null;
+  const sideText =
+    gone !== null
+      ? t("main.tagUnsynced")
+      : status && disconnected(currentSpaceId(), status)
+        ? t("sync.sideOffline")
+        : due?.notice
+          ? due.past
+            ? t("plan.sidePast")
+            : t("plan.sideSoon")
+          : "";
   side.textContent = sideText;
   side.hidden = sideText === "";
   renderAlert();
 }
 
+/** 「已不在账户里」那一档的一句话(侧栏悬停、同步首页)。 */
+function goneWord(gone: GoneWhy): string {
+  return gone === "left" ? t("sync.goneLeft") : gone === "closed" ? t("sync.goneClosed") : t("sync.goneRevoked");
+}
+
 /** A43:配对成功之后,新设备用自己的身份连上来了(「另有 N 台在线」比它来到配对槽时多了)⇒ 出码页收起回首页,说一声它已连上、
  *  还在取内容(这一页此前一直挂着不收,两分多钟一字没变)。 */
 function pairPeerArrived(s: SyncStatus): void {
-  if (!pairDone || pairSpace !== currentSpaceId() || pairPeersBase === null) return;
-  if (s.peers_online <= pairPeersBase) return;
-  const name = pairJoinedName();
-  clearPair();
+  const space = currentSpaceId();
+  const p = pairs.get(space);
+  if (!p?.done || p.peersBase === null || s.peers_online <= p.peersBase) return;
+  const name = pairJoinedName(space, p.joined);
+  pairs.delete(space);
   if (overlay && mode === "pair") goto("home");
   showToast(t("sync.pairDoneOnline", { name }));
 }
@@ -482,8 +505,8 @@ function closePanel(): void {
   hold = null;
   // 716:配对还活着(申请中 / 码已到、未 done / failed)就留住 —— 槽在 core 里活到码过期,
   // 此前关面板即清码,再点「添加设备」只得到「已有配对在进行中」,用户对着一句红字干等十分钟。
-  if (pairSpace === "" || pairFailed || pairDone) clearPair();
-  reconnectErr = null; // 「现在重连」的回话只属于这一次开着的浮层
+  for (const [space, p] of pairs) if (p.failed || p.done) pairs.delete(space);
+  homeErr = null; // 「现在重连」那类的回话只属于这一次开着的浮层
   resetDevicesPage();
 }
 
@@ -497,6 +520,7 @@ const ESC_BACK: Record<Mode, Mode | null> = {
   advanced: "home",
   devices: "home",
   server: "advanced",
+  close: "advanced",
 };
 
 /** Esc 只退一层(902 E6):在二级页上先回上一层,到了首页再按才关。此前不管在哪一页都整个关掉。 */
@@ -528,7 +552,7 @@ function input(placeholder: string, value = ""): HTMLInputElement {
 }
 
 /**
- * 整面板重画。`refocus`(W4 A3):这只面板每来一枚状态事件就整个重画(home / 高级 / 设备三页),
+ * 整面板重画。`refocus`(W4 A3):这只面板每来一枚状态事件就整个重画(home / 账户 / 设备三页),
  * 聚焦的那枚钮随之被换掉、焦点掉到 body ⇒ 键盘用户按着按着就「丢了」。
  *   `first` = 换页(goto)/ 刚打开:焦点落到这一页第一个控件(✕ 除外,它在标题行、谁都看得见);
  *   `keep`  = 同一页因状态事件重画:焦点原来在面板里的,落回同一枚(按可见文字认,认不出按序号)。
@@ -571,6 +595,9 @@ function renderPanel(refocus: "first" | "keep" = "keep"): void {
       break;
     case "advanced":
       renderAdvanced(body);
+      break;
+    case "close":
+      renderClose(body);
       break;
     case "devices":
       renderDevices(body, devicesDeps());
@@ -682,6 +709,7 @@ function renderHome(body: HTMLElement): void {
     body.appendChild(errLine("sync-err", s.error));
   }
   if (disconnected(currentSpaceId(), s)) body.appendChild(reconnectRow(s));
+  if (s.account) for (const line of planNotices(s.account)) body.appendChild(el("p", "sync-note", line));
   const acts = el("div", "sync-actions");
   acts.appendChild(btn(t("sync.addDevice"), "hbtn", () => startPair()));
   // 设备名单(identity-plan §5.8):「另有 N 台设备在线」那句话背后的真名单,连同
@@ -690,48 +718,73 @@ function renderHome(body: HTMLElement): void {
   acts.appendChild(btn(t("devices.entry"), "hbtn", () => gotoDevices()));
   body.appendChild(acts);
   body.appendChild(spacesEntryRow()); // 不管几个空间都在(W4 Q6 ★①),见该函数
-  // 修改服务器收进「高级」:运维动作不与日常操作同屏(概念收敛)。
   body.appendChild(advancedEntryRow());
+}
+
+/** 首页上关于账户的几句,平时一句没有:有效期快到 / 刚过、这个月用超了。 */
+function planNotices(a: AccountFace): string[] {
+  const lang = currentLang();
+  const due = expiryOf(a);
+  const lines: string[] = [];
+  if (due?.notice) {
+    const date = dayText(a.expires_at!, lang, true);
+    lines.push(due.past ? t("plan.homePast", { date }) : t("plan.homeSoon", { date }));
+  }
+  if (overQuota(a)) lines.push(t("plan.homeOver", { used: sizeText(a.used), date: dayText(a.period_end, lang, false) }));
+  return lines;
+}
+
+/** 首页上一枚要等一会儿的钮,没办成的话写在它下面。⚠ `run` 走 invokeInSpace(回话恒到达):统一包装对切走了空间的
+ *  迟到回话「永不决议」,busy 就永远放不开(118 那条教训)。 */
+function homeActionRow(label: string, ready: boolean, run: () => Promise<unknown>): HTMLElement {
+  const box = el("div", "sync-reconnect");
+  const row = el("div", "sync-reconnect-row");
+  const b = btn(label, "hbtn", () => {
+    homeBusy = true;
+    homeErr = null;
+    renderPanel();
+    void run()
+      .catch((e: unknown) => {
+        homeErr = String(e);
+      })
+      .finally(() => {
+        homeBusy = false;
+        renderPanel();
+      });
+  });
+  b.disabled = homeBusy || !ready;
+  row.appendChild(b);
+  box.appendChild(row);
+  if (homeErr) box.appendChild(errLine("sync-err", homeErr));
+  return box;
 }
 
 /** Q14 ★①(A45):断开时给一枚「现在重连」—— 把本来就会做的那次重连提前一次(壳里 `sync_reconnect_now`,只在离线时才发;
  *  在线时发会断掉现在的会话,那一道判在 Rust 那边,同一把状态锁里)。整段断开期间都在,「连接中」那几拍置灰(别跳版)。
  *  此前服务器回来后要干等二十几秒(断得越久等得越久,退避上限约 60 秒)。 */
 function reconnectRow(s: SyncStatus): HTMLElement {
-  const box = el("div", "sync-reconnect");
-  const row = el("div", "sync-reconnect-row");
-  const b = btn(t("sync.reconnectNow"), "hbtn", () => {
-    reconnectBusy = true;
-    reconnectErr = null;
-    renderPanel();
-    // invokeInSpace(回话恒到达):统一包装对切走了空间的迟到回话「永不决议」,busy 就永远放不开(118 那条教训)。
-    void invokeInSpace<boolean>(currentSpaceId(), "sync_reconnect_now")
-      .catch((e: unknown) => {
-        reconnectErr = String(e);
-      })
-      .finally(() => {
-        reconnectBusy = false;
-        renderPanel();
-      });
-  });
-  b.disabled = reconnectBusy || s.state !== "offline";
-  row.appendChild(b);
-  box.appendChild(row);
-  if (reconnectErr) box.appendChild(errLine("sync-err", reconnectErr));
-  return box;
+  return homeActionRow(t("sync.reconnectNow"), s.state === "offline", () => invokeInSpace<boolean>(currentSpaceId(), "sync_reconnect_now"));
 }
 
 /** Q12 ★①(A37 / A39 / A40 的桌面对应):这台已不在这个账户里 —— 明说是哪一种(自己退出 / 被拒,分不出移除还是停用就两样一起写),
  *  ⛔ 不写「重连中」、不挂「连不上」那句原话(那是网络话);同一处写清两件事:这台上的内容都还在、之后记的只留在这台;想重新加入
  *  先复制、再重置、再输码。收起「添加设备」与「设备名单」(那两样要一条被服务器认的会话;此前点了说「未连接服务器(重连中)」、
- *  名单说「尚未确认服务器支持」,都把原因说成网络)。⛔ 后台照旧重试(封禁解了还能自己回来,回来那一刻这一档自己收)。 */
-function renderGone(body: HTMLElement, s: SyncStatus, gone: "left" | "revoked"): void {
+ *  名单说「尚未确认服务器支持」,都把原因说成网络)。⛔ 后台照旧重试(封禁解了还能自己回来,回来那一刻这一档自己收)。
+ *  账户已注销(#140)是另一条路:没有账户可回了,不用重置 —— 给一枚「关掉同步」,本机回到没开同步,想再同步就重新创建账户。
+ *  ⛔ 被移出 / 被停用那两形不给这枚钮:它们还可能回得来。 */
+function renderGone(body: HTMLElement, s: SyncStatus, gone: GoneWhy): void {
   const line = el("div", "sync-stateline");
   line.appendChild(el("span", `sync-dot ${dotClass(s)}`));
-  line.appendChild(el("b", "", gone === "left" ? t("sync.goneLeft") : t("sync.goneRevoked")));
+  line.appendChild(el("b", "", goneWord(gone)));
   body.appendChild(line);
   body.appendChild(el("p", "sync-note", t("sync.goneKeep")));
-  body.appendChild(el("p", "sync-note", t("sync.goneRejoinDesk")));
+  if (gone === "closed") {
+    body.appendChild(el("p", "sync-note", t("sync.goneClosedNext")));
+    // 同一条「注销」:服务器说「早就没这个账户了」,本机跟着把同步的配置清掉。
+    body.appendChild(homeActionRow(t("sync.turnOff"), true, () => closeAccount(t("sync.turnedOff"))));
+  } else {
+    body.appendChild(el("p", "sync-note", t("sync.goneRejoinDesk")));
+  }
   body.appendChild(spacesEntryRow());
   body.appendChild(advancedEntryRow());
 }
@@ -743,25 +796,23 @@ function startPair(): void {
     goto("pair");
     return;
   }
-  clearPair();
   const space = currentSpaceId();
-  pairSpace = space;
-  pairNote = t("sync.pairRequesting");
+  const p: Pairing = { code: "", note: t("sync.pairRequesting"), failed: false, done: false, joined: null, peersBase: null };
+  pairs.set(space, p);
   goto("pair");
-  void invoke<string>("sync_pair_start")
+  // 走 invokeInSpace(回话恒到达):码还没到就切走的,回来时它已经在那儿了。已经收了场、或又重出过一回的,迟到的回话不认。
+  void invokeInSpace<string>(space, "sync_pair_start")
     .then((code) => {
-      // #146:「没成」的事件可能比码先到 ⇒ 码到手就是死的,别再画。换了一本再点过「添加设备」的,上一本的回话不认。
-      if (pairSpace !== space || pairFailed) return;
-      pairCode = code;
-      pairUntil = Date.now() + PAIR_TTL_MS;
-      pairNote = t("sync.pairInstructions", { until: hhmm(pairUntil) });
-      if (mode === "pair") renderPanel();
+      if (pairs.get(space) !== p || p.failed) return; // #146:「没成」的事件可能比码先到 ⇒ 码到手就是死的,别再画
+      p.code = code;
+      p.note = t("sync.pairInstructions", { until: hhmm(Date.now() + PAIR_TTL_MS) });
+      pairChanged(space, p);
     })
     .catch((e: unknown) => {
-      if (pairSpace !== space) return;
-      pairFailed = true;
-      pairNote = String(e);
-      if (mode === "pair") renderPanel();
+      if (pairs.get(space) !== p) return;
+      p.failed = true;
+      p.note = String(e);
+      pairChanged(space, p);
     });
 }
 
@@ -819,41 +870,130 @@ function spacesEntryRow(): HTMLElement {
   return row;
 }
 
-/** 「高级」低调入口:服务器信息与运维动作的收纳处。 */
+/** 「账户」入口(#140;此前叫「高级」,里头只有账户号和服务器)。 */
 function advancedEntryRow(): HTMLElement {
   const row = el("div", "sync-update-row");
-  row.appendChild(btn(t("sync.advanced"), "hbtn", () => goto("advanced")));
+  row.appendChild(btn(t("sync.advanced"), "hbtn", () => gotoAccount()));
   return row;
 }
 
+function gotoAccount(): void {
+  goto("advanced");
+  askAccount();
+}
+
+/** 跟服务器要一份现在的台数、用量、有效期(开这一页时、从付款的网页切回来时)。它跟着名册那一问一起来;没连着、几秒内刚问过
+ *  都会报错,不用说 —— 页面上还是上一份,没连着时本来就写着要连上才看得到。 */
+function askAccount(): void {
+  void invokeInSpace(currentSpaceId(), "sync_roster_refresh").catch(() => {});
+}
+
+/** 这一份是不是微软商店装的。商店的规矩不许应用指去别处付款 ⇒ 问清楚之前先当它是。 */
+let msStore = true;
+
+/** 「账户」页:几台、用了多少、到哪天、付款、账户号、服务器、注销。 */
 function renderAdvanced(body: HTMLElement): void {
   body.appendChild(backTop(() => goto("home")));
   const s = cur();
-  if (s?.configured) {
-    // 账户号(盈利准备 C4):客服对号 / 人工开通都要用户报出这一串 —— 看得见、抄得走。
-    const account = s.account_id ?? "";
-    body.appendChild(el("div", "sync-kv", t("sync.accountKv", { id: account })));
-    const accActs = el("div", "sync-actions");
-    accActs.appendChild(copyButton(account, "hbtn", t("sync.copyAccount")));
-    body.appendChild(accActs);
-    // 服务器地址的唯一常显出处(首屏已收走)。
-    body.appendChild(el("div", "sync-kv", t("sync.serverKv", { url: s.server_url ?? "" })));
-    const acts = el("div", "sync-actions");
-    acts.appendChild(btn(t("sync.changeServer"), "hbtn", () => goto("server")));
-    body.appendChild(acts);
+  if (!s?.configured) return;
+  const gone = goneOf(currentSpaceId());
+  const rows = el("div", "acct-rows");
+  const row = (k: string, v: string, b?: HTMLElement): HTMLElement => {
+    const cell = el("span", b ? "acct-v" : "acct-v wide", v);
+    rows.append(el("span", "acct-k", k), cell);
+    if (b) rows.append(b);
+    return cell;
+  };
+  const a = s.account;
+  if (a) {
+    const lang = currentLang();
+    row(t("plan.devices"), s.roster ? t("plan.devicesOf", { n: s.roster.length, max: a.seat_quota }) : t("plan.devicesMax", { max: a.seat_quota }));
+    const use = { used: sizeText(a.used), quota: sizeText(a.quota), date: dayText(a.period_end, lang, false) };
+    row(t("plan.usage"), overQuota(a) ? t("plan.usageOver", use) : t("plan.usageUnder", use));
+    const due = expiryOf(a);
+    if (due) {
+      const date = dayText(a.expires_at!, lang, true);
+      row(t("plan.until"), due.past ? t("plan.untilPast", { date }) : t("plan.untilDate", { date }));
+    }
+  } else if (gone === null) {
+    body.appendChild(el("p", "sync-note", s.state === "online" ? t("plan.unknownOld") : t("plan.unknown")));
   }
+  body.appendChild(rows);
+  // 账户号(盈利准备 C4):客服对号 / 人工开通都要用户报出这一串 —— 看得见、抄得走。
+  const account = s.account_id ?? "";
+  row(t("sync.infoAccount"), account, copyButton(account, "hbtn")).classList.add("acct-id");
+  // 服务器地址的唯一常显出处(首屏已收走)。
+  row(t("sync.serverLabel"), serverText(s.server_url ?? ""), btn(t("sync.serverChange"), "hbtn", () => goto("server")));
+  if (gone !== null) return; // 已不在账户里:付款与注销都轮不到这台(账户已注销的那一形,首页上有「关掉同步」)。
+  const url = a && payUrl(s, a);
+  if (a && url) body.appendChild(payBlock(url, a));
+  // 注销只有管理设备能做(服务器照样把关)。做不了时不给钮、说为什么(同设备名单 A7 那一行)。
+  const foot = el("div", "sync-update-row");
+  if (s.roster === null) foot.appendChild(el("p", "dev-hint", t("plan.closeOffline")));
+  else if (!s.roster.some((r) => r.device === s.device_id && r.admin)) foot.appendChild(el("p", "dev-hint", t("plan.closeNotAdmin")));
+  else foot.appendChild(btn(t("plan.close"), "hbtn", () => goto("close")));
+  body.appendChild(foot);
 }
 
-function formErr(body: HTMLElement): HTMLElement {
-  const e = el("div", "sync-err sync-form-err");
-  body.appendChild(e);
-  return e;
+/** 这个账户去哪付款;`null` = 不给付款钮。只有官方那两台服务器上的账户、官网下载的这一份才给。 */
+function payUrl(s: SyncStatus, a: AccountFace): string | null {
+  const official = findOfficial(s.server_url ?? "");
+  if (msStore || !official || !payable(a) || s.account_id === null) return null;
+  return payPage(SITE, currentLang(), s.account_id, official.home);
 }
 
-/** 创号 / 加入两张表单共用的提交形(161 / W4 A8 / A19,WD-10 / WD-19):
+function payBlock(url: string, a: AccountFace): HTMLElement {
+  const box = el("div", "acct-pay");
+  const err = el("div", "sync-err");
+  const due = expiryOf(a);
+  box.append(
+    el("p", "sync-note", !due ? t("plan.payNew") : due.past ? t("plan.payAgain") : t("plan.payMore")),
+    btn(due ? t("plan.goPayMore") : t("plan.goPay"), payMatters(a) ? "hbtn primary" : "hbtn", () => {
+      void openUrl(url).catch((e: unknown) => err.replaceChildren(errNode(e)));
+    }),
+    err,
+  );
+  return box;
+}
+
+/** 注销本空间的账户,成了说一句 `done`、回首页。 */
+async function closeAccount(done: string): Promise<void> {
+  await invokeInSpace<void>(currentSpaceId(), "sync_delete_account");
+  showToast(done);
+  if (overlay) goto("home");
+}
+
+/** 注销账户的确认(ui-guidelines §3.2「重破坏」:另起一页、焦点停【取消】、执行钮全宽且不在点它的那枚的落点上)。 */
+function renderClose(body: HTMLElement): void {
+  body.appendChild(backTop(() => goto("advanced")));
+  body.appendChild(el("div", "dev-confirm-q", t("plan.closeQ")));
+  const a = cur()?.account;
+  const paid = a?.tier === "plus" && expiryOf(a)?.past === false;
+  const ul = el("ul", "dev-confirm-list");
+  for (const line of [t("plan.closeL1"), t("plan.closeL2"), ...(paid ? [t("plan.closePaid")] : [])]) ul.appendChild(el("li", "", line));
+  body.appendChild(ul);
+  const acts = el("div", "sync-actions");
+  const busy = el("span", "sync-busy");
+  const err = el("div", "sync-err sync-form-err");
+  const no = btn(t("devices.cancel"), "hbtn", () => goto("advanced"));
+  no.dataset.autofocus = "1";
+  acts.append(no, busy);
+  const yes = btn(t("plan.closeYes"), "hbtn dev-danger acct-wide", () => {
+    no.disabled = yes.disabled = true;
+    busy.textContent = t("sync.connecting");
+    void closeAccount(t("plan.closed")).catch((e: unknown) => {
+      no.disabled = yes.disabled = false;
+      busy.textContent = "";
+      err.replaceChildren(errNode(e));
+    });
+  });
+  body.append(acts, yes, err);
+}
+
+/** 创号 / 加入 / 改服务器三张表单共用的提交形(161 / W4 A8 / A19,WD-10 / WD-19):
  *  - 等的那两秒在钮后面写「正在连接…」(此前上一条红字先没了、钮无声变灰,不说在干什么);
  *  - 上一条红字**留着**直到这一次有了结果(此前一点就抹掉,出结果再冒出来 —— 钮跟着上下跳);
- *  - 红字落在钮那一行**下面**(`formErr` 排在 acts 之后),每报一次错钮都不挪位;
+ *  - 红字落在钮那一行**下面**,每报一次错钮都不挪位;
  *  - 909 E10:「返回」搬到页面左上(backTop,调用方先挂),这一排只剩主钮,靠右;「正在连接…」写在主钮左边。 */
 function submitRow(
   body: HTMLElement,
@@ -947,20 +1087,23 @@ function renderJoin(body: HTMLElement): void {
 }
 
 function renderPair(body: HTMLElement): void {
+  const space = currentSpaceId();
+  const p = pairs.get(space);
+  if (!p) throw new Error("出码页上没有这个空间的配对");
   // 码与二维码只在它还有效时显(用户面 121):done = 码已用掉、failed = 码已作废,
   // 再挂在页上就是引人去扫一枚死码。
-  if (pairCode && !pairDone && !pairFailed) {
+  if (p.code && !p.done && !p.failed) {
     // 手输路要两项(服务器 + 码),都在本页给全——首屏已不再常显服务器。
     const srv = cur()?.server_url;
     if (srv) body.appendChild(el("div", "sync-kv", t("sync.serverKv", { url: serverText(srv) })));
-    body.appendChild(el("div", "sync-code", pairCode));
+    body.appendChild(el("div", "sync-code", p.code));
     // 107 扫码配对:同一串码的二维码形态,载荷再带上服务器地址(手机扫到即自动加入,
     // 一个字不用输)。安全面不变:码本来就是 10 分钟一次性,能看到这块屏幕就能抄码。
     const server = cur()?.server_url;
     if (server) {
       const wrap = el("div", "sync-qr");
       wrap.appendChild(
-        toSvg(generate(JSON.stringify({ zhujian: "pair", v: 1, server, code: pairCode })), document, {
+        toSvg(generate(JSON.stringify({ zhujian: "pair", v: 1, server, code: p.code })), document, {
           on: "#000000",
           off: "#ffffff",
           pad: 2,
@@ -969,25 +1112,26 @@ function renderPair(body: HTMLElement): void {
       body.appendChild(wrap);
     }
   }
-  if (pairDone) {
+  if (p.done) {
     // 对方注册完成、正在取初始快照:说清「这台别关」,以及对面上真会出现的那两句(161 / W4 A43:此前叫人等对面那个
     // 「初始同步中…」—— 经同步页加入时只闪约 0.2 秒,经空间页加入时根本不出现)。写出加入的是哪台。
     // ⛔ 别拿「已连接」当「取完了」的信号(用户面 138);本机收不到「对方引导完了」这一拍,协议里没有 ——
     // 能看见的只有「它用自己的身份连上来了」(`pairPeerArrived`),那一拍这一页收起、换成一条提示。
-    body.appendChild(el("p", "sync-note", t("sync.pairDoneNote", { name: pairJoinedName() })));
+    body.appendChild(el("p", "sync-note", t("sync.pairDoneNote", { name: pairJoinedName(space, p.joined) })));
   } else {
-    body.appendChild(pairFailed ? errLine("sync-err", pairNote, "p") : el("p", "sync-note", pairNote));
+    body.appendChild(p.failed ? errLine("sync-err", p.note, "p") : el("p", "sync-note", p.note));
     // 码在手上的这一页就把「保持在线」说出来 —— 手机做老设备时早有这句,桌面一直没有。
-    if (pairCode && !pairFailed) body.appendChild(el("p", "sync-note", t("sync.pairKeepOn")));
+    if (p.code && !p.failed) body.appendChild(el("p", "sync-note", t("sync.pairKeepOn")));
   }
   const acts = el("div", "sync-actions");
   // 失败页给一枚「重新出码」(用户面 121):此前只能关面板再点一次「添加设备」。
-  if (pairFailed) acts.appendChild(btn(t("sync.pairAgain"), "hbtn", () => startPair()));
+  if (p.failed) acts.appendChild(btn(t("sync.pairAgain"), "hbtn", () => startPair()));
   // 「席位已满:请先移除一台不用的设备」——那句话得点得进能移除设备的地方(§5.8 末)。
   // 判据是后端诊断串的一个片段(Rust 诊断不翻,i18n 边界);它是**匹配字面量不是文案**,
   // 已逐值登记在 scripts/check-i18n-drift.mjs,与 update.ts 剥版本噪音那两条同族。
-  if (pairFailed && pairNote.includes(SEAT_LIMIT_MARK)) {
+  if (p.failed && p.note.includes(SEAT_LIMIT_MARK)) {
     acts.appendChild(btn(t("devices.entry"), "hbtn", () => gotoDevices()));
+    acts.appendChild(btn(t("sync.advanced"), "hbtn", () => gotoAccount())); // 最多几台、怎么多连几台写在那儿(#140)
   }
   acts.appendChild(btn(t("sync.close"), "hbtn", () => closePanel()));
   body.appendChild(acts);
@@ -1000,19 +1144,15 @@ function renderServer(body: HTMLElement): void {
   body.appendChild(el("p", "sync-warn", t("sync.serverWarn")));
   const server = input(t("sync.serverPlaceholder"), cur()?.server_url ?? "");
   body.appendChild(server);
-  const err = formErr(body);
-  const acts = el("div", "sync-actions end");
-  acts.appendChild(
-    btn(t("sync.save"), "hbtn primary", () => {
-      err.textContent = "";
-      void invoke("sync_set_server", { serverUrl: server.value.trim() })
-        .then(() => goto("advanced"))
-        .catch((e: unknown) => {
-          err.replaceChildren(errNode(e, server.value.trim()));
-        });
-    }),
+  // 先用新地址登录一次,那边认得这个账户才存(core `switch_server`)⇒ 要等几秒,走创号 / 加入那一形。
+  submitRow(
+    body,
+    t("sync.save"),
+    () => invoke<void>("sync_set_server", { serverUrl: server.value.trim() }),
+    () => server.value.trim(),
+    () => gotoAccount(),
+    "hbtn primary",
   );
-  body.appendChild(acts);
 }
 
 // ---- 提示条 ----

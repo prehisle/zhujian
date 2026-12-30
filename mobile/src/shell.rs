@@ -21,7 +21,7 @@
 //! | `check_update` + `update.rs` | 分发通道是 `android.json`,鸿蒙没有对应的东西 |
 //! | `take_shared_text` / `take_deep_link` | 取的是 MainActivity 那条 Intent 薄桥落的文件 |
 //! | `backup_outbox_dir` | 它是**给 Kotlin 的 SAF 桥比对用的期望值**,鸿蒙侧没有那条桥 |
-//! | notification 插件 | 用户面 39① 截止提醒;鸿蒙的对位物要另写一条 ArkTS 桥(前端 `HAS_NOTIFICATION=false`) |
+//! | notification 插件 | 用户面 39① 截止提醒;鸿蒙的对位物是 ArkTS 桥 `shell/NoticeBridge.ets` |
 //!
 //! | 只在鸿蒙壳 | 为什么 |
 //! |---|---|
@@ -577,15 +577,6 @@ impl From<repo::TagRef> for TopicItem {
     }
 }
 
-/// 一张配图的元数据(id + 「图N」编号 + MIME,不带字节;删过的编号留洞、永不重排)。
-/// 字节由 `get_item_image` 按需取(可视才拉,data: URL 不小)。
-#[derive(serde::Serialize)]
-pub struct ImageMeta {
-    id: String,
-    seq: i64,
-    mime: String,
-}
-
 /// 统一时间轴的一行:灵感+任务同列,`stage` 原样透传(六态之一)。
 /// 117 起带 `images` 元数据(只列**已物化**的图——Full 下行在途的图没有行,
 /// 字节到齐落行才出现,随 sync-changed 刷新自然补上)。
@@ -613,7 +604,8 @@ pub struct TimelineItem {
     /// 改过没有(157 G4 / P5,core `repo::revised_sql`):卡上标一枚「改过」。
     revised: bool,
     topics: Vec<TopicItem>,
-    images: Vec<ImageMeta>,
+    /// 字节由 `get_item_image` 按需取(可视才拉,data: URL 不小)。
+    images: Vec<repo::ImageRef>,
 }
 
 /// 统一时间轴(repo::live_timeline 单一查询入口)。读也显式 space_id:全部同步
@@ -628,28 +620,20 @@ pub fn list_timeline(space_id: String, coord: State<'_, Coord>) -> Result<Vec<Ti
         let mut images = repo::live_timeline_images(conn).map_err(|e| e.to_string())?;
         Ok(rows
             .into_iter()
-            .map(|r| {
-                let images = images
-                    .remove(&r.id)
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|i| ImageMeta { id: i.id, seq: i.seq, mime: i.mime })
-                    .collect();
-                TimelineItem {
-                    id: r.id,
-                    content: r.content,
-                    created_at: r.created_at,
-                    stage: r.stage,
-                    kind: r.kind,
-                    due_on: r.due_on,
-                    priority: r.priority,
-                    done_at: r.done_at,
-                    born_device: r.born_device,
-                    color: r.color,
-                    revised: r.revised,
-                    topics: r.topics.into_iter().map(TopicItem::from).collect(),
-                    images,
-                }
+            .map(|r| TimelineItem {
+                images: images.remove(&r.id).unwrap_or_default(),
+                id: r.id,
+                content: r.content,
+                created_at: r.created_at,
+                stage: r.stage,
+                kind: r.kind,
+                due_on: r.due_on,
+                priority: r.priority,
+                done_at: r.done_at,
+                born_device: r.born_device,
+                color: r.color,
+                revised: r.revised,
+                topics: r.topics.into_iter().map(TopicItem::from).collect(),
             })
             .collect())
     })
@@ -762,6 +746,8 @@ pub struct IdeaItem {
     stage: String,
     /// 长文标记(0042):长文列表恒有值、活跃随记恒 null、回收站行原样带出(只画小标用)。
     doc_at: Option<String>,
+    /// 现在这一版写成的那一刻(core `OrganizedRow::revised_at`):长文写「改于 …」;没改过 = null。
+    revised_at: Option<String>,
     topics: Vec<TopicItem>,
 }
 
@@ -773,6 +759,7 @@ impl From<repo::OrganizedRow> for IdeaItem {
             created_at: n.created_at,
             stage: n.stage,
             doc_at: n.doc_at,
+            revised_at: n.revised_at,
             topics: n.topics.into_iter().map(TopicItem::from).collect(),
         }
     }
@@ -1587,6 +1574,8 @@ pub struct TrashItem {
     /// 长文标记(0042):回收站保留长文属性,前端只拿它画「长文」小标。
     doc_at: Option<String>,
     topics: Vec<TopicItem>,
+    /// 它自己的配图(宿主进回收站时图不算删,还原后都在)。
+    images: Vec<repo::ImageRef>,
 }
 
 /// 统一回收站(最近删除在前)。恢复/彻底删仍走分域命令(restore_note/restore_task
@@ -1595,9 +1584,11 @@ pub struct TrashItem {
 pub fn list_trash(space_id: String, coord: State<'_, Coord>) -> Result<Vec<TrashItem>, String> {
     coord.with_read(&space_id, |conn| {
         let rows = repo::trash_items(conn).map_err(|e| e.to_string())?;
+        let mut images = repo::trash_images(conn).map_err(|e| e.to_string())?;
         Ok(rows
             .into_iter()
             .map(|r| TrashItem {
+                images: images.remove(&r.id).unwrap_or_default(),
                 id: r.id,
                 content: r.content,
                 created_at: r.created_at,
@@ -1640,23 +1631,20 @@ pub async fn add_item_image(
     mime: String,
     data_b64: String,
     coord: State<'_, Coord>,
-) -> Result<ImageMeta, String> {
+) -> Result<repo::ImageRef, String> {
     let bytes = STANDARD
         .decode(data_b64.as_bytes())
         .map_err(|e| format!("图片数据解码失败:{e}"))?;
     let (id, seq) = coord
         .write(&space_id, |conn, clock| images::attach(conn, clock, &item_id, &bytes, &mime))
         .await?;
-    Ok(ImageMeta { id, seq, mime })
+    Ok(repo::ImageRef { id, seq })
 }
 
 /// 一个条目的配图元数据(编号升序;删过的编号留洞)。
 #[tauri::command]
-pub fn list_item_images(space_id: String, item_id: String, coord: State<'_, Coord>) -> Result<Vec<ImageMeta>, String> {
-    coord.with_read(&space_id, |conn| {
-        let rows = repo::list_item_images(conn, &item_id).map_err(|e| e.to_string())?;
-        Ok(rows.into_iter().map(|r| ImageMeta { id: r.id, seq: r.seq, mime: r.mime }).collect())
-    })
+pub fn list_item_images(space_id: String, item_id: String, coord: State<'_, Coord>) -> Result<Vec<repo::ImageRef>, String> {
+    coord.with_read(&space_id, |conn| repo::list_item_images(conn, &item_id).map_err(|e| e.to_string()))
 }
 
 /// 删一张配图 = 进回收站(0041 起软删,命令名照旧;编号照占、可还原回原号;不存在 /
@@ -1950,34 +1938,20 @@ pub fn join_space_cancel(coord: State<'_, Coord>) {
     coord.request_cancel_join();
 }
 
-/// 改服务器地址(运营者迁服务器时用;须已加入账户)。写入即触发重连。
+/// 换服务器地址(须已加入账户)。那边认得这个账户才换过去,没换成照旧连老的。
 #[tauri::command]
 pub async fn sync_set_server(
     space_id: String,
     server_url: String,
     coord: State<'_, Coord>,
 ) -> Result<(), String> {
-    let _life = coord.lifecycle.lock().await;
-    let rt = coord.control_runtime(&space_id)?;
-    // H1(工序 9 二审):持 rt(RW 连接)跨 control.send().await——登记为长命令,
-    // 让并发切换的 stop 等它收场再放行下一次激活(否则旧连接可与再激活撞第二 writer)。
-    let _op = rt.begin_op().ok_or_else(|| "空间正在停止,稍后再改服务器".to_string())?;
-    {
-        let conn = rt.db.lock().expect("db mutex poisoned");
-        // ReopenRequired 复核在 db 锁内(codex 三轮 M2:旗与导入共临界区,锁前预检
-        // 有「查后落旗抢锁」竞态——set_server 是裸 db.lock 写,不走 write_locks)。
-        if let Some(e) = rt.restart_required() {
-            return Err(format!("此空间的同步会话需要重启:{e}——切换空间后切回,或重启应用"));
-        }
-        transport::set_server(&conn, &server_url)?;
-    }
-    coord.refresh_catalog()?;
-    // clone 出 sender 后先松 rt(连接侧清零),再发 poke;_op 持到 scope 末通知 stop。
-    let ctl = rt.control.clone();
-    drop(rt);
-    ctl.send(transport::Control::Reconfigured)
-        .await
-        .map_err(|_| "同步任务未运行".to_string())
+    coord.switch_server(&space_id, &server_url).await
+}
+
+/// 注销账户(#140):服务器上的登记删掉,本空间回到没开同步;笔记一条不动。
+#[tauri::command]
+pub async fn sync_delete_account(space_id: String, coord: State<'_, Coord>) -> Result<(), String> {
+    coord.delete_account(&space_id).await
 }
 
 // ⛔ **`take_shared_text` / `take_deep_link` / `check_update` 不在这里** ——

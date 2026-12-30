@@ -19,7 +19,7 @@ import { aliasOf, loadIdentity } from "./identity";
 import { t } from "./i18n";
 import { writeClipboard } from "./platform";
 import { markLeft, type SyncStatus } from "./sync";
-import { $, confirmBar, esc, showBar, showError } from "./ui";
+import { $, confirmBar, confirmDanger, esc, showBar, showError } from "./ui";
 import { errHtml, isBusy } from "./err";
 
 /** `sync_device_admin` 的 action(core `DeviceAction` 的变体名,认不出由 serde 当场拒)。 */
@@ -355,7 +355,7 @@ function arm(device: string, action: DeviceAction): void {
         : `${t("devices.revokeQ", { name })}${t("devices.revokeL1")}`;
   const yes =
     action === "Remove" ? (isMe ? t("devices.leaveYes") : t("devices.removeYes")) : t("devices.ok");
-  confirmBar(q, yes, () => void commit(device, action, name));
+  (action === "Remove" ? confirmDanger : confirmBar)(q, yes, () => void commit(device, action, name));
 }
 
 async function commit(device: string, action: DeviceAction, name: string): Promise<void> {

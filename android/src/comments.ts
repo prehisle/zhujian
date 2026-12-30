@@ -29,7 +29,8 @@ import {
 import { t } from "./i18n";
 import { authorLabel } from "./identity";
 import { createKbSheet, type KbSheet } from "./kbsheet";
-import { $, confirmBar, esc, fmtWhen, hideConfirmBar, showBar } from "./ui";
+import { BUBBLE_SVG } from "../../shared/bubble";
+import { $, confirmDanger, esc, fmtWhen, hideConfirmBar, showBar } from "./ui";
 import { showErr } from "./err";
 
 type Deps = {
@@ -60,7 +61,7 @@ export async function loadCommentCounts(space: string): Promise<void> {
 }
 
 /** 卡上的 `💬 N` 徽章 HTML;**N=0 返回空串**(布局未定不显示,ui-guidelines)。
- *  有本机没看过的留言时挂 `.unread` 点一枚朱砂点(0038;开过留言层即消)。
+ *  有本机没看过的留言时挂 `.unread` 点一枚小圆点(0038;开过留言层即消)。
  *  N=0 时第一条留言的写入口不在这里——它在卡片操作面板的「留言」上(§4.7 第 1 条:
  *  手机没有 ⋯ 菜单,入口归操作面板,**必须有一个**)。 */
 export function commentBadgeHtml(space: string, itemId: string): string {
@@ -68,7 +69,7 @@ export function commentBadgeHtml(space: string, itemId: string): string {
   if (!info || info.n === 0) return "";
   const cls = info.unread ? "cm-badge unread" : "cm-badge";
   const aria = info.unread ? t("comments.badgeAriaUnread") : t("comments.badgeAria");
-  return `<button class="${cls}" data-cm="${esc(itemId)}" aria-label="${aria}">💬 ${info.n}</button>`;
+  return `<button class="${cls}" data-cm="${esc(itemId)}" aria-label="${aria}">${BUBBLE_SVG}${info.n}</button>`;
 }
 
 // ---- 留言层 --------------------------------------------------------------------
@@ -294,7 +295,7 @@ function onListClick(e: Event): void {
   const id = (e.target as HTMLElement).closest<HTMLElement>("[data-cm-del]")?.dataset.cmDel;
   if (!id) return;
   inputEl().blur();
-  confirmBar(t("comments.destroyQ"), t("comments.destroyYes"), () => {
+  confirmDanger(t("comments.destroyQ"), t("comments.destroyYes"), () => {
     if (sheet !== s || s.busy) return;
     void destroy(s, id);
   });

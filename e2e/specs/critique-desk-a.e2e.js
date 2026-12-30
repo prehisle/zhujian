@@ -107,12 +107,12 @@ describe("应用评审修复 · 桌面 A 组", () => {
     });
     expect(s.focused).toBe(true);
     expect(s.q).toBe("none");
-    // 外框:第一层是那一圈(0 0 0 2px,无模糊),后面跟着卡片投影。
-    expect(s.field).toMatch(/0px 0px 0px 2px/);
+    // 外框:就那一圈(0 0 0 1.5px,无模糊),没有第二层 —— 框自己平时没有投影(#163)。取整留余量:缩放档下 1.5 会被引擎算成 1.33 / 1.6。
+    expect(s.field).toMatch(/^rgba?\([^)]*\) 0px 0px 0px 1(\.\d+)?px$|^color\([^)]*\) 0px 0px 0px 1(\.\d+)?px$/);
     expect(s.radius).toBeGreaterThan(0);
     // 焦点离开就收
     await browser.execute(() => document.getElementById("q").blur());
-    expect(await browser.execute(() => getComputedStyle(document.querySelector(".v-search .field")).boxShadow)).not.toMatch(/0px 0px 0px 2px/);
+    expect(await browser.execute(() => getComputedStyle(document.querySelector(".v-search .field")).boxShadow)).toBe("none");
   });
 
   it("A3:设置页的小钮与分段开关和旁边的说明同一种字体", async () => {

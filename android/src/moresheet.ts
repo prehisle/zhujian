@@ -10,7 +10,7 @@
 import { createKbSheet, type KbSheet } from "./kbsheet";
 import { $, esc } from "./ui";
 
-/** 菜单里的一项。`warn` = 朱砂字(撤回 / 删除)。 */
+/** 菜单里的一项。`warn` = 危险色的字(删除)。 */
 export type MoreItem = { act: string; label: string; warn?: boolean };
 
 export type MoreSheetHost = {
@@ -70,7 +70,7 @@ export function openMoreSheet(items: MoreItem[], tail: MoreItem[], h: MoreSheetH
   host = h;
   paint(items, tail);
   if (!first) return;
-  // 键盘开着(过滤框握着焦点)时先收键盘:这一层里没有要打字的东西(同选日期那一层)。
+  // 键盘开着(卡里「新标签名」握着焦点)时先收键盘:这一层里没有要打字的东西(同选日期那一层)。
   const a = document.activeElement;
   if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) a.blur();
   $("more-sheet").scrollTop = 0;

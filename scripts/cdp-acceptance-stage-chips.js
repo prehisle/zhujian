@@ -26,6 +26,14 @@
   const chip = (stage) => bar().querySelector(`[data-stage="${stage}"]`);
   const chipCount = (stage) => Number(chip(stage)?.querySelector(".fn")?.textContent ?? "-1");
   const cardOf = (id) => document.querySelector(`#timeline [data-id="${id}"]`);
+  // #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 要碰卡里头的东西,先滚过去、等它画出来。
+  const drawn = (id) =>
+    until(() => {
+      const c = cardOf(id);
+      if (c?.dataset.lazy === undefined) return c;
+      c.scrollIntoView({ block: "center" });
+      return null;
+    }, 3000);
   const compose = async (marker) => {
     const ta = document.getElementById("text");
     ta.value = marker;
@@ -45,7 +53,7 @@
     for (let i = 0; i < 3 && !del; i++) {
       const c = cardOf(id);
       if (!c) break;
-      click(c.querySelector(".content"));
+      click((await drawn(id)).querySelector(".content"));
       const more = await until(() => cardOf(id)?.querySelector('.panel [data-pact="more"]'), 1500);
       if (!more) continue;
       click(more);

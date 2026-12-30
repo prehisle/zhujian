@@ -1,17 +1,12 @@
 #!/usr/bin/env node
-// 设计令牌漂移门禁:仓里**三份**「纸与朱墨」令牌表必须逐字对齐。
+// 设计令牌漂移门禁:同一枚令牌写在几份文件里的,必须逐字对齐。
 //
-//   桌面 src/theme.css      —— 真相源(三个窗口壳共用,最全)
-//   安卓 android/index.html —— 内联 <style>(安卓是独立 npm 工程)
-//   官网 site/index.html    —— 内联 <style>(纯静态单页,scp 部署)
+//   颜色:shared/palettes.css —— 真相源。五套配色,电脑、手机两端都直接引它,不抄;
+//         官网是单独部署的静态页,引不到它,抄的是默认那套「朱墨」⇒ 核的就是这份抄本。
+//   字体 / 圆角 / 字号:桌面 src/theme.css(真相源)、安卓 android/index.html、官网 site/index.html 各一份。
 //
-// # 为什么是三份而不是一份
-//
-// 官网那份**物理上合不成一份**:静态单文件、scp 部署,引用不了仓内别处的 CSS;安卓那份立闸时
-// 判的是「独立 vite 工程,要引仓根文件得动 fs.allow + rollup 输入 + tauri 打包三处」—— ⚠ 673 实测
-// 只有 `server.fs.allow` 一处(673 起 TS 纯逻辑可以搬进仓根 `shared/`、两端 import 同一份(只要安卓 dev server 放行仓根;rollup 与 tauri 打包一行不用改),搬不搬见 backlog 代码与结构 8),但 CSS 令牌表是内联进 `android/index.html` 的,
-// 今天仍是三份。最多做到「一份源 + 构建期复制到三处」,而复制出来的副本**照样会在有人手改时漂**
-// —— 那时仍然需要这只门禁。所以先做必需的这件,物理合并是可选的后话。
+// 五套之间谁也不抄谁,这里只拿朱墨去比;别的四套键齐不齐、写没写错形,scripts/lib/palettes.mjs 读的时候就抛;
+// 看不看得清归 check-contrast。
 //
 // # 它挡的是什么(有真判例)
 //
@@ -26,6 +21,7 @@
 import { readFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { defaultPalette } from "./lib/palettes.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -36,7 +32,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DARK_FORMS = [':root[data-theme="dark"]', "@media (prefers-color-scheme: dark)"];
 
 /**
- * 三份令牌表。`dark` = 这一份**应该**有暗色档 —— 它是个会被核对的断言,不是配置:
+ * 四份令牌表(「配色表」由 lib/palettes.mjs 读,别的三份就地解析)。`dark` = 这一份**应该**有暗色档 —— 它是个会被核对的断言,不是配置:
  * 声称有却找不到、或声称没有却找得到,两个方向都红。
  *
  * ⚠ 336 修正:官网原登记为 `dark: false`,理由写「刻意不做明暗三档」。**三档**
@@ -46,61 +42,65 @@ const DARK_FORMS = [':root[data-theme="dark"]', "@media (prefers-color-scheme: d
  * 回去都不会响。所以现在两个方向都核。
  */
 const SOURCES = [
-  { name: "桌面", file: "src/theme.css", dark: true },
-  { name: "安卓", file: "android/index.html", dark: true },
+  { name: "配色表", file: "shared/palettes.css", dark: true, read: defaultPalette },
+  { name: "桌面", file: "src/theme.css", dark: true }, // 只剩阴影与分段选择器分明暗
+  { name: "安卓", file: "android/index.html", dark: false },
   { name: "官网", file: "site/index.html", dark: true },
 ];
 
 const ALL = SOURCES.map((s) => s.name);
+const COLOR = ["配色表", "官网"]; // 颜色
+const SHAPE = ["桌面", "安卓", "官网"]; // 字体 / 圆角 / 字号
 const APPS = ["桌面", "安卓"]; // 两个客户端(官网除外)
 
 // 全部令牌的登记表。**新增令牌 = 这里加一行**,否则门禁当场拒(逼人当场决定它归谁)。
-//   in   —— 哪几份**应该**有它;不是 ALL 的必须写 why
+//   in   —— 哪几份**应该**有它;不是 COLOR / SHAPE 整组的必须写 why
 //   dark —— 暗色档要不要也定义一份(实际比对的份集 = in ∩ 支持暗色的份)
 const TOKENS = [
-  // ---- 表面 / 墨 / 发丝线 / 朱砂:三份必须逐字相同,这是「同一个产品」的视觉底座 ----
-  { name: "--paper", in: ALL, dark: true },
-  { name: "--raised", in: ALL, dark: true },
-  { name: "--raised-edge", in: ALL, dark: true },
-  { name: "--ink", in: ALL, dark: true },
-  { name: "--ink-soft", in: ALL, dark: true },
-  { name: "--ink-faint", in: ALL, dark: true },
-  { name: "--line", in: ALL, dark: true },
-  { name: "--line-strong", in: ALL, dark: true },
-  { name: "--seal", in: ALL, dark: true },
-  { name: "--seal-tint", in: ALL, dark: true },
-  { name: "--seal-line", in: ALL, dark: true },
-  // 压在朱砂上的字。336 之前三份各写各的白(桌面 #fdf6ee / 安卓 #fff / 官网 #faf6ec)——
-  // 令牌表逐字对齐,用法却是三个值,那正是这道门禁看不见的那一层(现由 check-contrast 管)。
-  { name: "--on-seal", in: ALL, dark: true },
+  // ---- 颜色:官网抄「朱墨」的那几枚,逐字相同 ----
+  ...["--paper", "--raised", "--sunken", "--ink", "--ink-soft", "--ink-faint", "--line", "--line-strong",
+    "--seal", "--on-seal", "--seal-tint", "--seal-line", "--logo"].map((name) => ({ name, in: COLOR, dark: true })),
+
+  // ---- 颜色:只有应用用得着的(官网没有这几种东西) ----
+  ...[
+    [["--seal-ink", "--seal-ink-on-seal-tint"], "主色当字用,和压在选中底上的那枚;官网的链接靠下划线认、没有选中的药丸"],
+    [["--tick", "--due", "--due-on-tint"], "勾过的方框、过期的日子;官网没有清单和看板"],
+    [["--side", "--side-on", "--side-on-ico", "--bar"], "电脑侧栏与手机顶栏的底"],
+    [["--paper-veil", "--ink-veil"], "手机上两层半透明(底栏、按下去那一下)。写成现成的 rgba,⛔ 别改回 color-mix:老手机的网页部件不认,整条作废"],
+    [["--bad", "--on-bad", "--bad-ink", "--bad-tint", "--bad-tint-strong", "--bad-line"], "报错与删除;官网没有"],
+    [["--ok", "--ok-tint", "--ok-tint-strong"], "连着 / 成功,与长文比对里新增的那段;官网没有"],
+    [["--tag-red", "--tag-amber", "--tag-olive", "--tag-green", "--tag-blue", "--tag-violet", "--tag-pink", "--tag-grey"], "标签的八个颜色(shared/tag-paint.ts);官网没有标签"],
+  ].flatMap(([list, why]) => list.map((name) => ({ name, in: ["配色表"], dark: true, why }))),
+  ...["--side-ink", "--side-soft", "--side-faint", "--side-line", "--side-on-ink", "--side-ok", "--side-bad"].map((name) => ({
+    name, in: ["配色表"], dark: false, why: "侧栏里的字与线:从别的令牌推出来,跟着明暗自己翻;只有「花青,深侧栏」改写",
+  })),
 
   // ---- 字体:三份同字栈;暗色不重定义(字体与明暗无关) ----
-  { name: "--font-sans", in: ALL, dark: false },
-  { name: "--font-serif", in: ALL, dark: false },
+  { name: "--font-sans", in: SHAPE, dark: false },
+  { name: "--font-serif", in: SHAPE, dark: false },
 
   // ---- 圆角阶(341):三份同阶;暗色不重定义(几何与明暗无关) ----
   // 用法那一层由 `scripts/check-radius-drift.mjs` 管(这道只核定义)。
-  { name: "--radius-xs", in: ALL, dark: false },
-  { name: "--radius-sm", in: ALL, dark: false },
-  { name: "--radius-md", in: ALL, dark: false },
-  { name: "--radius-lg", in: ALL, dark: false },
-  { name: "--radius-pill", in: ALL, dark: false },
-  { name: "--radius-circle", in: ALL, dark: false },
-  { name: "--radius-seal", in: ALL, dark: false },
+  { name: "--radius-xs", in: SHAPE, dark: false },
+  { name: "--radius-sm", in: SHAPE, dark: false },
+  { name: "--radius-md", in: SHAPE, dark: false },
+  { name: "--radius-lg", in: SHAPE, dark: false },
+  { name: "--radius-pill", in: SHAPE, dark: false },
+  { name: "--radius-circle", in: SHAPE, dark: false },
 
   // ---- 字号阶(342):三份同阶;暗色不重定义(字号与明暗无关) ----
   // 用法那一层由 `scripts/check-fs-drift.mjs` 管(这道只核定义)。
   // 最小档 12px 不是随手取的:它就是 §2.2 第一条「信息性文字最小 12px」,阶下无档。
-  { name: "--fs-12", in: ALL, dark: false },
-  { name: "--fs-13", in: ALL, dark: false },
-  { name: "--fs-14", in: ALL, dark: false },
-  { name: "--fs-15", in: ALL, dark: false },
-  { name: "--fs-16", in: ALL, dark: false },
-  { name: "--fs-17", in: ALL, dark: false },
-  { name: "--fs-18", in: ALL, dark: false },
-  { name: "--fs-20", in: ALL, dark: false },
-  { name: "--fs-24", in: ALL, dark: false },
-  { name: "--fs-30", in: ALL, dark: false },
+  { name: "--fs-12", in: SHAPE, dark: false },
+  { name: "--fs-13", in: SHAPE, dark: false },
+  { name: "--fs-14", in: SHAPE, dark: false },
+  { name: "--fs-15", in: SHAPE, dark: false },
+  { name: "--fs-16", in: SHAPE, dark: false },
+  { name: "--fs-17", in: SHAPE, dark: false },
+  { name: "--fs-18", in: SHAPE, dark: false },
+  { name: "--fs-20", in: SHAPE, dark: false },
+  { name: "--fs-24", in: SHAPE, dark: false },
+  { name: "--fs-30", in: SHAPE, dark: false },
 
   // ---- 各端专用 / 尚未铺到的:逐条写明归谁、为什么 ----
   {
@@ -111,16 +111,10 @@ const TOKENS = [
   },
 
   {
-    name: "--card-shadow",
-    in: ["桌面", "官网"],
-    dark: true,
-    why: "安卓的卡片用发丝线描边而不是投影(移动端小屏上投影会糊成一片),故它那份没有这一格",
-  },
-  {
     name: "--float-shadow",
     in: ["桌面", "官网"],
     dark: true,
-    why: "同 --card-shadow:安卓的浮层贴边或全屏,不做悬浮投影",
+    why: "浮在别的东西上面的才有阴影(菜单、对话框、官网的小纸条);安卓的浮层贴边或全屏,不做悬浮投影",
   },
   {
     name: "--slip-shadow",
@@ -128,17 +122,11 @@ const TOKENS = [
     dark: true,
     why: "快捷记一笔那只小窗的投影,照它的窗口留边算的;别的端没有这只窗",
   },
-  {
-    name: "--grain",
-    in: ["桌面", "官网"],
-    dark: false,
-    why: "纸纹噪点是桌面窗口与官网大版面的质感;手机屏小、且那张 SVG 每帧重绘不划算,安卓没铺",
-  },
   // 英文档的界面字(C6 / 用户面 127),三份各经一条 `:root:lang(en)` 接进 --font-sans。
   // ⚠ 那条转接不在本闸的解析面里(只读 :root 与暗色档),只核值 ⇒ 值必须住 :root,⛔ 别把字面栈写进 :lang 块。
   {
     name: "--font-sans-en",
-    in: ALL,
+    in: SHAPE,
     dark: false,
   },
   {
@@ -177,136 +165,39 @@ app 里没有「截图里的手机」这种东西",
     why: "官网首页「承诺」深色带的底 / 字 / 次级字 / 分隔线(改版 2b),两档都深、暗色档再深一级",
   })),
   {
-    name: "--band-accent",
-    in: ["官网"],
-    dark: false,
-    why: "深色带里的朱砂(小标题与记号)。底两档都是深的 ⇒ 用暗色档那一档亮朱砂、不翻面(改版 2b)",
-  },
-  {
-    name: "--ok",
+    name: "--btn",
     in: APPS,
-    dark: true,
-    why: "「成功/正向」绿,两个客户端的同步状态点「已连」在用。339 兑现了上一版这条 why 里\
-写的话 —— 桌面此前写死 #4c9a6a 且两档同一个值,已把安卓那份的值抄过来。官网没有同步状态",
+    dark: false,
+    why: "次要按钮的底:压在纸上 = --raised,压在白卡 / 白面板上的容器就地换成一层淡墨。官网的次要按钮只有两处,直接写",
   },
-  {
-    name: "--paper-veil",
-    in: ["安卓"],
-    dark: true,
-    why: "顶栏 / 底栏那层「纸纱」= --paper 带 94% alpha(与 --seal-tint 同一种写法)。⛔ 别改回\
-`color-mix(… var(--paper) …)`:含 var() 的值到**计算期**才失败(IACVT)⇒ 属性归 unset、\
-⛔ 不回退到前一条兜底 —— Chrome ≤110 上那两条就是整个透明的(用户面 82,MuMu 实测)。\
-桌面/官网不在系统栏底下画东西,也没有这层贴边的半透明条",
-  },
-  {
-    name: "--seal-tint-strong",
-    in: ["安卓"],
-    dark: true,
-    why: "长文历史比对里删掉那几个字的底(= --seal 带 26% alpha)。桌面同一件事是 docs.css 的 color-mix(WebView2 认),\
-手机最老那台 Chrome 110 不认 color-mix,来路同 --paper-veil(longform-plan 第 4 格)",
-  },
-  {
-    name: "--ok-tint",
-    in: ["安卓"],
-    dark: true,
-    why: "长文历史比对里新增那一块的底(= --ok 带 13% alpha);来路同 --seal-tint-strong",
-  },
-  {
-    name: "--ok-tint-strong",
-    in: ["安卓"],
-    dark: true,
-    why: "长文历史比对里新增那几个字的底(= --ok 带 30% alpha);来路同 --seal-tint-strong",
-  },
-  {
-    name: "--ink-veil",
-    in: ["安卓"],
-    dark: true,
-    why: "分段钮未选中态那层极淡的墨底 = --ink 带 4% alpha;来路同 --paper-veil(用户面 82)。\
-桌面那边分段控件走的是另一套(.seg 只在手机端)",
-  },
-  // 卡片颜色标记(用户面 110)。安卓四枚是一组:桌面淡底走 color-mix()(WebView2 认),
-  // 手机台架 MuMu 是 Chrome 110 不认 ⇒ 拆成「三个整数 + alpha 令牌」;补偿值是对着这个浓度算的。
-  // 用户面 130 起桌面也补了小字:--seal-tint-solid 两端同值共用,soft / faint 两端各一对(见下)。
+  ...["--seal-hover", "--bad-hover"].map((name) => ({
+    name, in: ["桌面"], dark: false, why: "实心钮的悬停:主色往纸面退一点,color-mix 推出来、随明暗自己翻。手机没有悬停,官网用透明度",
+  })),
+  { name: "--seg", in: ["桌面"], dark: false, why: "分段选择器那条槽;手机同一件事用 --ink-veil(老网页部件不认 color-mix)" },
+  { name: "--seg-on", in: ["桌面"], dark: true, why: "分段选择器选中那格:白天是白,夜里往亮处浮;手机那份在控件自己身上写" },
   {
     name: "--card-tint-a",
     in: ["安卓"],
-    dark: true,
-    why: "卡片颜色那层淡底的 alpha(亮 0.15 / 暗 0.2,MuMu 上逐档量的,理由在 android/index.html 的 .card.tinted)。桌面同一件事是 board.css 里 color-mix 的百分比(18% / 20%,WebView2 上量的),⛔ 别把两端的数「对齐」—— 手机单列整屏宽,同浓度读起来更重,是分别量出来的",
+    dark: false,
+    why: "卡片颜色那层淡底的浓度(16%)。桌面同一件事是 board.css 里 color-mix 的 18%;⛔ 别把两端的数「对齐」—— 手机单列整屏宽,同浓度读起来更重",
   },
-  {
-    name: "--ink-soft-on-tint",
-    in: ["安卓"],
-    dark: true,
-    why: "染色卡里就地顶替 --ink-soft 的补偿值:往 --ink 压到七色里最紧那张的对比度 ≥ 无色卡上的原值 (12px 时间戳 / 截止 chip 不因上色跌破 §2.2 小字底线)。对着 --card-tint-a 与七色算的,改哪个都得重算",
-  },
-  {
-    name: "--ink-faint-on-tint",
-    in: ["安卓"],
-    dark: true,
-    why: "同 --ink-soft-on-tint,顶替 --ink-faint(已完成卡的淡字不因上色更淡)",
-  },
-  {
-    name: "--seal-tint-solid",
-    in: APPS,
-    dark: true,
-    why: "--seal-tint 叠在 --raised 上的实色:染色卡里顶替 --seal-tint,朱砂 chip 的底不再透出卡片色 ⇒ 对比度回到无色卡上的值(半透明那层叠在淡底上会把朱砂字压到 3.8 / 桌面 3.3)。两个客户端 --seal-tint 与 --raised 同值 ⇒ 这枚也同值(用户面 130 桌面补上,与安卓同名同义)。官网没有卡片颜色",
-  },
-  {
-    name: "--seal-ink",
-    in: APPS,
-    dark: true,
-    why: "朱砂当小字、直接压在纸面(--paper / --raised / --raised-edge 渐变)上时的字色(用户面 132):--seal 压这几层底够不上 §2.2 小字 5.0(亮压纸底 4.93、渐变底端 4.75;暗压 --raised 4.87、底端 4.41),往 --ink 压到最不利那层底 ≥ 5.0(亮 4.5% / 暗 13.1%)。⛔ --seal 本身不动(按钮 / 描边 / 淡朱底在用)。两个客户端输入令牌同值 ⇒ 同名同值;官网没有这一族小字",
-  },
-  {
-    name: "--seal-ink-on-seal-tint",
-    in: APPS,
-    dark: true,
-    why: "朱砂字压在自己那层淡朱底(--seal-tint / 染色卡里的 --seal-tint-solid)上的 chip / 选中态字色(用户面 133):亮档往 --ink 压 16.3% 使淡朱底叠在最不利那层纸面(渐变底端 --raised-edge)上 ≥ §2.2 小字 5.0;暗档刻意等于暗档 --seal(用户看对比图拍板:压到过线会变橙粉、与实心逾期 chip 不再同一个红)。两个客户端输入令牌同值 ⇒ 同名同值;官网没有这一族",
-  },
-  // 桌面那两枚(用户面 130):同一件事、同一种算法,但**对着桌面的 18% / 20% 浓度与 --raised → --raised-edge
-  // 渐变**算的 ⇒ 值与安卓那两枚不同,故另起名字(同名不同值本闸会红,那是对的)。⛔ 别把两端的值「对齐」。
-  {
-    name: "--ink-soft-on-tint-tcard",
-    in: ["桌面"],
-    dark: true,
-    why: "桌面染色卡(.v-board .tcard.tinted)里就地顶替 --ink-soft 的补偿值:往 --ink 压到七色 × 渐变顶底两端都 ≥ 无色卡同一端的原值(12px 截止 / 优先级 chip 不因上色跌破 §2.2 小字底线)。对着 board.css 的浓度、card-color.ts 七色算的,改哪个都得重算;安卓那枚叫 --ink-soft-on-tint(浓度 15%、单色底,值不同)",
-  },
-  {
-    name: "--ink-faint-on-tint-tcard",
-    in: ["桌面"],
-    dark: true,
-    why: "同 --ink-soft-on-tint-tcard,顶替 --ink-faint(⋯ 钮等淡字不因上色更淡);安卓那枚叫 --ink-faint-on-tint",
-  },
-  // 官网那三层「纱」(用户面 84)。⚠ 与安卓的 --paper-veil / --ink-veil **同一个病、同一种修法,
-  // 但不是同一个令牌** —— 强度不同:官网顶栏 82%、安卓顶栏/底栏 94%,各是各拍的。
-  // ⛔ 别为了「看起来该合并」把某一份的 alpha 改成另一份的:那是改设计不是消漂移;
-  // 也⛔ 别在官网复用 --paper-veil 这个名字 —— 同名不同值会让这道闸从此看不见它们(登记表按名字比)。
-  // ⚠ 644 补:这段原本写着「安卓那层没有模糊」——**是错的,当轮没查就写下的**
-  // (`android/index.html` 的 header 与 #bottombar 都有 `backdrop-filter: blur(6px)`,
-  // 官网是 blur(8px))。⇒ 两份的差只有 alpha 一项,别再拿「有没有模糊」当理由。
+  // 官网那两层半透明(顶栏、选中的字)是写死的 rgba:官网是**任意手机浏览器**打开的,含 var() 的 color-mix 在老引擎上整条作废、不回退。
+  // ⛔ 别复用 --paper-veil 这个名字:浓度不同(82% / 95%),同名不同值会让这道闸看不见它们。
   {
     name: "--topbar-veil",
     in: ["官网"],
     dark: true,
-    why: "官网吸顶栏那层「纸纱」= --paper 带 82% alpha(安卓同族那枚是 94%,⛔ 别互相对齐)。\
+    why: "官网吸顶栏那层「纸纱」= --paper 带 82% alpha(安卓同族那枚是 95%,⛔ 别互相对齐)。\
 ⛔ 别改回 `color-mix(… var(--paper) …)`:\
 含 var() 的值到**计算期**才失败(IACVT)⇒ 属性归 unset、⛔ 不回退到前一条兜底。而官网是**任意手机\
 浏览器**打开的(Chrome ≤110 / Safari ≤16.1 / 微信 X5 那一族都不认 color-mix)—— 84 量出来:退成\
 unset 之后顶栏是**字叠字**,同屏最大色差 208/255(2x 设备像素)。桌面/安卓的顶栏各有自己的一份",
   },
   {
-    name: "--band-veil",
-    in: ["官网"],
-    dark: true,
-    why: "官网「几件事先说清」那条横带的底 = --raised 带 55% alpha;来路同 --topbar-veil。\
-⚠ 它退成 unset 只是掉一层极淡的抬色(84 量:最大色差 16/255,上下两条 --line 分隔还在)——\
-**跟着一起修是因为同一份文件里不该两种写法**,不是因为它难看。app 两端没有这条横带",
-  },
-  {
     name: "--seal-select",
     in: ["官网"],
     dark: true,
-    why: "官网选区底 = --seal 带 26% alpha(比 --seal-tint 的 10% 深一档,理由见桌面 src/theme.css\
+    why: "官网选区底 = --seal 带 26% alpha(比 --seal-tint 深一档,理由见桌面 src/theme.css\
 那条 ::selection 注释)。⚠ 退成 unset 时选区底是 **transparent 而不是 UA 默认蓝** ⇒ 选中了看不出来,\
 这一处是**功能**不是装饰。桌面那份 ::selection 今天仍写着 color-mix —— 它跑在 WebView2(常青)上,\
 不在 84 的面内,⛔ 别顺手改成引这个官网令牌",
@@ -393,14 +284,6 @@ FAB 恰 16px,跑手 scripts/cdp-acceptance-wide-column.mjs)。⛔ 只在安卓�
 由「宽屏」那段 @media 里套的那层翻,main.ts::isTall 读它、打 body.tallscreen(键盘起着时沿用上一次的判断)。\
 桌面与官网没有底部层",
   },
-  {
-    name: "--sunken",
-    in: ["安卓"],
-    dark: true,
-    why: "比纸面低一层的底:宽屏看板每列那层淡底(tablet-plan 格 2)。亮 = --paper 叠 4% --ink 的实色;暗档刻意\
-不照这个算(会与卡片 --raised 几乎同色),往黑里沉同样的明度差。⛔ 必须不透明:列头吸顶时拿它当底,得盖住底下滚过的卡。\
-桌面看板的列不铺底,官网没有看板",
-  },
 ];
 
 // ---- 解析 ---------------------------------------------------------------------------
@@ -456,8 +339,8 @@ const parsed = new Map();
 
 for (const s of SOURCES) {
   // 缺文件不吞:点名的文件必须在(fail-fast,别让门禁静默变窄)。
-  const text = readFileSync(resolve(root, s.file), "utf8");
-  const t = tokensOf(text, s.file);
+  const own = s.read?.();
+  const t = own ? { ...own, darkForm: "暗色那一块" } : tokensOf(readFileSync(resolve(root, s.file), "utf8"), s.file);
   // 反向探针:哪份都不该解析出空表。正则或选择器写错时这一条第一个响。
   if (Object.keys(t.light).length === 0) {
     problems.push(`${s.name}(${s.file})的 :root 里一个令牌都没解析到 —— 提取器失灵,不是那里真的空着`);
@@ -486,8 +369,8 @@ for (const tk of TOKENS) {
   for (const who of tk.in) {
     if (!ALL.includes(who)) problems.push(`${tk.name} 的 in 里有不存在的份「${who}」`);
   }
-  if (tk.in.length !== ALL.length && !tk.why?.trim()) {
-    problems.push(`${tk.name} 不是三份都有,却没写 why —— 空理由 = 没想过,不许过`);
+  if (tk.in !== COLOR && tk.in !== SHAPE && !tk.why?.trim()) {
+    problems.push(`${tk.name} 不是整组都有,却没写 why —— 空理由 = 没想过,不许过`);
   }
   if (tk.in.length === 0) problems.push(`${tk.name} 的 in 是空的 —— 那它什么都不守,删掉它`);
 }
@@ -546,8 +429,8 @@ for (const tk of TOKENS) {
     if (uniq.length > 1) {
       const lines = [...values.entries()].map(([n, v]) => `      ${v}   ← ${n}`).join("\n");
       problems.push(
-        `${tk.name}(${mode === "light" ? "亮色" : "暗色"})三份不一致:\n${lines}\n` +
-          `    —— 桌面 src/theme.css 是真相源,改这里就把另两份抄齐`,
+        `${tk.name}(${mode === "light" ? "亮色" : "暗色"})几份不一致:\n${lines}\n` +
+          `    —— 真相源:颜色 = shared/palettes.css,字体 / 圆角 / 字号 = src/theme.css;改那里,再把别的抄齐`,
       );
     }
   }
@@ -570,8 +453,5 @@ if (problems.length) {
   process.exit(1);
 }
 
-const n = TOKENS.filter((t) => t.in.length === ALL.length).length;
-console.log(
-  `设计令牌门禁通过:${TOKENS.length} 个令牌已登记,其中 ${n} 个三份共有且逐字相同` +
-    `(${SOURCES.map((s) => s.name).join(" / ")})。`,
-);
+const n = TOKENS.filter((t) => t.in.length > 1).length;
+console.log(`设计令牌门禁通过:${TOKENS.length} 个令牌已登记,其中 ${n} 个写在不止一份里、逐字相同(${SOURCES.map((s) => s.name).join(" / ")})。`);

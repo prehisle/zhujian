@@ -13,7 +13,7 @@
 //  Q3  单张归档不问、回执带撤销;「已完成」节头「全部归档」问一次、回执「已归档 N 条」带撤销 + 去看看,撤销 = 全部回来;
 //      取消归档回执带「去看看」,点了 = 收归档页、卡进视野;
 //  Q4  已完成卡的截止只写 M/D、不带逾期色;Q13 逾期一天写「逾期 1 天」、归档卡写日期;
-//  Q5  「列 ▾」那排叫「列」、底下灰字「列在电脑上管理」;状态筛选那排轴标叫「列」;
+//  Q5  「列 ▾」那排叫「列」、底下灰字「列在电脑上管理」;筛选条上那排列念作「列」(#161 起轴标不再画出来,念给读屏);
 //  Q8  任务面筛着东西时返回键入口(__zhujianHandleBack)= 清筛选并消费;没筛选时不消费;
 //  Q9  竖屏节头带计数;选一枚标签后列 chip 的计数跟着筛;
 //  Q10 点通知(zhujian-notif-tap 事件,真通知见原生半截)= 进任务面、只看到期;提醒正文带「3 天内」;
@@ -71,7 +71,23 @@
     const r = el.getBoundingClientRect();
     return r.bottom > 120 && r.top < $("bottombar").getBoundingClientRect().top - 20;
   };
-  const openPanel = async (el) => {
+  // 等这张卡站稳(连着 0.6 秒没被换掉)再碰它。前一步引出的列表重画会陆续来两三回,云端的老机器上最后一回能落在按下之后 0.2 秒:
+  // 手底下的卡换了一张,点的、按的都落了空 —— 产品就该这样(长按时卡没了不拿起),可那不是这几格要量的。
+  const still = async (find) => {
+    let el = find();
+    let since = performance.now();
+    const t0 = since;
+    while (performance.now() - since < 600 && performance.now() - t0 < 8000) {
+      await sleep(50);
+      if (find() !== el) {
+        el = find();
+        since = performance.now();
+      }
+    }
+    return el;
+  };
+  const openPanel = async (at) => {
+    const el = await still(() => cardById(at.dataset.id));
     el.scrollIntoView({ block: "center" });
     await sleep(150);
     if (!el.querySelector(".panel")) click(el.querySelector(".body"));
@@ -131,7 +147,7 @@
     const secCount = (stage) => document.querySelector(`#timeline > .tl-group[data-col="${stage}"] .tl-count`)?.textContent;
     ok("Q9 竖屏节头带计数(已完成)", secCount("done") === String(doneCount0), secCount("done"));
     ok("Q9 …进行中节头计数", secCount("doing") === String((await colIds("doing")).length), secCount("doing"));
-    ok("Q5 列筛选那排轴标叫「列」", document.querySelector("#filter-stages .faxis")?.textContent === "列");
+    ok("Q5 列筛选那排念作「列」", document.getElementById("filter-stages").getAttribute("aria-label") === "列");
     const chipN = (stage) => document.querySelector(`#filter-stages .fpill[data-stage="${stage}"] .fn`)?.textContent;
     const tagPill = () => [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.includes("G3签"));
     const tp = await until(tagPill, 3000);
@@ -165,7 +181,7 @@
     ok("Q5 …值 chip 也叫「列」", cardById(ids.yi).querySelector('.panel')?.textContent.includes("列"));
     click(cardById(ids.yi).querySelector('.panel [data-status="doing"]'));
     ok("Q1 换列回执带「撤销」「去看看」(卡落到屏外那节)", !!(await until(() => barTexts().join() === "撤销,去看看", 4000)), barTexts());
-    ok("Q7 前置:库里已在进行中且排在列尾", (await colIds("doing")).at(-1) === ids.yi);
+    ok("Q7 前置:库里已在进行中且排在列尾", (await colIds("doing")).slice(-1)[0] === ids.yi);
     click(barActs()[0]);
     await until(async () => (await stageOf(ids.yi)) === "todo", 3000);
     const todo1 = await colIds("todo");
@@ -276,8 +292,7 @@
     await sleep(200);
     click(await until(tagPill, 3000)); // 筛「G3签」:待办 [丁] / 进行中 [进行] / 已完成 [完成一],同屏
     await until(() => tagPill()?.classList.contains("active") && cardById(ids.ding) && cardById(ids.doing), 3000);
-    await sleep(300);
-    const dingEl = cardById(ids.ding);
+    const dingEl = await still(() => cardById(ids.ding));
     ok("Q7 前置:丁与「进行」同屏", inView(dingEl) && inView(cardById(ids.doing)));
     const todoBefore = await colIds("todo");
     const dingAt = todoBefore.indexOf(ids.ding);
@@ -289,14 +304,15 @@
     ok("Q7 长按到点:卡拿起来了", dingEl.classList.contains("lifted"));
     const tgt = ctr(cardById(ids.doing));
     pe("pointermove", document.body, a.x, tgt.top + 6);
-    await sleep(200);
+    // 落点线是画一帧挪一次的:等它挪到位再看(云端的老机器一帧能拖过 0.2 秒,松手太早就落在上一帧那儿)。
     const ln = document.querySelector(".drag-line");
-    ok("Q7 落点线出来了、在「进行」上沿附近", !!ln && !ln.hidden && Math.abs(parseFloat(ln.style.top) - (cardById(ids.doing).getBoundingClientRect().top - 5)) < 3, ln && { line: ln.style.top, card: cardById(ids.doing).getBoundingClientRect().top });
+    const lineAt = (el) => !!ln && !ln.hidden && Math.abs(parseFloat(ln.style.top) - (el.getBoundingClientRect().top - 5)) < 3;
+    ok("Q7 落点线出来了、在「进行」上沿附近", !!(await until(() => lineAt(cardById(ids.doing)), 3000)), ln && { line: ln.style.top, card: cardById(ids.doing).getBoundingClientRect().top });
     pe("pointerup", document.body, a.x, tgt.top + 6);
     ok("Q7 放下:拿起态与落点线都收了", !dingEl.classList.contains("lifted") && !document.querySelector(".drag-line"));
     await until(async () => (await stageOf(ids.ding)) === "doing", 3000);
     const doingNow = await colIds("doing");
-    ok("Q7 落进进行中、排在「进行」之前", doingNow.indexOf(ids.ding) === doingNow.indexOf(ids.doing) - 1, doingNow);
+    ok("Q7 落进进行中、排在「进行」之前", doingNow.includes(ids.ding) && doingNow.indexOf(ids.ding) === doingNow.indexOf(ids.doing) - 1, doingNow);
     ok("Q7 回执「已移到「进行中」」带撤销", !!(await until(() => barTexts()[0] === "撤销" && $("error").textContent.includes("已移到「进行中」"), 3000)), $("error").textContent);
     click(barActs()[0]);
     await until(async () => (await stageOf(ids.ding)) === "todo", 3000);
@@ -306,21 +322,21 @@
     await until(() => !tagPill()?.classList.contains("active"), 2000);
     // 列内拖:丙拖到甲之前
     window.scrollTo(0, 0);
-    await sleep(300);
-    const bingEl = card(`${M}-丙`);
+    const bingEl = await still(() => cardById(ids.bing));
     const jiaEl = card(`${M}-甲`);
     const b = ctr(bingEl);
     pe("pointerdown", bingEl.querySelector(".content"), b.x, b.y);
     await sleep(550);
     pe("pointermove", document.body, b.x, jiaEl.getBoundingClientRect().top + 4);
-    await sleep(200);
+    const ln2 = document.querySelector(".drag-line");
+    await until(() => ln2 && !ln2.hidden && Math.abs(parseFloat(ln2.style.top) - (jiaEl.getBoundingClientRect().top - 5)) < 3, 3000);
     pe("pointerup", document.body, b.x, jiaEl.getBoundingClientRect().top + 4);
     await until(async () => {
       const c = await colIds("todo");
-      return c.indexOf(ids.bing) === c.indexOf(ids.jia) - 1;
+      return c.includes(ids.bing) && c.indexOf(ids.bing) === c.indexOf(ids.jia) - 1;
     }, 3000);
     const tc = await colIds("todo");
-    ok("Q7 列内拖:丙落在甲之前", tc.indexOf(ids.bing) === tc.indexOf(ids.jia) - 1, tc.slice(0, 4));
+    ok("Q7 列内拖:丙落在甲之前", tc.includes(ids.bing) && tc.indexOf(ids.bing) === tc.indexOf(ids.jia) - 1, tc.slice(0, 4));
     ok("Q7 列内拖回执「已挪到这里」带撤销", !!(await until(() => $("error").textContent.includes("已挪到这里") && barTexts()[0] === "撤销", 3000)), $("error").textContent);
     click(barActs()[0]);
     ok("Q7 列内拖撤销 = 回原位", !!(await until(async () => JSON.stringify(await colIds("todo")) === JSON.stringify(todoBefore), 3000)));
@@ -338,11 +354,11 @@
     const shown = [...document.querySelectorAll("#timeline article.card .content")].map((c) => c.textContent);
     ok("Q10 …屏上是到期的那几张(逾期 + 今天 + 3 天内),没有别的", shown.includes(`${M}-昨天`) && shown.includes(`${M}-今天`) && shown.includes(`${M}-后天`) && !shown.includes(`${M}-甲`), shown.slice(0, 8));
     // Q7 只看到期时长按:说一句、不拿起
-    const yc = card(`${M}-昨天`);
+    const yc = await still(() => card(`${M}-昨天`));
     const y = ctr(yc);
     pe("pointerdown", yc.querySelector(".content"), y.x, y.y);
-    await sleep(550);
-    ok("Q7 只看到期时长按不拿起、说一句为什么", !yc.classList.contains("lifted") && $("error").textContent.includes("不能拖"), $("error").textContent);
+    const why = await until(() => $("error").textContent.includes("不能拖"), 3000);
+    ok("Q7 只看到期时长按不拿起、说一句为什么", !!why && !yc.classList.contains("lifted"), $("error").textContent);
     pe("pointerup", document.body, y.x, y.y);
     clearBar();
     click(document.querySelector("#filter-stages .fdue"));

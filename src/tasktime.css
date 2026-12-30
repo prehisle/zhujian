@@ -1,13 +1,15 @@
 /* Shared task time-dimension editor (due/priority), scoped under .task-meta so
    it can be dropped into any view (board) without polluting siblings.
-   Uses the shared 纸与朱墨 tokens from theme.css. */
+   长相(#163):这一行全是字,不套框不铺底(理由在 controls.css「卡上那一行小字」)。没有框隔着 ⇒ 左右拉开到 12;
+   日期那行与标签那行是同一件东西的两截 ⇒ 挨着(下面那条 :has),只有标签时照样离标题 8。 */
 .task-meta {
-  margin-top: 9px;
+  margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 3px 12px;
 }
+.task-meta:has(.chip, .cm-badge, .edited-mark, .sig-chip) + .task-meta { margin-top: 1px; }
 /* 窄列里这一行会挤,挤不下就**整枚换行**(与下面 topic-slot 一套做法)。510 立:
    不换行时同一处会同时长出两个患 —— ①「清除」被排成「清 / 除」(卡宽 ≲173 起);
    ②P0/P1/P2 缩到 min-content 就顶住不动,整行撑破卡片、列体长出横滚条
@@ -29,16 +31,17 @@
 .task-meta .slot:empty { display: none; }
 
 /* chips: a quiet at-a-glance DISPLAY of the set due/priority/tag (㊺ — editing is via the
-   ⋯ menu now, so a chip is no longer clickable; it just shows the value). */
+   ⋯ menu now, so a chip is no longer clickable; it just shows the value).
+   高度恒 22(行高 1 + 上下 4 + 1px 透明边),同 controls.css 那一族;焦点圈与点得开的那枚要这个盒子。 */
 .task-meta .chip {
   font: inherit;
   font-size: var(--fs-12);
   letter-spacing: 0.02em;
   line-height: 1;
-  border-radius: var(--radius-pill);
-  padding: 4px 9px;
+  border-radius: var(--radius-xs);
+  padding: 4px 0;
   cursor: default;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-soft);
   white-space: nowrap;
@@ -53,15 +56,12 @@
    两层 min-width:0 缺一不可——slot 与 chip 都是 flex item,自动最小尺寸=内容宽,不解开
    就一路顶着不缩。(注:这里不能靠 chip 的 max-width:100% —— slot 自己是 shrink-to-fit,
    宽度未定,百分比循环引用会被浏览器直接忽略,实测确认过。) */
-.task-meta.task-topic .topic-slot { flex-wrap: wrap; min-width: 0; }
+.task-meta.task-topic .topic-slot { flex-wrap: wrap; min-width: 0; gap: 3px 12px; }
 .task-meta .chip.topic.set {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   cursor: default;
-  color: var(--seal);
-  border-color: var(--seal-line);
-  background: var(--seal-tint);
   min-width: 0;
 }
 /* 只有名字缩,✕ 不缩(否则窄卡上先没的是操作)。overflow 非 visible 让它作为 flex item
@@ -70,7 +70,7 @@
    (中文没有这截,拍英文图才看见)。收回去之后占的高度不变,chip 仍是 22。同一格另两处:inbox.css 的
    `.tag-label`、identity.css 的 `.sig-chip`。 */
 .task-meta .chip-label { overflow: hidden; text-overflow: ellipsis; line-height: 1.5; margin-block: -0.25em; }
-.task-meta .chip.topic.set:hover { color: var(--seal); background: var(--seal-tint); }
+/* ✕ 平时不画(没有框兜着,每枚标签后面拖一个 ✕ 会和名字糊在一起),指到这枚标签上、或键盘走到它,才出来。 */
 .task-meta .chip-x {
   flex: none;
   font: inherit;
@@ -78,15 +78,17 @@
   line-height: 1;
   border: none;
   background: transparent;
-  color: var(--seal);
-  opacity: 0.55;
+  color: var(--ink-soft);
+  opacity: 0;
   cursor: pointer;
   padding: 0;
-  transition: opacity 0.12s;
+  transition: opacity 0.12s, color 0.12s;
 }
-.task-meta .chip-x:hover { opacity: 1; }
+.task-meta .chip:hover .chip-x,
+.task-meta .chip-x:focus-visible { opacity: 1; }
+.task-meta .chip-x:hover { color: var(--ink); }
 
-/* due states: overdue & today wear 朱砂; future is calm ink */
+/* due states(#163):过期 = 有颜色的字,今天 = 墨色的字,别的日子 = 次级墨。都不铺底 —— 一枚红底章比卡上的正文还响。 */
 /* 901(用户拍板):章头的日历是遮罩画的线条图标,颜色跟章上的字走(currentColor)。此前是「📅」表情 ——
    那枚字形上恒印着「7 月 17 日」,挨着真的截止日期读着像两个日期。⚠ 手机那半(android/index.html)是
    逐字同的一段,改一处要改两处;带前缀与不带前缀的 mask 两条都留(老引擎只认前者)。 */
@@ -103,27 +105,16 @@
 }
 /* 158 G2 / A17:章点得开截止选择器(卡本身是 grab 手型,章上要说「这是个钮」)。 */
 .task-meta .chip.due.clickable { cursor: pointer; }
-.task-meta .chip.due.future { color: var(--ink-soft); border-color: var(--line-strong); }
-/* 158 G3 / Q4:已完成卡的截止只留一枚灰章(不吓人,只记事实)。 */
-.task-meta .chip.due.done { color: var(--ink-soft); border-color: var(--line); font-weight: 400; }
-.task-meta .chip.due.today {
-  color: var(--seal-ink-on-seal-tint);
-  border-color: var(--seal-line);
-  background: var(--seal-tint);
-  font-weight: 600;
-}
-.task-meta .chip.due.overdue {
-  color: var(--on-seal);
-  background: var(--seal);
-  border-color: var(--seal);
-  font-weight: 600;
-}
+/* 158 G3 / Q4:已完成卡的截止不管过没过期都只记事实(`.done`,次级墨)。 */
+.task-meta .chip.due.future,
+.task-meta .chip.due.done { color: var(--ink-soft); }
+.task-meta .chip.due.today { color: var(--ink); }
+.task-meta .chip.due.overdue { color: var(--due); }
 
-/* priority: high = 朱砂, medium = ink, low = faint
+/* priority 不用颜色(红只有一种意思:过期):高 = 加粗的墨,中 = 墨,低 = 次级墨。
    类名钉的是库里的 1/2/3(命名铁律:标识符不动):.p3 = 「高」/ .p2 = 「中」/ .p1 = 「低」,
    ⛔ 别照 `.p1` 猜成「最高」(903 起屏上是词;此前 506 那段是 P 记号 P0 / P1 / P2)。 */
-.task-meta .chip.pri.set { border-color: var(--line-strong); }
-.task-meta .chip.pri.set.p3 { color: var(--seal-ink-on-seal-tint); border-color: var(--seal-line); background: var(--seal-tint); font-weight: 600; }
+.task-meta .chip.pri.set.p3 { color: var(--ink); font-weight: 600; }
 .task-meta .chip.pri.set.p2 { color: var(--ink); }
 .task-meta .chip.pri.set.p1 { color: var(--ink-soft); }
 
@@ -165,7 +156,7 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.task-meta .link:hover { color: var(--seal-ink); }
+.task-meta .link:hover { color: var(--ink); }
 
 /* priority picker */
 .task-meta .choice {
@@ -175,11 +166,10 @@
   border-radius: var(--radius-pill);
   padding: 4px 9px;
   cursor: pointer;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-soft);
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 .task-meta .choice:hover { color: var(--ink); border-color: var(--seal-line); }
-.task-meta .choice.cur { border-color: var(--seal); color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
-.task-meta .choice.none { color: var(--ink-faint); border-style: dashed; }
+.task-meta .choice.cur { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }

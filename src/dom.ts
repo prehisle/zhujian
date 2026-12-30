@@ -27,6 +27,14 @@ export function elText<K extends keyof HTMLElementTagNameMap>(
   return n;
 }
 
+/** 长列表里还没轮到画的那张(shared/lazy-cards.ts,#158):类名与 id 同真卡,空着占个位。 */
+export function blankCard(tag: "article" | "div" | "button", cls: string, data: Record<string, string>, style: string): HTMLElement {
+  const n = elText(tag, cls);
+  Object.assign(n.dataset, data, { lazy: "" });
+  n.style.cssText = style;
+  return n;
+}
+
 export function btn(label: string, cls: string, onClick: () => void): HTMLButtonElement {
   const b = elText("button", cls, label);
   b.addEventListener("click", onClick);
@@ -64,7 +72,7 @@ export function onDragTarget(target: HTMLElement, handler: (e: DragEvent) => voi
 
 /** 面板里此刻能拿焦点的控件(按 DOM 序;禁用的、没渲染的不算)。 */
 export function focusables(panel: HTMLElement): HTMLElement[] {
-  return [...panel.querySelectorAll<HTMLElement>("button, input, textarea, select, [tabindex]:not([tabindex='-1'])")].filter(
+  return [...panel.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select, [tabindex]:not([tabindex='-1'])")].filter(
     (n) => !(n as HTMLButtonElement).disabled && n.offsetParent !== null,
   );
 }

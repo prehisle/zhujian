@@ -1,6 +1,6 @@
 [package]
 name = "zhujian-android"
-version = "0.3.46"
+version = "0.3.47"
 description = "朱简安卓端(119 起全功能主力端;android-plan/phone-space-plan)——tauri 壳;数据层与同步全在共享 crate zhujian-core"
 authors = ["prehisle"]
 license = ""
@@ -48,7 +48,7 @@ ureq = { version = "2", features = ["json"] }
 # 106「下载」跳系统浏览器。
 tauri-plugin-opener = "2"
 # 截止提醒的手机那半(用户面 39①):每天到点一条系统通知。桌面壳同款依赖。
-# ⛔ **鸿蒙壳刻意不带它**(前端那侧由 `HAS_NOTIFICATION=false` 把整节摘掉)。
+# ⛔ **鸿蒙壳刻意不带它**(那一端走 ArkTS 桥 `shell/NoticeBridge.ets`)。
 tauri-plugin-notification = "2"
 # 剪贴板写入(696):`navigator.clipboard.writeText` 在旧 WebView 上被拒(Chrome 110 实测,带真实手势也拒),
 # 新的上可用(Chrome 151 实测)⇒ 三处复制钮统一走原生这条路,它两边都成。判据与量法见 src/lib.rs 那句接线上的注释。

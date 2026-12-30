@@ -14,7 +14,7 @@ import { clearInbox, goNotebook, inboxCompose, invoke, tryInvoke } from "./suppo
 //   Q6   设置「通用」里有「空间…」,点了收掉设置、开空间菜单;同步面板里的「空间…」恒在
 //   Q9   截止提醒说明第一句就是「应用没开着时不会响」
 //   Q11  用户指南链官网文档中心(WD-23)/ 关于页「反馈」点了开反馈框、邮箱是 mailto 链接(WD-33;#154)/
-//        「修改服务器」那一屏有警告(WD-25)/ 外观 · 语言 · 字号写「只影响这台电脑」(X-10)/
+//        改服务器那一屏有警告(WD-25)/ 外观 · 语言 · 字号写「只影响这台电脑」(X-10)/
 //        重开设置回到上次那一类;改完语言重载后设置开回语言那一行、三只窗的标题跟着换(WD-36 / #128)/ 白话词(WD-38)
 // 证不了、走真实例的(.zjshots/W4-fix/D2/):真恢复出一个空间后的回执与「去看看」(A16;YS_DB_PATH 形禁恢复)、
 // 自动备份那根 60 秒的线程(e2e 下不起)、「检查更新」(要连官网,e2e 不打网络)、字号真挪没挪位置的屏幕读数。
@@ -261,42 +261,42 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await $(".sync-overlay").waitForExist({ timeout: 5000, reverse: true });
   });
 
-  it("WD-25:「修改服务器」那一屏写明它只换地址、不是从官方换到自建用的", async () => {
+  it("WD-25:改服务器那一屏写明它只换地址、不是从官方换到自建用的", async () => {
     await goNotebook("inbox");
     await browser.execute(() => document.getElementById("sync-entry").click());
     await $(".sync-panel").waitForExist({ timeout: 5000 });
-    // 喂一份「已配置」状态(同 sync-ui.e2e.js):高级 → 修改服务器只在已配置态有。
+    // 喂一份「已配置」状态(同 sync-ui.e2e.js):账户 → 改服务器只在已配置态有。
     await browser.execute(() =>
       window.__TAURI__.event.emit("sync-status", {
         space: "main",
         status: {
           configured: true, state: "online", account_id: "01JQACCOUNT0000000000000000", device_id: "01JQ8F0000AAAAAAAAAAAAAAAA",
-          server_url: "wss://sync.example.invalid", peers_online: 0, error: null, frozen: [], suspended: 0, skew: false, clock_skew: false, roster: null,
+          server_url: "wss://sync.example.invalid", peers_online: 0, error: null, frozen: [], suspended: 0, skew: false, clock_skew: false, roster: null, account: null,
         },
       }),
     );
     const click = (l) => browser.execute((x) => [...document.querySelectorAll(".sync-panel button")].find((b) => b.textContent.trim() === x)?.click(), l);
-    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "高级…"))), {
+    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "账户…"))), {
       timeout: 5000,
       timeoutMsg: "喂进去的已配置状态没把面板翻到状态页",
     });
     // Q6:已配置态首页也有「空间…」(不随空间个数藏)。
     expect(await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].map((b) => b.textContent.trim()))).toContain("空间…");
-    await click("高级…");
-    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "修改服务器"))), { timeout: 5000 });
-    await click("修改服务器");
+    await click("账户…");
+    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "更改…"))), { timeout: 5000 });
+    await click("更改…");
     await $(".sync-panel .sync-warn").waitForExist({ timeout: 5000 });
     const warn = await browser.execute(() => document.querySelector(".sync-panel .sync-warn").textContent);
     expect(warn).toContain("只换地址、账户原样不动");
     expect(warn).toContain("不是在这里改");
-    // 应用评审取舍 E6(Esc 只退一层;此前这里一下就整个关掉):修改服务器 → 高级 → 首页 → 关。
+    // 应用评审取舍 E6(Esc 只退一层;此前这里一下就整个关掉):改服务器 → 账户 → 首页 → 关。
     const esc = () => browser.execute(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     const has = (l) => browser.execute((x) => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === x), l);
     await esc();
-    await browser.waitUntil(() => has("修改服务器"), { timeout: 5000, timeoutMsg: "「修改服务器」页上按 Esc 没回到「高级」那一页" });
+    await browser.waitUntil(() => has("更改…"), { timeout: 5000, timeoutMsg: "改服务器页上按 Esc 没回到「账户」那一页" });
     expect(await $(".sync-panel .sync-warn").isExisting()).toBe(false);
     await esc();
-    await browser.waitUntil(() => has("高级…"), { timeout: 5000, timeoutMsg: "「高级」页上按 Esc 没回到首页" });
+    await browser.waitUntil(() => has("账户…"), { timeout: 5000, timeoutMsg: "「账户」页上按 Esc 没回到首页" });
     expect(await $(".sync-overlay").isExisting()).toBe(true);
     await esc();
     await $(".sync-overlay").waitForExist({ timeout: 5000, reverse: true });
@@ -356,7 +356,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
     });
     expect(subs["截止提醒"]).toBe("应用没开着时不会响。");
     expect(whole["截止提醒"]).toContain("看板页头显示到期数的那枚按钮");
-    for (const k of ["外观", "语言", "界面字号"]) expect(whole[k]).toContain("只影响这台电脑,不会同步");
+    for (const k of ["外观", "配色", "语言", "界面字号"]) expect(whole[k]).toContain("只影响这台电脑,不会同步");
     expect(await browser.execute(() => document.querySelector(".settings-pane[data-cat='hotkeys'] .hkset-name").textContent)).toBe("随手记小窗");
     await showCat("about");
     const guide = await browser.execute(() =>

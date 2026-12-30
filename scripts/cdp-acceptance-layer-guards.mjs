@@ -14,7 +14,7 @@
 //     卡仍在 → 点「取消」收掉。⛔ 本资产绝不点第二拍(移动会永久删编辑历史)。
 //  E. **加入空间那一格空着就点「加入」要说话**:清空地址 → 点 → 提示「先填服务器地址」+ 光标进地址框;
 //     填回地址、码空着 → 「先填配对码」+ 光标进码框。原值原样放回。
-//  F. **筛选钮上下各 4px 的 halo 真接得住点**:`elementFromPoint` 打钮上沿外 2px / 下沿外 2px 都命中钮本身;
+//  F. **筛选条上药丸的 halo(上下各探出边框 6)真接得住点**:`elementFromPoint` 打钮上沿外 2px / 下沿外 2px 都命中钮本身;
 //     父标签的展开箭头(有的话)打中心命中的仍是箭头(halo 画在钮内容之上,箭头得浮上来)。
 //  收尾:时间轴无层态 → 一记返回**退到桌面**(一次即退、不留空炮 = 前面几段的守门账目是平的)→ 再拉起。
 //
@@ -309,7 +309,7 @@ const main = async () => {
       if(!p)return JSON.stringify(null);const q=p.getBoundingClientRect(),cx=q.left+q.width/2;
       r.h=q.height;r.above=document.elementFromPoint(cx,q.top-2)?.closest(".fpill")===p;
       r.below=document.elementFromPoint(cx,q.bottom+2)?.closest(".fpill")===p;
-      r.far=document.elementFromPoint(cx,q.top-6)?.closest(".fpill")===p;
+      r.far=document.elementFromPoint(cx,q.top-8)?.closest(".fpill")===p;
       const k=[...document.querySelectorAll("#filterbar .fcaret")].find(x=>{const z=x.getBoundingClientRect();return z.width>0&&z.left>4&&z.right<innerWidth-4;});
       if(k){const z=k.getBoundingClientRect();r.caret=document.elementFromPoint(z.left+z.width/2,z.top+z.height/2)===k;}
       return JSON.stringify(r)})()`),
@@ -318,7 +318,7 @@ const main = async () => {
   else {
     step("F-钮上沿外 2px 命中钮", f.above, `钮高 ${f.h.toFixed(1)}`);
     step("F-钮下沿外 2px 命中钮", f.below);
-    step("F-上沿外 6px 不归它(halo 只有 4px,没越到行间中线外)", !f.far);
+    step("F-上沿外 8px 不归它(halo 探出边框 6,没伸进顶栏)", !f.far);
     if (f.caret === undefined) step("F-展开箭头浮在 halo 上", "skip", "没有带子标签的父标签");
     else step("F-展开箭头浮在 halo 上", f.caret);
   }

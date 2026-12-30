@@ -41,6 +41,7 @@ const BASE_STATUS = {
   clock_skew: false,
   boot_hint: null,
   roster: null,
+  account: null,
 };
 const REVOKED_RAW = "服务器拒绝(账户被封禁,或本设备未注册/已吊销)";
 
@@ -250,7 +251,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     });
     expect(side.hidden).toBe(false);
     expect(side.text).toBe("离线");
-    expect(side.img).toContain("radial-gradient"); // 空心圈(不是实心朱点)
+    expect(side.img).toContain("radial-gradient"); // 空心圈(不是实心点)
     expect(side.bg).toBe("rgba(0, 0, 0, 0)");
     const btnState = () =>
       browser.execute(() => [...document.querySelectorAll(".sync-panel button")].find((b) => b.textContent === "现在重连")?.disabled ?? null);
@@ -395,13 +396,21 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       return { bottom: p.bottom, vh: window.innerHeight };
     });
     expect(g.bottom).toBeLessThanOrEqual(g.vh + 0.5);
-    // A48:执行那一下是实心朱砂(有底色),「取消」不是。
+    // A48:执行那一下是实心危险色,「取消」不是。
     const yes = await browser.execute(() => {
       const b = [...document.querySelectorAll(".dev-confirm button")].find((n) => n.textContent === "确认移除");
-      return { cls: b.className, bg: getComputedStyle(b).backgroundColor };
+      const d = document.createElement("i");
+      d.style.backgroundColor = "var(--bad)";
+      b.parentElement.append(d);
+      const bad = getComputedStyle(d).backgroundColor;
+      d.remove();
+      const others = [...document.querySelectorAll(".dev-confirm button")].filter((n) => n !== b).map((n) => getComputedStyle(n).backgroundColor);
+      return { cls: b.className, bg: getComputedStyle(b).backgroundColor, bad, others };
     });
     expect(yes.cls).toContain("dev-danger");
-    expect(yes.bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(yes.bg).toBe(yes.bad);
+    expect(yes.others.length).toBeGreaterThan(0);
+    expect(yes.others).not.toContain(yes.bad);
     // 真发命令(e2e 没服务器 ⇒ 壳回一句拒):红字落在确认块里;点「取消」一并收。
     await clickIn(".dev-confirm button", "确认移除");
     await browser.waitUntil(

@@ -32,6 +32,9 @@ export type KbSheetOpts = {
   input: HTMLElement;
   /** 限高:最大高度 = 可见区高 − 这个数。不传 = 不限高(捕获层那种小层)。 */
   reserveTop?: number;
+  /** 限高层的下限(默认 `MIN_SHEET_H`)。写字框就在层顶的那种传 0:手机横放、键盘起着时可见区只剩约 130,
+   *  按默认的下限留高,层顶那一截(正好是写字框)就顶出屏外了(筛选那一层,#161)。 */
+  minHeight?: number;
   /** 输入获得焦点而层还没开 → 开层(捕获层的「一步回捕获」/系统分享走这条)。 */
   openOnFocus?: boolean;
   onOpen?: () => void;
@@ -77,7 +80,7 @@ export function createKbSheet(o: KbSheetOpts): KbSheet {
   function fit(): void {
     if (o.reserveTop === undefined || !opened) return;
     const visible = vv ? vv.height : window.innerHeight;
-    sheet.style.maxHeight = `${Math.max(MIN_SHEET_H, visible - o.reserveTop)}px`;
+    sheet.style.maxHeight = `${Math.max(o.minHeight ?? MIN_SHEET_H, visible - o.reserveTop)}px`;
   }
 
   function open(): void {

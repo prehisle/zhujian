@@ -15,8 +15,9 @@
 //
 // # 判据(⛔ 承重的是 ②③⑤⑥⑪ 五格 —— 「算了什么」「不算什么」「只剩它们」「谁排前面」
 //   「今天没事但后天有的时候它还说不说话」)
-//  ① 钮在任务面出现,且是 #filter-stages 的**第一个孩子**(「状态」轴标之前)。
+//  ① 钮在任务面出现,且是 #filter-stages 的**第一个孩子**(「全部」之前)。
 //     .fstages 是单行横滑的,摆末尾在窄屏上等于没做 ⇒ 位置本身是判据的一部分。
+//     #161 起钮上只写「到期 N」(N = 三样加起来 = 点下去看到的张数),整句念给读屏(aria-label)、点开后写在底下那一行。
 //  ② 计数只算「未完成 ∧(今天到期 / 已逾期 / 3 天内到期)」:播种造了 6 种情形,
 //     期望 late=2 / now=1 / soon=1。⭐ 其中 **已完成但早已逾期**那条必须被排除
 //     (556-G 那条裁决的安卓那半);**+4 天那条**必须被排除(60-A 的窗口上界);
@@ -25,8 +26,8 @@
 //     上界真的画在 3 与 4 之间 —— 少任何一张,把窗口改成 0 天或改成 30 天都能绿。
 //  ③ 计数**不随任何筛选收缩**:挂上一个状态维筛选(只看某一列)后钮上的数一字不变 ——
 //     它答的是「今天我该处理什么」,那句话的意思不该被当前视野改写。
-//  ④ 有逾期时挂 .late(朱砂描边);未点开时不挂 .active。
-//     ⛔ 朱砂只跟着**逾期**走,快到期不该让它上身 —— 那格在 ⑪ 里验(那时 late=0)。
+//  ④ 有逾期时挂 .late(「逾期 N」上颜色);未点开时不挂 .active。
+//     ⛔ 那个颜色只跟着**逾期**走,快到期不该让它上身 —— 那格在 ⑪ 里验(那时 late=0)。
 //  ⑤ 点一下 → .active 上身,时间轴上**恰好只剩那 4 条**(+4 天 / 无截止 / 已完成逾期
 //     三条都得消失)。
 //  ⑥ 段内按截止升序:逾期最久的排最前(LATE5 → LATE1 → TODAY → SOON)。⚠ 播种顺序
@@ -44,7 +45,7 @@
 // # 这支守不到的那半(⛔ 别读成「全验过了」)
 //  - 合成 click 证的是「处理器接对了」,证不了手指点得到;那半靠 .fpill 既有的触区
 //    (与状态 chips 同皮同尺寸,229 那轮量过)。
-//  - 朱砂描边**长什么样**没验(只验 class 挂没挂上)—— 颜色那半由 check-contrast /
+//  - 那个颜色**长什么样**没验(只验 class 挂没挂上)—— 颜色那半由 check-contrast /
 //    check-theme-drift 两道门禁各守一角。
 //  - 跨本地午夜的重算没验(桌面那边有 armMidnightRefresh,安卓这一维跟着刷新走)。
 //  - 「3」这个窗口值两端各写一份(桌面 DUE_SOON_DAYS / 安卓同名常数),**没有门禁核它俩相等**;
@@ -137,7 +138,7 @@
       const b = dueBtn();
       // 「3 天内到期 1」/「1 due within 3d」—— 两语通吃,免得英文机上整支跑不了。
       const EXPECT_SOON_ONLY = ["3 天内到期 1", "1 due within 3d"];
-      const txt = b ? b.textContent.trim() : "";
+      const txt = b ? b.getAttribute("aria-label") : "";
       // ⚠ 前置自证:上一趟真的把那三条的截止摘掉了(否则下面在验别的局面)。
       const still = mine();
       ok("⑪ 前置:逾期/今天那三条已不在到期口径内(屏上七条都还在,只是没了截止日)", still.length === 7, {
@@ -211,19 +212,21 @@
     // 不是产品的红(skill「跑既有资产的三条」第 1 条)。仍然走 finally 摆局。
     if (arrived) {
 
-    // ① 位置:第一个孩子,且「状态」轴标在它后面
+    // ① 位置:第一个孩子,「全部」紧跟其后
     const bar = $("filter-stages");
     const b = dueBtn();
     ok("① 到期钮在,且是筛选行第一个孩子", b && bar.firstElementChild === b, {
       first: bar.firstElementChild ? bar.firstElementChild.className : null,
     });
-    ok("① 「状态」轴标仍在,排在它后面", bar.querySelector(".faxis") && bar.children[1] === bar.querySelector(".faxis"));
+    ok("① 「全部」紧跟在它后面", bar.children[1] && bar.children[1].dataset.stage === "all");
 
     // ②④ 计数与皮肤
     const txt0 = b ? b.textContent.trim() : "";
-    ok("② 计数 = 逾期2·今天1·3天内1(完成的逾期条 / +4 天 / 无截止 都不算)", EXPECT_LATE.includes(txt0), {
-      text: txt0,
+    const full0 = b ? b.getAttribute("aria-label") : "";
+    ok("② 计数 = 逾期2·今天1·3天内1(完成的逾期条 / +4 天 / 无截止 都不算)", EXPECT_LATE.includes(full0), {
+      full: full0,
     });
+    ok("② 钮上写「到期 4」(三样加起来)", b && b.querySelector(".fn").textContent === "4" && /^(到期|Due)4$/.test(txt0), { text: txt0 });
     ok("④ 有逾期 ⇒ 挂 .late", b && b.classList.contains("late"));
     ok("④ 未点开 ⇒ 不挂 .active", b && !b.classList.contains("active"));
 
@@ -238,8 +241,8 @@
     ok("③ 前置:所选那一列一条到期/快到期种子都没有(否则 ③ 是空测)", !inCol.some((s) => /逾期五天|逾期一天|今天到期|三天后/.test(s)), {
       inCol,
     });
-    ok("③ 挂上状态筛选后计数一字不变(它算的是整块任务面)", dueBtn() && dueBtn().textContent.trim() === txt0, {
-      after: dueBtn() ? dueBtn().textContent.trim() : null,
+    ok("③ 挂上状态筛选后计数一字不变(它算的是整块任务面)", dueBtn() && dueBtn().textContent.trim() === txt0 && dueBtn().getAttribute("aria-label") === full0, {
+      after: dueBtn() ? dueBtn().getAttribute("aria-label") : null,
     });
     stageBtns()[0].click(); // 回「全部」
     await sleep(250);
@@ -260,6 +263,10 @@
     ok("⑤ 窗口外(+4 天)那条不在 —— 边界刀的另一半", !shown.some((s) => s.includes("四天后")), { shown });
     ok("⑤ 无截止那条不在", !shown.some((s) => s.includes("没有截止日")), { shown });
     ok("⑤ 已完成但逾期那条不在", !shown.some((s) => s.includes("做完了")), { shown });
+    // #161:整句写在底下那一行,右端一枚「不筛了」。
+    ok("⑤ 底下那一行写着筛出几条与整句", !$("filter-now").hidden && $("filter-sum").textContent.includes(full0) && /4/.test($("filter-sum").textContent), {
+      sum: $("filter-sum").textContent,
+    });
 
     // ⑥ 段内按紧急度升序(前置见上:自然序与它不同,所以这一格真的在量排序)
     ok("⑥ 逾期最久的排最前(五天 < 一天 < 今天 < 三天后)", shown.join("|") === EXPECT_ORDER.join("|"), {

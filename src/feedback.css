@@ -1,7 +1,7 @@
 /* 反馈浮层(#154,feedback.ts)。遮罩与顶对齐照同步浮层(sync.css:长高只往下长、封顶后自己滚);钮吃 controls.css 的
-   .hbtn,主行动是实心朱砂那一档。 */
+   .hbtn,主行动是实心主色那一档。 */
 .feedback-entry { margin-top: auto; } /* 底下三枚从它起一起沉到侧栏底部 */
-.feedback-entry .fb-word { color: var(--seal-ink); }
+.feedback-entry .fb-word { color: var(--side-ink); font-weight: 600; }
 .fb-overlay {
   position: fixed;
   inset: 0;
@@ -18,7 +18,7 @@
   max-height: calc(100vh - min(10vh, 84px) - 24px);
   overflow-y: auto;
   box-sizing: border-box;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+  background: var(--raised);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--float-shadow);
@@ -27,7 +27,7 @@
 .fb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .fb-title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-16); letter-spacing: 0.04em; color: var(--ink); }
 .fb-close { flex: none; width: 28px; height: 24px; padding: 0; border: none; background: transparent; color: var(--ink-faint); font-size: var(--fs-14); line-height: 1; cursor: pointer; }
-.fb-close:hover { color: var(--seal); }
+.fb-close:hover { color: var(--ink); }
 .fb-sub { margin: 4px 0 12px; font-size: var(--fs-13); line-height: 1.6; color: var(--ink-soft); }
 .fb-text {
   display: block;
@@ -46,9 +46,7 @@
   padding: 10px 12px;
   outline: none;
   resize: none;
-  transition: border-color 0.14s;
 }
-.fb-text:focus { border-color: var(--seal-line); }
 .fb-text::placeholder { color: var(--ink-soft); }
 .fb-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
 .fb-shots { display: contents; }
@@ -58,7 +56,7 @@
 .fb-hint { font-size: var(--fs-12); color: var(--ink-soft); }
 .fb-scene { margin: 14px 0 0; }
 .fb-scene > label { display: inline-flex; align-items: center; gap: 8px; min-height: 24px; font-size: var(--fs-13); color: var(--ink); cursor: pointer; }
-.fb-scene input { accent-color: var(--seal); width: 15px; height: 15px; margin: 0; }
+.fb-scene input { accent-color: var(--tick); width: 15px; height: 15px; margin: 0; }
 .fb-scene p { margin: 2px 0 0 23px; font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); }
 .fb-scene details { margin: 0 0 0 23px; }
 .fb-scene summary { min-height: 24px; padding: 3px 0; font-size: var(--fs-12); color: var(--ink-soft); cursor: pointer; }
@@ -75,15 +73,16 @@
   overflow-wrap: anywhere;
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   user-select: text;
 }
 .fb-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0 0; }
 .fb-foot p { margin: 0; font-size: var(--fs-12); line-height: 1.6; color: var(--ink-soft); }
-.fb-foot p.err { color: var(--seal-ink); }
+.fb-foot p.err { color: var(--bad-ink); }
 .fb-foot p.ok { color: var(--ink); }
-.fb-foot .hbtn { min-height: 31px; padding: 5px 18px; font-size: var(--fs-13); }
+/* position:这枚钮的字与「点不点得了」是同一刻变的。苹果的内核(macOS 26)上,半透明一撤、钮往左一撑宽,撑出来的那一截不画 ——「导入 4 条」
+   只剩「入 4 条」;自己先占一层就画得全。 */
+.fb-foot .hbtn { position: relative; min-height: 31px; padding: 5px 18px; font-size: var(--fs-13); }
 .fb-foot .hbtn:disabled { opacity: 0.5; cursor: default; } /* 还没写字:看得出点不了(同留言框那枚「发送」) */
 .fb-list { margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); }
 .fb-list h3 { margin: 0 0 4px; font-family: var(--font-serif); font-size: var(--fs-14); font-weight: 600; color: var(--ink); }
@@ -92,5 +91,5 @@
 .fb-item .fb-when { margin-right: 8px; font-size: var(--fs-12); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .fb-item .fb-wait { font-size: var(--fs-12); color: var(--ink-soft); white-space: nowrap; }
 .fb-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: var(--fs-12); color: var(--ink-soft); }
-.fb-reply { margin: 6px 0 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--seal-tint); border-radius: var(--radius-sm); user-select: text; scroll-margin: 20px 0; }
-.fb-reply b { margin-right: 6px; font-weight: 600; color: var(--seal-ink-on-seal-tint); }
+.fb-reply { margin: 6px 0 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper); border-radius: var(--radius-sm); user-select: text; scroll-margin: 20px 0; }
+.fb-reply b { margin-right: 6px; font-weight: 600; }

@@ -116,7 +116,7 @@ describe("908 桌面观感:顶栏 / 药丸 / 候选 / 返回 / 回收站计数",
           const p = m[1].split(",").map((x) => parseFloat(x));
           return p.length === 4 ? p[3] : 1;
         };
-        return { bgAlpha: alpha(cs.backgroundColor), weight: cs.fontWeight, dot: getComputedStyle(c, "::before").content, h: c.getBoundingClientRect().height };
+        return { bgAlpha: alpha(cs.backgroundColor), ink: cs.color, edge: alpha(cs.borderTopColor), dot: (({ content, width, height, backgroundColor }) => ({ content, width, height, painted: alpha(backgroundColor) > 0 }))(getComputedStyle(c, "::before")), h: c.getBoundingClientRect().height };
       };
       const tagH = [...document.querySelectorAll(".v-inbox .note .tag")].find((n) => n.offsetParent !== null)?.getBoundingClientRect().height ?? -1;
       return { on: read(pick(on)), off: read(pick(off)), tagH };
@@ -124,9 +124,11 @@ describe("908 桌面观感:顶栏 / 药丸 / 候选 / 返回 / 回收站计数",
     await browser.execute(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
     expect(r.off.bgAlpha).toBe(0); // 中性:透明底(此前淡朱底 = 「已挂上」那枚章的样子)
     expect(r.on.bgAlpha).toBeGreaterThan(0); // 挂上的点亮
-    expect(Number(r.on.weight)).toBeGreaterThan(Number(r.off.weight));
-    expect(r.off.dot).toBe('"●"');
-    expect(r.on.dot).toBe('"●"');
+    expect(r.on.ink).not.toBe(r.off.ink); // 字也换一色;不再靠加粗(#163:加粗会让名字变宽、后面的候选跟着挪)
+    expect(r.off.edge).toBe(0); // 没选的那枚连框也没有(#163)
+    // 色点是画出来的一粒 7px 圆,不是「●」字符(#163)
+    expect(r.off.dot).toEqual({ content: '""', width: "7px", height: "7px", painted: true });
+    expect(r.on.dot).toEqual({ content: '""', width: "7px", height: "7px", painted: true });
     // 与卡上标签章同族:章 22、候选多 2px 到 §2.3 热区底线 24(候选要点、章只显示)
     expect(r.off.h).toBeGreaterThanOrEqual(24);
     expect(r.off.h - r.tagH).toBeLessThanOrEqual(2);

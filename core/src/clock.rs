@@ -152,11 +152,11 @@ impl Clock {
     }
 
     fn persist(&self, conn: &Connection) -> Result<(), String> {
-        conn.execute(
+        conn.prepare_cached(
             "INSERT INTO sync_meta (key, value) VALUES ('last_hlc', ?1) \
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            [encode_watermark(self.last_wall_ms, self.last_counter)],
         )
+        .and_then(|mut s| s.execute([encode_watermark(self.last_wall_ms, self.last_counter)]))
         .map_err(|e| e.to_string())?;
         Ok(())
     }

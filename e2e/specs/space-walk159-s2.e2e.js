@@ -9,6 +9,7 @@ import { invoke, goNotebook, inboxShow, inboxAction, boardAction, docAction } fr
 //   A12  任务的列不随迁:问句与回执说「会落在那边「待办」最上,原来在「进行中」」(WD-09)
 //   Q6   切空间说一声;多个空间时「随手记一笔」写上空间名;每个空间各记自己的筛选与滚动位(WD-17 / WD-18)
 //   A11 + WD-39  改空间名框预填原名并全选;撞名时字留着、红字不带「出错:」
+//   #150  两本各出了一串配对码:回到前一本还是原来那串;码没到就切走的,回来时它已经在那儿;一本的码死了不碍着另一本
 //
 // ⚠ e2e 恒单空间(YS_DB_PATH 下后端禁扫禁建空间),真的跨空间移动走不到。⇒ 这支只验**前端那半**:页内把
 // IPC 包一层,假出第二个空间「演示:另一个」—— 发往它的命令把 spaceId 改写成 main(于是它显示的是同一份
@@ -28,7 +29,7 @@ async function installFakeSpace() {
     (fake, fakeName) => {
       const realFetch = window.__w159RealFetch ?? window.fetch;
       window.__w159RealFetch = realFetch;
-      window.__w159 = { calls: [], moveResult: null, renameErr: null, createErr: null, renamed: null };
+      window.__w159 = { calls: [], moveResult: null, renameErr: null, createErr: null, renamed: null, pairs: {}, pairGate: null };
       const reply = (v, ok = true) =>
         Promise.resolve(
           new Response(JSON.stringify(v ?? null), {
@@ -69,6 +70,13 @@ async function installFakeSpace() {
           const err = cmd === "rename_space" ? w.renameErr : w.createErr;
           if (!err && cmd === "rename_space" && args) w.renamed = { id: args.spaceId, name: args.name };
           return err ? reply(err, false) : reply(cmd === "create_space" ? { id: fake, name: fakeName, status: null, alive: true } : null);
+        }
+        // 出码照 core 的规矩来(#150):每本各一场,活着时再要就拒。
+        if (cmd === "sync_pair_start") {
+          if (w.pairs[args.spaceId]) return reply("已有配对在进行中", false);
+          w.pairs[args.spaceId] = args.spaceId === fake ? "222222222-BBBB-BBBB" : "111111111-AAAA-AAAA";
+          const code = w.pairs[args.spaceId];
+          return w.pairGate ? w.pairGate.then(() => reply(code)) : reply(code);
         }
         // 前台空间喂壳:假空间那一发不能改写成 main —— 壳会回声一条 `space-foreground: main`,notebook 跟着
         // 把视图切回默认空间(真空间时回声的就是目标自己,switchSpace 对同 id 是 no-op)。
@@ -140,6 +148,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await browser.waitUntil(async () => (await browser.execute(() => localStorage.getItem("zhujian.last-space"))) !== FAKE, {
       timeout: 5000,
     });
+    await browser.execute(() => localStorage.removeItem("zhujian.last-server")); // #150 那例喂过一份「连着」的状态
   });
 
   it("Q4 + A2:随记的移动面板先说后果,选了空间才出「确认移动」;挪不动的话原样说清怎么办;Esc 退", async () => {
@@ -426,5 +435,116 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
       timeout: 5000,
       timeoutMsg: `改完名记一笔框的灰字没跟着换:${await ph()}`,
     });
+  });
+
+  // ---- #150:配对码每本一场 ----
+  /** 两本都喂成「开着同步、连着」(e2e 没有服务器),同步浮层里才有「添加设备」。 */
+  async function bothOnline() {
+    await browser.execute((fake) => {
+      for (const space of ["main", fake])
+        void window.__TAURI__.event.emit("sync-status", {
+          space,
+          status: {
+            configured: true, state: "online", account_id: "01JQACCOUNT0000000000000000", device_id: "01JQ8F0000AAAAAAAAAAAAAAAA",
+            server_url: "ws://127.0.0.1:1", peers_online: 0, error: null, frozen: [], suspended: 0, skew: false, clock_skew: false,
+            boot_hint: null, roster: null, account: null,
+          },
+        });
+    }, FAKE);
+  }
+  const panel = () =>
+    browser.execute(() => {
+      const p = document.querySelector(".sync-panel");
+      return p && {
+        code: p.querySelector(".sync-code")?.textContent ?? null,
+        err: p.querySelector(".sync-err")?.textContent ?? null,
+        btns: [...p.querySelectorAll("button")].map((b) => b.textContent.trim()),
+      };
+    });
+  /** 打开同步浮层,交回头一眼看见的样子。 */
+  async function openSync() {
+    await browser.execute(() => document.getElementById("sync-entry").click());
+    await $(".sync-panel").waitForExist({ timeout: 5000 });
+    return panel();
+  }
+  async function closeSync() {
+    await browser.execute(() => document.querySelector(".sync-panel .sync-close").click());
+    await $(".sync-panel").waitForExist({ timeout: 5000, reverse: true });
+  }
+  async function addDevice() {
+    await browser.waitUntil(async () => (await panel()).btns.includes("添加设备"), { timeout: 5000, timeoutMsg: `首页上没有「添加设备」:${JSON.stringify(await panel())}` });
+    await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].find((b) => b.textContent.trim() === "添加设备").click());
+  }
+  async function waitCode(code) {
+    await browser.waitUntil(async () => (await panel())?.code === code, { timeout: 5000, timeoutMsg: `没等到 ${code}:${JSON.stringify(await panel())}` });
+  }
+  async function goSpace(name) {
+    await browser.execute(() => document.getElementById("space-entry").click());
+    await $(".space-menu").waitForExist({ timeout: 5000 });
+    await browser.execute((n) => [...document.querySelectorAll(".space-menu .space-row")].find((r) => r.querySelector(".space-row-name")?.textContent === n).click(), name);
+    await browser.waitUntil(async () => browser.execute((n) => document.getElementById("space-name").textContent === n, name), { timeout: 5000, timeoutMsg: `没切到「${name}」` });
+  }
+  const spaceName = () => browser.execute(() => document.getElementById("space-name").textContent);
+
+  it("#150:两本各出了一串配对码,回到前一本还是原来那串;另一本的码死了不碍着它", async () => {
+    await goNotebook("inbox");
+    await installFakeSpace();
+    await remount("inbox");
+    const mainName = await spaceName();
+    await bothOnline();
+    await openSync();
+    await addDevice();
+    await waitCode("111111111-AAAA-AAAA");
+    await closeSync();
+
+    await goSpace(FAKE_NAME);
+    expect((await openSync()).code).toBe(null); // 那一本还没出过码:看见的是首页,不是前一本的码
+    await addDevice();
+    await waitCode("222222222-BBBB-BBBB");
+    await closeSync();
+
+    // 回到前一本:打开就是原来那串(改前:回到首页,再点「添加设备」只说「已有配对在进行中」,要等十分钟)。
+    await goSpace(mainName);
+    expect(await openSync()).toMatchObject({ code: "111111111-AAAA-AAAA", err: null });
+    await closeSync();
+
+    // 人在这边时,另一本那串过期了 ⇒ 这边照旧;切过去是首页,能重新出码。
+    await browser.execute((fake) => window.__TAURI__.event.emit("sync-pair", { space: fake, phase: "failed", detail: "配对超时(配对码 10 分钟内有效)" }), FAKE);
+    await browser.pause(200);
+    expect(await openSync()).toMatchObject({ code: "111111111-AAAA-AAAA", err: null });
+    await closeSync();
+    await goSpace(FAKE_NAME);
+    expect(await openSync()).toMatchObject({ code: null, err: null });
+    await browser.execute((fake) => delete window.__w159.pairs[fake], FAKE); // core 那边那一场也没了
+    await addDevice();
+    await waitCode("222222222-BBBB-BBBB");
+    await closeSync();
+  });
+
+  it("#150:码还没到就切走了,回来时它已经在那儿;浮层开着时别处把空间切了,看见的是新那一本", async () => {
+    await goNotebook("inbox");
+    await installFakeSpace();
+    await remount("inbox");
+    const mainName = await spaceName();
+    await bothOnline();
+    await browser.execute(() => {
+      window.__w159.pairGate = new Promise((r) => (window.__w159.letGo = r)); // ⛔ 别写成「把它返回出来」:驱动会一直等它
+    });
+    await openSync();
+    await addDevice();
+    expect((await panel()).code).toBe(null); // 前置:码真还没到
+    await closeSync();
+    await goSpace(FAKE_NAME);
+    await browser.execute(() => window.__w159.letGo());
+    await browser.pause(200);
+    await goSpace(mainName);
+    await openSync();
+    await waitCode("111111111-AAAA-AAAA");
+    // 捕获浮窗里换了空间 = 笔记窗跟着换(壳发 space-foreground):出码页是那一本自己的,不留在屏上。
+    await browser.execute((fake) => window.__TAURI__.event.emit("space-foreground", fake), FAKE);
+    await browser.waitUntil(async () => (await spaceName()) === FAKE_NAME, { timeout: 5000 });
+    expect(await panel()).toMatchObject({ code: null, err: null });
+    expect((await panel()).btns).toContain("添加设备");
+    await closeSync();
   });
 });

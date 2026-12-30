@@ -86,7 +86,6 @@ const SOURCES = [
  */
 const ALLOW = [
   // ---- ① 小于 12px:纯装饰 ----
-  { file: "src/board.css", selector: ".v-board .tl-date::before", value: "8px", why: "content:\"◆ \" 朱砂菱形记号,与 341 收成 --radius-seal 的是同一族记号,不承载文字" },
   { file: "src/filter-bar.css", selector: ".tf-pill.child::before", value: "11px", why: "content:\"↳\" 层级指示字形,当图标用" },
   { file: "android/index.html", selector: ".fpill.child::before", value: "11px", why: "同上,安卓那份" },
   { file: "android/index.html", selector: ".fcaret", value: "11px", why: "展开/收起箭头字形" },

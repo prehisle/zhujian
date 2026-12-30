@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title data-i18n="shell.captureTitle">朱简 · 捕获</title>
-    <!-- 明暗定色(250):首帧之前就把生效色写进 <html data-theme>——晚一帧上色就是亮暗
-         闪一下(163 闪烁族契约)。规则与 src/theme-mode.ts 完全一致(存的不是 light /
-         dark 就算「自动」、跟系统);那边是真正的开关,这里只是提前落地同一条规则。
+    <!-- 明暗与配色定色(250 / #163):首帧之前就写进 <html data-theme / data-palette>——晚一帧上色就是
+         闪一下(163 闪烁族契约)。规则与 src/theme-mode.ts 完全一致(明暗存的不是 light /
+         dark 就算「自动」、跟系统;配色没存过 = 朱墨);那边是真正的开关,这里只是提前落地同一条规则。
          **两个不透明的窗口壳各一份**(capture / notebook),内容一字不差,改一处记得改另一处。
          ⛔ 606 起的第三只 lightbox 遮罩窗**刻意没有这段** —— 它只有暗遮罩和一张图,
          没有会闪的底色可定(理由写在 lightbox.html 里)。 -->
@@ -16,6 +16,8 @@
         if (m !== "light" && m !== "dark")
           m = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         document.documentElement.dataset.theme = m;
+        var p = localStorage.getItem("zhujian.palette");
+        if (p) document.documentElement.dataset.palette = p;
       })();
     </script>
     <!-- 无合成器的桌面(418):本窗是透明浮窗,没有合成器时那圈透明底在屏幕上是一块黑
@@ -28,6 +30,7 @@
           document.documentElement.dataset.wm = "flat";
       })();
     </script>
+    <link rel="stylesheet" href="/shared/palettes.css" />
     <link rel="stylesheet" href="/src/theme.css" />
     <style>
       * { box-sizing: border-box; }
@@ -58,34 +61,17 @@
       }
 
       .slip {
+        --btn: color-mix(in srgb, var(--ink) 6%, transparent); /* 白底上的次要按钮 = 一层淡墨(同 controls.css 那串容器) */
         position: relative;
         flex: 1;
         display: flex;
         flex-direction: column; /* textarea on top, pasted-image preview strip below */
         border-radius: var(--radius-lg);
-        background: linear-gradient(180deg, var(--raised), var(--raised-edge));
+        background: var(--raised);
         box-shadow: var(--slip-shadow);
         overflow: hidden;
         outline: 1px solid var(--line);
         outline-offset: -1px;
-      }
-      .slip::before { /* fine paper grain */
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background-image: var(--grain);
-        opacity: 0.04;
-        mix-blend-mode: multiply;
-      }
-      .slip::after { /* cinnabar bookmark ribbon down the left edge */
-        content: "";
-        position: absolute;
-        left: 0; top: 14px; bottom: 14px;
-        width: 3px;
-        border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
-        background: var(--seal);
-        opacity: 0.85;
       }
 
       #capture {
@@ -103,12 +89,7 @@
         letter-spacing: 0.005em;
         caret-color: var(--seal);
       }
-      /* 621:从 --ink-faint 升一档到 --ink-soft(照 336 判例:承载「这个区的全部说明」的
-         那句话轻到读不出来就不是提示了)。⚠ 它压的不是纸面色而是 .slip 自己那道渐变
-         (--raised → --raised-edge)⇒ 读数按这行字在渐变上的位置算,不是压两端:
-         亮档 2.29 → 5.19、暗档 3.29 → 5.55(量法 = 真 DOM 的 computed style 探针,
-         见 progress-log 621;⛔ 对比度门禁判不到这里,渐变底是它的盲区之一)。
-         ⚠ 这一处是 16px(继承 #capture),判据是 §2.2 的 4.5 那一档,不是 <14px 的 5.0。 */
+      /* 621:走 --ink-soft 不走 --ink-faint(照 336 判例:承载「这个区的全部说明」的那句话轻到读不出来就不是提示了)。 */
       #capture::placeholder {
         color: var(--ink-soft);
         font-style: italic;
@@ -116,7 +97,7 @@
       }
 
       /* 按键说明条(621,ui-consistency-plan J):正文为空时显,长得像三枚「键帽 + 一句」,
-         与主窗 .hbtn .k 同一套语言。⛔ 别把它写成常显 —— 它此前是 placeholder,
+         键帽 = 一块淡底、不描边,同设置里的键位表。⛔ 别把它写成常显 —— 它此前是 placeholder,
          「一开始打字就让位」是原本就有的行为,这里只换了形不换时机。 */
       #cap-keys {
         display: flex;
@@ -137,14 +118,12 @@
       #cap-keys kbd {
         font-family: var(--font-sans);
         font-size: var(--fs-12);
-        font-weight: 600;
         letter-spacing: 0.04em;
         color: var(--ink-soft);
         background: color-mix(in srgb, var(--ink) 6%, transparent);
-        border: 1px solid var(--line-strong);
         border-radius: var(--radius-xs);
-        padding: 1px 5px;
-        min-width: 15px;
+        padding: 2px 6px;
+        min-width: 17px;
         text-align: center;
       }
 
@@ -161,11 +140,11 @@
         padding: 0 20px 12px 22px;
         margin: 0;
         font: var(--fs-12)/1.5 var(--font-sans);
-        color: var(--seal-ink);
+        color: var(--bad-ink);
       }
       #cap-err:empty { display: none; }
 
-      /* 目标空间标(工序 8,§9 目标可见):右上角一枚小印,亮出捕获落点。
+      /* 目标空间标(工序 8,§9 目标可见):右上角一枚小药丸,亮出捕获落点。
          只在 ≥2 空间时显示(单空间落点无歧义,纯噪音,main.ts 控 hidden);
          入流占位、不悬浮——绝不叠在输入文字上(负下边距只探进 textarea 的
          上内边距空白区,首行文字仍在其下 8px)。 */
@@ -173,19 +152,17 @@
         align-self: flex-end;
         margin: 10px 14px -8px 0;
         font: var(--fs-12)/1 var(--font-sans);
-        color: var(--seal-ink-on-seal-tint);
-        background: var(--seal-tint);
+        color: var(--ink-soft);
+        background: var(--btn);
         border-radius: var(--radius-pill);
         padding: 3px 9px;
         /* 可点切换空间(方案 B):点它弹空间选择器,连带切 notebook。 */
         cursor: pointer;
-        border: 0;
+        border: 1px solid transparent;
         max-width: 40%;
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
-      /* hover 照 337 的规矩往 var(--ink) 压(幽灵档 6%),翻面由令牌完成 —— 原先是
-         全仓唯一一处 filter: brightness() 型 hover,恒往黑压,暗色档下方向反了。 */
-      #cap-space:hover { background: color-mix(in srgb, var(--ink) 6%, var(--seal-tint)); }
+      #cap-space:hover { color: var(--ink); border-color: var(--seal-line); }
       #cap-space[hidden] { display: none; }
       #cap-space::after { content: " ▾"; opacity: 0.6; }
 
@@ -198,7 +175,7 @@
         margin: 10px 14px 0 22px;
         padding: 7px 11px;
         border-radius: var(--radius-sm);
-        background: var(--seal-tint);
+        background: var(--paper);
         font: var(--fs-12)/1.45 var(--font-sans);
       }
       #cap-hotkey[hidden] { display: none; }
@@ -208,19 +185,18 @@
         border: 0;
         background: transparent;
         cursor: pointer;
-        color: var(--seal-ink-on-seal-tint);
+        color: var(--ink);
         font: inherit;
         padding: 0;
       }
       #cap-hotkey .hk-fix:hover { text-decoration: underline; }
       #cap-hotkey .hk-x {
         cursor: pointer;
-        color: var(--seal);
-        opacity: 0.6;
+        color: var(--ink-soft);
         font: var(--fs-15)/1 var(--font-sans);
         padding: 0 2px;
       }
-      #cap-hotkey .hk-x:hover { opacity: 1; }
+      #cap-hotkey .hk-x:hover { color: var(--ink); }
 
       /* 本次捕获的修饰(模式 + 标签)chips:在正文上方,亮出这条会存成什么。
          入流占位、随 fitWindow 长高;无 chip 时整块不占位。 */
@@ -237,16 +213,11 @@
         gap: 4px;
         font: var(--fs-12)/1 var(--font-sans);
         border-radius: var(--radius-pill);
-        padding: 4px 8px;
-        border: 1px solid var(--line);
+        padding: 5px 9px;
         color: var(--ink);
-        /* 底透出 slip 的纸面。235 起这里写的是 `var(--surface)`,而那个令牌**哪份令牌表
-           里都没有** —— 不带兜底的 var() 整条声明作废(IACVT),所以它一直就是这个样子
-           (同 336 的 --rule 判例)。338 把门禁扫到 html 壳里才照出来;写明它,别留幽灵。
-           只读的元信息 chip 也是这么写的(src/tasktime.css 的 .task-meta .chip)。 */
-        background: transparent;
+        background: var(--btn);
       }
-      .cap-chip.mode { color: var(--seal-ink-on-seal-tint); border-color: var(--seal-tint); background: var(--seal-tint); }
+      .cap-chip.mode { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
       .cap-chip .x {
         cursor: pointer;
         opacity: 0.55;
@@ -303,7 +274,7 @@
       .cmd-row.hi, .space-pick-row.hi, .space-pick-row:hover, .cmd-row:hover {
         background: var(--seal-tint);
       }
-      .cmd-name { color: var(--seal-ink); font-weight: 600; min-width: 52px; }
+      .cmd-name { color: var(--ink); font-weight: 600; min-width: 52px; }
       .cmd-label { color: var(--ink); }
       .cmd-hint { color: var(--ink-faint); margin-left: auto; font-size: var(--fs-12); }
       /* 状态点(sync-dot 配色住 sync.css,capture 窗没加载它,内联最小份)。 */
@@ -316,7 +287,7 @@
          理由与登记见 src/sync.css 那处同名规则。 */
       .space-pick-row .sync-dot.on { background: var(--ok); border-color: transparent; }
       .space-pick-row .sync-dot.busy { background: #c9973a; border-color: transparent; }
-      .space-pick-row .sync-dot.err { background: var(--seal); border-color: transparent; }
+      .space-pick-row .sync-dot.err { background: var(--bad-ink); border-color: transparent; }
       .space-pick-row .cur { margin-left: auto; color: var(--seal); }
     </style>
   </head>

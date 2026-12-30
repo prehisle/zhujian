@@ -6,7 +6,7 @@
 //  A3   从搜索结果点进一条(时间轴 / 回收站 / 长文)后,返回键入口(`__zhujianHandleBack`,原生返回键调的就是它)
 //       回到搜索结果:词、结果、滚动位都在、焦点不进框;再按一次回时间轴;再按 = 无层可关(交回系统)—— 中间不留空炮。
 //       落点卡的操作面开着时,第一下先收操作面、第二下才回搜索。用户自己点底栏走开 = 不再回搜索。
-//  A14  落点那张卡挂定位框(朱砂描边 + 柔光,比 1.2 s 的 flash 长、几秒后自己褪);回收站里的命中落到对应段的那一条。
+//  A14  落点那张卡挂定位框(主色描边 + 柔光,比 1.2 s 的 flash 长、几秒后自己褪);回收站里的命中落到对应段的那一条。
 //  A17  从结果回到搜索页 / 顶栏再开搜索:结果列表停在原来的滚动位。
 //  A4   有结果时也写「改过的旧版本也一起搜」;只在旧版本命中的那张标「命中改过的旧版本」、点进去落点卡上说去哪儿看。
 //  Q8   打字停一下自动出结果(去抖:连敲几下只发一次 search_notes;组字期间不发、上屏才发);一改词旧结果当场清掉;
@@ -118,7 +118,6 @@
   // ---- 播种 ----
   const ids = { notes: [], tasks: [], topics: [], space: null };
   const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-  const tagsWereOpen = $("filterbar").classList.contains("tags-open") && !$("filterbar").classList.contains("tags-fit");
   try {
     const capture = async (content) => {
       const id = await inv("capture_idea", { content });
@@ -179,7 +178,7 @@
     const fc = hitCard(ids.flow[0]);
     const marks = [...(fc?.querySelectorAll(".content mark.hit") ?? [])].map((m) => m.textContent);
     ok("Q8 命中词标红(每个词都标)", marks.includes("发票") && marks.includes(M), marks);
-    ok("Q8 标红是朱砂淡底(视觉本体)", !!fc && getComputedStyle(fc.querySelector("mark.hit")).fontWeight >= 600 && getComputedStyle(fc.querySelector("mark.hit")).backgroundColor !== "rgba(0, 0, 0, 0)");
+    ok("Q8 标出来的词有一层淡底、加粗(视觉本体)", !!fc && getComputedStyle(fc.querySelector("mark.hit")).fontWeight >= 600 && getComputedStyle(fc.querySelector("mark.hit")).backgroundColor !== "rgba(0, 0, 0, 0)");
     ok("Q8 卡脚的章 / 标签不标红", !fc?.querySelector("footer mark"));
     // 改词:旧结果当场清掉
     type(sin, `${M} 发票x`);
@@ -210,7 +209,7 @@
     const oc = await until(() => hitCard(ids.old), 6000);
     ok("A4 只在旧版本命中的那张在结果里", !!oc && hitCards().length === 1, hitCards().length);
     ok("A4 卡上标「命中改过的旧版本」", oc?.querySelector(".old-hit")?.textContent === "命中改过的旧版本");
-    ok("A4 …那枚是虚线框(不是标签的样子)", !!oc && getComputedStyle(oc.querySelector(".old-hit")).borderTopStyle === "dashed");
+    ok("A4 …那枚就是一句小字:不套框、不铺底、前面没有标签那粒点", (() => { const e = oc?.querySelector(".old-hit"); if (!e) return false; const c = getComputedStyle(e); return c.borderTopStyle === "none" && c.backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(e, "::before").content === "none"; })());
 
     // ================= A3 / A14 / A17:时间轴落点 =================
     await search(`${M} 发票`);
@@ -234,7 +233,7 @@
       await settle(landed);
       ok("A14 落点卡在屏内", inView(landed), landed.getBoundingClientRect().top);
       const cs = getComputedStyle(landed);
-      ok("A14 定位框看得见(朱砂描边 + 阴影,判视觉本体)", cs.boxShadow !== "none" && cs.borderTopColor !== getComputedStyle(tlCard(ids.flow[3]) ?? landed).borderTopColor, { shadow: cs.boxShadow.slice(0, 60), border: cs.borderTopColor });
+      ok("A14 定位框看得见(主色描边 + 阴影,判视觉本体)", cs.boxShadow !== "none" && cs.borderTopColor !== getComputedStyle(tlCard(ids.flow[3]) ?? landed).borderTopColor, { shadow: cs.boxShadow.slice(0, 60), border: cs.borderTopColor });
       await sleep(1500);
       ok("A14 1.5 s 后还在(比旧的 1.2 s flash 长)", landed.classList.contains("located"));
       ok("A14 …几秒后自己褪掉", !!(await until(() => !landed.classList.contains("located"), 5000)));
@@ -244,7 +243,8 @@
     await until(() => tlCard(ids.flow[4])?.querySelector(".panel"), 2000);
     ok("前置:落点卡操作面开着", !!tlCard(ids.flow[4])?.querySelector(".panel"));
     ok("A3 第一下返回被页面接住", back() === true);
-    await sleep(500);
+    // 返回是异步落地的:安卓 11 的虚拟机上量到过 0.9 秒 ⇒ 等它收,别干等半秒
+    await until(() => !tlCard(ids.flow[4])?.querySelector(".panel"), 3000);
     ok("A3 …先收落点卡的操作面、搜索面还没开", !tlCard(ids.flow[4])?.querySelector(".panel") && noPane());
     ok("A3 第二下返回被页面接住", back() === true);
     const reopened = await until(() => paneOpen("search-pane"), 3000);
@@ -346,15 +346,15 @@
     await closePanes();
 
     // ================= Q8 / A5:随记页筛选 =================
-    if (tagsWereOpen) click($("filter-expand")); // 收起成单行横滑(A5 要的那一形)
-    await sleep(300);
-    const pillOf = (tid) => document.querySelector(`#filter-topics .fpill[data-topic-id="${tid}"]`);
+    // #161 起随记的标签就在条上那一排里(`#filter-quick`);全部标签还有一份在「筛选」点开的那一层。
+    const pillOf = (tid) => document.querySelector(`#filter-quick .fpill[data-topic-id="${tid}"]`);
     ok("前置:时间轴上有本趟的两枚标签", !!pillOf(ids.tA) && !!pillOf(ids.tB));
-    const ftop = $("filter-topics");
+    const ftop = $("filter-quick");
+    const now = $("filter-now"); // 「在筛什么」那一行(字在 #filter-sum,右端一枚「不筛了」)
     click(pillOf(ids.tA));
     await sleep(200);
     const sum = $("filter-sum");
-    ok("Q8 筛一枚标签:写「筛出 3 条 · 标签「…」」", !sum.hidden && sum.textContent === `筛出 3 条 · 标签「${M}甲」`, sum.textContent);
+    ok("Q8 筛一枚标签:写「筛出 3 条 · 标签「…」」", !now.hidden && sum.textContent === `筛出 3 条 · 标签「${M}甲」`, sum.textContent);
     click(pillOf(ids.tB));
     await sleep(200);
     ok("Q8 多选:写出选了哪几枚", sum.textContent === `筛出 5 条 · 标签「${M}甲、${M}乙」挂任一个都算`, sum.textContent);
@@ -367,7 +367,7 @@
     type(ft, "");
     await until(() => document.querySelectorAll("#timeline .card[data-id]").length === 5, 2000);
     ok("Q8 清掉过滤词:标红也没了", !document.querySelector("#timeline mark.hit"));
-    if (ftop.scrollWidth > ftop.clientWidth + 20 && !$("filterbar").classList.contains("tags-open")) {
+    if (ftop.scrollWidth > ftop.clientWidth + 20) {
       ftop.scrollLeft = ftop.scrollWidth; // 横划到最右:「所有」滚出去
       await sleep(100);
       const allPill = ftop.querySelector(".fpill");
@@ -381,13 +381,13 @@
       ok("A5 清完筛选,标签条滚回开头、「所有」看得见", offBefore && ftop.scrollLeft === 0 && ar.left >= rr.left - 1 && ar.right <= rr.right + 1, { offBefore, sl: ftop.scrollLeft });
       ok("A5 …「所有」是选中态", ftop.querySelector(".fpill").classList.contains("active"));
     } else {
-      out.skipped.push("A5:标签条一行装得下(或摊开着),横滑不出去 —— 换标签多的空间验");
+      out.skipped.push("A5:标签条一行装得下,横滑不出去 —— 换标签多的空间验");
       click(pillOf(ids.tA));
       await sleep(100);
       click(pillOf(ids.tB));
       await sleep(200);
     }
-    ok("Q8 没在筛:那一行收起", sum.hidden);
+    ok("Q8 没在筛:那一行收起", now.hidden);
 
     // ================= Q7:设置里的「空间…」 =================
     click($("settings-toggle"));
@@ -407,7 +407,7 @@
     ok("A11 新建撞名:框下红字「已有同名空间「…」」", ne?.textContent === `已有同名空间「${M}空间」`, ne?.textContent);
     ok("A11 …不带「出错:」、顶部不弹错", !!ne && !ne.textContent.includes("出错") && $("error").hidden);
     ok("A11 …字留在框里", sn.value === `${M}空间`);
-    ok("A11 …红字是朱砂色(视觉本体)", !!ne && getComputedStyle(ne).color !== getComputedStyle(document.querySelector(".sync .fine") ?? document.body).color);
+    ok("A11 …红字是报错那枚颜色(视觉本体)", (() => { if (!ne) return false; const p = document.createElement("i"); p.style.color = "var(--bad-ink)"; document.body.append(p); const bad = getComputedStyle(p).color; p.remove(); return getComputedStyle(ne).color === bad; })());
     type(sn, `${M}空间x`);
     ok("A11 一动笔红字就收", $("space-new-err").hidden);
     type(sn, "");
@@ -464,11 +464,11 @@
     click(pillOf(ids.tA));
     await sleep(200);
     await switchTo(ids.space);
-    ok("Q6 另一个空间不带过去这边的筛选", $("filter-sum").hidden || !$("filter-sum").textContent.includes(`${M}甲`));
+    ok("Q6 另一个空间不带过去这边的筛选", $("filter-now").hidden || !$("filter-sum").textContent.includes(`${M}甲`));
     await switchTo(home);
     await until(() => pillOf(ids.tA), 6000);
     ok("Q6 切回来:这边的筛选还原(那枚还亮着)", pillOf(ids.tA)?.classList.contains("active"));
-    ok("Q6 …筛选条那一行也回来了", !$("filter-sum").hidden && $("filter-sum").textContent.includes(`${M}甲`), $("filter-sum").textContent);
+    ok("Q6 …筛选条那一行也回来了", !$("filter-now").hidden && $("filter-sum").textContent.includes(`${M}甲`), $("filter-sum").textContent);
     click(pillOf(ids.tA)); // 清掉
     await sleep(200);
 
@@ -566,7 +566,6 @@
         ok("清场:删掉本趟的空间", false, String(e));
       }
     }
-    if (tagsWereOpen && !$("filterbar").classList.contains("tags-open")) click($("filter-expand"));
     const tl = await inv("list_timeline");
     ok("清场:种子不在时间轴", !tl.some((i) => String(i.content).includes(M)));
     ok("清场:回收站没有种子", !(await inv("list_trash")).some((x) => String(x.content).includes(M)));

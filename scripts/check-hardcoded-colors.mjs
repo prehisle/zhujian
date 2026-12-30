@@ -28,7 +28,7 @@
 // # 一处刻意的不对称:桌面逐条、安卓与官网成组
 //
 // 桌面令牌铺得最全(20 个),写死 = 漂移风险最高,故逐条登记。安卓那份内联 CSS 与官网
-// 静态单页没铺阴影/浮层令牌(理由见 check-theme-drift 里 --card-shadow 那条 why),
+// 静态单页没铺阴影/浮层令牌(理由见 check-theme-drift 里 --float-shadow 那条 why),
 // 它们那几十处黑色阴影是**同一个理由的同一族**,逐条抄二十遍没有信息量,故按
 // (文件, 属性, 颜色形状) 成组登记。代价诚实写在这里:同族里新增一处不会红。
 //
@@ -93,25 +93,13 @@ const REGISTERED = [
     color: "#fff",
     why: "配对二维码的底(107)。恒白底黑码:扫码要的是相机看到的对比度,跟着暗色档翻面会让手机扫不出来",
   },
-  {
-    file: "src/topics.css",
-    prop: "background",
-    color: "#000",
-    why: "合并条「比纸面沉一档」的底座,两档同向往暗压。与 337 那条「hover 不许往 #000 压」不冲突:那条要的是「离纸面更远、更凸出」故须翻面,这里要的是绝对的沉。详见 topics.css 那处的注释",
-  },
-  {
-    file: "src/controls.css",
-    prop: "box-shadow",
-    color: "#fff",
-    why: "四个视图标题前那枚朱砂方印的受光内高光。它压在 --seal 上(不是纸面),朱砂两档都是暖红,故白高光两档都成立。339 之前这一句在 board/inbox/search/topics 各抄一份,同轮抽进共享件 `.view header h1::before`",
-  },
 
   // ---- 安卓 / 官网:成组(理由见头部「一处刻意的不对称」) ----
   {
     file: "android/index.html#style",
     prop: /^(box-shadow|text-shadow|background)$/,
     color: /^rgba\(0, 0, 0, [\d.]+\)$/,
-    why: "安卓那份没铺 --card-shadow/--float-shadow(见 check-theme-drift 里那条 why:小屏上投影会糊成一片,卡片改用发丝线描边),剩下的投影与遮罩都是就地写的黑",
+    why: "安卓那份没铺 --float-shadow(见 check-theme-drift 里那条 why),剩下的投影与遮罩都是就地写的黑",
   },
   {
     file: "android/index.html#style",
@@ -120,6 +108,7 @@ const REGISTERED = [
     why: "不是写死的颜色:卡片颜色标记那层淡底 = 运行期三个整数 `--card-rgb` + 令牌 `--card-tint-a` 拼的颜色函数(用户面 110)。" +
       "抓取器的 rgb( 正则咬到了它。⛔ 别为了躲闸改成 color-mix() —— Chrome 110 不认、含 var() 时兜底也救不了(mobile.md 643)",
   },
+  { file: "android/index.html#style", prop: "background", color: "rgba(34, 31, 25, 0.7)", why: OVERLAY_ON_PHOTO + "(缩略图角上那枚编号)" },
   { file: "android/index.html#style", prop: "color", color: "#fff", why: OVERLAY_ON_PHOTO + "(安卓看大图那一套:角标 / 关闭钮 / 计数)" },
   {
     file: "android/index.html#style",
@@ -128,12 +117,6 @@ const REGISTERED = [
     why: "扫码层的底(125):相机还没出画面那一瞬的黑。这一层只有相机画面和压在它上面的白字,没有纸面;随明暗翻面的话,亮色档下会先闪一屏白、字也看不见",
   },
   { file: "android/index.html#style", prop: /^(border|box-shadow)$/, color: /^rgba\(255, 255, 255, [\d.]+\)$/, why: "同上那批深色蒙版上的描边 —— 底是照片,故用白而不是 --line" },
-  {
-    file: "site/index.html#style",
-    prop: "box-shadow",
-    color: /^rgba\((?:40,30,18|255,255,255),\s*\.?[\d.]+\)$/,
-    why: "官网单页的投影。它有 --card-shadow/--float-shadow,但这三处是版面级的大投影(截图卡 / 下载按钮),值与那两个令牌都不同;官网是静态单页、不参与 app 的层次体系",
-  },
 ];
 
 // ---- 抓取 ---------------------------------------------------------------------------

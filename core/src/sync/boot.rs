@@ -205,6 +205,11 @@ impl BootSender {
         })
     }
 
+    /// 这一份供流的号(Offer 与每一块都带着它)。
+    pub fn transfer(&self) -> &str {
+        &self.transfer
+    }
+
     pub fn next_msg(&mut self) -> Result<Option<BootMsg>, String> {
         if !self.offered {
             self.offered = true;
@@ -237,7 +242,7 @@ impl BootSender {
 // ---- 新端:fresh 校验 ----------------------------------------------------------
 
 /// fresh-to-account 校验(§6.2 步骤 1,评审①-H1 的两条判据缺一不可)。
-/// Err 文案即 UI 指引;调用方按 Err 分流(曾同步过 → 水位追赶;legacy → 只能当首台)。
+/// Err 文案即 UI 指引(和别的设备同步过 → 走「加入空间」;legacy → 只能当首台)。
 pub fn check_fresh_to_account(conn: &Connection) -> Result<(), String> {
     if meta_get(conn, "bootstrapped_at")?.is_some() {
         return Err("本机已完成过引导:同步走水位追赶,不再引导".into());
@@ -249,7 +254,7 @@ pub fn check_fresh_to_account(conn: &Connection) -> Result<(), String> {
         .query_row("SELECT COUNT(*) FROM oplog WHERE origin <> ?1", [&device_id], |r| r.get(0))
         .map_err(|e| e.to_string())?;
     if foreign > 0 {
-        return Err("本机已有同步历史(含他人设备的 op):走水位追赶,不再引导".into());
+        return Err("这个空间以前和别的设备一起同步过,不能再并进另一个账户。要把那个账户带到这台上来,请用「加入空间」".into());
     }
     // 判据 (b):本地现存全部实体都有本机 op 背书。(a) 已保证日志全是本机 op,
     // 这里不再重复 origin 谓词。少了 (b),无背书行永不进水位视野——全网只此一份、

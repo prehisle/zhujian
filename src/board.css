@@ -1,4 +1,4 @@
-/* 任务看板视图(看板 + 回收站)— scoped under .v-board. Grain + window controls
+/* 任务看板视图(看板 + 回收站)— scoped under .v-board. Window controls
    live on the shell; the header clears them with right padding + flex-wrap (58). */
 .v-board {
   display: flex;
@@ -23,9 +23,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  border-bottom: 1px solid var(--line);
 }
-/* 标题 h1 与它前面那枚朱砂方印:共享件 .view header h1(见 controls.css,339 抽出)。 */
+/* 标题 h1:共享件 .view header h1(见 controls.css,339 抽出)。 */
 /* ---- 标题旁的小块(#116,filter-pop.ts::conds):此刻在筛什么,一条一枚,点一下就去掉;后面跟「筛出 N 张」---- */
 .v-board .head-chips { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; }
 /* 有小块时给它们留一段宽:地方不够先收右边几枚钮的字(fitHeader),别把「在筛什么」挤没。 */
@@ -59,15 +58,15 @@
   white-space: nowrap;
   color: var(--seal-ink-on-seal-tint);
   background: var(--seal-tint);
-  border: 1px solid var(--seal-line);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: border-color 0.14s;
 }
-.v-board .hchip:hover { border-color: var(--seal); }
-/* 「顺序」那枚不是筛选:同一个形、不染朱砂。 */
-.v-board .hchip.neutral { color: var(--ink-soft); background: transparent; border-color: var(--line-strong); }
-.v-board .hchip.neutral:hover { color: var(--ink); border-color: var(--seal-line); }
+.v-board .hchip:hover { border-color: var(--seal-line); }
+/* 「顺序」那枚不是筛选:同一个形、不铺选中那层淡底。 */
+.v-board .hchip.neutral { color: var(--ink-soft); background: var(--btn); }
+.v-board .hchip.neutral:hover { color: var(--ink); }
 .v-board .hchip[data-clip] { visibility: hidden; }
 .v-board .hchip .flabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; }
 .v-board .hchip-x { flex: none; font-size: var(--fs-13); padding: 0 3px; opacity: 0.65; }
@@ -77,11 +76,10 @@
 .v-board #add-task.blocked,
 .v-board #add-task.blocked:hover {
   color: var(--ink-faint);
-  border-color: var(--line);
   background: transparent;
   cursor: default;
 }
-.v-board #add-task.blocked .k { color: var(--ink-faint); border-color: var(--line); }
+.v-board #add-task.blocked .k { color: var(--ink-faint); }
 /* header 动作按钮统一走共享 .hbtn、靠右那组走共享 .head-tools(都在 controls.css,
    626 起随记页也用同一形);这里只补本视图的特例:挨近一点、拉成一样高(窄窗里「筛选」只剩一枚图标,没有字撑行高)。 */
 .v-board .head-tools { align-items: stretch; gap: 10px; }
@@ -103,7 +101,7 @@
 .v-board header.hdr-nok .hbtn .k { display: none; }
 .v-board header.hdr-letter .hbtn .lbl { display: none; }
 .v-board header .hbtn .lbl-short { display: none; font-variant-numeric: tabular-nums; }
-/* 566:「到期」只有一句话,字母态下摘了字就塌成一个空椭圆 ⇒ 换成图标 + 三段合一的总数(朱砂描边仍只跟逾期走);
+/* 566:「到期」只有一句话,字母态下摘了字就塌成一个空椭圆 ⇒ 换成图标 + 三段合一的总数(有逾期才上颜色);
    正筛着到期(.active)时全名回来。 */
 .v-board header #due-soon .ico { display: none; }
 .v-board header.hdr-letter #due-soon.active .lbl { display: inline; }
@@ -119,10 +117,9 @@
   stroke-linejoin: round;
 }
 
-/* 到期汇总(502):有逾期时整枚描成朱砂 —— 与卡片上的 due-overdue 同一套语汇
-   (那儿也是朱砂),让「屏上有一处红」这件事在顶栏与卡片之间对得上。
-   ⚠ 只描边不填底:填底会和它自己的 .active(点开只看到期)撞成同一个样子。 */
-.v-board #due-soon.late { color: var(--seal-ink); border-color: var(--seal-line); }
+/* 到期汇总(502):只有「逾期 N」那一截上颜色(#163),与卡片上过期的日期同一枚 --due;「今天 / N 天内」照旧次级字。
+   窄窗字母态只剩图标 + 总数,有逾期时那两样一起上。 */
+.v-board #due-soon.late :is(.due-late, .ico, .lbl-short) { color: var(--due); }
 
 /* ---- 页头「⋯」菜单里比卡片菜单多的几样(#116)---- */
 .board-more-menu { min-width: 196px; }
@@ -143,7 +140,7 @@
   flex-direction: column;
   gap: 13px;
   overflow-y: auto;
-  background: var(--paper);
+  background: var(--raised);
   border: 1px solid var(--line-strong);
 }
 .v-board .filter-pop:not(.as-strip) { border-radius: var(--radius-md); box-shadow: var(--float-shadow); }
@@ -151,7 +148,8 @@
 .v-board .filter-pop:focus { outline: none; } /* 点在空白处时它自己拿焦点(Esc 才到得了),不描边 */
 .v-board .filter-pop > * { flex: none; }
 .v-board .filter-pop .topic-filter:empty { display: none; }
-.v-board .filter-pop .filter-text { width: 100%; padding: 6px 12px; }
+/* 白面板里的过滤框 = 纸色底 + 细边(压在纸上的那只是白底不描边,filter-bar.css)。 */
+.v-board .filter-pop .filter-text { width: 100%; padding: 6px 12px; background: var(--paper); border-color: var(--line-strong); }
 /* 三排的名字各占一行当小标题(随记页那边它们与 pill 同排);多选那句说明也独占一行。 */
 .v-board .filter-pop .tf-axis { flex: 0 0 100%; margin: 0; color: var(--ink-soft); }
 .v-board .filter-pop .tf-hint { flex: 0 0 100%; }
@@ -163,6 +161,7 @@
   flex-flow: row wrap;
   align-items: center;
   gap: 8px 12px;
+  background: var(--paper);
   border-width: 0 0 1px;
   border-color: var(--line);
 }
@@ -182,15 +181,15 @@
   letter-spacing: 0.03em;
   /* 900 C10:能点的入口不该是屏上最淡的(622 给未选中 tab 升档的同一条依据,§3.8)⇒ --ink-soft,同 .hbtn 静息。 */
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 2px 10px;
   cursor: pointer;
   white-space: nowrap;
-  transition: opacity 0.14s, background 0.14s, color 0.14s, border-color 0.14s;
+  transition: opacity 0.14s, color 0.14s, border-color 0.14s;
 }
-.v-board .col-copy:hover { color: var(--ink); border-color: var(--seal-line); background: var(--seal-tint); }
+.v-board .col-copy:hover { color: var(--ink); border-color: var(--seal-line); }
 /* the per-column copy sits at the right edge of the col-head */
 .v-board .col-copy { margin-left: auto; }
 
@@ -201,8 +200,7 @@
   align-items: center;
   gap: 9px;
   flex-wrap: wrap; /* 暂存图条(.img-pending)换行独占一行 */
-  padding: 12px 30px;
-  border-bottom: 1px solid var(--line);
+  padding: 4px 30px 10px;
 }
 .v-board .compose[hidden] { display: none; }
 .v-board .compose-input {
@@ -213,17 +211,15 @@
   font-size: var(--fs-15);
   line-height: 1.5;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   padding: 8px 11px;
   outline: none;
   resize: none; /* height is auto-grown in JS to fit the content */
   max-height: 160px;
   overflow: hidden; /* 同 inbox.css 那条:长过封顶才由 autogrow.ts 改成可滚 */
-  transition: border-color 0.14s;
 }
-.v-board .compose-input:focus { border-color: var(--seal-line); }
 /* 同 inbox.css 那条:不写就落到引擎默认灰,不随明暗档翻面(progress-log 896)。 */
 .v-board .compose-input::placeholder { color: var(--ink-soft); }
 .v-board .compose-add {
@@ -231,56 +227,38 @@
   font: inherit;
   font-size: var(--fs-12);
   letter-spacing: 0.04em;
-  font-weight: 600;
   color: var(--on-seal);
   background: var(--seal);
-  border: 1px solid var(--seal);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 7px 16px;
   cursor: pointer;
   transition: background 0.14s;
 }
-.v-board .compose-add:hover { background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
+.v-board .compose-add:hover { background: var(--seal-hover); }
 .v-board .compose-close {
   flex: none;
   font: inherit;
   font-size: var(--fs-12);
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 7px 14px;
   cursor: pointer;
 }
-.v-board .compose-close:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.v-board .compose-err { color: var(--seal-ink); font-size: var(--fs-12); letter-spacing: 0.02em; }
+.v-board .compose-close:hover { color: var(--ink); border-color: var(--seal-line); }
+.v-board .compose-err { color: var(--bad-ink); font-size: var(--fs-12); letter-spacing: 0.02em; }
 
 /* filter row(标签 pills + 文本过滤框)样式已抽共享件 filter-bar.css——看板与灵感
    同一套筛选行为与皮肤(单一真相源),此处不再重复。 */
 
-/* ---- per-card topic chip (reuses .task-meta chip styling) ---- */
-.v-board .task-topic { margin-top: 7px; }
-/* 无色标签与随记卡上那枚长成一个样(W3 159 / A22,WD-27):淡朱底 + 朱描边 + 次墨字,前面不画东西。
-   此前这里是墨字 + 灰描边 + 一枚「🏷 」—— 同一个「钱」在随记卡、看板卡、标签页三处三个样子。
-   底色与描边由 tasktime.css 的 `.task-meta .chip.topic.set` 给(淡朱底 / 朱描边),这里只把字压回次墨(同 inbox `.tag`)。 */
-.v-board .task-meta .chip.topic.set {
-  color: var(--ink-soft);
-}
-/* 有色标签:换成该色的实心点 + 极淡底色 + 描边染色(颜色是冗余次通道,文字仍是主)。 */
-.v-board .task-meta .chip.topic.set.tinted::before {
-  content: "●";
-  color: var(--tag-color);
-  margin-right: 2px;
-}
-.v-board .task-meta .chip.topic.set.tinted {
-  color: var(--ink-soft-on-tint-tcard); /* 染色底上 --ink-soft 只有 4.37(< §2.2 小字 5.0)⇒ 借染色卡那枚,八色最紧 5.60;theme.css 那段注释 */
-  border-color: color-mix(in srgb, var(--tag-color) 55%, var(--line-strong));
-  background: color-mix(in srgb, var(--tag-color) 12%, var(--paper));
-}
+/* ---- 卡上的标签那一行 ----
+   标签长什么样在 tasktime.css(`.task-meta .chip`)与 controls.css(有颜色的那粒点):与随记卡、长文卡同一个样(159 / A22)。 */
 .v-board .task-topic .topic-hint { font-size: var(--fs-12); color: var(--ink-soft); } /* 908 D14:--ink-faint → --ink-soft(小字说明 / 计数要读得到:§2.2 小字底线 5.0,faint 压纸面约 2.2–2.5) */
 
 /* 标签选择器(⋯ 菜单「标签 L」展开):一个能搜、能建的内联选择器,取代旧的「一排按钮 + 取消」。
-   搜标签把已有的顶到眼前(引导复用),输入名无匹配才出现「创建『x』」(染朱、虚线以示新建)。 */
+   搜标签把已有的顶到眼前(引导复用),输入名无匹配才出现「创建『x』」(字比别的候选深一档)。 */
 .v-board .task-topic .topic-search {
   font: inherit;
   font-size: var(--fs-12);
@@ -294,8 +272,8 @@
   color: var(--ink);
   width: 11em;
   max-width: 100%;
+  margin-top: 4px;
 }
-.v-board .task-topic .topic-search:focus { outline: none; border-color: var(--seal-line); }
 .v-board .task-topic .topic-choices { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
 /* 长标签名的候选 pill:名字**在 pill 内部折行**,一枚就摊成三行高(实测窗 950 / 卡宽 161、
    24 个汉字 ⇒ 3 行、高 46)。灵感那侧早有整套省略号(inbox.css 的 `.v-inbox .choice`),
@@ -313,19 +291,31 @@
       ②inbox 那条 `max-width: 100%` —— 这一侧的祖先 `.topic-slot` 是 shrink-to-fit(宽度未定),
         百分比在这里不解析(tasktime.css 第 45 行实测过同一形)。 */
 .v-board .task-topic .choice {
+  min-height: 24px; /* 自带 overflow:hidden ⇒ controls.css 那圈 24px 外扩会被自己裁掉,只能自己高 24(同 inbox.css) */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* 子标签候选(499):虚线描边 = 「父的子项」,与筛选条的 .tf-pill.child 同一套语汇。
-   横排 pill 流里缩进表达不了层级,故靠皮肤;全名挂在 title 上兜底。 */
-.v-board .task-topic .choice.child { border-style: dashed; }
-/* 已挂上的候选点亮(675):同这张卡上优先级选择器的 .cur 与筛选条的 .tf-pill.active。再点一次摘掉。 */
-.v-board .task-topic .choice.on { color: var(--seal-ink-on-seal-tint); border-color: var(--seal); background: var(--seal-tint); font-weight: 600; }
-.v-board .task-topic .choice.create { border-style: dashed; color: var(--seal-ink); border-color: var(--seal-line); }
-/* 有色标签的色点(908 D8,同 inbox.css 那条):只加点、不染底。 */
-.v-board .task-topic .choice.tinted::before { content: "●"; color: var(--tag-color); margin-right: 3px; }
-.v-board .task-topic .choice.create:hover { background: var(--seal-tint); border-color: var(--seal); }
+/* 已挂上的候选点亮(675):同这张卡上优先级选择器的 .cur 与筛选条的 .tf-pill.active。再点一次摘掉。
+   子标签候选(`.child`,499)不另外标:写的就是全名「工作/汇报」,排在父的后面。 */
+.v-board .task-topic .choice.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
+.v-board .task-topic .choice.create { color: var(--ink); }
+.v-board .task-topic .choice.create:hover { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
+/* 有色标签的色点(908 D8,同 inbox.css 那条):只加点、不染底。
+   ⚠ 头两句要写:controls.css 给 `.task-meta .choice::before` 铺了一层绝对定位、居中的热区,同一个伪元素 ——
+   不还原,色点就压在名字正中间(#163 看图才发现,0.2.50 起就是这样)。 */
+.v-board .task-topic .choice.tinted::before {
+  position: static;
+  transform: none;
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: 0.08em;
+  border-radius: var(--radius-circle);
+  background-color: var(--tag-color);
+}
 
 /* ---- the board: columns row + an archive drop strip ---- */
 .v-board main {
@@ -354,7 +344,7 @@
 }
 
 /* 拖拽打标签(1a/1b):任务卡拖到标签 pill,或标签 pill 拖到任务卡,松手即打上该标签。
-   两向落点都点亮成朱砂,与列体落点同一套语汇(手势即回执)。pill 那半(.tag-drop-hover /
+   两向落点都点亮,与列体落点同一套语汇(手势即回执)。pill 那半(.tag-drop-hover /
    .tag-dragging)住共享件 filter-bar.css —— 随记也接了同一套(用户面 92 第三半)。 */
 .v-board .tcard.tag-drop-hover {
   outline: 1.5px dashed var(--seal);
@@ -443,10 +433,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 37px; /* 空列没有「复制」那枚,行高少一截 ⇒ 几列的横线对不齐;钉住 */
+  min-height: 37px; /* 空列没有「复制」那枚,行高少一截 ⇒ 几列的第一张卡对不齐;钉住 */
   padding: 0 4px 10px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 .v-board .col-name {
   font-family: var(--font-serif);
@@ -488,13 +477,6 @@
   font-size: var(--fs-12);
   color: var(--ink-faint); /* 留淡(622 用户拍 A2:纯计数说的是屏上就摆着的那堆;908 / 909 误改深过,911 用户拍退回) */
   font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--ink) 7%, transparent);
-  border-radius: var(--radius-pill);
-  min-width: 19px;
-  height: 19px;
-  padding: 0 6px;
-  display: grid;
-  place-items: center;
 }
 
 .v-board .col-body {
@@ -504,21 +486,21 @@
   padding: 2px 4px 6px;
 }
 /* 纸面滚动条住 controls.css(全应用一份,348 统一;新增可滚容器去那边登记)。 */
-/* ---- a task card ---- */
+/* ---- a task card ----
+   一块白,不描边、无渐变、无阴影(#163,同随记卡)。那 1px 边是透明的,留给悬停 / 选中。 */
 .v-board .tcard {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   padding: 12px 13px 11px;
   margin-bottom: 10px;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
-  box-shadow: var(--card-shadow);
+  background: var(--raised);
   /* No entrance animation: every drag-reorder reloads the board, and replaying a
      fade-in on all cards each time looked like a heavy flicker. */
   transition: border-color 0.16s;
 }
 .v-board .tcard:hover { border-color: var(--line-strong); }
 /* board cards carry the ⋯ corner menu (灵感 parity): a right gutter on the title row
-   clears the icon, and the active (hovered / menu-open) card gets the seal accent.
+   clears the icon, and the active (hovered / menu-open) card gets a hairline.
    508 起归档册、51 起回收站也挂同一枚菜单(那几枚离场动作都不再常驻)⇒ **三种卡片
    一律留出这条留白**,`:not()` 整个退役。 */
 .v-board .tcard .ttitle { padding-right: 22px; }
@@ -531,16 +513,12 @@
 .v-board .acts:empty { display: none; }
 /* the board's done column recedes (按角色挂 .done,board.ts card()) */
 .v-board .tcard.done { opacity: 0.62; }
-/* due highlight: an overdue card carries a 朱砂 left bar; due-today a soft seal edge */
-.v-board .tcard.due-today { border-color: var(--seal-line); }
-.v-board .tcard.due-overdue { border-color: var(--seal-line); box-shadow: var(--card-shadow), inset 3px 0 0 var(--seal); }
-/* archived cards (回收站): recede further, no seal accent */
-.v-board .tcard.archived { opacity: 0.82; border-style: dashed; }
+/* 逾期 / 今天到期:整张卡不变样,只有那枚日期换颜色(tasktime.css;#163)。`.due-overdue` / `.due-today` 两个类留着给脚本认。 */
+/* archived cards (回收站): recede */
+.v-board .tcard.archived { opacity: 0.82; }
 .v-board .tcard.archived .ttitle { color: var(--ink-soft); }
-/* sealed cards (归档·成就册): full-strength paper — an achievement, not junk.
-   The ✓ keeps the 已完成 heritage; a quiet 朱砂 left bar marks it as "入册". */
-.v-board .tcard.sealed { box-shadow: var(--card-shadow), inset 3px 0 0 var(--seal-line); }
-.v-board .tcard.sealed .ttitle::before { content: "✓ "; color: var(--seal); font-weight: 700; }
+/* sealed cards (归档·成就册): full-strength paper — an achievement, not junk. The ✓ keeps the 已完成 heritage. */
+.v-board .tcard.sealed .ttitle::before { content: "✓ "; color: var(--ink-soft); font-weight: 700; }
 
 /* ---- 卡片颜色标记(0040)---- */
 /* 整卡一层极淡底色,用户手点几张关键卡、默认无色。⭐ 这是**稀疏**通道:一列全纸色时扫读
@@ -550,42 +528,23 @@
    —— 那两个吃 `url()`,backlog 休眠账 7 的实测字据里**真发出了网络请求**(信标,泄露「这台
    在线 + 它的 IP」)。这里它恒在 color-mix 的**参数位**:值若是 url() 则类型不匹配 ⇒ IACVT
    ⇒ 整条声明失效,发不出任何请求。⚠ 新增消费点前先读那条账。
-   ⚠ 只覆盖 `background-image`、不用 `background` 简写:原规则那道渐变要保住(只是两端各掺
-   一点色),简写会把 background-color 等一并重置。
    ⚠ 手机端不用这套(`color-mix` 要 Chrome 111,台架 MuMu 是 110,且含 var() 时兜底声明救
    不了)——两只手机壳另走「三个整数 + alpha 令牌」,见 card-color.ts 头注。 */
-/* ⭐ 18% / 20% 是**真机对眼量出来的,不是估的**(697,WebView2 上逐档截图并排看):
-   亮色 6%(初版拍脑袋那档)蓝与紫几乎看不出、等于没上色;12% 可辨但偏弱;18% 清晰且仍克制;
-   25% 起有塑料感、紫那张开始抢眼,偏离纸墨调性。暗色底本就深(--raised #242019),
-   13% 时蓝紫融进背景,20% 才立得住;28% 与 20% 差别已不明显。
-   ⛔ 再动这两个数先照原法跑一遍(起隔离实例 + 逐档 --clip 截图并排),别凭手感调 ——
-   「门禁全绿 ≠ 长得对」。 */
-/* ⭐ **文字对比度不许因为上了色而掉**(用户面 130,承安卓 747 同一解法):淡底一铺,卡上 12px 的
-   meta 字就被压 —— 亮档堇紫卡上 --ink-soft(截止 / P2 chip)从 5.48/4.93 掉到 4.31/3.92(渐变顶 / 底),
-   朱砂 chip(--seal 压半透明 --seal-tint)从 4.58/4.15 掉到 3.65/3.34;暗档麦秸 soft 5.84/5.29 → 4.32/3.93。
-   ⇒ 染色卡里就地换三枚令牌:soft / faint 换成往 --ink 压过的补偿值(七色 × 顶底两端都 ≥ 无色卡
-   同一端的原值,算法与读数在 theme.css 那三枚令牌的注释里),`--seal-tint` 换成它叠在 --raised 上的
-   实色 ⇒ 朱砂 chip 不再透出卡片色、回到无色卡顶端的值。正文 --ink 最紧 10.88(亮)/ 8.62(暗),不用补。
-   ⚠ 补偿值是**对着下面这两档浓度与 card-color.ts 七色**算的:改浓度或加色要重算。
-   ⭐ 作用域:只挂在 `.tcard.tinted` 上(`.tinted` 只由 applyCardColor 在有色时挂),自定义属性只往
-   这张卡的后代继承 ⇒ 无色卡、卡外的一切(⋯ 菜单挂在 body 上)一个像素不变。check-contrast 判不到
-   这一层(渐变 / 半透明底它一律跳过),靠这里的算式与 progress-log 同号条目的实例读数守。 */
+/* ⭐ 18% 是**真机对眼量出来的,不是估的**(697,WebView2 上逐档截图并排看):6% 蓝与紫几乎看不出、等于没上色;
+   12% 可辨但偏弱;18% 清晰且仍克制;25% 起有塑料感、紫那张开始抢眼。⛔ 再动先照原法跑一遍(起隔离实例 + 逐档
+   --clip 截图并排),别凭手感调 —— 「门禁全绿 ≠ 长得对」。
+   ⭐ **字的对比度是对着这个数算的**(#163):五套配色 × 亮暗 × card-color.ts 七色,次级字最紧 5.02、过期 5.03、报错 5.27
+   —— `--ink-soft` 在配色表里就是按这一层底取的值,卡上不用再另换一枚;只有过期那枚另有压在有色卡上的值
+   (`--due-on-tint`)。⚠ 改浓度或加色要重算(check-contrast 判不到这一层)。主色当静态字在暗档有色卡上不够 5,卡面别用。 */
 .v-board .tcard.tinted {
-  --ink-soft: var(--ink-soft-on-tint-tcard);
-  --ink-faint: var(--ink-faint-on-tint-tcard);
-  --seal-tint: var(--seal-tint-solid);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--card-color) 18%, var(--raised)),
-    color-mix(in srgb, var(--card-color) 18%, var(--raised-edge))
-  );
+  --due: var(--due-on-tint);
+  --btn: var(--raised);
+  background-color: color-mix(in srgb, var(--card-color) 18%, var(--raised));
 }
-:root[data-theme="dark"] .v-board .tcard.tinted {
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--card-color) 20%, var(--raised)),
-    color-mix(in srgb, var(--card-color) 20%, var(--raised-edge))
-  );
+/* 有颜色的卡里,次要按钮垫的是一块白(上面 `--btn`),选中的候选先垫白、再上选中淡底:
+   一层淡墨 / 选中淡底直接叠在卡色上,字的对比不到 5(次墨最低 4.3,暗档选中字最低 4.1)。 */
+.v-board .tcard.tinted :is(.choice.on, .choice.cur, .choice.create:hover) {
+  background: linear-gradient(var(--seal-tint), var(--seal-tint)), var(--raised);
 }
 /* 色板:一排印着**数字键**的色点 + 无色。那个数字不是装饰 —— 1-7/0 八枚 Act 是 hidden 的
    (不进 ⋯ 菜单),色板是它们唯一的发现入口。 */
@@ -700,7 +659,7 @@
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
-.hd-close:hover { color: var(--ink); border-color: var(--line-strong); }
+.hd-close:hover { color: var(--ink); border-color: var(--seal-line); }
 /* 卡现在的正文:读框盖住了卡本身,印在顶上好对照;长的只露三行。 */
 .hd-host {
   margin: 0;
@@ -717,7 +676,7 @@
 /* 读框里目录不是嵌在卡里的「附注」,不要左边那条引线。⚠ 写成 `.hd-body .hist-panel` 再加一层(0,3,0):
    inbox.css 里并列的 `.hd-panel .hist-panel` 同特异性、且那张表加载在本表之后,只写两层会被它盖回去(实测)。 */
 .hd-panel .hd-body .hist-panel { margin-top: 0; padding-left: 0; border-left: 0; }
-.hd-err { margin: 0; font-size: var(--fs-13); color: var(--seal-ink); }
+.hd-err { margin: 0; font-size: var(--fs-13); color: var(--bad-ink); }
 
 /* ---- trash view: a single scrolling list + an empty/clear bar ---- */
 /* 908 D13(用户拍):回收站 / 归档册 / 收容区这一栏**靠左、最宽 860**,与长文列表(docs.css `.doc-list`)同一个版心 ——
@@ -740,7 +699,6 @@
   color: var(--ink-soft);
   margin: 14px 0 9px;
 }
-.v-board .tl-date::before { content: "◆ "; color: var(--seal); font-size: 8px; vertical-align: 1px; }
 .v-board .trash-list .tl-date:first-child { margin-top: 2px; }
 
 /* ---- done 列头「全部归档」(slot swaps to an inline confirm) ---- */
@@ -812,7 +770,7 @@
    钮的长相不在这儿:「展开 / 收起」全应用一份,住 controls.css 的 `.fold-toggle`。 */
 .v-board .ttitle.clamped { max-height: 12em; overflow: hidden; }
 .v-board .tcard.done .ttitle { color: var(--ink-soft); }
-.v-board .tcard.done .ttitle::before { content: "✓ "; color: var(--seal); font-weight: 700; }
+.v-board .tcard.done .ttitle::before { content: "✓ "; font-weight: 700; }
 
 .v-board .prov {
   margin-top: 6px;
@@ -841,7 +799,7 @@
      列体自己滚动 —— 此前封 200px,长正文一编辑就冒出内滚动条(用户 2026-09-02 点名)。 */
   overflow-y: hidden;
 }
-.v-board .edit-err { color: var(--seal-ink); font-size: var(--fs-12); letter-spacing: 0.02em; }
+.v-board .edit-err { color: var(--bad-ink); font-size: var(--fs-12); letter-spacing: 0.02em; }
 .v-board .edit-err:empty { display: none; } /* 无报错时不占 flex gap,编辑框保持紧凑 */
 
 /* 编辑态底栏:报错在左、放大钮恒在右。⛔ 别用 space-between —— `.edit-err:empty` 收起后
@@ -850,7 +808,7 @@
 .v-board .edit-bar { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .v-board .edit-bar .edit-err { margin-right: auto; min-width: 0; }
 /* 158 G1 / A1:改过后按一次 Esc 的那句提醒(同随记 .v-inbox .discard-hint 一档)。 */
-.v-board .discard-hint { margin: 4px 0 0; font-size: var(--fs-12); color: var(--seal-ink); }
+.v-board .discard-hint { margin: 4px 0 0; font-size: var(--fs-12); color: var(--bad-ink); }
 /* 902 F1:就地编辑态框下常驻的一行淡字(同 `.ze-hint` 那一档;随记 .v-inbox .edit-hint 同形)。红字那句出来时让位;
    放大面板里不显 —— 面板底下有它自己那句(board.zoomHint:那里回车是换行,这句不成立)。 */
 .v-board .edit-hint { margin: 0; font-size: var(--fs-12); color: var(--ink-soft); }
@@ -920,16 +878,15 @@
   border: 1px solid transparent;
   transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
-.v-board .act.primary {
-  background: var(--seal);
-  border-color: var(--seal);
-  color: var(--on-seal);
-  font-weight: 600;
-}
-.v-board .act.primary:hover { background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
-.v-board .act.ghost { background: transparent; color: var(--ink-soft); border-color: var(--line-strong); }
-.v-board .act.ghost:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.v-board .confirm-q { font-size: var(--fs-12); color: var(--seal-ink); letter-spacing: 0.02em; }
+.v-board .act.primary { background: var(--seal); color: var(--on-seal); }
+.v-board .act.primary:hover { background: var(--seal-hover); }
+/* 彻底删除那枚:危险一族(同随记 .do.danger);撤回 / 归档这类能反悔的,用主色就够。 */
+.v-board .act.primary.danger { background: var(--bad); color: var(--on-bad); }
+.v-board .act.primary.danger:hover { background: var(--bad-hover); }
+.v-board .act.ghost { background: var(--btn); color: var(--ink-soft); }
+.v-board .act.ghost:hover { color: var(--ink); border-color: var(--seal-line); }
+.v-board .confirm-q { font-size: var(--fs-12); color: var(--ink); letter-spacing: 0.02em; }
+.v-board .confirm-q.danger { color: var(--bad-ink); }
 /* ---- 卡级操作失败横幅(ui-audit P0 #6:非破坏,不替换看板) ---- */
 .v-board .op-err {
   flex: none;
@@ -937,8 +894,8 @@
   align-items: center;
   gap: 10px;
   padding: 8px 30px;
-  border-bottom: 1px solid var(--line);
-  color: var(--seal-ink);
+  background: var(--bad-tint);
+  color: var(--bad-ink);
   font-size: var(--fs-13);
   line-height: 1.5;
 }
@@ -962,15 +919,8 @@
 /* @keyframes rise 住 controls.css(全文档一份)—— keyframes 是文档级全局名,四份同名副本只有最后加载的那份生效。 */
 
 /* ---- 0043 多看板 ------------------------------------------------------------------------ */
-/* 归档册:每条带来自哪块看板的小签(用户拍 ⑦;只有一块看板时不挂)+ 顶上一排按看板筛的药丸。 */
-.v-board .done-at .board-tag {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 0 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  color: var(--ink-soft);
-}
+/* 归档册:每条写着来自哪块看板(用户拍 ⑦;只有一块看板时不挂)+ 顶上一排按看板筛的药丸。 */
+.v-board .done-at .board-tag::after { content: " · "; }
 .v-board .sealed-boards {
   max-width: 860px; /* 908 D13:同 main.trash 那一栏(靠左) */
   margin: 0 0 10px;
@@ -979,15 +929,9 @@
   gap: 6px;
 }
 .v-board .sealed-none { max-width: 860px; margin: 8px 0; font-size: var(--fs-13); color: var(--ink-soft); } /* 908 D14:--ink-faint → --ink-soft(小字说明 / 计数要读得到:§2.2 小字底线 5.0,faint 压纸面约 2.2–2.5) */
-/* 收容区:按原看板 / 列分组,组头带「看板已删除 / 列已删除」一枚虚边标(实底换虚边,以区分「这不是计数」)。 */
+/* 收容区:按原看板 / 列分组,组头跟一句「看板已删除 / 列已删除」。 */
 .v-board .holding-from { display: flex; align-items: center; gap: 8px; }
-.v-board .holding-why {
-  font-size: var(--fs-12);
-  color: var(--ink-faint);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-pill);
-  padding: 0 8px;
-}
+.v-board .holding-why { font-size: var(--fs-12); color: var(--ink-soft); }
 /* 只有一列的看板:限宽居中(560,当时同归档册;归档册 908 D13 起改靠左 860,这一条是看板的列、没跟着改),不铺满整屏(用户 2026-11-11 拍)。 */
 .v-board .cols.single { justify-content: center; }
 .v-board .cols.single > .col { flex: 0 1 560px; }

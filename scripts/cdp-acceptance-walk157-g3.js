@@ -5,7 +5,8 @@
 // 第二趟验:
 //  ① 挂 / 摘超长标签时操作面不跳(面板顶前后差 ≤ 2px);卡脚的长标签胶囊一行省略、不折行。
 //  ② 无色标签在卡上画空心圈(`○`)。
-//  ③ 筛选行摊开态:超长标签名省略、计数仍露在 pill 里、pill 不越出行;点一枚标签后收回单行、存着的偏好不变。
+//  ③ 「筛选」点开的那一层(#161;此前是标签行的摊开态):超长标签名省略、计数仍露在 pill 里、pill 不越出那一排;
+//     点一枚标签就收层,条上那一排里那枚也亮着、整枚露出来。
 //  ④ 标签 + 词叠着筛空:空态点名标签那层、名词是「随记」。
 //  ⑤ 看图层:有关闭钮且点了就关;删图回执带「撤销」,点了图回来。
 //  ⑥ 清单两组之间的空行在卡上占一行。
@@ -61,7 +62,6 @@
     return JSON.stringify({ needReload: true });
   }
   const seed = JSON.parse(phase);
-  const tagsOpenBefore = localStorage.getItem("zhujian.filter-tags-open");
   try {
     if (!ok("前置:种子卡在时间轴上", !!(await until(() => card(MARK) && card("W157G3-清单"), 8000)))) return JSON.stringify(out);
     document.getElementById("error").hidden = true;
@@ -84,7 +84,9 @@
     const cr = chip().getBoundingClientRect();
     const lh = parseFloat(getComputedStyle(chip()).lineHeight) || 20;
     ok("卡脚长标签一行省略不折行", cr.height < lh * 1.6 && chip().scrollWidth > chip().clientWidth, { h: cr.height, lh });
-    ok("无色标签画空心圈", getComputedStyle(chip(), "::before").content.includes("○"));
+    // 圈是画出来的(描边、中间透着),不是「○」字符(#163)
+    const ring = (el, size) => { const b = getComputedStyle(el, "::before"); return b.content === '""' && Math.abs(parseFloat(b.width) - size) < 0.6 && parseFloat(b.borderTopWidth) >= 0.5 && b.borderTopStyle === "solid" && b.backgroundColor === "rgba(0, 0, 0, 0)"; };
+    ok("无色标签画空心圈", ring(chip(), 7));
     click(pill());
     ok("摘掉了", !!(await until(() => !chip() && panel() && !panel().querySelector("[disabled]"), 6000)));
     await sleep(400);
@@ -107,16 +109,14 @@
     window.__zhujianHandleBack();
     await until(() => !panel());
 
-    // ③ 筛选行摊开态
+    // ③ 「筛选」那一层
     document.scrollingElement.scrollTop = 0;
-    const fbar = document.getElementById("filterbar");
-    const expand = document.getElementById("filter-expand");
-    if (!fbar.classList.contains("tags-open")) {
-      if (!expand.hidden) click(expand);
-    }
-    ok("摊开了", !!(await until(() => fbar.classList.contains("tags-open"))));
+    const layerOpen = () => document.getElementById("filter-sheet").classList.contains("open");
+    click(document.getElementById("filter-open"));
+    ok("「筛选」那一层开了", !!(await until(layerOpen)));
+    await sleep(400);
     const fp = () => document.querySelector(`#filter-topics .fpill[data-topic-id="${seed.topicId}"]`);
-    ok("筛选行有那枚长标签", !!(await until(fp)));
+    ok("里头有那枚长标签", !!(await until(fp)));
     const row = document.getElementById("filter-topics").getBoundingClientRect();
     const pr = fp().getBoundingClientRect();
     const lab = fp().querySelector(".flabel");
@@ -124,14 +124,15 @@
     ok("pill 不越出行", pr.right <= row.right + 0.5, { pr: pr.right, row: row.right });
     ok("名字省略", !!lab && lab.scrollWidth > lab.clientWidth);
     ok("计数露在 pill 里", !!fn && fn.getBoundingClientRect().right <= pr.right && fn.getBoundingClientRect().width > 0);
-    ok("无色标签 pill 画空心圈", getComputedStyle(fp(), "::before").content.includes("○"));
-    const pref = localStorage.getItem("zhujian.filter-tags-open");
+    ok("无色标签 pill 画空心圈", ring(fp(), 8));
     click(fp());
-    ok("点了标签就收回单行", !!(await until(() => !fbar.classList.contains("tags-open"))));
-    ok("存着的偏好不变", localStorage.getItem("zhujian.filter-tags-open") === pref, { pref });
-    const fpr = fp().getBoundingClientRect();
-    const row2 = document.getElementById("filter-topics").getBoundingClientRect();
-    ok("选中那枚滚进单行视野", fpr.left >= row2.left - 1 && fpr.left < row2.right, { l: fpr.left, row: [row2.left, row2.right] });
+    ok("点了标签就收层", !!(await until(() => !layerOpen())));
+    const quick = document.getElementById("filter-quick");
+    const qp = quick.querySelector(`.fpill[data-topic-id="${seed.topicId}"]`);
+    const fpr = qp.getBoundingClientRect();
+    const row2 = quick.getBoundingClientRect();
+    ok("条上那一排里它也亮着、滚进视野", qp.classList.contains("active") && fpr.left >= row2.left - 1 && fpr.left < row2.right, { l: fpr.left, row: [row2.left, row2.right] });
+    ok("底下那一行写着在筛它", !document.getElementById("filter-now").hidden && document.getElementById("filter-sum").textContent.includes(LONG));
 
     // ④ 标签 + 词筛空
     const ft = document.getElementById("filter-text");
@@ -197,8 +198,6 @@
     try {
       await inv("delete_topic", { id: seed.topicId });
     } catch {}
-    if (tagsOpenBefore === null) localStorage.removeItem("zhujian.filter-tags-open");
-    else localStorage.setItem("zhujian.filter-tags-open", tagsOpenBefore);
     localStorage.removeItem(PHASE_KEY);
     const tl = await inv("list_timeline", {});
     ok("清场:种子不在时间轴", !tl.some((i) => String(i.content).includes("W157G3")));

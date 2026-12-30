@@ -92,13 +92,14 @@ class MainActivity : TauriActivity() {
   // 明暗三档(250)的原生半截。页面里换色换不动**系统状态栏/导航栏的图标颜色**:用户手动
   // 锁「暗」而系统仍是浅色时,系统仍按浅底把时间/信号画成深色,顶在深色纸面上几乎看不见
   // (真机截图取证)。开一条极窄的 JS→原生桥,只做这一件事:按当前生效色翻两条 appearance
-  // 位。WebView 只加载打包进 APK 的本地资源,桥面仅此一个布尔入口。
+  // 位。WebView 只加载打包进 APK 的本地资源,桥面仅此一个入口。
   inner class SystemBars {
+    /** [dark] = 页面是不是深色(管屏幕底下那条);[top] = 顶条是不是深色(状态栏压在它上面;花青·深那套白天也是)。 */
     @android.webkit.JavascriptInterface
-    fun setDark(dark: Boolean) {
+    fun setDark(dark: Boolean, top: Boolean) {
       runOnUiThread {
         val c = androidx.core.view.WindowInsetsControllerCompat(window, window.decorView)
-        c.isAppearanceLightStatusBars = !dark // 深色纸面 → 浅色图标
+        c.isAppearanceLightStatusBars = !top // 深底 → 浅色图标
         c.isAppearanceLightNavigationBars = !dark
       }
     }
@@ -141,7 +142,7 @@ class MainActivity : TauriActivity() {
     }
   }
 
-  /** 按上次选的档算纸面色(与 index.html 的 `--paper` 亮暗两档同值,色值住 res/values/colors.xml)。没选过 = 跟系统。 */
+  /** 按上次选的档算纸面色(默认那套配色的 `--paper` 亮暗两档,色值住 res/values/colors.xml;别的几套与它差得极少,不另记)。没选过 = 跟系统。 */
   private fun paperColor(): Int {
     val dark = when (getSharedPreferences(LAUNCH_PREFS, MODE_PRIVATE).getString("theme", "auto")) {
       "dark" -> true

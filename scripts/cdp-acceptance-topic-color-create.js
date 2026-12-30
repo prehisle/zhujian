@@ -84,8 +84,8 @@
     const cb = colorBtnOf(A0);
     ok("每行有色钮(BUTTON)", !!cb && cb.tagName === "BUTTON", cb?.tagName);
     const dot = cb?.querySelector(".tdot");
-    ok("无色标签渲空圈(.none,虚线描边)", !!dot && dot.classList.contains("none") &&
-      getComputedStyle(dot).borderTopStyle === "dashed", dot && getComputedStyle(dot).borderTopStyle);
+    ok("无色标签渲空圈(.none,有描边、中间透着)", !!dot && dot.classList.contains("none") && getComputedStyle(dot).borderTopStyle === "solid" &&
+      parseFloat(getComputedStyle(dot).borderTopWidth) >= 0.5 && getComputedStyle(dot).backgroundColor === "rgba(0, 0, 0, 0)", dot && getComputedStyle(dot).border);
 
     // ---- ② 色钮触区:≥44 高 + 五点真打 ----
     // ⛔ 先滚进视口再量(629 补,同 topic-rename ②):真机主空间 21 枚标签时,播的种落在

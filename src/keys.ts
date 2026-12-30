@@ -50,6 +50,21 @@ export function modDown(e: KeyboardEvent | MouseEvent): boolean {
   return IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
 }
 
+/** 点过鼠标再用键盘,也看得见焦点在哪。WebKit(苹果电脑、Linux)判 `:focus-visible` 只问「上一次焦点是不是点出来的」:点过一下以后,
+ *  脚本挪的焦点一律不算键盘来的 —— ⋯ 菜单里按 ↓ 看不出停在哪一项;按 ↓ 走卡片,列表一滚,指针底下那张就把选中抢回去
+ *  (hotkey-menu.ts 规矩 ③ 靠这个判;Ubuntu 上 40 下只走到第 13 张)。⇒ 最近一次输入是键盘,就明说一声。
+ *  Windows 的引擎本来就问「最近一次输入是不是键盘」,不装。认 `focusVisible` 的最低版本 = Safari 18.4,更老的照旧。 */
+export function armKeyFocus(): void {
+  if (!IS_LINUX && !IS_MAC) return;
+  let byKey = false;
+  document.addEventListener("keydown", () => (byKey = true), true);
+  document.addEventListener("mousedown", () => (byKey = false), true);
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (opts?: FocusOptions): void {
+    focus.call(this, byKey ? ({ ...opts, focusVisible: true } as FocusOptions) : opts);
+  };
+}
+
 /** Linux 上打字的框里按 Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y 要有反应(#33)。WebKitGTK 存着撤销历史,只是没人把这几枚键接上去
  *  (tauri#16299;修法 wry#1912 还没并)⇒ 每扇有输入框的窗启动时接一次。⛔ 别去掉 Linux 那道判断:Windows / mac 的引擎
  *  自己接着,再接一遍就是按一下撤两步。走捕获相:浮层会把冒泡的键截住(dom.ts `holdKeyboard`)。 */

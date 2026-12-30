@@ -18,9 +18,9 @@
 // ⚠ **手机端不走这套**(用户面 110 起两只手机壳也画颜色,只画不设色):`color-mix()` 要 Chrome 111,
 // 台架 MuMu 是 110,且含 `var()` 时补兜底救不了(IACVT,`.claude/rules/mobile.md` 643)⇒ 手机端把
 // hex 解成三个整数、配一枚 alpha 令牌画同一层淡底,见 `android/src/ui.ts::cardTint` 与
-// `android/index.html` 的 `.card.tinted`(浓度在手机上另量过,与这边的 18% / 20% 不是同一组数)。
-// ⚠ 两端染色卡里的小字补偿值都是**对着这七色**算的 —— 这里加色,两边都要重算(安卓理由在 `.card.tinted`,
-// 桌面在 `src/theme.css` 的 `--ink-soft-on-tint-tcard` 那段与 board.css 的 `.v-board .tcard.tinted`)。
+// `android/index.html` 的 `.card.tinted`(手机 16%、这边 18%)。
+// ⚠ 五套配色里次级字、过期字的深浅都是**对着这七色、这两档浓度**算的(shared/palettes.css 的 `--ink-soft` / `--due-on-tint`)
+// —— 这里加色或改浓度,那几枚要重算。
 
 import { t } from "./i18n";
 import { arrowWalk, el } from "./dom";
@@ -39,8 +39,7 @@ export type CardColor = { hex: string; name: string };
 // 蓝/靛):色相等距 ≠ **感知**等距,人眼在绿区(90-160 度)分辨率本来就低,再被 18% 淡底把
 // 色差压掉约 5 倍。⇒ 定形 = **绿区只取一枚、蓝靛合一枚**,这才是「每一枚都真分得开」的上限。
 //
-// ⛔ 全体避开 0-25 度的**朱砂族**:那是 `--seal` 的地盘(「进行中 / 逾期」那根左条的信号色),
-// 整卡染同族色会把那个信号稀释掉(TAG_COLORS 当初避开纯朱红是同一条理由)。
+// ⛔ 全体避开 0-25 度的**红**:那是「逾期」那行字的颜色(`--due`),整卡染同族色会把那个信号稀释掉。
 //
 // ⚠ **要再加色先回去看那三组实测**:9 枚在 18% 下必有 2-3 枚是用户自己也分不出来的 ——
 // 那几枚不只是「没用」,是**会读错**(以为标了 B 类,扫一眼读成 A 类)。真要更多类别,那是

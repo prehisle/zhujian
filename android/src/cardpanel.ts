@@ -10,7 +10,7 @@
 //      选完自己回到 ①。
 //   低频那几件(历史 · 移动 · 撤回为随记 · 归档 · 删除 · 随记的留言)收进「更多…」——706 起是卡片里的一面,
 //   906 起是屏底那张菜单层(`moresheet.ts`;用户嫌那一堆药丸钮 + 单挂的「返回」难看,拍「屏底弹出的菜单列表」)。
-//   删除排最后、朱砂。数:随记 4 枚 / 任务 7 枚(改前 7 / 17)。
+//   删除排最后、危险色的字。数:随记 4 枚 / 任务 7 枚(改前 7 / 17)。
 // ⛔ 别把三条 lane 摊回 actions 面 —— 那正是本轮要治的病。⛔ 也别往动作行里加第五枚:
 //   四枚是**上限**不是巧合(它要在 360px 屏上排一行、且一眼数得完),新入口进「更多…」。
 //
@@ -78,6 +78,7 @@ import {
   type TopicItem,
 } from "./api";
 import { t } from "./i18n";
+import { tagPaint } from "../../shared/tag-paint";
 import { $, actionBar, confirmBar, diffPair, esc, fmtWhen, hideConfirmBar, showBar, showError, showUndone } from "./ui";
 import { errDetail, errText, showErr } from "./err";
 import { writeClipboard } from "./platform";
@@ -98,8 +99,9 @@ import {
 } from "./columns";
 import { moveReceipt, spotOf } from "./taskmove";
 import { columnOf, columnView, scrollByFor } from "./boardscroll";
-import { capturePhoto, PICK_MAX, pickImages, toBase64 } from "./images";
+import { capturePhoto, PICK_MAX, pickImages } from "./images";
 import { openViewer } from "./viewer";
+import { toBase64 } from "../../shared/base64";
 import { withMissingRefs } from "../../shared/markdown";
 import { skewAsk } from "./skewask";
 import { dropEmptyChecklistItems } from "./checklist-input";
@@ -293,6 +295,9 @@ export function backOut(): boolean {
   return true;
 }
 
+/** 操作面正开着的那张卡(没开 = null):重画时它不许是占位的,不然面没处接回(#158)。 */
+export const openId = (): string | null => state?.id ?? null;
+
 /** refresh 重建 DOM 后把展开态接回;条目已不在(被删/换空间)= 清态。 */
 export function restore(scope: HTMLElement) {
   if (!state) return;
@@ -351,7 +356,7 @@ function promoteBlocked(): string | null {
 }
 
 /** 值 chip(706):`键 值 ▾` 三段 —— 键是灰的小字,值是这条现在的样子,▾ 说明点得开。
- *  `set` = 设过值(截止/优先级),往朱砂上靠一档;状态恒有值,故恒 set。 */
+ *  `set` = 设过值(截止/优先级),值走正文那么深;状态恒有值,故恒 set。 */
 /** 子面排头那枚「‹」(907 T8,用户拍):此前每张子面底下单挂一枚「返回」、独占一行且比候选钮还大 ⇒ 改成这一排**最前面**一枚
  *  画出来的小尖角(index.html `.panel .pback`;屏上不添字,读屏念 aria-label)。走的仍是 `data-pact="back"` 那同一条路,
  *  返回键 / 点别处收面照旧。七张子面同形:列 / 截止 / 优先级 / 标签 / 历史 / 移动 / 挪到看板。 */
@@ -415,7 +420,7 @@ function renderActions(item: TimelineItem): string {
   const partial = movePartialNote(item.id);
   const noteBlock = partial
     ? `<div class="movenote"><span>${esc(partial)}</span>` +
-      `<button data-pact="move-ack" class="p">${t("cardpanel.moveAck")}</button></div>`
+      `<button data-pact="move-ack" class="p act">${t("cardpanel.moveAck")}</button></div>`
     : "";
   const task = isTaskStage(item.stage);
   // 动作行**四枚封顶**(706):前三枚按频次拍——任务卡日常是「改字 / 归类 / 留话」,
@@ -477,7 +482,7 @@ function moreItems(item: TimelineItem): { items: MoreItem[]; tail: MoreItem[] } 
   if (boardEntryShown(item)) items.push({ act: "board", label: task ? t("cardpanel.actMoveBoard") : t("cardpanel.actPromoteTo") });
   if (!movePartialNote(item.id) && deps.getSpaces().length >= 2) items.push({ act: "move", label: t("cardpanel.actMove") });
   // 0043:撤回只许从卡所在看板的**落点**走、归档只许在它的**完成列**里(core 解析的角色,不是 id 字面量)。
-  if (task && landingOfStage(item.stage) === item.stage) items.push({ act: "revert", label: t("cardpanel.actRevert"), warn: true });
+  if (task && landingOfStage(item.stage) === item.stage) items.push({ act: "revert", label: t("cardpanel.actRevert") });
   if (isDoneStage(item.stage)) items.push({ act: "seal", label: t("cardpanel.actSeal") });
   return { items, tail: [{ act: "del", label: t("cardpanel.actDelete"), warn: true }] };
 }
@@ -498,11 +503,11 @@ function renderValuePicker(item: TimelineItem, which: "status" | "due" | "prio")
       `<span class="lab">${t("cardpanel.laneDue")}</span>` +
       // 904(用户 2026-11-13 拍):这一格此前是 `<input type="date">`,点它弹系统那张蓝色的日历对话框 ⇒ 换成一枚钮,
       // 点它开应用自己的月历层(datepick.ts);钮上写现在设的是哪一天(同回执那支笔),没设 = 「未设」。
-      `<button data-pact="due-pick" data-due class="p${item.due_on ? " on" : ""}"${busy ? " disabled" : ""}>${
+      `<button data-pact="due-pick" data-due class="p act${item.due_on ? " on" : ""}"${busy ? " disabled" : ""}>${
         item.due_on ? esc(dueDayText(item.due_on)) : t("cardpanel.dueNone")
       }</button>` +
       (item.due_on
-        ? `<button data-pact="due-clear" class="p"${busy ? " disabled" : ""}>${t("cardpanel.dueClear")}</button>`
+        ? `<button data-pact="due-clear" class="p act"${busy ? " disabled" : ""}>${t("cardpanel.dueClear")}</button>`
         : "");
   } else {
     lane = `<span class="lab">${t("cardpanel.lanePriority")}</span><span class="pillrow">${PRIORITIES.map((p) =>
@@ -522,7 +527,7 @@ function renderValuePicker(item: TimelineItem, which: "status" | "due" | "prio")
  *  候选为空(只剩自己这一块)不会走到这里:入口按 boardEntryShown 出。 */
 function renderBoardPicker(item: TimelineItem): string {
   const rows = boardTargets(item)
-    .map((b) => `<button data-board-to="${esc(b.id)}" class="p"${busy ? " disabled" : ""}>${esc(boardName(b))}</button>`)
+    .map((b) => `<button data-board-to="${esc(b.id)}" class="p act"${busy ? " disabled" : ""}>${esc(boardName(b))}</button>`)
     .join("");
   const lab = isTaskStage(item.stage) ? t("cardpanel.actMoveBoard") : t("cardpanel.actPromoteTo");
   return `<div class="lane">${backBtn()}<span class="lab">${lab}</span><span class="pillrow">${rows}</span></div>`;
@@ -538,7 +543,7 @@ function renderMove(): string {
     .filter((s) => s.id !== cur)
     .map(
       (s) =>
-        `<button data-move-to="${esc(s.id)}" class="p"${busy ? " disabled" : ""}>${esc(
+        `<button data-move-to="${esc(s.id)}" class="p act"${busy ? " disabled" : ""}>${esc(
           labels.get(s.id) ?? s.id,
         )}</button>`,
     )
@@ -591,14 +596,14 @@ function renderTags(item: TimelineItem): string {
       const on = linked.has(tp.id);
       return `<button data-topic="${esc(tp.id)}" class="p${on ? " on" : ""}${tp.color ? " tinted" : ""}"${
         busy ? " disabled" : ""
-      }${tp.color ? ` style="--tc:${esc(tp.color)}"` : ""}>${esc(tp.title)}</button>`;
+      }${tp.color ? ` style="--tc:${esc(tagPaint(tp.color))}"` : ""}>${esc(tp.title)}</button>`;
     })
     .join("");
   return `<div class="lane">${backBtn()}<span class="pillrow">${pills || `<span class="lab">${t("cardpanel.noTags")}</span>`}</span></div>
     <div class="lane">
       <input class="tagnew" placeholder="${t("cardpanel.newTagPh")}" autocapitalize="off" autocomplete="off"
              value="${esc(state.tagDraft)}"${busy ? " disabled" : ""} />
-      <button data-pact="tagnew" class="p"${busy ? " disabled" : ""}>${t("cardpanel.createAndTag")}</button>
+      <button data-pact="tagnew" class="p act"${busy ? " disabled" : ""}>${t("cardpanel.createAndTag")}</button>
     </div>`;
 }
 

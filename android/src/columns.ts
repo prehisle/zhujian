@@ -56,7 +56,7 @@ export type Board = {
   deletable: boolean;
   /** 这块看板**活列**上的活卡数(⚠ 不含收容区的卡;已删看板恒 0)。⛔ 别拿它推「删看板合不合法」—— 那由 core 命令现场判。 */
   live_items: number;
-  /** 其中不在完成列里的(没有完成列 = 全部活卡)—— 切换排上看板名旁那个数(mbopt C13 / R7)。 */
+  /** 其中不在完成列里的(没有完成列 = 全部活卡)—— 换看板的单子上看板名旁那个数(mbopt C13 / R7)。 */
   open_items: number;
 };
 
@@ -117,7 +117,7 @@ export function boardName(b: Board): string {
 /** 全部看板(含已删,归档册按看板筛要认得删掉那块的来处),保持 core 给的顺序。 */
 export const allBoards = (): Board[] => boards;
 
-/** 活看板(切换条),保持 core 给的顺序。 */
+/** 活看板(换看板那张单子),保持 core 给的顺序。 */
 export const liveBoards = (): Board[] => boards.filter((b) => !b.deleted);
 
 /** 放得进卡的活看板(「挪到看板 ▸」「放进看板 ▸」的候选,mbopt R1:显示条件 = 接收条件)。
@@ -145,7 +145,7 @@ export const isHeldStage = (stage: string): boolean => colById.get(stage)?.held 
 /** 收容区的列:`held` 且还扣着活卡的那几列(空了就不显,同桌面 holdingColumns;mbopt E24 / plan §3a)。 */
 export const holdingColumns = (): BoardColumn[] => columns.filter((c) => c.held && c.live_items > 0);
 
-/** 收容区里一共几张卡(切换条那一格的 N)。 */
+/** 收容区里一共几张卡(换看板那张单子末行的 N)。 */
 export const holdingCount = (): number => holdingColumns().reduce((n, c) => n + c.live_items, 0);
 
 /** 「这张卡完成了没有」的唯一读法:它所在的**活**看板解析后的完成列就是它(到期汇总、勾、灰章)。
@@ -195,7 +195,7 @@ export function setCurrentView(space: string, id: string): void {
   localStorage.setItem(curKey(space), id);
 }
 
-/** 切换条要不要出(渐进式披露,plan §6 末 ①):活看板 ≥ 2 块,或收容区里有卡。 */
+/** 条上「任务 ▾」要不要出(渐进式披露,plan §6 末 ①):活看板 ≥ 2 块,或收容区里有卡。 */
 export const switcherShown = (): boolean => liveBoards().length >= 2 || holdingCount() > 0;
 
 // ---- 任务面按当前看板分组 -----------------------------------------------------------

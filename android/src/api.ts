@@ -83,7 +83,8 @@ export type SearchStatus = "inbox" | "processed" | "doc" | "task" | "archived" |
 export type TaskPriority = 1 | 2 | 3;
 
 export type TopicItem = { id: string; title: string; color: string | null };
-export type ImageMeta = { id: string; seq: number; mime: string };
+/** 一张配图:取字节用的 id +「图N」编号(core `repo::ImageRef`)。 */
+export type ImageMeta = { id: string; seq: number };
 export type TimelineItem = {
   id: string;
   content: string;
@@ -119,6 +120,8 @@ export type TrashItem = {
   /** 长文标记(0042):回收站保留长文属性,只拿它画「长文」小标(还原后它回的是长文)。 */
   doc_at: string | null;
   topics: TopicItem[];
+  /** 它自己的配图(宿主进回收站时图不算删,还原后都在)。 */
+  images: ImageMeta[];
 };
 /** 一条灵感(回收站行冻结在入站前的 stage)。 */
 export type IdeaItem = {
@@ -128,6 +131,8 @@ export type IdeaItem = {
   stage: IdeaStage;
   /** 长文标记(0042):`listDocs` 恒非空,活跃随记恒 null。 */
   doc_at: string | null;
+  /** 现在这一版写成的那一刻(历史目录里最新那一版被换下的时刻);没改过 = null。 */
+  revised_at: string | null;
   topics: TopicItem[];
 };
 /** 一张看板卡(title=content、status=stage 的桌面前端契约)。 */
@@ -480,7 +485,7 @@ export const reorderTopic = (
 export const setTopicKind = (space: string, id: string, kind: string | null) =>
   invoke<void>("set_topic_kind", { spaceId: space, id, kind });
 
-/** 挂一张图(dataB64 = 字节的 base64)。返回元数据(id + 「图N」编号 + MIME)。 */
+/** 挂一张图(dataB64 = 字节的 base64)。返回它的 id 与「图N」编号。 */
 export const addItemImage = (space: string, itemId: string, mime: string, dataB64: string) =>
   invoke<ImageMeta>("add_item_image", { spaceId: space, itemId, mime, dataB64 });
 
@@ -489,7 +494,7 @@ export const deleteItemImage = (space: string, imageId: string) =>
   invoke<void>("delete_item_image", { spaceId: space, imageId });
 
 /** 回收站里的已删配图,按宿主归组(core `repo::RemovedImageGroup`,两壳契约同源)。 */
-export type RemovedImage = { id: string; seq: number; mime: string; removed_at: string };
+export type RemovedImage = ImageMeta & { removed_at: string };
 export type RemovedGroup = { item_id: string; stage: string; content: string; images: RemovedImage[] };
 /** 手机一屏回收站取全部(`"all"`);桌面两页才分灵感 / 任务。 */
 export const listRemovedImages = (space: string) =>

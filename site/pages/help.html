@@ -7,7 +7,6 @@
 
       <section class="page-head">
         <div class="wrap">
-          <span class="eyebrow" data-i18n="page.helpEyebrow">帮助</span>
           <h1 class="section-title" data-i18n="page.helpTitle">帮助</h1>
           <p class="section-lead" data-i18n="page.helpLead">常见问题,以及给爱折腾的人准备的数据文件、键位和源码。</p>
         </div>
@@ -19,8 +18,7 @@
            (profit-readiness D5)要连它一起改。 -->
       <section class="faq" id="faq">
         <div class="wrap">
-          <span class="eyebrow" data-i18n="faq.eyebrow">常见问题</span>
-          <h2 class="section-title" data-i18n="faq.title">遇到了先看这里</h2>
+          <h2 class="section-title" data-i18n="faq.title">常见问题</h2>
           <div class="faq-list">
             <!-- 按钮名照 2026-12 的 Edge / macOS 26 / Ubuntu 22.04、24.04、26.04 真走一遍抄的(#133、#135)。⛔ id 要挂在 <details> 里面那一段上:浏览器跳到它时才会自己展开。 -->
             <details>
@@ -66,7 +64,6 @@
       <!-- ───────── 给爱折腾的人 ───────── -->
       <section class="tinker" id="tinker">
         <div class="wrap">
-          <span class="eyebrow" data-i18n="tinker.eyebrow">给爱折腾的人</span>
           <h2 class="section-title" data-i18n="tinker.title">数据、键盘和源码</h2>
           <!-- ⛔ 路径 = Tauri `app_data_dir()` + identifier `app.zhujian.notebook`(src-tauri/tauri.conf.json)+ 主库名
                `notebook.sqlite3`(src-tauri/src/lib.rs 开库那段);查询按 0036 之后的表形写:`items.stage` 指 `board_column.id`,

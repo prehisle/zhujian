@@ -219,7 +219,7 @@ const main = async () => {
       const m2 = await evalJs(`(()=>{const b=document.querySelector("#topics-list [data-rename-save]");const c=getComputedStyle(b);const p=getComputedStyle(document.getElementById("save"));
         return {text:b.textContent,bg:c.backgroundColor,want:p.backgroundColor,color:c.color,wantColor:p.color,border:c.borderTopStyle+" "+c.borderTopWidth}})()`);
       step("M2 改名行主钮的字是「保存」", m2.text === "保存", m2);
-      step("M2 改名行主钮是朱砂实底(与「记下」同底同字色,不是原生灰钮)", m2.bg === m2.want && m2.color === m2.wantColor && m2.border.startsWith("solid"), m2);
+      step("M2 改名行主钮是主色实底(与「记下」同底同字色,不是原生灰钮)", m2.bg === m2.want && m2.color === m2.wantColor && m2.border.startsWith("solid"), m2);
       await snap("M2-rename-row");
       await click("#topics-list [data-rename-cancel]");
     } else step("M2(默认空间一枚标签都没有,进不了改名态)", "skip");
@@ -286,9 +286,9 @@ const main = async () => {
 
     // ── M6 英文档 ──────────────────────────────────────────────────────────────
     await reload({ "zhujian.lang": "en" });
-    const m6a = await evalJs(`(()=>{const c=document.getElementById("space-chip");const acts=document.querySelector(".head-acts").getBoundingClientRect();return {lang:document.documentElement.lang,chipW:c.clientWidth,actsW:acts.width,vw:innerWidth}})()`);
+    const m6a = await evalJs(`(()=>{const c=document.getElementById("space-chip");const acts=document.querySelector(".head-acts").getBoundingClientRect();return {lang:document.documentElement.lang,chipW:c.clientWidth,cut:(()=>{const g=document.createRange();g.selectNodeContents(c);const cs=getComputedStyle(c);return g.getBoundingClientRect().width-(c.getBoundingClientRect().width-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-2)>0.5})(),actsW:acts.width,vw:innerWidth}})()`);
     step("M6 前置:切到了英文档、视口 360 宽(判据的数是照它量的)", m6a.lang === "en" && m6a.vw === 360, m6a);
-    step("M6 ① 英文档顶栏空间徽章 ≥ 70 宽(此前 56)", m6a.chipW >= 70, m6a);
+    step("M6 ① 英文档顶栏空间徽章没被截(此前只剩 56 宽、名字带省略号)", !m6a.cut, m6a);
     await snap("M6-en-header");
     await click("#capture-fab");
     await until(`document.getElementById("compose-card").classList.contains("open")`, 3000);

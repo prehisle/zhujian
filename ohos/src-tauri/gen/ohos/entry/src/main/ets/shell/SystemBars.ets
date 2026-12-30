@@ -19,9 +19,10 @@ export class SystemBars {
   /** 页面接管了没。⚠ 只从 false 翻到 true,没有翻回去的路(页面活着就一直是它管)。 */
   static pageOwned: boolean = false;
 
-  static apply(win: window.Window, dark: boolean): Promise<void> {
+  /** `dark` = 页面是不是深色(管手势条);`top` = 顶条是不是深色(状态栏压在它上面;花青·深那套白天也是)。 */
+  static apply(win: window.Window, dark: boolean, top: boolean): Promise<void> {
     return win.setWindowSystemBarProperties({
-      statusBarContentColor: dark ? '#FFFFFF' : '#000000',
+      statusBarContentColor: top ? '#FFFFFF' : '#000000',
       navigationBarContentColor: dark ? '#FFFFFF' : '#000000',
     });
   }
@@ -36,10 +37,10 @@ export class SystemBarsBridge {
   }
 
   /** ⚠ 名字与 `android/src/theme.ts` 的 `__zhujianSystemBars.setDark` 绑死(那是两端共用的前端)。 */
-  setDark(dark: boolean): void {
+  setDark(dark: boolean, top: boolean): void {
     SystemBars.pageOwned = true;
-    SystemBars.apply(this.win, dark)
-      .then(() => hilog.info(DOMAIN, TAG, 'systembars: page set dark=%{public}s', String(dark)))
+    SystemBars.apply(this.win, dark, top)
+      .then(() => hilog.info(DOMAIN, TAG, 'systembars: page set dark=%{public}s top=%{public}s', String(dark), String(top)))
       .catch((e: BusinessError) => {
         hilog.error(DOMAIN, TAG, 'systembars: set failed code=%{public}d msg=%{public}s', e.code, e.message);
       });

@@ -29,6 +29,7 @@ import { t } from "./i18n";
 import { when } from "./tasktime";
 import "./item-comments.css";
 import { el, holdKeyboard, type KeyboardHold } from "./dom";
+import { BUBBLE_SVG } from "../shared/bubble";
 import { errText, putErr } from "./err";
 
 /** core `comments::Comment` 的镜像(壳直接返回 core 类型,故这里是唯一一份 TS 侧抄写)。 */
@@ -60,8 +61,8 @@ export function commentCountFor(space: string, itemId: string): number {
   return counts.map.get(itemId)?.n ?? 0;
 }
 
-/** 卡片上的 `💬 N` 徽章;**N=0 返回 null**(布局未定不显示,ui-guidelines)。
- *  有本机没看过的留言时挂 `.unread` 点一枚朱砂点(0038;开过留言层即消)。
+/** 卡片上的「气泡 + 几条」徽章;**N=0 返回 null**(布局未定不显示,ui-guidelines)。
+ *  有本机没看过的留言时挂 `.unread` 点一枚主色的点(0038;开过留言层即消)。
  *  N=0 时的写入口不在这里——它在卡片 ⋯ 菜单的「留言」上(否则第一条留言无从写起)。
  *
  *  `onOpen` = 点徽章时怎么开这一层。**不传 = 浮层**(看板:列窄到 200px,就地展开
@@ -77,10 +78,11 @@ export function commentBadge(
   if (!info || info.n === 0) return null;
   const b = el("button", {
     className: info.unread ? "cm-badge unread" : "cm-badge",
-    textContent: t("comments.badge", { n: info.n }),
+    innerHTML: BUBBLE_SVG,
     title: info.unread ? t("comments.badgeTitleUnread") : t("comments.badgeTitle"),
     draggable: false, // ⚠ 只是标注意图:子元素的 draggable=false 挡不住父卡起拖(671 补量的);「点徽章不变成拖卡」真靠 board.ts 的 CARD_CONTROLS(button)
   });
+  b.append(String(info.n));
   b.addEventListener("click", (e) => {
     e.stopPropagation();
     if (onOpen) onOpen();

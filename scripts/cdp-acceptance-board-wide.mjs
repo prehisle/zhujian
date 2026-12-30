@@ -3,14 +3,14 @@
 // 证的是截图台(ui-shots-wide.mjs)照不出来的那几条 —— 截图是静态的,这几条要**动**才看得见:
 //  ① 各尺寸都排一排、屏上露几整列(1440 / 1280 四列全露;960 竖放三列;800 竖放、手机横放、720 分屏两列,其余横滚;
 //     719 起回到窄屏)、
-//     列头计数 = 列里卡数、「状态」那排收掉而到期汇总钮并进标签行;窄屏(719 / 412 / 360)照旧;
+//     列头计数 = 列里卡数、条上不画各列那几枚、到期汇总钮打头而标签那排紧跟着它(#161:条上恰一排);窄屏(719 / 412 / 360)照旧;
 //  ② 把一列的卡挪光:四列的左缘与宽逐个不变、那一列画「空」计数 0;窄屏上那一节照旧不画;
 //  ③ 状态筛选跨断点:窄屏选「进行中」→ 拖宽成看板时它不算(九张全在)→ 拖回窄屏它照旧选着、照旧生效
 //     (不重载,走转屏 / 分屏拖宽窄那条 ResizeObserver 路);
 //  ④ 列里点开卡片:操作面左缘 = 卡片内容左缘、1280 那档四枚动作钮一排;点操作面顶上那条空白(原勾框那一竖条里)
 //     真点 + 真触都不会勾完成、也不弹选择行;
 //  ⑤ 横滑改状态:目标印与卡左右对齐(列有 8 的内边距),滑回原位松手不改状态;
-//  ⑥ 看板上的标签摊开态:到期钮与摊开钮同一行,标签块在下一行、与到期钮左对齐;
+//  ⑥ (#161 换的;此前是标签行的摊开态)看板上点「筛选」:屏中浮窗、全部标签折行摆;点一枚 = 收层 + 条上那枚亮着滚进视野 + 底下写着在筛它;「不筛了」清掉;
 //  ⑦(889)手机横放 800×360 的滚动:整页不滚;在一列上竖划只有那一列动;按住列头横拖 = 看板横滚、松手按列对齐;
 //     切随记再回来、开设置再关,列竖滚与横滚都摆回原处;长按拿起一张卡 = 浮出替身、原卡淡下去,拖到看板右沿看板自己横滚,
 //     落进屏外那一列、替身收干净;回执上的「撤销」放回原列;
@@ -20,11 +20,11 @@
 //  ⑧b(892)空列上往上推收、往下拉露(手势兜底:空列不发 scroll);宽屏回执屏底居中窄、不碰 ＋,确认条在时退回上方不叠,
 //     确认条居中窄;顶栏收着时错误条贴状态栏下;360 竖屏回执照旧满幅贴顶。
 //
-// 跑法(⛔ 只对截图台那只**隔离**实例跑 —— ②③ 会写库、改语言与摊开开关;开跑先问 identifier,不是 wideshots 就拒):
+// 跑法(⛔ 只对截图台那只**隔离**实例跑 —— ②③ 会写库、改语言;开跑先问 identifier,不是 wideshots 就拒):
 //   node scripts/ui-shots-wide.mjs .zjshots/<轮次>/keep --only phone-360x800-ideas --keep   # 起实例、灌展示库、留着
 //   node scripts/cdp-acceptance-board-wide.mjs [--shots <目录>] [--knife N]                  # CDP :9245
 //   taskkill …(--keep 打印的那行)                                                           # ⛔ 用完就杀,vite 会涨到 GB 级
-// 退出码 0 = 全过。跑完把改过的东西都还回去(挪走的卡、选中的状态、语言、摊开开关),可连跑。
+// 退出码 0 = 全过。跑完把改过的东西都还回去(挪走的卡、选中的状态、语言),可连跑。
 //
 // # 诚实边界
 //  · 引擎是 WebView2,不是平板上的 ArkWeb / 安卓 WebView —— 证的是排法与交互,⛔ 不证老引擎认不认某条 CSS
@@ -38,7 +38,7 @@
 //  刀 1 操作面左缩进收回原样(`.panel { margin-left: 0 }`)⇒ 红 ④ 的「一排」(两行)与「左缘」(59);
 //  刀 2(889 换)看板折回多排(`flex-wrap: wrap` + 高度放开)⇒ 红 ① 放不下全部列那几档的「一排」;
 //       (889 前的刀 2 是 auto-fill 网格,判「均匀折」,那条规矩已随 ③A 一起退役)
-//  刀 3 状态钮不藏(`#filter-stages > * { display: inline-flex }`)⇒ 红 ① 七个宽档的「状态那排收掉」;
+//  刀 3(#161 换;此前是「状态钮不藏」,那几枚现在根本不画)到期那一格撑宽(`#filter-stages { flex: 1 1 0 }`)⇒ 红 ① 七个宽档的「标签那排紧跟着到期钮」;
 //  刀 4 目标印铺满整列(`.swipe-track { left: 0; right: 0 }`)⇒ 红 ⑤ 的「对齐」(14–318 对 22–310);
 //  刀 5(889)列不自己滚(`.tl-group { overflow: visible }`;⚠ 只写 overflow-y 不算数 —— 另一轴是 hidden 时 visible 被算成 auto,889 实撞)⇒ 红 ⑦ 的「只有那一列动」;
 //  刀 6(889)替身不 fixed(`.drag-ghost { position: relative }`,= 被列裁掉的原地平移)⇒ 红 ⑦ 的「替身跟手」;
@@ -60,7 +60,7 @@ const KNIFE = arg("--knife");
 const KNIVES = {
   1: `body.board #timeline .panel { margin-left: 0 !important; }`,
   2: `body.board #timeline { flex-wrap: wrap !important; height: auto !important; }`,
-  3: `body.board #filter-stages > * { display: inline-flex !important; }`,
+  3: `body.board #filter-stages { flex: 1 1 0 !important; }`,
   4: `body.board #timeline .swipe-track { left: 0 !important; right: 0 !important; }`,
   5: `body.board #timeline > .tl-group { overflow: visible !important; }`,
   6: `.card.lifted.drag-ghost { position: relative !important; }`,
@@ -132,11 +132,11 @@ const BOARD = `(() => {
       empty: !!g.querySelector(":scope > .tl-empty") })),
     stagePills: [...document.querySelectorAll("#filter-stages .fpill:not(.fdue)")].filter((b) => b.getClientRects().length).length,
     due: due && due.getClientRects().length ? R(due) : null,
-    topics: R(document.getElementById("filter-topics")),
+    topics: R(document.getElementById("filter-quick")),
     activeStage: document.querySelector("#filter-stages .fpill.active")?.dataset.stage ?? null,
   };
 })()`;
-const mid = (r) => r.t + r.b; // 竖向中线 × 2(整数比较):到期钮 33 高、标签行带 4px 光晕,按上沿比会差 4
+const mid = (r) => r.t + r.b; // 竖向中线 × 2(整数比较):到期钮 33 高、标签那排带 7px 光晕,按上沿比会差 7
 let knifeId = null;
 
 try {
@@ -175,8 +175,8 @@ try {
     if (vis) {
       ok(b.board && b.rows.length === 1 && b.rows[0] === 4 && b.vis === vis, `${tag} 看板一排四列、屏上露 ${vis} 整列`, { rows: b.rows, vis: b.vis });
       ok(b.groups.every((g) => g.count === String(g.cards)), `${tag} 列头计数 = 列里卡数`, b.groups.map((g) => `${g.count}/${g.cards}`));
-      ok(b.stagePills === 0, `${tag} 状态那排收掉`, b.stagePills);
-      ok(b.due && Math.abs(mid(b.due) - mid(b.topics)) <= 2 && b.due.r < b.topics.l, `${tag} 到期钮在标签行最前`, { due: b.due, topics: b.topics });
+      ok(b.stagePills === 0, `${tag} 条上不画各列那几枚`, b.stagePills);
+      ok(b.due && Math.abs(mid(b.due) - mid(b.topics)) <= 2 && b.due.r < b.topics.l && b.topics.l - b.due.r <= 12, `${tag} 到期钮打头,标签那排同一行、紧跟着它`, { due: b.due, topics: b.topics });
       if (w === 1280) base1280 = b;
     } else {
       // 158 G3 起竖屏节头也带计数(同宽屏列头那条:计数 = 这一节的卡数)。
@@ -287,29 +287,34 @@ try {
     ok((await ev(`document.querySelectorAll('#timeline .card[data-stage="todo"]').length`)) === before, "滑回原位松手 = 不改状态");
   }
 
-  // ---- ⑥ 标签摊开态 ----------------------------------------------------------------------
+  // ---- ⑥ 看板上点「筛选」(#161)-------------------------------------------------------------
   await size(800, 1280);
   await toTasks();
-  ok(await ev(`!document.getElementById("filter-expand").hidden`), "800 竖放标签行放不下 ⇒ 摊开钮在");
   {
-    // 906:收起态那枚钮写着「更多 N ▾」,与到期钮同一行(此前这一格只在摊开态判;摊开后钮搬进了标签块,见下)。
-    const c = await ev(`(() => { const R = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom) }; };
-      return { due: R("#filter-stages .fdue"), expand: R("#filter-expand"), text: document.getElementById("filter-expand").textContent }; })()`);
-    ok(Math.abs(mid(c.due) - mid(c.expand)) <= 2 && /^更多 \d+▾$/.test(c.text), "收起态:到期钮与摊开钮同一行,钮上写「更多 N ▾」", c);
-  }
-  await ev(`document.getElementById("filter-expand").click(), true`);
-  await sleep(300);
-  try {
-    const g = await ev(`(() => { const R = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return { l: Math.round(b.left), t: Math.round(b.top), b: Math.round(b.bottom) }; };
-      const tp = document.getElementById("filter-topics"), x = document.getElementById("filter-expand");
-      return { due: R("#filter-stages .fdue"), ftext: R("#filter-text"), topics: R("#filter-topics"), last: tp.lastElementChild === x, text: x.textContent }; })()`);
-    // 906(用户拍「收起钮放到标签末尾」):摊开后钮写「收起 ▴」、是标签块的最后一枚 ⇒ 第一行上与到期钮作伴的换成过滤框;
-    // 判据照旧(同一行 ±2、标签块在下一行、左对齐),只是找的元素换了。
-    ok(Math.abs(mid(g.due) - mid(g.ftext)) <= 2 && g.topics.t > g.due.b && g.due.l === g.topics.l, "摊开态:到期钮与过滤框同一行,标签块在下一行、左对齐", g);
-    ok(g.last && g.text === "收起▴", "摊开态:钮写「收起 ▴」、排在标签块最后一枚", g);
-    await shot("tags-open-800");
-  } finally {
-    await ev(`document.getElementById("filter-expand").click(), true`); // 这个开关落 localStorage,收回去
+    const SH = `(() => { const E = (id) => document.getElementById(id); const R = (e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; };
+      const sh = E("filter-sheet"), qk = E("filter-quick"), s = R(sh), q = R(qk);
+      const ps = [...document.querySelectorAll("#filter-topics > .fpill")].filter((p) => p.getClientRects().length).map((p) => ({ name: p.textContent, ...R(p) }));
+      const on = qk.querySelector(".fpill.active[data-topic-id]");
+      return { open: sh.classList.contains("open"), op: getComputedStyle(sh).opacity, vis: getComputedStyle(sh).visibility, s, W: innerWidth, H: innerHeight, n: ps.length, rows: new Set(ps.map((p) => p.t)).size,
+        inside: ps.every((p) => p.l >= s.l && p.r <= s.r && p.r - p.l > 30), names: ps.map((p) => p.name), quick: [...qk.querySelectorAll(":scope > .fpill")].filter((p) => p.getClientRects().length).map((p) => p.textContent),
+        on: on ? { text: on.textContent, inRow: R(on).l >= q.l - 1 && R(on).r <= q.r + 1 } : null, now: E("filter-now").hidden ? null : E("filter-sum").textContent, red: E("filter-open").classList.contains("active"),
+        cards: document.querySelectorAll("#timeline .card").length }; })()`;
+    await ev(`document.getElementById("filter-open").click(), true`);
+    await sleep(450);
+    const g = await ev(SH);
+    ok(g.open && g.op === "1" && g.vis === "visible" && Math.abs(g.s.l - (g.W - g.s.r)) <= 1 && g.s.r - g.s.l <= 480 && g.s.b < g.H, "⑥ 看板上点「筛选」:屏中浮窗(居中、宽 ≤ 480)", { s: g.s, W: g.W, H: g.H });
+    ok(g.n > 5 && g.inside && g.rows > 1 && JSON.stringify(g.names) === JSON.stringify(g.quick), "⑥ 全部标签折行摆、没有一枚被裁;条上那排是同样这几枚", { n: g.n, rows: g.rows, names: g.names });
+    await shot("filter-sheet-800");
+    const last = g.names[g.names.length - 1];
+    await ev(`(() => { const p = document.querySelectorAll("#filter-topics > .fpill"); p[p.length - 1].click(); return 1; })()`);
+    await sleep(450);
+    const h = await ev(SH);
+    ok(!h.open && h.red && h.on?.text === last && h.on.inRow && !!h.now && h.cards < 9, "⑥ 点最末一枚标签:收层、「筛选」变红、条上那枚亮着且整枚露着、底下写着在筛它", { on: h.on, now: h.now, cards: h.cards });
+    await shot("filtering-800");
+    await ev(`document.getElementById("filter-off").click(), true`);
+    await sleep(300);
+    const z = await ev(SH);
+    ok(z.now === null && !z.red && z.on === null && z.cards === 9, "⑥ 点「不筛了」:九张全回来", { now: z.now, cards: z.cards });
   }
 
   // ---- ⑦ 手机横放的滚动(889)--------------------------------------------------------------

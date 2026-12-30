@@ -4,6 +4,8 @@ import { AbilityConstant, Configuration, ConfigurationConstant } from '@kit.Abil
 import window from '@ohos.window';
 import { RouteName as ShellRoute } from '../shell/ZhujianPage';
 import { SystemBars } from '../shell/SystemBars';
+import { ShellWeb } from '../shell/ZhujianXComponent';
+import { NoticeBridge } from '../shell/NoticeBridge';
 
 /**
  * 朱简鸿蒙端的 UIAbility。
@@ -74,12 +76,21 @@ export default class EntryAbility extends NativeAbility {
       return;
     }
     const dark = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-    await SystemBars.apply(win, dark);
+    await SystemBars.apply(win, dark, dark);
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {
     super.onConfigurationUpdate(newConfig);
     // 页面开口之前系统「日夜自动切」走这条路;之后由页面的桥接管(见上)。
     this.applySystemBarContentColor();
+    // 系统「字体大小」改了,送进页面(`shell/FontBridge.ets`;页面还没起来时不用送,它起来会自己问)。
+    ShellWeb.say(`window.__zhujianTextSize.system(${newConfig.fontSizeScale ?? 1})`);
+  }
+
+  /** 朱简开着时点了那条截止提醒:页面接住这枚事件,进看板只看到期的(`android/src/main.ts`)。没开着时点,就照平常打开。 */
+  onNewWant(want: Want): void {
+    if (want.parameters?.[NoticeBridge.TAP]) {
+      ShellWeb.say('window.dispatchEvent(new Event("zhujian-notif-tap"))');
+    }
   }
 }

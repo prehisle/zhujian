@@ -1,5 +1,5 @@
 // 选日期的层(904,用户 2026-11-13 拍):选截止日期那一下此前是 `<input type="date">` 弹的系统日历对话框 ——
-// 强调色是系统蓝、与应用的朱砂不搭,而那张对话框是 WebView(Chromium)自己画的,**不吃应用主题**
+// 强调色是系统蓝、与应用的配色不搭,而那张对话框是 WebView(Chromium)自己画的,**不吃应用主题**
 // (原生主题色改过一遍、真机上照旧是蓝的)⇒ 换成应用自己的月历,住屏底那座层里(与捕获 / 编辑层同一身几何)。
 //
 // 语义与系统那张逐条一致(⛔ 别顺手改):
@@ -107,7 +107,7 @@ export function openDatePick(current: string | null, h: DatePickHost): void {
   $("dp-clear").hidden = current === null; // 没设过就没什么可清
   paint();
   if (!first) return;
-  // 键盘开着(过滤框握着焦点)时先收键盘:这一层里没有要打字的东西,键盘起着月历只剩半截。
+  // 键盘开着(卡里「新标签名」握着焦点)时先收键盘:这一层里没有要打字的东西,键盘起着月历只剩半截。
   const a = document.activeElement;
   if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) a.blur();
   kb?.open();

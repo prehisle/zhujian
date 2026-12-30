@@ -18,7 +18,7 @@
 //  A19  设置里「复制」的回执走顶上提示条、不推走下面那一节;Q9 截止提醒说明第一句是「开在屏幕上才响」、含「3 天内」。
 //  A18 / WM-35  (备份还没设置时)备份码框:只读文本框、组与组之间才折、复制出来不夹零宽空格,一组都不拆在两行。
 //  A19 / A31 的几何半截:验证结论长了「验证」钮不被挤到下一行(拿一行假行量 CSS)。
-//  A35  同步页「没有其他设备?创建新账户」不在钮里折两行(标准字号);过滤框歇着时不给清除钮留位。
+//  A35  同步页「没有其他设备?创建新账户」不在钮里折两行(标准字号)。(过滤框给清除钮留位那半随 #161 撤了:那只框现在满宽)
 //  A36  (这个空间一篇长文都没有时)记一笔 →「长文」→ 一个字不写退出:底栏不冒「长文」格、那句提示是中性那档不是绿条。
 //  Q10  (有应用内更新的渠道)「检查更新」点了有回音(已是最新 / 新版提示 / 没查成,三者之一,15 秒内)。
 //  WM-29 设置页有标题、开着时顶栏「设置」点亮、底栏不亮;关了再开**从最上面开始**(903 用户拍,反过来了:此前是回到上次的位置)。
@@ -180,7 +180,6 @@ const main = async () => {
   // 行为那几刀落不进页内(打包后的逻辑改不了),要重建整包,见 .zjshots/W4-fix/M1/report.md。
   const KNIFE_CSS = [
     ".bkup-item-state{flex:1 1 auto !important}", // A19 验证钮被挤下行
-    ".ftext::-webkit-search-cancel-button{display:block !important}", // A35 过滤框歇着时照旧给 × 留位
     ".row.wrap{flex-wrap:nowrap !important}.row.wrap>.grow{flex:1 !important}", // A35 钮里折字
     ".bkup-code{word-break:break-all !important}", // A18 一组拆两行
     ".kv .v{word-break:break-all !important}", // A35 长词中间断
@@ -481,16 +480,6 @@ const main = async () => {
   await closePanes();
 
   // ── A35 杂项几何 ───────────────────────────────────────────────────────────
-  // 特大字号(130,经桥临时调、不写盘)下,把占位那三个字当值放进框里:放得下(scrollWidth 不超)= 没给清除钮留位。
-  // ⚠ 伪元素的 getComputedStyle 在这一端读不到它(恒报 block),只能量;刀(把那块清除钮放回来)下这一格 86 > 76。
-  const ftw = JSON.parse(
-    await evalJs(`(async()=>{const ft=document.getElementById("filter-text");if(!ft.offsetWidth)return "null";const ts=window.__zhujianTextSize;
-      if(!ts)return JSON.stringify({skip:true});ts.set(130);await new Promise(r=>setTimeout(r,700));const v0=ft.value;ft.value=ft.placeholder;
-      const r={sw:ft.scrollWidth,cw:ft.clientWidth,ph:ft.placeholder};ft.value=v0;ts.set(Number(localStorage.getItem("zhujian.textsize"))||100);
-      await new Promise(r=>setTimeout(r,400));return JSON.stringify(r)})()`),
-  );
-  if (!ftw || ftw.skip) step("A35 过滤框歇着时不给清除钮留位", "skip", ftw ? "这一端没有字号桥" : "过滤框不在屏上(时间轴没卡?)");
-  else step("A35 特大字号下「过滤…」整个放得下(歇着时不给清除钮留位)", ftw.sw <= ftw.cw, JSON.stringify(ftw));
   step("A35 关于 / 诊断那几格长词不在中间断(overflow-wrap:anywhere,不是 break-all)", await evalJs(`(()=>{const k=document.createElement("span");k.className="v";document.getElementById("about").appendChild(k);const cs=getComputedStyle(k);const r=cs.wordBreak!=="break-all"&&cs.overflowWrap==="anywhere";k.remove();return r})()`));
   step("A35 冷启首帧底色那座桥在", await evalJs(`typeof window.__zhujianLaunchTheme?.remember==="function"`));
 

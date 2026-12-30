@@ -13,9 +13,7 @@
 //   · `saf.ts` —— `hasBridge()` 返 false,备份那一节显式降级(⭐ 说哪一句由 `HAS_SAF_BRIDGE` 定,见下);
 //   · `images.ts` —— 走的是 WebView 自己的 `<input type=file>`,压根没有桥。
 //
-// ⛔ **`textsize.ts` 曾经也被算进"天生降级"那一栏,那是错的**(469 真机逮到,用户面 33):
-// 那条桥缺席时,字号那四档**点了会高亮、屏幕上一个像素不动**,冷启后还高亮在你选的那档
-// ⇒ **界面在说谎**。⇒ 它不能靠 `?.` 兜,得靠下面的 `HAS_TEXT_ZOOM` 在**构建期**把整节摘掉。
+// 字号(`textsize.ts`)与系统通知(下面那三个函数)不在这一栏:#114 起三端都真有,桥缺席 = 构建坏了。
 //
 // **只有这两样不是** —— 它们是两条 `invoke`(Intent 薄桥的取走端),而这两条命令
 // **只在安卓壳里存在**。在鸿蒙上调它们会被 `Command xxx not found` 拒掉,其中
@@ -34,20 +32,11 @@ import { onAction, requestPermission, sendNotification } from "@tauri-apps/plugi
 import { decodeQR } from "qr/decode.js";
 import { t } from "./i18n";
 
-// ---- 两条原生窄桥「这一端有没有」(471,用户面 33)-----------------------------------
+// ---- 原生窄桥「这一端有没有」(471,用户面 33)---------------------------------------
 //
-// ⭐ 它们与 `HAS_SCANNER` 同族:**构建期常数,不是运行期探测**。为什么不直接问
+// ⭐ 与 `HAS_SCANNER` 同族:**构建期常数,不是运行期探测**。为什么不直接问
 // `window.__zhujianXxx` 在不在 —— 那答的是「今天挂上没有」,答不了「这一端**该不该**有」,
 // 而这两件事的处置**正好相反**:该有却没有 = 构建坏了(要响亮),本来就没有 = 显式降级。
-
-/**
- * 界面字号那四档(251)靠 WebView 的 textZoom,桥在安卓壳的 `MainActivity.kt`。
- *
- * ⛔ **false 时设置面里那一整节(标题 + 四档 + 说明)不渲染** —— 469 在鸿蒙真机上量到:
- * 桥不在时那四档**点了会高亮、整屏文字逐像素不变、冷启后还高亮着**,是「界面在说谎」。
- * ⇒ 同 `HAS_SCANNER` 的处置:入口**不存在**,而不是"入口在、只是永远不说话"。
- */
-export const HAS_TEXT_ZOOM = true;
 
 /**
  * 备份落点那条 SAF 桥(§17.5)在不在这一端。⚠ 与 `saf.hasBridge()` **不是一回事**,
@@ -59,14 +48,8 @@ export const HAS_SAF_BRIDGE = true;
 
 // ---- 系统通知(用户面 39①,截止提醒的手机那半)------------------------------------
 //
-// 与上面两条同族:**构建期常数**。安卓这端挂的是 `tauri-plugin-notification`
-// (壳里 `.plugin(tauri_plugin_notification::init())` + capability `notification:default`);
-// 鸿蒙壳里没有这个插件 ⇒ 那一端设置面里「截止提醒」那一整节整个不渲染。
-// ⛔ 别改成「留着开关、发不出去时静默」:那正是 469 逮到的「界面在说谎」(用户以为
-//    每天会响,而它一声不响),铁律禁静默兜底。
-
-/** 这一端有没有系统通知这条路。false ⇒ 设置面「截止提醒」那一节(标题 + 行 + 说明)整节摘掉。 */
-export const HAS_NOTIFICATION = true;
+// 安卓与 iPhone 挂的是 `tauri-plugin-notification`(壳里 `.plugin(tauri_plugin_notification::init())` +
+// capability `notification:default`);鸿蒙走壳里另一座桥(`ohos/src/platform.ts`)。
 
 /**
  * 这一端能不能把网址交给系统浏览器(`tauri-plugin-opener` 的 `openUrl`;capability 里
@@ -121,8 +104,8 @@ export async function showNotification(title: string, body: string): Promise<voi
 /**
  * 点通知(158 G3 / Q10):插件把那一下点击经 `onNewIntent` 报成 `actionPerformed` ⇒ 这里转成一枚
  * window 事件 `zhujian-notif-tap`,main.ts 接住了去看板筛到期(这一端只发截止提醒这一种通知)。
- * ⭐ **走 DOM 事件、不另开导出**:鸿蒙那份 `platform.ts` 没有通知这条路,也就永远不发这枚事件 ——
- *   多一个导出就得两份一起加,而那一端加的只会是一个空函数。
+ * ⭐ **走 DOM 事件、不另开导出**:鸿蒙那端这枚事件由壳(`EntryAbility.onNewWant`)直接发进页面,
+ *   前端那份 `platform.ts` 没有它的事 —— 多一个导出,那一端加的只会是一个空函数。
  * ⚠ 懒挂在第一次发通知时(不在模块求值期):启动早段的首个 invoke 可能被丢(main.ts 启动闸那段),
  *   而通知只在 app 开着时发 ⇒ 发之前挂上就接得住它的点击。冷启动(进程被杀后点旧通知)接不到,
  *   那时 app 按平常那样开在原页。

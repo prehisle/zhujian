@@ -53,8 +53,8 @@
   flex: none; /* 不被 flex 收缩:宽高由 JS 直接写(makeImageViewer),超出即溢出交原生滚动 */
   /* 宽高由 JS 直接写,不用 object-fit/transform。 */
   border-radius: var(--radius-sm);
-  /* 909 E12:透明图铺一层纸色(同 908 D3 缩略图那层底 THUMB_MATTE:固定亮档纸面,不随明暗翻 —— 透明图多是给浅底画的)。
-     此前透出的是墨色遮罩,深色线稿 / 黑字截图在上面看不见。本窗不挂 data-theme,--raised 恒是亮档那一值。 */
+  /* 909 E12:透明图铺一层白(同缩略图那层底 THUMB_MATTE:固定白天的卡面色,不随明暗与配色翻 —— 透明图多是给浅底画的)。
+     此前透出的是墨色遮罩,深色线稿 / 黑字截图在上面看不见。本窗不挂 data-theme / data-palette,--raised 恒是那一值。 */
   background: var(--raised);
   box-shadow: var(--float-shadow);
   /* 禁原生图拖影 + 触控手势,平移/缩放全由脚本接管。 */

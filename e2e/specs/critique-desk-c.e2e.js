@@ -2,7 +2,7 @@ import { browser, $, expect } from "@wdio/globals";
 import { boardAction, boardFilter, boardMore, clearInbox, goNotebook, inboxAction, inboxShow, invoke, toLightbox, tryInvoke } from "./support.js";
 
 // 应用评审二轮 · 桌面 C 组(上一轮没看到的面里的确凿毛病:浮层 / 次级页 / 边界 / 缩放 / 纯键盘)里能自动化的几条:
-//  C1 重置空间的两枚钮走 .hbtn、「确认重置」实心朱砂、焦点落「取消」(⛔ 这支绝不点「确认重置」);
+//  C1 重置空间的两枚钮走 .hbtn、「确认重置」实心危险色、焦点落「取消」(⛔ 这支绝不点「确认重置」);
 //  C2 随记编辑态「＋加图」不是原生灰钮;(C3 删卡确认里的「不再提示」方框:随确认条一起退场了,F 组 F4 / R3,见 picks-desk-f)
 //  C4 管理看板面板:长列名不把面板撑出横向滚动条;
 //  C5 卡片色板的「无色」不在自己内部折行;C6 超长标签的筛选 pill 不越出筛选条(看板 = 「筛选」弹层)、名字省略、悬停给完整名字;
@@ -101,10 +101,15 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
       const [ok, cancel] = form.querySelectorAll(".space-form-acts button");
       const a = getComputedStyle(ok);
       const b = getComputedStyle(cancel);
+      const d = document.createElement("i");
+      d.style.backgroundColor = "var(--bad)";
+      form.append(d);
+      const bad = getComputedStyle(d).backgroundColor;
+      d.remove();
       return {
         n: form.querySelectorAll("button").length,
-        ok: { text: ok.textContent, hbtn: ok.classList.contains("hbtn"), solid: a.backgroundColor === a.borderTopColor, radius: a.borderTopLeftRadius },
-        cancel: { text: cancel.textContent, hbtn: cancel.classList.contains("hbtn"), bg: b.backgroundColor, radius: b.borderTopLeftRadius },
+        ok: { text: ok.textContent, hbtn: ok.classList.contains("hbtn"), solid: a.backgroundColor === bad, radius: a.borderTopLeftRadius },
+        cancel: { text: cancel.textContent, hbtn: cancel.classList.contains("hbtn"), faint: b.backgroundColor !== bad && b.backgroundColor !== "rgba(0, 0, 0, 0)", border: b.borderTopColor, radius: b.borderTopLeftRadius },
         focus: document.activeElement === cancel,
         sameRow: Math.abs(ok.getBoundingClientRect().top - cancel.getBoundingClientRect().top) < 2,
       };
@@ -112,7 +117,7 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
     expect(f).toEqual({
       n: 2,
       ok: { text: "确认重置", hbtn: true, solid: true, radius: f.cancel.radius },
-      cancel: { text: "取消", hbtn: true, bg: "rgba(0, 0, 0, 0)", radius: f.cancel.radius },
+      cancel: { text: "取消", hbtn: true, faint: true, border: "rgba(0, 0, 0, 0)", radius: f.cancel.radius }, // 一层淡墨底、不描边(#163)
       focus: true,
       sameRow: true,
     });
@@ -122,7 +127,7 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
     await $(".space-menu").waitForExist({ timeout: 5000, reverse: true });
   });
 
-  it("C2:随记编辑态的「＋加图」是 .hbtn(胶囊、透明底、有描边),不是原生灰钮", async () => {
+  it("C2:随记编辑态的「＋加图」是 .hbtn(胶囊、一层淡墨底、不描边),不是原生灰钮", async () => {
     await inboxShow("ideas");
     await $(`.note*=${P}带超长标签的一条随记`).waitForExist({ timeout: 8000 });
     await browser.execute((t) => {
@@ -133,10 +138,17 @@ describe("应用评审 C · 原生控件漏样式与溢出", () => {
     const s = await browser.execute(() => {
       const b = document.querySelector(".v-inbox .add-img");
       const cs = getComputedStyle(b);
-      return { hbtn: b.classList.contains("hbtn"), bg: cs.backgroundColor, radius: parseFloat(cs.borderTopLeftRadius), border: cs.borderTopStyle, cursor: cs.cursor };
+      const d = document.createElement("i");
+      d.style.backgroundColor = "var(--btn)";
+      b.parentElement.append(d);
+      const btn = getComputedStyle(d).backgroundColor;
+      d.remove();
+      return { hbtn: b.classList.contains("hbtn"), bg: cs.backgroundColor, btn, radius: parseFloat(cs.borderTopLeftRadius), border: cs.borderTopStyle, edge: cs.borderTopColor, cursor: cs.cursor };
     });
     expect(s.hbtn).toBe(true);
-    expect(s.bg).toBe("rgba(0, 0, 0, 0)");
+    expect(s.bg).toBe(s.btn); // 白卡里的次要按钮那一层淡墨(controls.css 的 --btn)
+    expect(s.bg).not.toBe("rgba(0, 0, 0, 0)");
+    expect(s.edge).toBe("rgba(0, 0, 0, 0)");
     expect(s.radius).toBeGreaterThan(10);
     expect(s.border).toBe("solid");
     expect(s.cursor).toBe("pointer");

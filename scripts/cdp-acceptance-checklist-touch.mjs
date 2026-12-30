@@ -1,4 +1,4 @@
-// 手机上正文清单的两件事:连着勾不丢(#139)、长按一项的方框拖着换位置(#27);外加点标题不被底下的 💬 抢走(#22)。
+// 手机上正文清单的两件事:连着勾不丢(#139)、长按一项的方框拖着换位置(#27);外加点标题不被底下的留言气泡抢走(#22)。
 // 驱动形(要真触摸、要按着不放:CDP `Input.dispatchTouchEvent` 走原生输入管线,touch-action 与滚动识别都真生效)。
 //
 //   node scripts/android-cdp.mjs forward
@@ -10,7 +10,7 @@
 //      屏上 = 库里。
 //  拖  带孩子的一块挪到最后:只有那几行换了位置、历史多一版;松在原地不写库;按住不动就松,照样勾得上;没按住就划 = 滚页面;
 //      折起来的长卡不落到夹线底下;伸出屏外的长清单拖到屏底会自动滚、能放到最后;随记面同样拖得动。
-//  点  有留言的一行卡:点标题(正对着 💬 的上方)开的是这张卡,点 💬 开的是留言。
+//  点  有留言的一行卡:点标题(正对着气泡的上方)开的是这张卡,点气泡开的是留言。
 //
 // 前置:devtools 包、app 在前台、没开任何面、没有草稿。自播种、自清场(彻底删),末了核库零残留。
 // 诚实边界:CDP 触摸不是真手指(震动、手指盖住多少看不到);看板形(横放 / 平板)不在内。
@@ -152,7 +152,7 @@ try {
   await ev(`(()=>{location.reload();return 1})()`);
   await sleep(2500);
 
-  // ── 点标题 / 点 💬(指肚按 10 算,浏览器会在这一圈里挑「点得动的」)──────────────────
+  // ── 点标题 / 点气泡(指肚按 10 算,浏览器会在这一圈里挑「点得动的」)──────────────────
   await mode("tasks", other);
   await until(`${card(other)}.querySelector(".cm-badge")!==null`);
   const poke = async (y) => {
@@ -166,9 +166,9 @@ try {
     return { under: p.under, open: await ev(`!document.getElementById("comments-scrim").hidden?"留言":${card(other)}.querySelector(".panel")?"这张卡":"没反应"`) };
   };
   const onTitle = await poke("title");
-  ok("标题底下就是 💬:点标题开的是这张卡", onTitle.under && onTitle.open === "这张卡", onTitle);
+  ok("标题底下就是气泡:点标题开的是这张卡", onTitle.under && onTitle.open === "这张卡", onTitle);
   const onBadge = await poke("badge");
-  ok("点 💬 开的是留言", onBadge.open === "留言", onBadge);
+  ok("点气泡开的是留言", onBadge.open === "留言", onBadge);
   await ev(`(()=>{for(let i=0;i<3;i++) window.__zhujianHandleBack();return 1})()`);
   await sleep(500);
   await mode("ideas", idea);

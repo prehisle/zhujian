@@ -1,0 +1,321 @@
+/* 五套配色 —— 颜色令牌只住这一份:电脑三只窗口壳各引一次,手机 / 鸿蒙 / iPhone 由 android/src/theme.ts 引进来;
+   官网抄「朱墨」那一套(check-theme-drift 逐字核)。字体 / 圆角 / 字号 / 阴影不在这儿,在各端自己那份 :root 里。
+   选中哪一套 = <html data-palette>,空着就是朱墨;由 shared/palettes.ts 管,只记在这台设备上、不同步。明暗照旧是 data-theme。
+   `.pal` = 设置里那枚色板:在自己身上取那一套的值画自己 ⇒ 色值不用再抄一遍。
+   · 一种颜色只干一件事,谁管什么写在每枚后面;长相的规矩在 docs/ui-guidelines.md「长相」。
+   · ⛔ 除朱墨外,每套亮、暗两块的键要一样多:亮块和朱墨的暗块优先级相同、又排在后面,暗块漏一枚,夜里就露出白天那个值。
+   · ⛔ 只写色值,别写 color-mix:手机上最老的网页部件不认,整条作废。
+   · 换了值就跑 check-contrast(五套 × 亮暗逐套判)与 check-theme-drift。 */
+
+/* ---- 朱墨(默认)---- */
+:root,
+.pal[data-palette="zhumo"] {
+  /* 纸 / 卡 */
+  --paper: #f3f3f2; /* 窗口底色 */
+  --raised: #ffffff; /* 卡片、面板、次要按钮 */
+  --sunken: #ececeb; /* 比纸低一层的底(手机宽屏每列那层、代码块);要盖得住底下滚过的卡 ⇒ 恒不透明 */
+  /* 墨 */
+  --ink: #252220; /* 正文 */
+  --ink-soft: #5c5955; /* 次级字(有色卡上也够 5:1) */
+  --ink-faint: #93908d; /* 提示 / 禁用 / 纯计数 */
+  --line: rgba(37, 34, 32, 0.09);
+  --line-strong: rgba(37, 34, 32, 0.17);
+  /* 主色 */
+  --seal: #2e2b28; /* 主按钮、手机「+」、当前页 */
+  --on-seal: #ffffff; /* 压在主色上的字 */
+  --seal-ink: #252220; /* 当字用的主色 */
+  --seal-tint: rgba(37, 34, 32, 0.09); /* 选中的底 */
+  --seal-ink-on-seal-tint: #252220; /* 压在选中底上的字 */
+  --seal-line: rgba(37, 34, 32, 0.22); /* 悬停 / 拿到焦点的那圈细线(中性,五套都不带颜色) */
+  /* 记号 */
+  --tick: #73716e; /* 勾过的方框的底;压在上面的 ✓ 用 --on-seal。当字画的 ✓ 用 --ink-soft(这枚夜里当字用太暗) */
+  --due: #a8271e; /* 过期。只上字,不铺底 */
+  --due-on-tint: #a8271e; /* 同上,压在有色卡上 */
+  --logo: #af2b23; /* 左上角那枚小标 */
+  /* 侧栏 */
+  --side: #eaeae8;
+  --side-on: #dcdcda; /* 当前页那一行的底 */
+  --side-on-ico: #252220; /* 当前页那枚图标 */
+  /* 手机的条 */
+  --bar: rgba(243, 243, 242, 0.95); /* 手机顶栏 */
+  --paper-veil: rgba(243, 243, 242, 0.95); /* = --paper 95% */
+  --ink-veil: rgba(37, 34, 32, 0.07); /* = --ink 7%:分段选择器的槽、白底上次要按钮的底、按下去那一下 */
+  /* 以下五套共用、只分明暗 */
+  /* 报错、删除、「撤不回来」。和过期不是一回事 ⇒ 不同色 */
+  --bad: #9c2a44;
+  --on-bad: #ffffff;
+  --bad-ink: #9c2a44;
+  --bad-tint: rgba(156, 42, 68, 0.09);
+  --bad-tint-strong: rgba(156, 42, 68, 0.26);
+  --bad-line: rgba(156, 42, 68, 0.45);
+  /* 连着 / 成功;比对里新增的那段 */
+  --ok: #327957;
+  --ok-tint: rgba(50, 121, 87, 0.13);
+  --ok-tint-strong: rgba(50, 121, 87, 0.3);
+  /* 标签的八个颜色。库里存的是另外八个色值(用户数据,不动),画出来时换成这里的,见 shared/tag-paint.ts */
+  --tag-red: #b07661;
+  --tag-amber: #a1804d;
+  --tag-olive: #808d55;
+  --tag-green: #4e9681;
+  --tag-blue: #538eb0;
+  --tag-violet: #8c7cb0;
+  --tag-pink: #ac728b;
+  --tag-grey: #8b857f;
+  /* 侧栏与手机顶栏里的字:平时就是正文那几枚,只有「花青·深」换成浅字 */
+  --side-ink: var(--ink);
+  --side-soft: var(--ink-soft);
+  --side-faint: var(--ink-faint);
+  --side-line: var(--line-strong);
+  --side-on-ink: var(--ink);
+  --side-ok: var(--ok);
+  --side-bad: var(--bad-ink);
+}
+
+:root[data-theme="dark"],
+[data-theme="dark"] .pal[data-palette="zhumo"] {
+  --paper: #181715;
+  --raised: #262422;
+  --sunken: #12110f;
+  --ink: #e1dfdd;
+  --ink-soft: #aca9a5;
+  --ink-faint: #7c7874;
+  --line: rgba(225, 223, 221, 0.11);
+  --line-strong: rgba(225, 223, 221, 0.22);
+  --seal: #c4c0b8;
+  --on-seal: #1c1a18;
+  --seal-ink: #e1dfdd;
+  --seal-tint: rgba(225, 223, 221, 0.12);
+  --seal-ink-on-seal-tint: #e1dfdd;
+  --seal-line: rgba(225, 223, 221, 0.28);
+  --tick: #918f8d;
+  --due: #e67b6b;
+  --due-on-tint: #e59488;
+  --logo: #c14538;
+  --side: #12110f;
+  --side-on: #292826;
+  --side-on-ico: #e1dfdd;
+  --bar: rgba(24, 23, 21, 0.95);
+  --paper-veil: rgba(24, 23, 21, 0.95);
+  --ink-veil: rgba(225, 223, 221, 0.07);
+  --bad: #b84a60;
+  --on-bad: #ffffff;
+  --bad-ink: #e996a2;
+  --bad-tint: rgba(233, 150, 162, 0.16);
+  --bad-tint-strong: rgba(233, 150, 162, 0.26);
+  --bad-line: rgba(231, 141, 155, 0.45);
+  --ok: #70b691;
+  --ok-tint: rgba(112, 182, 145, 0.13);
+  --ok-tint-strong: rgba(112, 182, 145, 0.3);
+  --tag-red: #c88f7b;
+  --tag-amber: #b89968;
+  --tag-olive: #98a670;
+  --tag-green: #6cae99;
+  --tag-blue: #6fa6c7;
+  --tag-violet: #a495c8;
+  --tag-pink: #c48ba3;
+  --tag-grey: #9d9790;
+}
+
+/* ---- 花青(「花青·深」也先吃这两块)---- */
+:root[data-palette^="huaqing"],
+.pal[data-palette^="huaqing"] {
+  --paper: #f1f5f6;
+  --raised: #ffffff;
+  --sunken: #eaeeef;
+  --ink: #1e2426;
+  --ink-soft: #545b5d;
+  --ink-faint: #8b9295;
+  --line: rgba(30, 36, 38, 0.09);
+  --line-strong: rgba(30, 36, 38, 0.17);
+  --seal: #225773;
+  --on-seal: #ffffff;
+  --seal-ink: #225773;
+  --seal-tint: rgba(34, 87, 115, 0.13);
+  --seal-ink-on-seal-tint: #225773;
+  --seal-line: rgba(30, 36, 38, 0.22);
+  --tick: #4b778d;
+  --due: #a34e14;
+  --due-on-tint: #944916;
+  --logo: #225773;
+  --side: #dde8ec;
+  --side-on: #c7d7de;
+  --side-on-ico: #225773;
+  --bar: #dde8ec;
+  --paper-veil: rgba(241, 245, 246, 0.95);
+  --ink-veil: rgba(30, 36, 38, 0.07);
+}
+
+:root[data-palette^="huaqing"][data-theme="dark"],
+[data-theme="dark"] .pal[data-palette^="huaqing"] {
+  --paper: #14181a;
+  --raised: #212527;
+  --sunken: #0e1213;
+  --ink: #dbe1e3;
+  --ink-soft: #a2abaf;
+  --ink-faint: #717b7e;
+  --line: rgba(219, 225, 227, 0.11);
+  --line-strong: rgba(219, 225, 227, 0.22);
+  --seal: #2f6a86;
+  --on-seal: #ffffff;
+  --seal-ink: #7299aa;
+  --seal-tint: rgba(47, 106, 134, 0.34);
+  --seal-ink-on-seal-tint: #96b1be;
+  --seal-line: rgba(219, 225, 227, 0.28);
+  --tick: #2d627b;
+  --due: #e9a364;
+  --due-on-tint: #e9a364;
+  --logo: #2f6a86;
+  --side: #0e1213;
+  --side-on: #25292a;
+  --side-on-ico: #799dae;
+  --bar: rgba(20, 24, 26, 0.95);
+  --paper-veil: rgba(20, 24, 26, 0.95);
+  --ink-veil: rgba(219, 225, 227, 0.07);
+}
+
+/* ---- 花青·深 = 花青,侧栏与手机顶栏换成深色 ---- */
+:root[data-palette="huaqing-deep"],
+.pal[data-palette="huaqing-deep"] {
+  --side: #223944;
+  --side-ink: #f3f6f8;
+  --side-soft: #bfc9cf;
+  --side-faint: #86959c;
+  --side-line: rgba(255, 255, 255, 0.26);
+  --side-on: #3d515a;
+  --side-on-ink: #ffffff;
+  --side-on-ico: #ffffff;
+  --side-ok: #8fd0b8;
+  --side-bad: #fcc8ce;
+  --logo: #f3f6f8;
+  --bar: #223944;
+}
+
+:root[data-palette="huaqing-deep"][data-theme="dark"],
+[data-theme="dark"] .pal[data-palette="huaqing-deep"] {
+  --side: #15242b;
+  --side-ink: #f3f6f8;
+  --side-soft: #bfc9cf;
+  --side-faint: #86959c;
+  --side-line: rgba(255, 255, 255, 0.26);
+  --side-on: #313e44;
+  --side-on-ink: #ffffff;
+  --side-on-ico: #ffffff;
+  --side-ok: #8fd0b8;
+  --side-bad: #fcc8ce;
+  --logo: #f3f6f8;
+  --bar: #15242b;
+}
+
+/* ---- 松绿 ---- */
+:root[data-palette="songlv"],
+.pal[data-palette="songlv"] {
+  --paper: #f2f5f3;
+  --raised: #ffffff;
+  --sunken: #ebeeec;
+  --ink: #1f2421;
+  --ink-soft: #555b57;
+  --ink-faint: #8c928f;
+  --line: rgba(31, 36, 33, 0.09);
+  --line-strong: rgba(31, 36, 33, 0.17);
+  --seal: #2c5b46;
+  --on-seal: #ffffff;
+  --seal-ink: #2c5b46;
+  --seal-tint: rgba(44, 91, 70, 0.13);
+  --seal-ink-on-seal-tint: #2c5b46;
+  --seal-line: rgba(31, 36, 33, 0.22);
+  --tick: #547a69;
+  --due: #a34e14;
+  --due-on-tint: #944916;
+  --logo: #2c5b46;
+  --side: #dee9e4;
+  --side-on: #cad9d2;
+  --side-on-ico: #2c5b46;
+  --bar: #dee9e4;
+  --paper-veil: rgba(242, 245, 243, 0.95);
+  --ink-veil: rgba(31, 36, 33, 0.07);
+}
+
+:root[data-palette="songlv"][data-theme="dark"],
+[data-theme="dark"] .pal[data-palette="songlv"] {
+  --paper: #151816;
+  --raised: #222523;
+  --sunken: #0f1210;
+  --ink: #dce1de;
+  --ink-soft: #a4aba7;
+  --ink-faint: #747b77;
+  --line: rgba(220, 225, 222, 0.11);
+  --line-strong: rgba(220, 225, 222, 0.22);
+  --seal: #3a6c56;
+  --on-seal: #ffffff;
+  --seal-ink: #799a8b;
+  --seal-tint: rgba(58, 108, 86, 0.34);
+  --seal-ink-on-seal-tint: #9bb2a7;
+  --seal-line: rgba(220, 225, 222, 0.28);
+  --tick: #376350;
+  --due: #e9a364;
+  --due-on-tint: #e9a364;
+  --logo: #3a6c56;
+  --side: #0f1210;
+  --side-on: #262927;
+  --side-on-ico: #809e90;
+  --bar: rgba(21, 24, 22, 0.95);
+  --paper-veil: rgba(21, 24, 22, 0.95);
+  --ink-veil: rgba(220, 225, 222, 0.07);
+}
+
+/* ---- 瓷蓝 ---- */
+:root[data-palette="cilan"],
+.pal[data-palette="cilan"] {
+  --paper: #eef2f7;
+  --raised: #ffffff;
+  --sunken: #e7ebf0;
+  --ink: #202328;
+  --ink-soft: #555a60;
+  --ink-faint: #8d9197;
+  --line: rgba(32, 35, 40, 0.09);
+  --line-strong: rgba(32, 35, 40, 0.17);
+  --seal: #2e4c8e;
+  --on-seal: #ffffff;
+  --seal-ink: #2e4c8e;
+  --seal-tint: rgba(46, 76, 142, 0.13);
+  --seal-ink-on-seal-tint: #2e4c8e;
+  --seal-line: rgba(32, 35, 40, 0.22);
+  --tick: #546da3;
+  --due: #a34e14;
+  --due-on-tint: #944916;
+  --logo: #2e4c8e;
+  --side: #ffffff;
+  --side-on: #e6ecf6;
+  --side-on-ico: #2e4c8e;
+  --bar: #ffffff;
+  --paper-veil: rgba(238, 242, 247, 0.95);
+  --ink-veil: rgba(32, 35, 40, 0.07);
+}
+
+:root[data-palette="cilan"][data-theme="dark"],
+[data-theme="dark"] .pal[data-palette="cilan"] {
+  --paper: #15171a;
+  --raised: #222528;
+  --sunken: #0f1114;
+  --ink: #dde0e4;
+  --ink-soft: #a5a9b1;
+  --ink-faint: #757981;
+  --line: rgba(221, 224, 228, 0.11);
+  --line-strong: rgba(221, 224, 228, 0.22);
+  --seal: #4463a8;
+  --on-seal: #ffffff;
+  --seal-ink: #7f93bf;
+  --seal-tint: rgba(68, 99, 168, 0.34);
+  --seal-ink-on-seal-tint: #a1afcc;
+  --seal-line: rgba(221, 224, 228, 0.28);
+  --tick: #405c99;
+  --due: #e9a364;
+  --due-on-tint: #e9a364;
+  --logo: #4463a8;
+  --side: #0f1114;
+  --side-on: #26282b;
+  --side-on-ico: #8498c1;
+  --bar: rgba(21, 23, 26, 0.95);
+  --paper-veil: rgba(21, 23, 26, 0.95);
+  --ink-veil: rgba(221, 224, 228, 0.07);
+}

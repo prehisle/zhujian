@@ -8301,6 +8301,157 @@ async fn full_peer_serves_boot_when_it_is_the_only_one_online() {
     rig_c.task.abort();
     let _ = (rig_a.wrote, rig_b.wrote, rig_c.wrote);
 }
+
+// ---- 供快照跟着回执走(#162) ------------------------------------------------------
+
+impl FakeRelay {
+    /// 冒充某台来要一份初始快照。
+    fn boot_req(&self, cfg: &SyncConfig, from: &str) {
+        let to = cfg.device_id.clone();
+        let blob = crypto::seal_msg(
+            &cfg.k_acc,
+            &FrameAddr {
+                account_id: &cfg.account_id,
+                from_device: from,
+                to: &to,
+                domain: Domain::Boot,
+            },
+            &BootMsg::Req,
+        );
+        self.reply.send(ServerMsg::Deliver { from: from.into(), to, blob }).expect("假中转还活着");
+    }
+
+    fn peer_online(&self, device: &str) {
+        self.reply
+            .send(ServerMsg::Peer { device: device.into(), online: true })
+            .expect("假中转还活着");
+    }
+
+    /// 下一枚引导帧;别的帧滤掉、当场回执(理由同 [`Self::next_blob`])。
+    async fn next_boot(&mut self, cfg: &SyncConfig, ms: u64) -> Option<(u64, BootMsg)> {
+        loop {
+            let (n, to, blob) = timeout(Duration::from_millis(ms), self.sent.recv()).await.ok()??;
+            if let Opened::Boot(m) = open_deliver(cfg, &cfg.device_id, &to, &blob) {
+                assert_eq!(to, PEER_ONE, "谁要的给谁");
+                return Some((n, m));
+            }
+            self.ack(n);
+        }
+    }
+
+    /// 要过一份快照之后:一枚回执都不给,直到它自己停下。多发一枚就红。
+    async fn boot_until_it_stops(&mut self, cfg: &SyncConfig) -> (Vec<u64>, Vec<BootMsg>) {
+        let (mut unacked, mut seen) = (vec![], vec![]);
+        // 头一枚要等它把快照做出来。
+        while let Some((n, m)) =
+            self.next_boot(cfg, if seen.is_empty() { 10_000 } else { 500 }).await
+        {
+            unacked.push(n);
+            seen.push(m);
+            assert!(seen.len() <= BOOT_UNACKED_MAX, "一枚回执都没有,还在往外发");
+        }
+        assert_eq!(seen.len(), BOOT_UNACKED_MAX, "该发到上限才停");
+        (unacked, seen)
+    }
+}
+
+/// 库里贴一张大图:快照要比那道上限长出一大截,停没停、停在哪才看得出来。
+fn fatten_the_snapshot(rig: &LanRig) {
+    let bytes: Vec<u8> = (0..(12 * 256 * 1024)).map(|i| (i % 251) as u8).collect();
+    let mut conn = rig.db.lock().unwrap();
+    let mut clk = rig.clock.lock().unwrap();
+    let item = notes::capture(&mut conn, &mut clk, "带图").unwrap();
+    images::attach(&mut conn, &mut clk, &item, &bytes, "image/png").unwrap();
+}
+
+/// 供快照:没等到回执的至多 [`BOOT_UNACKED_MAX`] 枚。四条一起断,少一条就有一种坏法漏过去:
+/// ①一枚回执都不给,恰好停在上限(一口气全推 = 堵死自己这条会话);②停着的时候,本机刚写的
+/// 照样当场发得出去;③回一枚只多一枚,**别的帧欠着回执不碍它的事**;④回执倒着来也走得到末块。
+#[tokio::test]
+async fn a_snapshot_is_paced_by_receipts_and_holds_up_nothing_else() {
+    let (mut relay, rig, cfg) = relay_rig("boot-paced", 98).await;
+    fatten_the_snapshot(&rig);
+    relay.boot_req(&cfg, PEER_ONE);
+    let (mut unacked, mut seen) = relay.boot_until_it_stops(&cfg).await; // ①
+
+    {
+        let mut conn = rig.db.lock().unwrap();
+        let mut clk = rig.clock.lock().unwrap();
+        notes::capture(&mut conn, &mut clk, "供着的时候写的").unwrap();
+    }
+    let edit = loop {
+        let (n, _, msg) = relay.next_out(&cfg, 3000).await.expect("②本机刚写的该当场发出去");
+        if matches!(msg, Msg::Ops { .. }) {
+            break n;
+        }
+        relay.ack(n);
+    };
+
+    // ③ 那枚编辑的回执还欠着。
+    relay.ack(unacked.remove(0));
+    let (n, m) = relay.next_boot(&cfg, 4000).await.expect("③回一枚就该多一枚");
+    unacked.push(n);
+    seen.push(m);
+    assert!(relay.next_boot(&cfg, 500).await.is_none(), "③回一枚只多一枚");
+    relay.ack(edit);
+
+    // ④ 老是先回最近那枚。
+    while !matches!(seen.last(), Some(BootMsg::Chunk { last: true, .. })) {
+        relay.ack(unacked.pop().expect("手里恒有欠着的"));
+        let (n, m) = relay.next_boot(&cfg, 4000).await.expect("④走不到末块");
+        unacked.push(n);
+        seen.push(m);
+    }
+    let BootMsg::Offer { transfer: first, .. } = &seen[0] else { panic!("头一枚该是 Offer") };
+    for (i, m) in seen[1..].iter().enumerate() {
+        let BootMsg::Chunk { transfer, idx, .. } = m else { panic!("后面都该是块") };
+        assert_eq!((transfer, *idx as usize), (first, i), "一份流,块号连着");
+    }
+    assert!(seen.len() > 3 * BOOT_UNACKED_MAX, "夹具:快照得够长(实有 {} 枚)", seen.len());
+    rig.task.abort();
+    relay.task.abort();
+}
+
+/// 正供着的那台换了一条连接进来(`Peer{online}` 只在有新连接时才来):旧的那份当场作废,它再来
+/// 要就从头给一份新的。**别的设备上线不碍它的事**;旧那份没回的几枚照样占名额,它们的 nack 晚到
+/// 也碍不着新的那份 —— 只有新那份自己的 nack 才作废它。
+#[tokio::test]
+async fn a_device_back_on_a_new_connection_gets_a_fresh_snapshot() {
+    let (mut relay, rig, cfg) = relay_rig("boot-again", 99).await;
+    fatten_the_snapshot(&rig);
+    relay.boot_req(&cfg, PEER_ONE);
+    let (mut unacked, seen) = relay.boot_until_it_stops(&cfg).await;
+    let BootMsg::Offer { transfer: old, .. } = &seen[0] else { panic!("头一枚该是 Offer") };
+
+    relay.peer_online(PEER_TWO);
+    relay.ack(unacked.remove(0));
+    let (n, m) = relay.next_boot(&cfg, 4000).await.expect("别的设备上线,照供");
+    unacked.push(n);
+    assert!(matches!(&m, BootMsg::Chunk { transfer, .. } if transfer == old), "还是那一份");
+
+    relay.peer_online(PEER_ONE);
+    relay.ack(unacked.remove(0));
+    assert!(relay.next_boot(&cfg, 500).await.is_none(), "旧的那份没人收了,不该再往外发");
+    // 它回来就又要了一份。旧那份还有几枚没回,照样占着名额:只容得下新的一枚。
+    relay.boot_req(&cfg, PEER_ONE);
+    let (n, m) = relay.next_boot(&cfg, 10_000).await.expect("再来要,就该再给");
+    let BootMsg::Offer { transfer: new, .. } = &m else { panic!("该从头起一份") };
+    assert_ne!(new, old);
+    assert!(relay.next_boot(&cfg, 500).await.is_none(), "旧那几枚还欠着,名额不该多出来");
+    // 旧那几枚是它不在的时候到的服务器,nack 这会儿才回来。
+    unacked.drain(..).for_each(|n| relay.nack(n, err_code::NOT_ONLINE));
+    relay.ack(n);
+    let (mut unacked, seen) = relay.boot_until_it_stops(&cfg).await;
+    let of_new = |m: &BootMsg| matches!(m, BootMsg::Chunk { transfer, .. } if transfer == new);
+    assert!(seen.iter().all(of_new), "新的那份接着发,没受牵连");
+
+    relay.nack(unacked.remove(0), err_code::NOT_ONLINE);
+    unacked.drain(..).for_each(|n| relay.ack(n));
+    assert!(relay.next_boot(&cfg, 500).await.is_none(), "它自己的 nack:那台不在了,不再发");
+    rig.task.abort();
+    relay.task.abort();
+}
+
 // ---- 监听器准入表与 pre-auth 握手(lan-direct-plan §4 / §6 / §10;L-c3a) ----------
 
 /// 测试里当拨入方(D)的那台设备。
@@ -10793,4 +10944,390 @@ async fn oplog_write_wakes_transport() {
     tokio::time::timeout(Duration::from_secs(1), wrote.notified())
         .await
         .expect("写 oplog 必须叫醒传输任务");
+}
+
+/// 注销账户、换服务器地址、账户状态面(#2 / #140)。除点名的几只外都跑真服务器 + 真传输任务。
+mod errand {
+    use super::*;
+
+    const ACCT_TWO: &str = "02AAAAAAAAAAAAAAAAAAAAACCT";
+
+    /// 一台真设备:库、钟、在跑的传输任务。
+    struct Dev {
+        db: Arc<Mutex<Connection>>,
+        clock: Arc<Mutex<Clock>>,
+        rig: Rig,
+    }
+
+    impl Dev {
+        /// 建库、记一条、创号、上线。
+        async fn first(tag: &str, url: &str, account: &str, note: &str) -> Dev {
+            let (db, clock, dir) = test_db(tag);
+            write(&db, &clock, note);
+            create_account_as(&db, url, Some(account)).await.unwrap();
+            let rig = spawn_transport(db.clone(), clock.clone(), dir);
+            wait_state(&rig.status, "online").await;
+            Dev { db, clock, rig }
+        }
+
+        /// 再加一台:配对进 `host` 的账户,等到两边一条不差。
+        async fn join(tag: &str, url: &str, host: &Dev) -> Dev {
+            let (db, clock, dir) = test_db(tag);
+            pair_join(&db, url, &host.pair_code().await, |_| Ok(())).await.unwrap();
+            let rig = spawn_transport(db.clone(), clock.clone(), dir);
+            let dev = Dev { db, clock, rig };
+            dev.wait_same(host).await;
+            dev
+        }
+
+        async fn pair_code(&self) -> String {
+            let (tx, rx) = oneshot::channel();
+            self.rig.control.send(Control::PairStart { reply: tx }).await.unwrap();
+            timeout(Duration::from_secs(10), rx).await.unwrap().unwrap().unwrap()
+        }
+
+        async fn wait_same(&self, other: &Dev) {
+            wait_until("两台一条不差", || {
+                let mine = oplog_fingerprint(&self.db);
+                !mine.is_empty() && mine == oplog_fingerprint(&other.db)
+            })
+            .await;
+            wait_state(&self.rig.status, "online").await;
+        }
+
+        fn write(&self, note: &str) {
+            write(&self.db, &self.clock, note);
+        }
+
+        fn status(&self) -> SyncStatus {
+            self.rig.status.lock().unwrap().clone()
+        }
+
+        fn meta(&self, key: &str) -> Option<String> {
+            meta_get(&self.db.lock().unwrap(), key).unwrap()
+        }
+
+        /// 本机写的都被服务器接手了(ack 过)。
+        async fn wait_pushed(&self) {
+            wait_until("本机写的都送到服务器了", || {
+                let conn = self.db.lock().unwrap();
+                let me = self.clock.lock().unwrap().device_id().to_string();
+                let top: i64 = conn
+                    .query_row("SELECT MAX(origin_seq) FROM oplog WHERE origin = ?1", [&me], |r| r.get(0))
+                    .unwrap();
+                read_last_pushed(&conn).unwrap() == top
+            })
+            .await;
+        }
+    }
+
+    fn write(db: &Arc<Mutex<Connection>>, clock: &Arc<Mutex<Clock>>, note: &str) {
+        notes::capture(&mut db.lock().unwrap(), &mut clock.lock().unwrap(), note).unwrap();
+    }
+
+    /// 同步配置的十个键,此刻库里还剩哪几个。
+    fn config_left(db: &Arc<Mutex<Connection>>) -> Vec<String> {
+        let conn = db.lock().unwrap();
+        let mut stmt = conn
+            .prepare(
+                "SELECT key FROM sync_meta WHERE key IN ('account_id','k_acc','device_key','server_url',
+                 'last_pushed','bootstrapped_at','pending_device_id','pending_device_key',
+                 'pending_pubkey','pending_state')",
+            )
+            .unwrap();
+        let rows = stmt.query_map([], |r| r.get::<_, String>(0)).unwrap();
+        rows.collect::<rusqlite::Result<_>>().unwrap()
+    }
+
+    // ---- 注销账户 ----
+
+    /// 注销之后:服务器上没有了、本机回到没开同步、笔记不少;同一台接着能重新开,内容照样送得出去。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn deleting_the_account_leaves_the_notes_and_a_clean_slate() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("del-a", &url, ACCT, "第一条").await;
+        a.wait_pushed().await;
+        assert!(config_left(&a.db).contains(&"last_pushed".to_string()), "前提:有旧账户的游标可清");
+
+        delete_account(&a.rig.control).await.expect("该注销得掉");
+        assert_eq!(a.status(), SyncStatus { state: "off".into(), ..Default::default() }, "回话时状态已经改了");
+        assert!(config_left(&a.db).is_empty(), "还剩:{:?}", config_left(&a.db));
+        assert_eq!(count_items(&a.db), 1, "笔记一条不动");
+
+        // 同一台、同一个设备号重新开;新账户里再加一台,旧笔记和新笔记都在。
+        create_account(&a.db, &url).await.expect("同一台该能重新创建");
+        a.rig.control.send(Control::Reconfigured).await.unwrap();
+        wait_state(&a.rig.status, "online").await;
+        assert_ne!(a.meta("account_id").as_deref(), Some(ACCT), "旧账户号永不复用");
+        let b = Dev::join("del-b", &url, &a).await;
+        a.write("第二条");
+        wait_until("第二台都收到", || count_items(&b.db) == 2).await;
+    }
+
+    /// 别的设备:不会被说成「你被移出去了」,笔记都在;在那台上点「关掉同步」走的是同一条命令 ——
+    /// 它不是管理设备,但服务器只回一句「早就没了」。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_other_devices_hear_that_the_account_is_gone() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("gone-a", &url, ACCT, "甲写的").await;
+        let b = Dev::join("gone-b", &url, &a).await;
+
+        delete_account(&a.rig.control).await.unwrap();
+        wait_until("另一台听说账户没了", || {
+            b.status().error.is_some_and(|e| e == "这个账户已经注销了")
+        })
+        .await;
+        assert!(b.status().configured, "没点过关掉,配置还在");
+        assert_eq!(b.status().account, None, "没连着就不知道账户什么样");
+
+        delete_account(&b.rig.control).await.expect("早就注销了也算办成");
+        assert_eq!(b.status().state, "off");
+        assert!(config_left(&b.db).is_empty());
+        assert_eq!(count_items(&b.db), 1);
+    }
+
+    /// 只有管理设备能注销;被拒的那台照旧连着、什么都没变。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn only_an_admin_device_can_delete_the_account() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("adm-a", &url, ACCT, "甲写的").await;
+        let b = Dev::join("adm-b", &url, &a).await;
+
+        assert_eq!(delete_account(&b.rig.control).await.unwrap_err(), "只有管理设备能注销账户");
+        wait_state(&b.rig.status, "online").await;
+        assert_eq!(b.meta("account_id").as_deref(), Some(ACCT));
+        b.write("乙接着写");
+        wait_until("照样同步", || count_items(&a.db) == 2).await;
+    }
+
+    /// 两边各建了一个账户:一边注销,再用配对码并进另一边,两边的笔记合成一份。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_single_device_account_folds_into_another() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("fold-a", &url, ACCT, "手机上记的").await;
+        let b = Dev::first("fold-b", &url, ACCT_TWO, "电脑上记的").await;
+        b.wait_pushed().await;
+
+        delete_account(&b.rig.control).await.unwrap();
+        pair_join(&b.db, &url, &a.pair_code().await, |_| Ok(())).await.expect("一台设备的账户该并得进去");
+        b.rig.control.send(Control::Reconfigured).await.unwrap();
+        b.wait_same(&a).await;
+        assert_eq!((count_items(&a.db), count_items(&b.db)), (2, 2));
+    }
+
+    /// 和别的设备同步过的副本并不进另一个账户:一条不写就回绝,话里指明走「加入空间」。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_copy_shared_with_others_cannot_fold_in() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("shared-a", &url, ACCT, "甲写的").await;
+        let b = Dev::join("shared-b", &url, &a).await;
+        delete_account(&a.rig.control).await.unwrap();
+        wait_until("另一台听说账户没了", || b.status().error.is_some()).await;
+        delete_account(&b.rig.control).await.unwrap();
+
+        create_account(&a.db, &url).await.unwrap();
+        a.rig.control.send(Control::Reconfigured).await.unwrap();
+        wait_state(&a.rig.status, "online").await;
+        let refused = pair_join(&b.db, &url, &a.pair_code().await, |_| Ok(())).await.unwrap_err();
+        assert!(refused.contains("加入空间"), "{refused}");
+        assert!(config_left(&b.db).is_empty());
+        assert_eq!(count_items(&b.db), 1);
+    }
+
+    /// 点的人已经不等了 ⇒ 不许再替他注销。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_errand_nobody_waits_for_is_dropped() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("left-a", &url, ACCT, "甲写的").await;
+        let (tx, rx) = oneshot::channel();
+        drop(rx);
+        a.rig.control.send(Control::Errand(Errand::DeleteAccount { reply: tx })).await.unwrap();
+        // 收场重连走了一圈之后账户还在:接下来这件事办得成。
+        let b = Dev::join("left-b", &url, &a).await;
+        assert_eq!(b.meta("account_id").as_deref(), Some(ACCT));
+    }
+
+    /// 没开同步时两件事都当场回绝。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn errands_need_an_account() {
+        let (db, clock, dir) = test_db("none");
+        let rig = spawn_transport(db, clock, dir);
+        assert_eq!(delete_account(&rig.control).await.unwrap_err(), "尚未加入账户");
+        assert_eq!(switch_server(&rig.control, "ws://127.0.0.1:1").await.unwrap_err(), "尚未加入账户");
+    }
+
+    /// 办到一半应用退出:回话是「再试一次」,任务照样停得下来,本机配置没动。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn quitting_midway_leaves_the_configuration_alone() {
+        let (_stall, addr) = stalled_relay().await;
+        let (db, clock, dir) = test_db("quit");
+        save_config(&mut db.lock().unwrap(), ACCT, &[5u8; 32], &[7u8; 32], &format!("ws://{addr}"), true)
+            .unwrap();
+        let (mut t, control) = bare_transport(db.clone(), clock, dir);
+        let (stop, shutdown) = tokio::sync::watch::channel(false);
+        t.shutdown = shutdown;
+        let task = tokio::spawn(run(t));
+        let asked = tokio::spawn(async move { delete_account(&control).await });
+        tokio::time::sleep(Duration::from_millis(500)).await; // 拨着那台不出声的服务器。
+        stop.send(true).unwrap();
+        let stopped = timeout(Duration::from_secs(3), task).await.expect("停机不许等注销那条连接");
+        assert_eq!(stopped.unwrap(), TransportExit::Stopped);
+        assert_eq!(asked.await.unwrap().unwrap_err(), "没等到结果,请再试一次");
+        assert!(load_config(&db.lock().unwrap()).unwrap().is_some());
+    }
+
+    /// 一台只应一句 HTTP 状态的服务器。
+    async fn http_only(status: &'static str) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("ws://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            while let Ok((mut sock, _)) = listener.accept().await {
+                let _ = sock.read(&mut [0u8; 4096]).await;
+                let answer = format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                let _ = sock.write_all(answer.as_bytes()).await;
+            }
+        });
+        url
+    }
+
+    /// 旧服务器没有注销这条路 / 服务器满了 / 前面的代理说后面没人:各说各的。
+    #[tokio::test]
+    async fn http_refusals_are_told_apart() {
+        let mut cfg = slot_cfg("01DEVAAAAAAAAAAAAAAAAAAAAA", 1);
+        cfg.server_url = http_only("404 Not Found").await;
+        let old = account::delete_on_server(&cfg).await.unwrap_err();
+        assert!(old.contains("版本旧"), "{old}");
+        let busy = dial(&http_only("503 Service Unavailable").await).await.unwrap_err();
+        assert!(busy.starts_with("连不上服务器:它正忙"), "{busy}");
+        let down = dial(&http_only("502 Bad Gateway").await).await.unwrap_err();
+        assert_eq!(down, "连不上服务器:HTTP 502");
+    }
+
+    /// 请求发出去了、回话没来 ⇒ 不许说成「没注销」。
+    #[tokio::test]
+    async fn a_lost_reply_is_reported_as_unknown() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut cfg = slot_cfg("01DEVAAAAAAAAAAAAAAAAAAAAA", 1);
+        cfg.server_url = format!("ws://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (sock, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(sock).await.unwrap();
+            let ch = sync_proto::encode(&ServerMsg::Challenge { nonce: FAKE_NONCE.to_vec() });
+            ws.send(WsMsg::Binary(ch.into())).await.unwrap();
+            ws.next().await.unwrap().unwrap(); // 收下请求,一声不吭就断。
+        });
+        let e = account::delete_on_server(&cfg).await.unwrap_err();
+        assert!(e.starts_with("服务器没有回话,不知道注销成没成,再点一次就知道了"), "{e}");
+    }
+
+    // ---- 换服务器地址 ----
+
+    /// 那边不认得这个账户、地址打错、那边没人:都不改,接着连老的;为什么没成不留在状态面上。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_server_that_does_not_know_the_account_is_refused() {
+        let url = format!("ws://{}", start_server().await);
+        let elsewhere = format!("ws://{}", start_server().await);
+        let a = Dev::first("sw-a", &url, ACCT, "甲写的").await;
+
+        let unknown = switch_server(&a.rig.control, &elsewhere).await.unwrap_err();
+        assert!(unknown.contains("那台服务器上没有这个账户"), "{unknown}");
+        let typo = switch_server(&a.rig.control, "https://sync.example.com").await.unwrap_err();
+        assert!(typo.contains("ws://"), "{typo}");
+        let nobody = switch_server(&a.rig.control, "ws://127.0.0.1:1").await.unwrap_err();
+        assert!(nobody.starts_with("连不上服务器:"), "{nobody}");
+
+        wait_state(&a.rig.status, "online").await;
+        assert_eq!(a.meta("server_url").as_deref(), Some(url.as_str()));
+        assert_eq!(a.status().server_url.as_deref(), Some(url.as_str()));
+        assert_eq!(a.status().error, None);
+    }
+
+    /// 服务器搬了家:新地址认得这个账户就换过去。信箱里别的设备留下的东西不许在「试一试」时弄丢 ——
+    /// 写的那台已经关了,丢了就再也没人补。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn switching_keeps_what_was_waiting_in_the_mailbox() {
+        let url = format!("ws://{}", start_server().await);
+        let a = Dev::first("move-a", &url, ACCT, "第一条").await;
+        let b = Dev::join("move-b", &url, &a).await;
+
+        // 第二台还记着老地址,那儿已经没人了。
+        meta_put(&b.db.lock().unwrap(), "server_url", "ws://127.0.0.1:1").unwrap();
+        b.rig.control.send(Control::Reconfigured).await.unwrap();
+        wait_state(&b.rig.status, "offline").await;
+        a.write("第二台不在时写的");
+        a.wait_pushed().await;
+        a.rig.task.abort();
+
+        let moved = format!("{url}/ws");
+        switch_server(&b.rig.control, &format!(" {moved}/ ")).await.expect("那边认得这个账户");
+        assert_eq!(b.meta("server_url").as_deref(), Some(moved.as_str()));
+        wait_until("信箱里那条收到了", || count_items(&b.db) == 2).await;
+        assert_eq!(b.status().server_url.as_deref(), Some(moved.as_str()));
+    }
+
+    // ---- 账户状态面 ----
+
+    /// 真服务器:一上线就看得到最多几台、用了多少;付过之后档位与到期跟着变。
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_account_face_follows_the_server() {
+        let (addr, admin, token) = start_server_with_admin().await;
+        let a = Dev::first("face-a", &format!("ws://{addr}"), ACCT, "甲写的").await;
+        let face = || a.status().account;
+        wait_until("上线就有账户状态", || face().is_some()).await;
+        let free = face().unwrap();
+        assert_eq!((free.tier, free.expires_at, free.seat_quota), (None, None, 2));
+        assert!(free.quota > 0 && free.used < free.quota, "{} / {}", free.used, free.quota);
+        assert!(free.period_end.ends_with("-01T00:00:00Z"), "{}", free.period_end);
+
+        let paid = format!(
+            "/admin/entitlement?account={ACCT}&tier=plus&seat_quota=8&fastlane_bytes_per_month=2147483648&expires_at=2099-01-02T03:04:05Z"
+        );
+        assert!(admin_post(admin, token, &paid).await.starts_with("HTTP/1.1 200"));
+        wait_until("付过之后跟着变", || face().is_some_and(|f| f.tier.as_deref() == Some("plus"))).await;
+        let plus = face().unwrap();
+        assert_eq!((plus.seat_quota, plus.quota), (8, 2147483648));
+        assert_eq!(plus.expires_at.as_deref(), Some("2099-01-02T03:04:05Z"));
+    }
+
+    fn status_frame(status_revision: u64, used: u64) -> ServerMsg {
+        ServerMsg::AccountStatusV1 {
+            status_revision,
+            server_now: "2027-01-12T00:00:00Z".into(),
+            configured_tier: None,
+            effective_tier: "free".into(),
+            expires_at: None,
+            seat_count: 1,
+            seat_quota: 2,
+            fastlane_used: used,
+            fastlane_quota: 1000,
+            restriction_reasons: vec![],
+            effective_rate_bps: 0,
+            period_start: "2027-01-01T00:00:00Z".into(),
+            period_end: "2027-02-01T00:00:00Z".into(),
+            data_plane: sync_proto::DataPlane::Open,
+        }
+    }
+
+    /// 几枚乱着到:只认号最大的;断了就不知道;新会话从头记号(服务器重启过,号可以更小)。
+    #[tokio::test]
+    async fn account_frames_out_of_order_never_roll_back() {
+        let (mut relay, rig, _cfg) = relay_rig("face-rev", 97).await;
+        let used = || rig.status.lock().unwrap().account.as_ref().map(|f| f.used);
+        let push = |rev, n| relay.reply.send(status_frame(rev, n)).unwrap();
+        push(5, 500);
+        push(3, 300);
+        // 这一枚排在后面到 ⇒ 看见它时,前一枚已经处置过了。
+        relay.push_err(err_code::INTERNAL);
+        wait_until("后面那枚到了", || rig.status.lock().unwrap().error.is_some()).await;
+        assert_eq!(used(), Some(500));
+        push(6, 600);
+        wait_until("更新的照收", || used() == Some(600)).await;
+
+        relay.close();
+        wait_until("断了就不知道", || used().is_none()).await;
+        timeout(Duration::from_secs(10), relay.conns.recv()).await.expect("该重连").unwrap();
+        relay.reply.send(status_frame(1, 100)).unwrap();
+        wait_until("新会话从头记号", || used() == Some(100)).await;
+    }
 }

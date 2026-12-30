@@ -273,11 +273,20 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
     await inboxShow("ideas");
     await $(`.note*=${TOK}-A5 流水 39`).waitForExist({ timeout: 10000 });
     const listTop = () => browser.execute(() => document.querySelector(".v-inbox #list").scrollTop);
-    const deep = await browser.execute(() => {
-      const l = document.querySelector(".v-inbox #list");
-      l.scrollTop = l.scrollHeight;
-      return l.scrollTop;
-    });
+    // 底下那些原来只占着位(#158),换成真的以后高矮一变,底就挪一截 ⇒ 等它停下来再记。
+    let deep = -1;
+    await browser.waitUntil(
+      async () => {
+        const was = deep;
+        deep = await browser.execute(() => {
+          const l = document.querySelector(".v-inbox #list");
+          l.scrollTop = l.scrollHeight;
+          return l.scrollTop;
+        });
+        return deep === was;
+      },
+      { timeout: 5000, interval: 300, timeoutMsg: "随记滚到底以后一直没停下来" },
+    );
     expect(deep).toBeGreaterThan(1500);
 
     // 点标签:回到筛出来那一串的顶上(此前停在 deep 钳出来的尾巴)

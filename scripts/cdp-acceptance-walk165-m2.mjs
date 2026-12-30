@@ -12,7 +12,7 @@
 //  A47  任务页「列」那行被右缘裁着时右头淡出(`.fade-r` 且遮罩真在);划到头换成左头淡出。
 //  A27  随记 / 任务各记各的滚动位置:随记划到中段点「任务」落在顶上,再点「随记」回到刚才那儿。
 //  Q15  操作面开着时悬浮 ＋ 留在原位,面上的钮一枚都不在它底下(开在屏下半截的卡上)。
-//  A48  ①竖着点「过滤…」键盘起来时 ＋ 让位;②横放随记 / 看板给 ＋ 让一条右边距,露着的卡没有一张伸到它底下,栏数不变。
+//  A48  ①竖着点「筛选」那一层里的「按文字找」,键盘起来时 ＋ 让位;②横放随记 / 看板给 ＋ 让一条右边距,露着的卡没有一张伸到它底下,栏数不变。
 //  A5   取图(拦截选择器,本页从没被盖住)后发一记 `cancel`(ArkWeb 取消时只发这一记)⇒「记下」不再灰、再点【＋ 加图】选择器照样起来。
 //  A24  记一笔 → 长文:「← 回到正文 / 保存」那排在屏上(scrollY 0);写三段、收键盘,三段都在页头那排下面露着。
 //  A25  长文写到一半(键盘起着)转横再转回:`kb-up` 还在、页头照旧吸着(应用评审二轮 M5 起竖放键盘起着也吸;此前这一格判「不吸」)、
@@ -26,8 +26,8 @@
 //  A49  横放 2×2 看板:「进行中」往右划进下一排的「待确认」(链上的下一列)、撤销;「已完成」往右划:卡不动、说「已是最后一列」。
 //  A37  看板上长按拿卡(按住 700ms 再拖)拖进另一列 ⇒ 写库 + 回执「已移到「…」」;拖回原处。
 //  Q15  多栏(横放随记)上新记一条:新卡挂 `.flash-hold`(描边常亮约 3 s),2.5 s 后还亮着。
-//  A21  (879 翻案:用户拍「不占位」)一枚标签都没有时标签行**不**另占一行:临时空间里两条随记 → 标签行不在过滤框下面;
-//       挂第一个标签 → 标签行长出来(卡往下,代价照收);转待办摘走 → 卡回到第一拍的位置(±0.5)。
+//  A21  (879 用户拍「不占位」;#161 起筛选条只剩一排)随记里一枚标签都没有 ⇒ 整条不出:临时空间里两条随记 → 条高 0;
+//       挂第一个标签 → 条长出来、一排(卡往下,代价照收);转待办摘走 → 又整条不出、卡回到第一拍的位置(±0.5)。
 //
 // 前置:devtools 包、app 在前台、首启告知已同意、界面语言中文、竖屏手机宽、没开任何面;主空间里有种子库那样的数据
 //   (随记两屏以上、任务四列都有卡、一张九图的随记)—— `walk-seed.mjs --android` 播的那份。
@@ -175,7 +175,7 @@ const main = async () => {
     "html.kb-up #capture-fab{visibility:visible !important}", // A48 键盘起着 ＋ 不让
     "body.board.pane-open #timeline{display:grid !important}", // A36 看板压过收起
     "#viewer img{max-height:88vh !important}", // A30 回到旧封顶
-    "#filterbar .fmain{flex-wrap:wrap !important}#filter-topics:empty{order:1;flex:0 0 100% !important;min-height:41px}", // A21 占位加回来
+    "#filterbar[hidden]{display:flex !important;min-height:41px}", // A21 占位加回来
     "body.panel-open #capture-fab{display:none !important}", // Q15 ＋ 又藏
   ].join("\n");
   const knife = process.env.W165_KNIFE === "css";
@@ -254,16 +254,20 @@ const main = async () => {
       await backIf(`!!document.querySelector("#timeline .panel")`); // 收面
     }
 
-    // ── A48 ①:竖着点「过滤…」键盘起来,＋ 让位 ──────────────────────────────
+    // ── A48 ①:竖着点「按文字找」键盘起来,＋ 让位 ─────────────────────────────
     await evalJs(`(()=>{window.scrollTo(0,0);return 1})()`);
     await sleep(300);
+    await tapEl("#filter-open");
+    await until(`document.getElementById("filter-sheet").classList.contains("open")`, 3000);
+    await sleep(600);
     await tapEl("#filter-text");
     const kbUp = await until(`document.documentElement.classList.contains("kb-up")`, 4000);
-    if (step("A48 前置:点「过滤…」键盘起来了(kb-up)", !!kbUp)) {
+    if (step("A48 前置:点「按文字找」键盘起来了(kb-up)", !!kbUp)) {
       step("A48 键盘起着 ＋ 让位(不浮到键盘上沿压列表)", (await evalJs(`getComputedStyle(document.getElementById("capture-fab")).visibility`)) === "hidden");
     }
     await dropIme();
-    await evalJs(`(()=>{document.getElementById("filter-text").blur();return 1})()`);
+    await evalJs(`(()=>{document.getElementById("filter-text").blur();document.getElementById("filter-scrim").click();return 1})()`); // 收键盘、收层
+    await until(`!document.getElementById("filter-sheet").classList.contains("open")`, 3000);
     step("A48 收键盘 ＋ 回来", await until(`getComputedStyle(document.getElementById("capture-fab")).visibility==="visible"`, 3000));
 
     // ── A5:取图被取消(只来一记 cancel)⇒ 不卡 ─────────────────────────────────
@@ -512,7 +516,7 @@ const main = async () => {
     } else step("A26 别名框(没读到本机设备,框是灰的)", "skip");
     await closePanes();
 
-    // ── A21:空着时标签行不占位(临时空间;879 翻案)──────────────────────────────
+    // ── A21:随记没有标签时筛选条整条不出(临时空间;879 / #161)──────────────────────────────
     await mode("ideas");
     tempSp = await inv("create_space", { name: "W165M2" });
     await inv("activate_space", { spaceId: tempSp });
@@ -529,20 +533,20 @@ const main = async () => {
       await until(`document.querySelectorAll("#timeline article.card[data-id]").length>0`, 5000);
       await sleep(400);
     };
-    const FIRST = `(()=>{const c=document.querySelector("#timeline article.card[data-id]");const fb=document.getElementById("filterbar");const tp=document.getElementById("filter-topics").getBoundingClientRect(),ft=document.getElementById("filter-text").getBoundingClientRect();return {top:c.getBoundingClientRect().top,fb:fb.getBoundingClientRect().height,cls:fb.className,tags:document.getElementById("filter-topics").childElementCount,topicsBelow:tp.height>1&&tp.top>=ft.bottom-1}})()`;
+    const FIRST = `(()=>{const c=document.querySelector("#timeline article.card[data-id]");return {top:c.getBoundingClientRect().top,bar:document.getElementById("filterbar").getBoundingClientRect().height,tags:document.getElementById("filter-quick").childElementCount}})()`;
     await reloadIdeas();
     const r0 = await evalJs(FIRST);
-    step("A21 一枚标签都没有:标签行不在过滤框下面另占一行(879 用户拍不占位)", r0.tags === 0 && r0.topicsBelow === false, r0);
+    step("A21 一枚标签都没有:筛选条整条不出,不占位", r0.tags === 0 && r0.bar === 0, r0);
     await snap("A21-no-reserve");
     await inv("file_note_to_topic", { id: ra, topicId: null, newTitle: "9" });
     await reloadIdeas();
     const r1 = await evalJs(FIRST);
-    step("A21 挂上第一个标签:标签行长出来", r1.tags > 0, { before: r0, after: r1 });
+    step("A21 挂上第一个标签:条长出来,就一排(高 ≤ 50)", r1.tags > 0 && r1.bar > 0 && r1.bar <= 50 && r1.top > r0.top, { before: r0, after: r1 });
     await snap("A21-first-tag");
     await inv("promote_note_to_task", { id: ra, title: `${M} 甲` });
     await reloadIdeas();
     const r2 = await evalJs(FIRST);
-    step("A21 转待办(标签行又空了):卡回到第一拍的位置、标签行仍不占", r2.tags === 0 && r2.topicsBelow === false && Math.abs(r2.top - r0.top) < 0.5, { before: r0, after: r2 });
+    step("A21 转待办(又一枚标签都没有了):整条不出、卡回到第一拍的位置", r2.tags === 0 && r2.bar === 0 && Math.abs(r2.top - r0.top) < 0.5, { before: r0, after: r2 });
   } catch (e) {
     out.runError = String(e?.stack ?? e);
   } finally {

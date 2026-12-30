@@ -24,7 +24,8 @@ export default defineConfig({
       // 而过,看它就 **EBUSY 当场退出**(2026-12-25 撞到)。
       // ⚠ 这不是「dev server 该忽略什么」的全集:`.zjshots/` / `dist/` 等都在 watch 面里。644 量过:全树 8840 个
       // watcher 才占 134 MB ⇒ **减 watcher 省不下内存,别为省内存来改这里**。
-      ignored: ["**/target/**", "**/work_data/**"],
+      // `.chrome-profile/`(无头 Chrome 的用户目录,`scripts/lib/headless-chrome.mjs`)同一种死法:开着 vite 跑静态门禁就撞上。
+      ignored: ["**/target/**", "**/work_data/**", "**/.chrome-profile/**"],
     },
   },
   build: {

@@ -24,6 +24,14 @@
 //  ⑤ 卡的总数 = 一栏时的总数(一张没丢、一张没重);
 //  ⑥ 段跟在大日子后面时,段里每栏第一枚节头上内距 8(与节和节之间一样宽);段在时间轴最前面时是 0。
 //
+// 只在截图台上:再记 700 条(一半是「天天一两条」的几百个日子,一半挤在同一天),核 #158 那层占位卡在分栏时的样子
+// (shared/lazy-cards.ts + android/src/glide.ts),四个宽度各一遍;跑完当场彻底删掉:
+//  ⑦ 盯着的占位不过一屏一张上下(几百个日子各盯各的话,手机每滚一帧要多花几十毫秒);
+//  ⑧ 只有画出了卡的日子,节头才吸顶(理由同 ⑦);
+//  ⑨ 从深处往回滚:看不见空卡,每一栏里眼前那张都只动手指挪的那么多,滚动位也不许老被挪(苹果的内核一挪就掐掉正在滑的那一下)。
+//     量之前关掉浏览器自己的「按住」,等于苹果那种内核。挤在同一天的那一大块滚到头时几栏真高对不齐,放它一次;
+//  ⑩ 页面自己一路滑回顶(iPad 点屏顶状态栏就是这样)的路上一张都不换,停稳了才换。
+//
 // 跑法:
 //   node scripts/ui-shots-wide.mjs .zjshots/<轮次>/keep --only phone-360x800-ideas --keep   # 截图台实例
 //   node scripts/cdp-acceptance-notes-flow.mjs [--shots <目录>] [--knife 4]                  # CDP :9245
@@ -36,6 +44,12 @@
 //   刀 2 大日子也进段(一律整块落栏)⇒ 红 ②③ 四个多栏宽度;
 //   刀 3 段里按序号轮流落栏、不看条数 ⇒ 只红 ③ 的三栏两档(夹具中间那段是 2 + 1 + 1 + 1;两栏时两种落法恰好一样)。
 //  CSS 一把页内注入:刀 4 段首节头不补上内距 ⇒ 只红 ⑥。
+//  ⑦–⑩ 的 JS 五把(#158 当轮逐把实跑过;改法同上,一把一趟,改完等几秒让 vite 把页面重载好):
+//   刀 5 lazy-cards.ts 的 `join` 每张卡另起一串(= 张张都盯)⇒ 红 ⑦ 的 960×1440、360×800;
+//   刀 6 main.ts 的 `drawn` 不摘 `data-far` ⇒ 红 ⑧ 四档;
+//   刀 7 main.ts 那份 lazyCards 不给 `lane` ⇒ 红 ⑨ 的分栏三档;
+//   刀 8 main.ts 那份 lazyCards 不给 `wait` ⇒ 红 ⑩ 四档;
+//   刀 9 lazy-cards.ts 的 `fill` 换完不给交界处派人盯 ⇒ 红 ⑨ 的两栏两档(没人盯)。
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openSession, pageTarget, sleep } from "./lib/cdp.mjs";
@@ -137,7 +151,95 @@ function expected(days, n) {
   return out;
 }
 
+// ---- 长列表(⑦–⑩)--------------------------------------------------------------------------------
+const MANY = 700;
+/** 再记 700 条:头一半天天一两条(隔几天有一天五条)、从 10 天前往回排,后一半挤在同一天。 */
+async function many(space) {
+  const ids = await ev(`(async () => { const ids = []; for (let i = 0; i < ${MANY}; i++) {
+    const r = await window.__TAURI__.core.invoke("capture_idea", { spaceId: ${JSON.stringify(space)}, content: "长列表 " + i + " " + "字".repeat([4, 60, 12, 200, 30][i % 5]) });
+    ids.push(r.id ?? r); } return ids; })()`);
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(dbPath);
+  const upd = db.prepare("UPDATE items SET created_at = ? WHERE id = ?");
+  const noon = new Date(new Date().toISOString().slice(0, 10) + "T12:00:00Z").getTime();
+  let day = 9, left = 0;
+  db.exec("BEGIN IMMEDIATE");
+  ids.forEach((id, i) => {
+    if (i === MANY / 2) day++;
+    else if (i < MANY / 2 && left-- <= 0) {
+      day++;
+      left = i % 9 === 0 ? 4 : i % 2;
+    }
+    upd.run(new Date(noon - day * 86400e3 - i * 1000).toISOString().slice(0, -1) + "000Z", id);
+  });
+  db.exec("COMMIT");
+  db.close();
+  return ids;
+}
+const PAGE = `
+  const S = document.scrollingElement, tl = document.getElementById("timeline");
+  const frame = () => new Promise((r) => requestAnimationFrame(() => r())), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const blanks = () => tl.querySelectorAll("[data-lazy]").length;
+  const hand = (type) => dispatchEvent(new TouchEvent(type, { bubbles: true, touches: type === "touchstart" ? [new Touch({ identifier: 1, target: document.body })] : [] }));
+`;
+async function longList() {
+  await s.send("Page.enable");
+  // 数一数此刻盯着几张(重载之后、应用的代码跑之前装上);整列重画时旧卡出了文档,不算
+  const spy = (await s.send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.__eyed = new Set(); { const p = IntersectionObserver.prototype, { observe, unobserve } = p;
+      p.observe = function (el) { window.__eyed.add(el); return observe.call(this, el); };
+      p.unobserve = function (el) { window.__eyed.delete(el); return unobserve.call(this, el); }; }`,
+  })).identifier;
+  try {
+    for (const [w, h] of [[1440, 960], [960, 1440], [800, 360], [360, 800]]) {
+      await size(w, h);
+      await reload();
+      const n = colsFor(await ev(`document.getElementById("timeline").clientWidth`));
+      const tag = `长列表 ${w}×${h}(${n} 栏)`;
+      const at = await ev(`(() => { ${PAGE} return { 盯: [...window.__eyed].filter((e) => e.isConnected && e.dataset.lazy !== undefined).length, 屏: Math.round(S.scrollHeight / innerHeight), 空: blanks() }; })()`);
+      ok(at.空 > MANY / 2 && at.盯 > 0 && at.盯 <= at.屏 * n * 1.3 + 10, `${tag} ⑦ 盯着的占位不过一屏一张上下`, at);
+      const heads = await ev(`(() => { ${PAGE} const gs = [...tl.querySelectorAll(".tl-group")]; const st = (g) => getComputedStyle(g.querySelector(".tl-sec")).position === "sticky", real = (g) => !!g.querySelector(".card:not([data-lazy])");
+        return { 日子: gs.length, 吸顶: gs.filter(st).length, 不对: gs.filter((g) => st(g) !== real(g)).length }; })()`);
+      ok(heads.不对 === 0 && heads.吸顶 > 0 && heads.吸顶 < heads.日子 / 2, `${tag} ⑧ 只有画出了卡的日子,节头才吸顶`, heads);
+      const back = await ev(`(async () => { ${PAGE}
+        const css = document.createElement("style"); css.textContent = "* { overflow-anchor: none !important }"; document.head.append(css);
+        S.scrollTop = S.scrollHeight; await wait(400);
+        let moved = 0; const by = Element.prototype.scrollBy; Element.prototype.scrollBy = function (...a) { moved++; return by.apply(this, a); };
+        const eye = (c) => { const r = c.getBoundingClientRect(); return r.bottom > 80 && r.top < innerHeight - 20; };
+        // 上面离得最近的那一块空的,里头一张都没人盯(再往上滚一点,露到眼前了还是空的)
+        const loose = () => { const b = [...tl.children].filter((b) => b.getBoundingClientRect().top < 0 && b.querySelector("[data-lazy]")).pop(); return !!b && ![...b.querySelectorAll("[data-lazy]")].some((c) => window.__eyed.has(c)); };
+        const jumps = []; let steps = 0, bare = 0, lost = 0; const from = S.scrollTop;
+        while (S.scrollTop > 40 && steps < 900) {
+          hand("touchstart"); // 手一直按着:页面自己在滚的那一阵先不换(那是 ⑩)
+          const first = new Map();
+          for (const c of tl.querySelectorAll(".card:not([data-lazy])")) if (eye(c)) { const r = c.getBoundingClientRect(), x = Math.round(r.left); if (!first.has(x)) first.set(x, [c, r.top]); }
+          const y = S.scrollTop; S.scrollTop = y - 240; const want = y - S.scrollTop; steps++;
+          for (let k = 0; k < 3; k++) await frame();
+          if ([...tl.querySelectorAll("[data-lazy]")].some(eye)) bare++;
+          if (loose()) lost++;
+          const off = [...first.values()].map(([c, t]) => Math.round(c.getBoundingClientRect().top - t - want));
+          if (off.some((d) => Math.abs(d) > 2)) jumps.push([Math.round(S.scrollTop), off.join("/")]);
+        }
+        hand("touchend"); Element.prototype.scrollBy = by; css.remove();
+        return { 从: Math.round(from), 步: steps, 停在: Math.round(S.scrollTop), 看见空卡: bare, 没人盯: lost, 还空着: blanks(), 挪滚动位: moved, 跳: jumps }; })()`);
+      ok(back.停在 <= 40 && back.看见空卡 === 0 && back.没人盯 === 0 && back.还空着 === 0 && back.跳.length <= (n > 1 ? 1 : 0) && back.挪滚动位 <= 4, `${tag} ⑨ 从深处往回滚,每一栏都只动手指挪的那么多,看不见空的`, back);
+      await reload();
+      const glide = await ev(`(async () => { ${PAGE}
+        const all = blanks();
+        S.scrollTop = S.scrollHeight * 0.6; for (let k = 0; k < 3; k++) await frame(); // 手没碰过:要等停稳了它才换
+        const early = all - blanks(); await wait(1200); const from = S.scrollTop, before = blanks(); let least = before; const t0 = performance.now();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        while (S.scrollTop > 0 && performance.now() - t0 < 6000) { await frame(); least = Math.min(least, blanks()); }
+        return { 从: Math.round(from), 停在: Math.round(S.scrollTop), 刚跳过去就换了: early, 停稳了换: all - before, 路上换了: before - least }; })()`);
+      ok(glide.从 > h * 5 && glide.停在 === 0 && glide.刚跳过去就换了 === 0 && glide.停稳了换 > 0 && glide.路上换了 === 0, `${tag} ⑩ 页面自己滑回顶的路上一张不换,停稳了才换`, glide);
+    }
+  } finally {
+    await s.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: spy });
+  }
+}
+
 let restore = null; // 夹具:[{ id, created_at }] 原值
+let extra = null; // 长列表那 700 条
 let knifeId = null;
 let dbPath = null;
 try {
@@ -224,8 +326,17 @@ try {
         writeFileSync(join(SHOTS, `notes-flow-${w}x${h}.png`), Buffer.from(png.data, "base64"));
       }
     }
+    if (bench) {
+      extra = await many(await ev(`localStorage.getItem("zhujian.last-space")`));
+      await longList();
+    }
   }
 } finally {
+  if (extra) {
+    await ev(`(async () => { const go = (c, id) => window.__TAURI__.core.invoke(c, { spaceId: localStorage.getItem("zhujian.last-space"), id });
+      for (const id of ${JSON.stringify(extra)}) { await go("archive_note", id); await go("purge_note", id); } })()`);
+    console.log(`(长列表那 ${extra.length} 条已彻底删掉)`);
+  }
   if (restore) {
     const { DatabaseSync } = await import("node:sqlite");
     const db = new DatabaseSync(dbPath);

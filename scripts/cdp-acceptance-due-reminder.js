@@ -1,6 +1,6 @@
 // @cdp-run single timeout=120000
-// 安卓「截止提醒」的回归资产(用户面 39①;桌面那半由 e2e `due-reminder.e2e.js` 盯着,
-// 安卓没有 wdio 套件,回归全靠它)。
+// 手机「截止提醒」的回归资产(用户面 39①;桌面那半由 e2e `due-reminder.e2e.js` 盯着,
+// 手机没有 wdio 套件,回归全靠它)。鸿蒙上同一支(#114):`node scripts/cdp-run.mjs --ohos due-reminder`。
 //
 // 跑法:CDP_TIMEOUT_MS=120000 node scripts/android-cdp.mjs evalfile scripts/cdp-acceptance-due-reminder.js
 //   ⭐ **单趟形,不用 reload** —— 与同族的 `cdp-acceptance-due-summary.js`(四趟)刻意不同:
@@ -23,7 +23,7 @@
 //
 // # 判据(⛔ 承重的是 ④⑤⑥⑦⑧⑨ 六格 —— 「到点报什么」「至多一天一条」「关着不响」
 //   「没到点不响」「无事不说话但记账」「只有快到期时一个字都不说」)
-//  ① 设置面那一节五件都在,且**没有被 data-needs 摘掉**(= 这一端 HAS_NOTIFICATION 为真的自证)。
+//  ① 设置面那一节五件都在,都看得见。
 //  ② 开关两个方向都真落 localStorage;关着时报点输入是禁用的。
 //  ③ 报点改成 07:30 真落库(`change` 事件那条路)。
 //  ④ 到点即报:正文 = 「逾期 M · 今天 N」那把尺**现算**的期望值(⛔ 不写死数字:
@@ -133,9 +133,11 @@
 
   /** 清场:种子软删 + 既有任务的截止逐条还回去 + 两个键删掉(⛔ 别把 07:30 留在这台设备上)。
    *  ⭐ **任务走 `archive_task`,不是 `archive_note`** —— 后者只受理灵感(见 ⑩ 那格的注)。
-   *  幂等:重复调用时每条都会被下面的 catch 吃掉。 */
+   *  幂等:清过的从 `seeded` 里拿掉,重复调用时一条命令都不发 —— ⛔ 别改回「再试一遍、错了就吃掉」:
+   *  鸿蒙 5.0 上「立刻报错」的命令偶尔等不到答话(#156),那样十二趟里有三趟停死在这儿。 */
   const cleanup = async () => {
-    for (const id of seeded) {
+    while (seeded.length > 0) {
+      const id = seeded.pop();
       try {
         await inv("archive_task", { id });
       } catch {
@@ -192,7 +194,7 @@
     // ---- ① 设置面那一节在,且没被摘掉 ------------------------------------------
     await openSettings();
     const parts = {
-      h2: [...document.querySelectorAll('#set-remind h2[data-needs="notification"]')].filter((h) => h.getClientRects().length > 0).length,
+      h2: [...document.querySelectorAll("#set-remind h2")].filter((h) => h.getClientRects().length > 0).length,
       seg: !!$("remind-seg"),
       time: !!$("remind-time"),
       test: !!$("remind-test"),
@@ -200,11 +202,7 @@
       sub: $("remind-sub") && $("remind-sub").textContent.length > 0 ? 1 : 0,
     };
     ok("① 设置面「截止提醒」五件都在", parts.h2 === 1 && parts.seg && parts.time && parts.test && parts.sub === 1, parts);
-    ok(
-      "① 这一端 HAS_NOTIFICATION 为真:data-needs 没把它摘掉",
-      !$("remind-seg").hidden && !$("remind-time").closest(".row").hidden,
-      { segHidden: $("remind-seg").hidden },
-    );
+    ok("① 开关与报点看得见", $("remind-seg").getClientRects().length > 0 && $("remind-time").getClientRects().length > 0);
     // 开面时 paintRemindRow 已跑过 ⇒ 默认形(开 · 09:00)应当在屏上。
     ok("① 默认形上屏:开着 · 09:00", $("remind-time").value === "09:00" && $("remind-seg").querySelector('[data-remind="on"]').classList.contains("on"), {
       time: $("remind-time").value,
@@ -323,6 +321,6 @@
     return out;
   } finally {
     document.removeEventListener("zhujian:due-remind-done", onDone);
-    await cleanup(); // 异常路径也要清(幂等:已经清过的那趟里每条都会被 catch 掉)
+    await cleanup(); // 异常路径也要清(幂等:已经清过的不再动)
   }
 })();

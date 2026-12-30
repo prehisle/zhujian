@@ -10,11 +10,13 @@ import { armDismiss, holdRepaint, registerViewKeys } from "./hotkey-menu";
 import { TAG_COLORS } from "./tag-color";
 import { t } from "./i18n";
 import "./topics.css";
-import { el, onDragTarget } from "./dom";
+import { blankCard, el, onDragTarget } from "./dom";
 import { docTitle } from "./docs";
 import { errBox, errDetail, errText, putErr } from "./err";
 import { renderContent } from "./item-images";
 import { settlePreviewFolds } from "./fold";
+import { type LazyCards, type LazyMemo, lazyCards, lazyMemo } from "../shared/lazy-cards";
+import { tagPaint } from "../shared/tag-paint";
 
 // 标签视图。底层数据是 topics/item_topic(命令名、表名沿用 topic),对用户重定位为
 // 「标签」——轻量分类 + 下钻聚合(挂该标签的灵感 + 任务),不再承诺「知识结构」。早期
@@ -102,6 +104,9 @@ const collapsedKids = new Set<string>();
 // switch returns you to where you were reading (same rationale as inbox.ts savedScroll).
 let savedScroll = 0;
 
+// 展开过的标签底下那几条各多高(#158;shared/lazy-cards.ts):一枚标签一份 —— 子标签那一组往里缩,卡窄一截。
+const heights = new Map<string, LazyMemo>();
+
 // ⭐ 623(用户面 74 / B4):header 两枚钮的字都包在 `.lbl` 里 —— 此前「新建标签」是裸文本
 // 节点、「合并标签」有 `.lbl`,谁将来按 `.lbl` 给本页写窄屏塌缩(看板 header 正是那么写的)
 // 就只塌得动一半。今天是纯 markup 对称:`.lbl` 的样式规则全部锁在 `.v-board` 下,本页一
@@ -186,6 +191,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
   function renderError(message: string): void {
     const retry = el("button", { className: "mb-btn", textContent: t("topics.retry") });
     retry.addEventListener("click", () => void refresh());
+    dropBodies();
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: t("topics.loadFailed") }),
@@ -210,6 +216,18 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
   let confirming = false; // merge button waits for a second, confirming click
   let renameFor: string | null = null; // which survivor the rename box was last primed for
   const sections = new Map<string, HTMLElement>(); // live id -> section element (list view only)
+  // 展开着的那几枚,各有一份「先占位、快看到了才真画」(#158):几千条导进来都挂着同一枚标签,点开它别一次全画。
+  const bodies = new Map<string, LazyCards>();
+  function dropBody(id: string): void {
+    const lazy = bodies.get(id);
+    if (!lazy) return;
+    lazy.reset(sections.get(id)!);
+    bodies.delete(id);
+  }
+  /** 整个列表要换掉之前叫(旧的还在文档里)。 */
+  function dropBodies(): void {
+    for (const id of [...bodies.keys()]) dropBody(id);
+  }
   let titles = new Map<string, string>(); // id -> current title (for the hint/rename)
 
   // One tag row in the flat list: a clickable head (title + counts) that EXPANDS the
@@ -265,7 +283,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     // 色点:有色标签才现身(反映当前颜色,和看板 chip 一致);无色不占位。
     const dot = el("span", { className: "topic-dot" });
     if (topic.color) {
-      dot.style.setProperty("--tag-color", topic.color);
+      dot.style.setProperty("--tag-color", tagPaint(topic.color));
       dot.classList.add("on");
     }
     const titleEl = el("span", { className: "topic-title", textContent: label });
@@ -448,7 +466,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
           title: hex ?? t("topics.noColor"),
           textContent: hex ? "" : t("topics.none"),
         });
-        if (hex) b.style.setProperty("--tag-color", hex);
+        if (hex) b.style.setProperty("--tag-color", tagPaint(hex));
         if ((topic.color ?? null) === hex) b.classList.add("current");
         b.addEventListener("click", (e) => {
           e.stopPropagation();
@@ -517,9 +535,14 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
       sec.classList.toggle("open", open);
       const existing = sec.querySelector(".topic-body");
       if (open && !existing) {
-        sec.append(buildBody(topic, tasks));
-        if (sec.isConnected) settleBodyFolds(sec); // 点开那一下当场量;重画那条路由 renderList 末尾统一量(那时还没进文档)
-      } else if (!open && existing) existing.remove();
+        const lazy = bodyCards(topic.id);
+        bodies.set(topic.id, lazy);
+        sec.append(buildBody(topic, tasks, lazy));
+        if (sec.isConnected) lazy.settle(sec, () => {}); // 点开那一下当场量;重画那条路由 renderList 末尾统一量(那时还没进文档)
+      } else if (!open && existing) {
+        dropBody(topic.id);
+        existing.remove();
+      }
     }
 
     head.addEventListener("click", () => {
@@ -610,13 +633,37 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     return card;
   }
 
+  /** 一枚展开着的标签底下那几条(#158)。没夹到东西的摘夹子,真夹到的补「展开」(fold.ts 只读预览那一形)。 */
+  function bodyCards(id: string): LazyCards {
+    let memo = heights.get(id);
+    if (!memo) heights.set(id, (memo = lazyMemo()));
+    return lazyCards({
+      memo: () => memo,
+      card: ".tnote, .dtask",
+      id: (c) => c.dataset.id!,
+      hold: ".tnote, .dtask, .topic-head",
+      scroller: () => list,
+      drawn: (cards) => settlePreviewFolds(cards, ".tnote-text, .dtask-title", { fold: t("board.fold"), unfold: t("board.unfold") }),
+    });
+  }
+
   // The inline body shown when a tag row is expanded: its filed ideas + tagged tasks.
-  function buildBody(topic: TopicTree, tasks: TaskItem[]): HTMLElement {
+  function buildBody(topic: TopicTree, tasks: TaskItem[], lazy: LazyCards): HTMLElement {
     const today = localToday();
+    const rows = <T extends { id: string }>(items: T[], cls: string, one: (x: T) => HTMLElement): HTMLElement[] =>
+      items.map((x, i) => {
+        const draw = (): HTMLElement => {
+          const c = one(x);
+          c.dataset.id = x.id;
+          return c;
+        };
+        const far = lazy.far(i, x.id, draw);
+        return far === null ? draw() : blankCard("article", cls, { id: x.id }, far);
+      });
     // W3 159 / A16(WD-21):正文照「只读预览」画 —— 清单行画成方框(同随记的认行,不给点),长的先夹在
-    // 八行,落 DOM 后 settleBodyFolds 量了再定(此前 `- [ ]` 原样露着、一条能占满一屏)。
+    // 八行,落 DOM 后量了再定(此前 `- [ ]` 原样露着、一条能占满一屏)。
     const noteCards = topic.notes.length
-      ? topic.notes.map((n) =>
+      ? rows(topic.notes, "tnote", (n) =>
           el("article", { className: "tnote" }, [
             el("p", { className: "tnote-text clamped" }, [renderContent(n.content, [])]),
             el("time", { className: "tnote-time", textContent: when(n.created_at) }),
@@ -636,7 +683,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
               el(
                 "div",
                 { className: "drill-notes" },
-                topic.docs.map((n) =>
+                rows(topic.docs, "tnote", (n) =>
                   el("article", { className: "tnote" }, [
                     el("p", { className: "tnote-text", textContent: docTitle(n.content) || t("docs.untitled") }),
                     el("time", { className: "tnote-time", textContent: when(n.created_at) }),
@@ -647,7 +694,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
           ]
         : [];
     const taskCards = tasks.length
-      ? tasks.map((t) => taskRow(t, today))
+      ? rows(tasks, "dtask", (k) => taskRow(k, today))
       : [el("div", { className: "drill-empty", textContent: t("topics.noTasks") })];
     const tasksSec = el("section", { className: "drill-sec" }, [
       el("h2", { className: "drill-h", textContent: t("topics.tasksCount", { n: tasks.length }) }),
@@ -695,7 +742,8 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     await refresh();
   }
 
-  function renderList(): void {
+  function renderList(top: number): void {
+    dropBodies();
     if (trees.length === 0) {
       sections.clear();
       renderCenter(t("topics.emptyTitle"), t("topics.emptyHint"));
@@ -725,13 +773,19 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     }
     list.replaceChildren(...built);
     paint();
-    settleBodyFolds(list);
+    const place = (): void => {
+      list.scrollTop = top;
+    };
+    place();
+    for (const [id, lazy] of bodies) lazy.settle(sections.get(id)!, place);
   }
 
   // Show the right surface for the current mode/state. (No drill page anymore — tags
   // expand inline; merge mode reuses the same flat list with selection.)
-  function render(): void {
-    renderList();
+  // 整表重画别把人带回顶(W3 159 新撞:改名 / 改色后 scrollTop 归 0,刚改的那行跑到屏外):画完还回 `top`
+  // (列表变短时 scrollTop 自己会钳)。
+  function render(top = list.scrollTop): void {
+    renderList(top);
   }
 
   // Toggle a tag in/out of the merge selection (a row click). The first one in
@@ -974,7 +1028,11 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     if (!name) throw new Error(`topic row ${id} has no .topic-title`);
     const r = name.getBoundingClientRect();
     const l = list.getBoundingClientRect();
-    if (r.top < l.top || r.bottom > l.bottom) head.scrollIntoView({ block: "center" });
+    if (r.top < l.top || r.bottom > l.bottom) {
+      const place = (): void => head.scrollIntoView({ block: "center" });
+      place();
+      for (const lazy of bodies.values()) lazy.look(place);
+    }
     if (!flash) return;
     head.classList.remove("just-born");
     void head.offsetWidth; // 摘了再挂:同一行连着改两次也要重新闪
@@ -984,10 +1042,6 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     });
   }
 
-  /** 展开态里那几条正文:没夹到东西的摘夹子,真夹到的补「展开」(fold.ts 只读预览那一形)。 */
-  function settleBodyFolds(within: ParentNode): void {
-    settlePreviewFolds(within, ".tnote-text, .dtask-title", { fold: t("board.fold"), unfold: t("board.unfold") });
-  }
   async function refresh(refocus = false): Promise<void> {
     try {
       const [t, tasks, cols, boards] = await Promise.all([
@@ -1037,18 +1091,10 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
 
       titles = new Map(trees.map((x) => [x.id, x.title]));
       disarmConfirm(); // 全量重画:在场确认的文档级监听一并收走(codex M3)
-      // 整表重画别把人带回顶(W3 159 新撞:改名 / 改色后 scrollTop 归 0,刚改的那行跑到屏外)。
-      // 记下画之前读到哪儿、画完还回去(列表变短时 scrollTop 自己会钳)。
-      const keep = list.scrollTop;
-      render();
       // First render after a (re)mount: drop back to where the user was reading.
-      // scrollTop clamps itself if the list is now shorter.
-      if (restorePending) {
-        restorePending = false;
-        list.scrollTop = savedScroll;
-      } else {
-        list.scrollTop = keep;
-      }
+      const top = restorePending ? savedScroll : list.scrollTop;
+      restorePending = false;
+      render(top);
     } catch (err) {
       lastSig = ""; // 错误页已上画:下次 refocus 即使数据没变也要重画回正常列表
       disarmConfirm(); // 换错误页也是整批替换:在场确认的文档级监听一并收走(codex 二审 M)
@@ -1122,6 +1168,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     unmount() {
       // Remember where the user was reading so the next mount can restore it.
       savedScroll = list.scrollTop;
+      dropBodies();
       disarmConfirm(); // 在场确认的文档级监听不跨 mount 存活(codex M3)
       teardownViewKeys();
       document.removeEventListener("keydown", onMergeEsc);

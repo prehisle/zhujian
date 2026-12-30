@@ -13,7 +13,7 @@
 //          unread=true —— add 自推水位且 MAX 单调,理由同 e2e spec 头注)
 //        ③51 条两页分页(游标经 IPC 往返;并发写还顺带把「同一毫秒 created_at」造出来,
 //          那正是 `(created_at,id)` 元组游标要靠 id 打平的那一格)
-//        ④`.unread` 朱砂点的 CSS 真渲染(挂/摘 class 量 ::after)
+//        ④`.unread` 主色点的 CSS 真渲染(挂/摘 class 量 ::after)
 // 末尾 finally 把临时条目 purge 掉,留言随 FK CASCADE 走(顺带在真实库上走一遍级联)。
 (async () => {
   const invoke = window.__TAURI__.core.invoke;
@@ -129,7 +129,7 @@
       ids.size === 51,
       dupTs ? "本轮真撞上了同毫秒" : "本轮没撞上同毫秒(该格未被压到)",
     );
-    // ---- ④ `.unread` 朱砂点的 CSS 真渲染(0038;数据侧 true 造不出,视觉半在此量:
+    // ---- ④ `.unread` 主色点的 CSS 真渲染(0038;数据侧 true 造不出,视觉半在此量:
     // 临时造一枚徽章挂/摘 class,::after 必须真画出 6px 的点、摘掉即消) --------------
     {
       const probe = document.createElement("button");

@@ -166,7 +166,7 @@ fn fresh_check_passes_on_virgin_and_fully_endorsed_dbs() {
 
 #[test]
 fn fresh_check_rejects_foreign_ops_bootstrap_mark_and_legacy_rows() {
-    // 有他人 origin 的 op:曾同步过,走水位追赶。
+    // 有他人 origin 的 op:和别的设备同步过,不能并进另一个账户。
     let p = peer("fresh-foreign");
     oplog::append_remote(
         &p.conn,
@@ -180,7 +180,7 @@ fn fresh_check_rejects_foreign_ops_bootstrap_mark_and_legacy_rows() {
     )
     .unwrap();
     let err = check_fresh_to_account(&p.conn).unwrap_err();
-    assert!(err.contains("水位追赶"), "{err}");
+    assert!(err.contains("加入空间"), "{err}");
 
     // 已引导过:标记挡住重复引导。
     let p = peer("fresh-marked");

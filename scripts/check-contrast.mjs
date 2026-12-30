@@ -60,6 +60,12 @@
 // 猜「继承自 body」会在小容器里判漏(安静的绿),猜「就是小字」会误报(342 §5:一道会
 // 误报的守卫比没有守卫更糟)。那个数字就是这一格的盲区,别让它悄悄变大。
 //
+// # #163 加的两样:**五套配色逐套判**,和**叠起来的底**
+//
+// 应用的颜色搬进 shared/palettes.css 以后,同一组前后景在五套 × 明暗里是十个不同的比值 ⇒ 每个签名逐套判。
+// 半透明的底(选中的淡底、有颜色的卡、淡墨按钮)上面那段逐条判不了,另有一张 LAYERS:哪种字会压在哪几层上,
+// 逐套把颜色叠出来再算。那张表是人写的,只管「这一对颜色过不过」,管不了「有没有人把字放错了底」。
+//
 // 用法:node scripts/check-contrast.mjs [--list]
 // 全过 = 退出 0;低于 AA(4.5:1)且没登记 / 幽灵令牌 / 登记表腐烂 = 非零响亮。
 // `--list` 打印今天判到的每一组(份 / 文档 / 文件 / 签名 / 档 / 生效前后景 / 比值)—— 加它
@@ -69,6 +75,7 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { DOCS, DOCS_ALL, IN_WORK_REPO, PRIVATE_SKIPPED, sheetsOf, R } from "./lib/css-docs.mjs";
+import { palettes } from "./lib/palettes.mjs";
 
 /** WCAG AA 正文档。界面里没有「大字号」豁免的地方(按钮 12–14px 是正文档)。 */
 const FLOOR = 4.5;
@@ -110,7 +117,26 @@ const floorFor = (px) => (px !== null && px < SMALL_PX ? SMALL_FLOOR : FLOOR);
 const DARK_FORMS = [':root[data-theme="dark"]', "@media (prefers-color-scheme: dark)"];
 
 // 「份」(令牌表归属)与「文档」(一次层叠的作用域)见 scripts/lib/css-docs.mjs 的 DOCS。
-// 三份今天都有暗色档,没有暗色的一律当失灵报。
+// 每份都有暗色档(两个客户端的在配色表里),没有暗色的一律当失灵报。
+
+/**
+ * 叠起来的底(#163)。一条 = 哪枚字、从上到下压着哪几层、底线、在哪儿。
+ *   tint:18 / tint:16 = 有颜色的卡(七种颜色 × 桌面 18% / 手机 16% 叠在卡上);ink:6 / ink:7 = 一层淡墨。
+ * 最底下那层必须不透明。⚠ 列进来的都是真有的叠法;新做一种叠法就添一条。
+ */
+const TINTS = ["tint:18", "tint:16"];
+const LAYERS = [
+  ...["--paper", "--raised", "--sunken"].flatMap((g) => ["--ink", "--ink-soft"].map((fg) => [fg, [g], "正文与次级字"])),
+  ["--ink", ["ink:7", "--raised"], "白卡上的次要按钮"], ["--ink-soft", ["ink:7", "--raised"], "白卡上的次要按钮"],
+  ["--ink", ["ink:7", "--paper"], "分段选择器的槽"], ["--ink-soft", ["ink:7", "--paper"], "分段选择器的槽"],
+  ...TINTS.flatMap((g) => ["--ink", "--ink-soft", "--due-on-tint", "--bad-ink"].map((fg) => [fg, [g], "有颜色的卡上的字"])),
+  ...TINTS.map((g) => ["--ink", ["--seal-tint", g], "搜索命中的那几个字"]),
+  ...["--paper", "--raised"].map((g) => ["--seal-ink-on-seal-tint", ["--seal-tint", g], "选中的药丸 / 候选"]),
+  ...["--paper", "--raised"].flatMap((g) => [["--bad-ink", ["--bad-tint", g], "报错条、删除钮悬停"], ["--bad-ink", [g], "报错的字"], ["--due", [g], "过期的日子"], ["--seal-ink", [g], "当字用的主色"]]),
+  ["--side-ink", ["--side"], "侧栏"], ["--side-soft", ["--side"], "侧栏"], ["--side-on-ink", ["--side-on", "--side"], "侧栏当前页"], ["--side-bad", ["--side"], "侧栏里同步出错"],
+  ["--side-ink", ["--bar", "--paper"], "手机顶栏"], ["--side-soft", ["--bar", "--paper"], "手机顶栏"],
+  ["--on-seal", ["--seal"], "主按钮"], ["--on-seal", ["--seal-hover"], "主按钮悬停"], ["--on-bad", ["--bad"], "确认删除"],
+];
 
 /**
  * 仓里的 html 而**不是**应用壳的,登记在这里并写明为什么。今天一条都没有。
@@ -146,7 +172,7 @@ const NOT_A_DOC = [
   },
   // 2c 起 zhujian.app 的首页也是生成的,另加 en/ 下的英文那一份(site-cool/index.html 另有一条,不在这儿重登)。
   ...["site-app", "site-cool"]
-    .flatMap((dir) => [...["", "en/"].flatMap((pre) => ["index", "about", "help", "security", ...(dir === "site-app" ? ["pricing"] : [])].map((n) => `${dir}/${pre}${n}.html`)), `${dir}/changelog.html`, `${dir}/devlog.html`])
+    .flatMap((dir) => [...["", "en/"].flatMap((pre) => ["index", "about", "help", "mstodo", "security", ...(dir === "site-app" ? ["pricing"] : [])].map((n) => `${dir}/${pre}${n}.html`)), `${dir}/changelog.html`, `${dir}/devlog.html`])
     .filter((f) => f !== "site-cool/index.html")
     .map((file) => ({
     file,
@@ -168,18 +194,10 @@ const NOT_A_DOC = [
 <style> 与首页**逐字节相同** ⇒ 文档中心那段样式(`.docs-*`)由「官网·单页」那一格判,判第二遍没有新信息。\
 正文来自 docs/user-guide.md(不经字典,只有中文);成品 == 生成器输出由 `branch-gate land` 那道 `build-site-cool.mjs --check` 守着",
     })),
-  ...["about", "help", "pricing", "security"].map((n) => ({
+  ...["about", "help", "mstodo", "pricing", "security"].map((n) => ({
     file: `site/pages/${n}.html`,
     why: "官网子页的**正文片段**(改版 2b),不是一份完整的 html:没有 <head>、没有 <style>,一个颜色声明都没有 \
 —— 配色全来自首页那份样式。它的中文由 i18n 门禁扫(官网工程的壳清单从 site/pages/ 现算)",
-  })),
-  ...["site-next/index.html", "site-next/docs.html"].map((file) => ({
-    file,
-    privateOnly: true, // 不在导出白名单里,公开快照上没有
-    why: "官网改版的**原型**(778,site-redesign-plan),不上线、不部署,只当「样子」的参照;字体走 CDN、\
-链接是占位。真站的每一格都在 `site/index.html` 上按门禁重写,判的是那一份。\
-⚠ **触发门**:改版走完(执行态表最后一格销号)就把 `site-next/` 整个删掉,这两条跟着删 —— 下面那道\
-「过期条目」探针会点名",
   })),
   {
     file: "ohos/index.html",
@@ -200,19 +218,6 @@ const ALLOW = [
     selector: ".v-topics .color-swatch.none",
     why: "--ink-faint 在令牌表里就定义为「提示 / 禁用」级,本就该比正文淡;这里是「不着色」\
 色板格里的那个占位符号,不是要读的字",
-  },
-  {
-    source: "桌面",
-    file: "src/topics.css",
-    selector: ".v-topics .dtask-copy",
-    why: "同上,--ink-faint 的提示级:标签详情里那个复制按钮,悬停时才升到 --ink",
-  },
-  {
-    source: "安卓",
-    file: "android/index.html#style",
-    selector: ".tc-swatch.none",
-    why: "桌面 .color-swatch.none 的安卓同族(user-44 第二刀把调色板搬上手机):同一枚「不着色」\
-占位符号、同一条理由 —— 不是要读的字,两端同形优先于单侧改设计",
   },
 ];
 
@@ -253,7 +258,7 @@ const RUNTIME_VARS = [
   {
     name: "--fbar-h",
     where:
-      "android/src/main.ts 量出 sticky 筛选条实高(收起 / 摊开 / hidden 三态不同)后写根元素," +
+      "android/src/main.ts 量出 sticky 筛选条实高(一行 / 筛着时两行 / hidden 三态不同)后写根元素," +
       "供时间轴节头 `.tl-sec` 贴在它下沿吸顶(用户面 85 ④ 摘掉卡上状态印的前置);" +
       "兜底 0px 时节头会吸到筛选条底下 —— 同 --head-h 那条,运行期没跑就是这个样子",
   },
@@ -373,7 +378,7 @@ function toPx(value, tok, depth = 0) {
   if (m) return +m[1];
   m = /^var\(\s*(--fs-[a-z0-9-]+)\s*\)$/.exec(v);
   if (m) {
-    const def = tok.light[m[1]];
+    const def = tok[0].light[m[1]]; // 字号不分配色
     return def === undefined ? null : toPx(def, tok, depth + 1);
   }
   return null;
@@ -578,22 +583,28 @@ let sizeSmall = 0, sizeBig = 0, sizeUnknown = 0; // 签名的字号:小字 / 不
 const bump = (k) => blind.set(k, (blind.get(k) ?? 0) + 1);
 const strip = (v) => v.replace(/\s*!important\s*$/, "").trim();
 
-/** 令牌表按「份」算一次:同一份下的多个文档共用一张表(桌面那三个窗口壳就是)。 */
+/** 令牌表按「份」算一次:同一份下的多个文档共用(桌面那三个窗口壳就是)。
+ *  返回一串 { palette, light, dark }:两个客户端 = 配色表里的每一套 ∪ 自己 :root 里的;官网只有自己那一套。 */
 const tokCache = new Map();
 function tokensFor(s) {
   if (tokCache.has(s.source)) return tokCache.get(s.source);
-  const tok = tokensOf(readFileSync(R(s.tokens), "utf8"));
-  if (Object.keys(tok.light).length === 0) {
+  const own = tokensOf(readFileSync(R(s.tokens), "utf8"));
+  if (Object.keys(own.light).length === 0) {
     problems.push(`${s.source}(${s.tokens})的 :root 一个令牌都没解析到 —— 提取器失灵,不是那里真的空着`);
   }
-  if (Object.keys(tok.dark).length === 0) {
+  const tok = s.source === "官网"
+    ? [{ palette: "-", ...own }]
+    : palettes().map((p) => ({ palette: p.name, light: { ...p.light, ...own.light }, dark: { ...p.dark, ...own.dark } }));
+  if (s.source !== "官网") for (const k of Object.keys(own.light)) {
+    if (k in palettes()[0].light) problems.push(`${k} 在 shared/palettes.css 和 ${s.tokens} 里各写了一份 —— 两个真相源,删一个`);
+  }
+  if (tok.some((t) => Object.keys(t.dark).length === 0)) {
     problems.push(
       `${s.source}(${s.tokens})两种暗色挂法(${DARK_FORMS.join(" / ")})都没解析到令牌` +
         ` —— 要么它真的没有暗色档(那这道门禁只判了一半),要么提取器失灵`,
     );
   }
-  for (const k of Object.keys(tok.light)) definedVars.add(k);
-  for (const k of Object.keys(tok.dark)) definedVars.add(k);
+  for (const t of tok) for (const k of [...Object.keys(t.light), ...Object.keys(t.dark)]) definedVars.add(k);
   tokCache.set(s.source, tok);
   return tok;
 }
@@ -613,6 +624,7 @@ for (const doc of DOCS) {
   const rules = [];
   const opaqueSubjects = new Set(); // 形状认不出的**带颜色**规则的主语原子 —— 被它波及的签名一律不判
   const fsOpaque = new Set();       // 同上,但**带字号**的:被它波及的签名字号算「不知道」(343)
+  const localVars = [];              // 不在 :root 上定义的自定义属性:容器给自己里面的件换值(`--btn` 就是)
   let order = 0;
   const mySheets = sheetsOf(doc);
   docSheets.push({
@@ -662,6 +674,12 @@ for (const doc of DOCS) {
       const bgm = lastDecl(body, /(?:^|;)\s*background(?:-color)?\s*:\s*([^;]+)/g);
       const fsv = fontSizeIn(body, `${where} ${file}「${selRaw}」`);
       order++;
+      const own = [...body.matchAll(/(?:^|;)\s*(--[a-z0-9-]+)\s*:\s*([^;]+)/g)];
+      if (own.length) for (const one of splitTop(selRaw)) {
+        const compounds = parseSelector(one.trim().replace(/\s+/g, " "));
+        if (compounds === null) { bump("容器换令牌值,但选择器形状认不出"); continue; }
+        for (const m of own) localVars.push({ name: m[1], value: strip(m[2]), compounds, spec: specificity(compounds), order });
+      }
       if (!fgm && !bgm && !fsv) continue;
       for (const one of splitTop(selRaw)) {
         const sel = one.trim().replace(/\s+/g, " ");
@@ -746,11 +764,22 @@ for (const doc of DOCS) {
     if (px !== null && [...subject.pos].some((a) => fsOpaque.has(a))) px = null;
     const floor = floorFor(px);
 
-    for (const mode of ["light", "dark"]) {
-      const bg = toRgb(bgs, tok, mode, varsSeen);
+    // 容器换过值的令牌:从自己往外找,最近一层换过的算数(继承就是这么走的)。
+    const local = {};
+    for (let i = sig.compounds.length; i > 0; i--) {
+      const here = localVars.filter((r) => applies(r.compounds, sig.compounds.slice(0, i)));
+      for (const name of new Set(here.map((r) => r.name))) {
+        if (name in local) continue;
+        local[name] = here.filter((r) => r.name === name).sort((a, b) => a.spec - b.spec || a.order - b.order).at(-1).value;
+      }
+    }
+
+    for (const base of tok) for (const mode of ["light", "dark"]) {
+      const pal = { ...base, light: { ...base.light, ...local }, dark: { ...base.dark, ...local } };
+      const bg = toRgb(bgs, pal, mode, varsSeen);
       if (!bg) { bump("背景算不出(渐变 / 图片 / 运行期注入的色)"); continue; }
       if (bg.a < 1) { bump("背景半透明(合成结果取决于底下压着谁)"); continue; }
-      const fg = toRgb(fgs, tok, mode, varsSeen);
+      const fg = toRgb(fgs, pal, mode, varsSeen);
       if (!fg) { bump("前景算不出"); continue; }
       if (fg.a < 1) { bump("前景半透明"); continue; }
       n++;
@@ -764,11 +793,11 @@ for (const doc of DOCS) {
       if (allow) allowHit.add(allow);
       judged.push({
         source: doc.source, doc: doc.name, file: sig.file, selector: sig.sel, mode, fgs, bgs, c,
-        px, floor, allowed: !!allow,
+        px, floor, allowed: !!allow, palette: pal.palette,
       });
       if (c < floor && !allow) {
         problems.push(
-          `${where} ${sig.file} ${sig.sel}(${mode === "dark" ? "暗色" : "亮色"}档)对比度 ` +
+          `${where} ${sig.file} ${sig.sel}(${pal.palette === "-" ? "" : pal.palette + " "}${mode === "dark" ? "暗色" : "亮色"}档)对比度 ` +
             `${c.toFixed(2)}:1 < ${floor}` +
             (floor === SMALL_FLOOR
               ? `(字号 ${px}px < ${SMALL_PX}px,按 §2.2 第二条「小字禁止与低对比色叠加」走更高的那条底线)`
@@ -782,6 +811,32 @@ for (const doc of DOCS) {
     }
   }
   perDoc.set(where, n);
+}
+
+// ⓪ 叠起来的底:逐套、逐档把每一层叠出来再算。
+let layered = 0, layerTight = null;
+{
+  // 卡片颜色与浓度都从源头取,不在这儿再抄一份。
+  const pickAll = (file, re, want) => { const out = [...readFileSync(R(file), "utf8").matchAll(re)].map((m) => m[1]); if (want && out.length !== want) throw new Error(`${file} 里读到 ${out.length} 处,该是 ${want} 处:${re}`); return out; };
+  const cards = pickAll("src/card-color.ts", /hex: "(#[0-9a-f]{6})"/g);
+  if (cards.length < 2) throw new Error("src/card-color.ts 里读不出卡片颜色");
+  const tint = { "tint:18": +pickAll("src/board.css", /var\(--card-color\) (\d+)%, var\(--raised\)/g, 1)[0] / 100, "tint:16": +pickAll("android/index.html", /--card-tint-a: ([\d.]+);/g, 1)[0] };
+  for (const [k, v] of Object.entries(tint)) if (v * 100 !== +k.slice(5)) problems.push(`有颜色的卡现在铺 ${v * 100}%,LAYERS 里还按 ${k.slice(5)}% 算 —— 改那张表再看过不过`);
+  const over = (top, under) => ({ r: under.r + (top.r - under.r) * top.a, g: under.g + (top.g - under.g) * top.a, b: under.b + (top.b - under.b) * top.a, a: 1 });
+  for (const pal of tokensFor(DOCS.find((d) => d.source === "桌面"))) for (const mode of ["light", "dark"]) {
+    const get = (name) => { const c = toRgb(`var(${name})`, pal, mode); if (!c) throw new Error(`LAYERS:${name} 在 ${pal.palette} 里算不出颜色`); return c; };
+    for (const [fg, layers, what] of LAYERS) {
+      const bottoms = layers.at(-1).startsWith("tint:") ? cards.map((c) => over({ ...fromHex(c), a: tint[layers.at(-1)] }, get("--raised"))) : [get(layers.at(-1))];
+      for (const bottom of bottoms) {
+        if (bottom.a < 1) throw new Error(`LAYERS:${layers.at(-1)} 垫在最底下却是半透明的`);
+        const bg = layers.slice(0, -1).reduceRight((under, l) => over(l.startsWith("ink:") ? { ...get("--ink"), a: +l.slice(4) / 100 } : get(l), under), bottom);
+        const c = contrast(over(get(fg), bg), bg);
+        layered++;
+        if (!layerTight || c < layerTight.c) layerTight = { c, fg, layers, pal: pal.palette, mode };
+        if (c < SMALL_FLOOR) problems.push(`${pal.palette}(${mode === "dark" ? "暗色" : "亮色"}档)${what}:${fg} 压在 ${layers.join(" + ")} 上只有 ${c.toFixed(2)}:1 < ${SMALL_FLOOR} —— 改 shared/palettes.css 里的值`);
+      }
+    }
+  }
 }
 
 // ① 幽灵令牌:引用了哪份令牌表都没有的名字。带兜底 = 静默退回,不带 = 整条声明作废,两种都不响。
@@ -948,7 +1003,7 @@ if (process.argv.includes("--list")) {
     // 字号那一格固定占一列(`?` = 定不出来)—— 对拍工装按多空格切列,别让它变成可有可无的
     // 一段尾巴(338 那次 `--list` 解析歪掉的教训)。
     console.log(
-      `${j.c.toFixed(2).padStart(6)}  ${j.mode === "dark" ? "暗" : "亮"}  ${j.px === null ? "?" : j.px}px  ` +
+      `${j.c.toFixed(2).padStart(6)}  ${j.palette}  ${j.mode === "dark" ? "暗" : "亮"}  ${j.px === null ? "?" : j.px}px  ` +
         `${j.source}  ${j.doc}  ${j.file}  ` +
         `${j.selector}\n          前景 ${j.fgs}   背景 ${j.bgs}${j.allowed ? "   [已登记]" : ""}`,
     );
@@ -968,7 +1023,7 @@ const margin = (j) => j.c - j.floor;
 const tightest = judged.filter((j) => !j.allowed).sort((a, b) => margin(a) - margin(b))[0];
 
 console.log(
-  `对比度门禁通过:${judged.length} 组(每组 = 一个文档里的一个元素签名 × 一档;前后景按同` +
+  `对比度门禁通过:${judged.length} 组(每组 = 一个文档里的一个元素签名 × 一套配色 × 一档;前后景按同` +
     `元素身上的规则层叠算出)全部达标,` +
     `其中 ${crossRule} 组至少有一半来自别的规则、${stateJudged} 组带状态伪类` +
     `(都是 337 那层层叠的产出),例外 ${ALLOW.length} 条已登记。\n` +
@@ -977,7 +1032,8 @@ console.log(
     `${sizeBig} 组不小、**${sizeUnknown} 组字号定不出来**` +
     `(自己那条链上没人写 font-size,继承自祖先 —— 那一格只按 ${FLOOR} 判,是这一层的盲区)\n` +
     `  最紧的一组:${tightest.c.toFixed(2)}:1(底线 ${tightest.floor})  ` +
-    `${tightest.source}·${tightest.doc} ${tightest.selector}(${tightest.mode === "dark" ? "暗色" : "亮色"}档)\n` +
+    `${tightest.source}·${tightest.doc} ${tightest.selector}(${tightest.palette} ${tightest.mode === "dark" ? "暗色" : "亮色"}档)\n` +
+    `  叠起来的底(#163)另算 ${layered} 对,最紧 ${layerTight.c.toFixed(2)}:1(${layerTight.pal} ${layerTight.mode === "dark" ? "暗色" : "亮色"}档 ${layerTight.fg} 压 ${layerTight.layers.join(" + ")})\n` +
     `  判不了的 ${blindTotal} 组(背景来自祖先或半透明,静态定不了):` +
     [...blind.entries()].map(([k, v]) => `${k} ${v}`).join(" / "),
 );

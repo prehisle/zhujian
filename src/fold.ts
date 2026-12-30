@@ -24,19 +24,17 @@ export function hasBoxBelowFold(body: HTMLElement): boolean {
 
 /** 只读预览里的长条折叠(W3 159 / A16:搜索结果、标签页展开那两处此前整段摊开、一条占满一屏)。
  *  与随记 / 看板同一个八行上限(各视图的 CSS 里写 `.clamped` 的 max-height)、同一套「先一律夹住、
- *  落 DOM 后量一次」:`root` 下凡带 `.clamped` 的 `sel` 元素,没真夹到东西的当场摘夹子(与没有这功能时
- *  逐字同形、也不长钮),真夹到的后面补一枚「展开 ▾ / 收起 ▴」。读写分两趟(先量完再改)。
+ *  落 DOM 后量一次」:这几张卡里凡带 `.clamped` 的 `sel` 元素,没真夹到东西的当场摘夹子(与没有这功能时
+ *  逐字同形、也不长钮),真夹到的后面补一枚「展开 ▾ / 收起 ▴」。读写分两趟(先量完再改),⇒ 整批一起交进来,
+ *  别一张一张叫:那样量一张改一张,每张都逼浏览器把整页重排一遍(#158)。每张只许交一次。
  *  ⚠ 与 inbox / board 那两份的差别是**刻意的**:①不记展开态 —— 这两处每次重画都是一次新的浏览,
  *  「读一眼」不是模式(704 那条「展开态只活一次挂载」的更窄一档);②没有方框豁免 —— 只读预览里的
  *  方框本来就点不了(`disabled`),豁免的理由「褶子下面的框点不到」在这里不成立。
  *  钮挂在可点的结果卡里:点击与回车都**截住冒泡**,别让「展开」顺手把人带去跳转。 */
-export function settlePreviewFolds(root: ParentNode, sel: string, labels: { fold: string; unfold: string }): void {
-  // 量过的打个记号:同一棵树可能被量两趟(标签页点开一行当场量一次、整表重画再统一量一次),
-  // 第二趟别再给同一条补第二枚钮。
-  const bodies = [...root.querySelectorAll<HTMLElement>(sel)].filter((p) => p.classList.contains("clamped") && !p.dataset.foldSettled);
+export function settlePreviewFolds(cards: HTMLElement[], sel: string, labels: { fold: string; unfold: string }): void {
+  const bodies = cards.flatMap((c) => [...c.querySelectorAll<HTMLElement>(sel)]).filter((p) => p.classList.contains("clamped"));
   const over = bodies.map((p) => p.scrollHeight > p.clientHeight + FOLD_SLACK_PX);
   bodies.forEach((p, i) => {
-    p.dataset.foldSettled = "1";
     if (!over[i]) {
       p.classList.remove("clamped");
       return;

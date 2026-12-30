@@ -59,16 +59,18 @@ function foldLabel(folded: boolean): string {
   return folded ? `${t("main.unfold")} ▾` : `${t("main.fold")} ▴`;
 }
 
-/** 落 DOM 之后把「谁真被夹住了」定下来:没夹到东西的摘掉夹子(与没有本功能时逐字同形),
+/** 这几张卡落 DOM 之后把「谁真被夹住了」定下来:没夹到东西的摘掉夹子(与没有本功能时逐字同形),
  *  真夹到的补一枚钮;已在 `foldExpanded` 里的摊开、但**钮照留**(否则摊开过的卡再也收不回)。
  *  画卡那边一律给正文挂 `.content.clamped`,剩下的全归这里。
+ *
+ *  ⛔ **每张只许量一遍**(#158 起卡分批落 DOM):折着的那张一直带着 `.clamped`,再量一遍会多长出一枚钮。
  *
  *  ⭐ **读写分两趟**:逐张「量一下改一下」会把一列几十张卡变成几十次强制重排;先把三个读数
  *  一次性读完(一次布局),再统一写。
  *  ⚠⚠ **列表必须看得见**(面开着 / 时间轴没被收):藏着时量出来全是 0 ⇒ 夹子会被当成「什么也没夹到」摘掉。
  *  时间轴那边因此**必须在 `cardPanel.restore()` 之前跑**(编辑态那张卡的 `.content` 被 `display:none` 盖着)。 */
-export function settleFolds(box: HTMLElement): void {
-  const bodies = [...box.querySelectorAll<HTMLElement>(".content.clamped")];
+export function settleFolds(cards: HTMLElement[]): void {
+  const bodies = cards.map((c) => c.querySelector<HTMLElement>(".content.clamped")).filter((p): p is HTMLElement => p !== null);
   const read = bodies.map((p) => {
     // 这一档下这张卡的八行有多高。⚠ 读的是 computed 的 `lineHeight` —— textZoom 放大后它报
     // 的是真值,而 `em` / `lh` 两种单位都给不出这个数(见 FOLD_LINES 那条)。

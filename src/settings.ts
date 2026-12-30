@@ -14,7 +14,8 @@ import { exportMarkdown } from "./export-md";
 import { NOTICE_DENIED, reminderCfg, saveReminderCfg, reminderPermissionOk, sendTestNotification } from "./reminder";
 import { DUE_SOON_DAYS } from "./tasktime";
 import { currentZoomPercent, zoomIn, zoomOut, zoomReset, onZoomChange, ZOOM_MAX_PERCENT, ZOOM_MIN_PERCENT } from "./zoom";
-import { currentThemeMode, setThemeMode, type ThemeMode } from "./theme-mode";
+import { currentThemeMode, setPalette, setThemeMode, type ThemeMode } from "./theme-mode";
+import { palettePicks } from "../shared/palettes";
 import { currentLangChoice, langChoiceReloads, setLangChoice, t, type LangChoice } from "./i18n";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { currentSpaceId } from "./space";
@@ -52,7 +53,7 @@ const ROWS: { which: Which; name: string; desc: string }[] = [
 let overlay: HTMLDivElement | null = null;
 let hold: KeyboardHold | null = null;
 /** 设置面板通往外面的两条路(notebook.ts 递进来):开空间菜单(W4 Q6)、切到某个空间(恢复回执的「去看看」,A16)。 */
-export type SettingsDeps = { openSpaces(): void; gotoSpace(id: string, label: string): void };
+export type SettingsDeps = { openSpaces(): void; gotoSpace(id: string, label: string): void; openImport(): void };
 let deps: SettingsDeps | null = null;
 /** 上次关掉时停在哪一类、右栏滚到哪(W4 Q11 / WD-36:此前重开总回「通用」最上面)。只活在这一趟进程里。 */
 let lastCat: SettingsCat = "general";
@@ -317,6 +318,7 @@ function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null)
       generalSect(t("settings.spacesTitle"), t("settings.spacesSub"), buildSpacesRow()),
       generalSect(t("settings.autostartTitle"), t("settings.autostartSub"), buildAutostartRow()),
       generalSect(t("settings.appearance"), t("settings.appearanceSub"), buildThemeRow()),
+      generalSect(t("settings.palette"), t("settings.paletteSub"), buildPaletteRow()),
       generalSect(t("settings.langTitle"), t("settings.langSub"), buildLangRow(), { more: t("settings.langMore") }),
       generalSect(t("settings.textSize"), t("settings.textSizeSub", { mod: MOD }), buildZoomRow()),
       generalSect(t("settings.compressTitle"), t("settings.compressSub"), buildCompressRow(), { more: t("settings.compressMore") }),
@@ -357,6 +359,8 @@ function buildPane(cat: SettingsCat, pane: HTMLElement, probeUrl: string | null)
     // 这一行给的是离开朱简也读得懂的明文。低频、全量,故住在这一页而不在随记顶栏(顶栏那枚
     // 「复制随记」管的是随手复制当前那批)。写法在 export-md.ts,落盘在 core::export_md。
     buildExportRow(),
+    // 从别的软件导入(#157):另开一层,界面在 import.ts。
+    buildImportRow(),
   );
 }
 
@@ -408,6 +412,19 @@ function buildExportRow(): HTMLElement {
   row.append(el("div", "hkset-name", t("export.title")), el("div", "hkset-desc", t("export.sub")), run);
   wrap.append(row, msg);
   return wrap;
+}
+
+function buildImportRow(): HTMLElement {
+  const row = el("div", "hkset-row", "");
+  const open = el("button", "hkset-change", t("import.open"));
+  open.id = "import-open";
+  open.addEventListener("click", () => {
+    if (!deps) throw new Error("设置面板没接 notebook 的出路(initSettings 漏传?)");
+    closePanel();
+    deps.openImport();
+  });
+  row.append(el("div", "hkset-name", t("import.title")), el("div", "hkset-desc", t("import.sub")), open);
+  return row;
 }
 
 // ---- 空间(W4 Q6 ★①)----
@@ -698,6 +715,25 @@ function buildThemeRow(): HTMLDivElement {
   seg.append(...btns);
 
   line.append(seg); // 623:单行组不写行名(见 buildPane 头上那条)
+  return line;
+}
+
+// ---- 配色(#163)----
+// 与明暗是两回事:明暗管亮还是暗,这一行管用哪几样颜色;每套都有亮、暗两副。
+function buildPaletteRow(): HTMLElement {
+  const line = el("div", "hkset-row", "");
+  line.append(
+    palettePicks(
+      {
+        zhumo: t("settings.palZhumo"),
+        huaqing: t("settings.palHuaqing"),
+        "huaqing-deep": t("settings.palHuaqingDeep"),
+        songlv: t("settings.palSonglv"),
+        cilan: t("settings.palCilan"),
+      },
+      setPalette,
+    ),
+  );
   return line;
 }
 

@@ -8,7 +8,7 @@
 //  ① 1440×960 随记面:`--wide` / `--tall` 两面旗子都翻成 1(后一面住在套着的 `@media` 里)、body 上 widescreen / tallscreen、
 //     导航在顶栏里、顶栏是三栏网格、悬浮 ＋ 离屏底 16 + 屏底安全区(`--nav-h` 里的 `env()` 解得出来;ArkWeb 报手势条高);
 //  ② 1440×960 任务面:看板是一排横滚的 flex(889 起;此前是网格)—— 列宽吃 `--board-col-w`、高吃 `--board-top` 的 calc / max()、
-//     横向 scroll-snap、列自己 overflow-y 滚;`#filter-stages` 是 `display: contents`、状态钮藏着(到期钮在);
+//     横向 scroll-snap、列自己 overflow-y 滚;筛选条中间那截只剩到期钮、不撑宽,各列那几枚不画(#161);
 //  ③ 1440×960 记一笔:屏中浮窗(上下左右居中、宽 ≤ 640、不透明);
 //  ④ 800×360:宽屏、不是高屏,记一笔贴屏底;
 //  ⑤ 360×640:不是宽屏,导航在屏底。
@@ -83,8 +83,7 @@ try {
       flow: cs.flexDirection, ox: cs.overflowX, snap: cs.scrollSnapType, h: cs.height, top: tl.style.getPropertyValue("--board-top").trim(),
       colW: tl.style.getPropertyValue("--board-col-w").trim(),
       col: (() => { const g = tl.querySelector(":scope > .tl-group"); const gc = g && getComputedStyle(g); return gc && { w: g.getBoundingClientRect().width, oy: gc.overflowY, align: gc.scrollSnapAlign }; })(),
-      stagesDisplay: getComputedStyle(stages).display,
-      hiddenPills: [...stages.children].filter((x) => !x.classList.contains("fdue")).every((x) => getComputedStyle(x).display === "none") }; })()`);
+      stagesGrow: getComputedStyle(stages).flexGrow, colPills: [...stages.children].filter((x) => !x.classList.contains("fdue")).length }; })()`);
   if (!b.groups) {
     console.log(JSON.stringify({ error: "库里没有任务,看板画不出列 —— ② 无从验起" }));
     process.exitCode = 2;
@@ -92,7 +91,7 @@ try {
     ok(b.board && b.display === "flex" && b.flow === "row" && b.ox === "auto" && /mandatory/.test(b.snap), "② 看板是一排横滚的 flex、横向 scroll-snap", b);
     ok(!!b.colW && !!b.col && Math.abs(b.col.w - parseFloat(b.colW)) < 1 && b.col.oy === "auto" && /start/.test(b.col.align), "② 列宽 = --board-col-w、列自己竖滚、按列头对齐", b.col);
     ok(!!b.top && b.h !== "auto" && parseFloat(b.h) > 0, "② 看板定高(--board-top 的 calc / max() 解得出来)", { h: b.h, top: b.top });
-    ok(b.stagesDisplay === "contents" && b.hiddenPills, "② 状态排拆成 display: contents、状态钮藏着", { stages: b.stagesDisplay, hiddenPills: b.hiddenPills });
+    ok(b.stagesGrow === "0" && b.colPills === 0, "② 条上中间那截只剩到期钮、不撑宽,各列那几枚不画", { grow: b.stagesGrow, colPills: b.colPills });
   }
   await face("ideas");
 

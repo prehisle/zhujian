@@ -3,6 +3,7 @@ import common from "@ohos.app.ability.common";
 import window from "@ohos.window";
 import web_webview from "@ohos.web.webview";
 import hilog from "@ohos.hilog";
+import { BusinessError } from "@kit.BasicServicesKit";
 import {
   ArkHelper,
   WebViewInitData as NativeWebViewInitData,
@@ -14,6 +15,8 @@ import { RustWebviewNodeController, WebviewStyle, WebviewInitData } from "@ohos-
 import { ScanBridge } from "./ScanBridge";
 import { SystemBarsBridge } from "./SystemBars";
 import { OpenerBridge } from "./OpenerBridge";
+import { FontBridge } from "./FontBridge";
+import { NoticeBridge } from "./NoticeBridge";
 
 const DOMAIN = 0x0301;
 const TAG = "ZHUJIAN";
@@ -21,6 +24,17 @@ const TAG = "ZHUJIAN";
 /** 页面那只 WebView 的 controller,挂桥时记下;`ZhujianPage.onBackPress` 要拿它问页面(用户面 117)。 */
 export class ShellWeb {
   static ctrl: web_webview.WebviewController | null = null;
+
+  /** 往页面里送一句,不等回话。⛔ 页面不在(窗口收掉了)时这个接口会同步抛,也会 reject:两样都接住,没人接 = 整个应用当场退出(#145)。 */
+  static say(js: string): void {
+    try {
+      ShellWeb.ctrl?.runJavaScript(js).catch((e: BusinessError) => {
+        hilog.info(DOMAIN, TAG, "say: err code=%{public}d msg=%{public}s", e.code, e.message);
+      });
+    } catch (e) {
+      hilog.info(DOMAIN, TAG, "say: threw %{public}s", (e as BusinessError).message);
+    }
+  }
 }
 
 /**
@@ -39,8 +53,9 @@ export class ShellWeb {
  * 还没开始加载、但 controller 已经绑上 Web 组件)时注册接口。⛔ 别挪到 `addWebview` 刚返回
  * 那一刻 —— 那时 Web 组件可能还没 attach,`registerJavaScriptProxy` 会抛 17100001。
  *
- * ⭐ 以后再加桥(通知 / 分享)就在 `bridges()` 里多注册一个对象,别再开第二条路。今天三座:
- * 扫码(`ScanBridge`)、系统栏明暗(`SystemBarsBridge`,659)、把网址交给系统(`OpenerBridge`,W5 A54)。
+ * ⭐ 以后再加桥(分享)就在 `bridges()` 里多注册一个对象,别再开第二条路。今天有:
+ * 扫码(`ScanBridge`)、系统栏明暗(`SystemBarsBridge`,659)、把网址交给系统(`OpenerBridge`,W5 A54)、
+ * 系统字体大小(`FontBridge`)与系统通知(`NoticeBridge`)(#114)。
  */
 @Component
 export struct ZhujianXComponent {
@@ -142,6 +157,10 @@ export struct ZhujianXComponent {
       hilog.info(DOMAIN, TAG, "bridge: __zhujianSystemBars registered");
       ctrl.registerJavaScriptProxy(new OpenerBridge(context, ctrl), "__zhujianOpener", [], ["open"]);
       hilog.info(DOMAIN, TAG, "bridge: __zhujianOpener registered");
+      ctrl.registerJavaScriptProxy(new FontBridge(context), "__zhujianFont", ["scale"]);
+      hilog.info(DOMAIN, TAG, "bridge: __zhujianFont registered");
+      ctrl.registerJavaScriptProxy(new NoticeBridge(context, ctrl), "__zhujianNotice", [], ["allowed", "ask", "show"]);
+      hilog.info(DOMAIN, TAG, "bridge: __zhujianNotice registered");
     } catch (e) {
       // ⛔ 响亮:桥没挂上 = 页面那半会在点扫码时报「壳没接上扫码桥」,这里先留一行凭据。
       hilog.error(DOMAIN, TAG, "bridge: registerJavaScriptProxy failed: %{public}s", String(e));

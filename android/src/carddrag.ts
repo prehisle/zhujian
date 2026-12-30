@@ -15,7 +15,7 @@
 //     `performHapticFeedback` 不要权限,跟随系统「触感反馈」开关)。⚠ 鸿蒙壳没有这只桥 —— 震不了,
 //     浮起那一下照样有(同 theme.ts 那条系统栏桥的降级:看得见的那一半是真生效的)。
 //
-// 落点 = 手指所在那一节、按各卡中线切出来的那个空位(一条朱砂横线标着)。写走 `reorder_task`(强契约路):
+// 落点 = 手指所在那一节、按各卡中线切出来的那个空位(一条主色横线标着)。写走 `reorder_task`(强契约路):
 // 筛选着的时候屏上只是一列的子集 ⇒ 按「紧跟在屏上前一张之后 / 屏上后一张之前」换算回整列序
 // (与 core 的 reorder_visible 同一个锚法),base 用整列真序,乐观并发闸照常把关。
 // 回执与撤销同其余三条挪卡路(taskmove.ts):撤销放回原位置,落到屏外带「去看看」。
@@ -66,7 +66,8 @@ let drag: {
   pointerId: number;
   startX: number;
   startY: number;
-  startScroll: number;
+  /** 拿起那一刻它在屏上的位置(同 `flowTop`)。 */
+  startTop: number;
   x: number;
   y: number;
   line: HTMLElement;
@@ -132,7 +133,7 @@ function lift(): void {
     card.parentElement!.appendChild(ghost);
     card.classList.add("drag-src");
   } else card.classList.add("lifted");
-  drag = { card, id, from: item.stage, pointerId, startX: x, startY: y, startScroll: window.scrollY, x, y, line, ghost, raf: 0, target: null };
+  drag = { card, id, from: item.stage, pointerId, startX: x, startY: y, startTop: flowTop(card), x, y, line, ghost, raf: 0, target: null };
   document.body.classList.add("card-dragging");
   swallowClick = true;
   haptic();
@@ -145,6 +146,9 @@ export function edgeSpeed(p: number, lo: number, hi: number, edge: number): numb
   if (p > hi - edge) return MAX_SPEED * Math.min(1, (p - (hi - edge)) / edge);
   return 0;
 }
+
+/** 这张卡此刻本来该在屏上哪儿(不算跟手的那段平移)。页面滚了、上面的占位卡换成真卡把它推开了(#158),都已经算在里头。 */
+const flowTop = (card: HTMLElement): number => card.parentElement!.getBoundingClientRect().top + card.offsetTop;
 
 /** 每帧:屏边自动滚 → 卡跟手 → 重算落点。 */
 function frame(): void {
@@ -159,7 +163,7 @@ function frame(): void {
   else if (drag.y > b.bottom - EDGE) v = MAX_SPEED * Math.min(1, (drag.y - (b.bottom - EDGE)) / EDGE);
   if (v !== 0) window.scrollBy(0, Math.round(v));
   // 竖屏一列时 x 恒近似不动;看板上卡横竖都跟手(拖去隔壁那一列 / 下一排)。
-  drag.card.style.transform = `translate(${drag.x - drag.startX}px, ${drag.y - drag.startY + window.scrollY - drag.startScroll}px) scale(1.02)`;
+  drag.card.style.transform = `translate(${drag.x - drag.startX}px, ${drag.y - drag.startY + drag.startTop - flowTop(drag.card)}px) scale(1.02)`;
   drag.target = locate(drag.x, drag.y, b);
   drag.raf = requestAnimationFrame(frame);
 }

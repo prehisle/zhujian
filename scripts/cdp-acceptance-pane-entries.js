@@ -24,6 +24,14 @@
   const cb = document.getElementById("confirmbar");
   const btnOf = (pane) => document.querySelector(`#bottombar [data-pane="${pane}"]`);
   const cardOf = (id) => document.querySelector(`#timeline [data-id="${id}"]`);
+  // #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 要碰卡里头的东西,先滚过去、等它画出来。
+  const drawn = (id) =>
+    until(() => {
+      const c = cardOf(id);
+      if (c?.dataset.lazy === undefined) return c;
+      c.scrollIntoView({ block: "center" });
+      return null;
+    }, 3000);
 
   // 906:卡左边那枚勾完成的圆圈撤了,「完成」在操作面第一层最前面 ⇒ 开这张卡的操作面、点那一枚(同一条写口,回执照旧)。
   const completeCard = async (id) => {
@@ -48,7 +56,7 @@
         if (!c) return null;
         const back = inPanel(id, "back");
         if (back) click(back); // 停在某张子面上:先回主面
-        else click(c.querySelector(".content")); // 面板没开:点正文开它
+        else click((await drawn(id)).querySelector(".content")); // 面板没开:点正文开它
         await until(() => inPanel(id, "more"), 1500);
         continue;
       }

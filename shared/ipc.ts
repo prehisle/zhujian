@@ -6,7 +6,7 @@
 import { scrub, step } from "./trail";
 
 /** 纯读的、壳自己来回的:成了不记(同步每来一条就重拉一遍,会把人做的事挤出去);出错照记。 */
-const READS = /^(list_|get_|take_|search_|sync_status|db_info|idea_stats|locate_item|revision_texts|trash_counts|sealed_counts|item_comment_counts|board_column_gate|device_identity|find_space|foreground_space|startup_gate|hotkey_conflicts|wm_composited|from_ms_store|put_item_thumb|backup_(status|list|auto_status)|set_(foreground_space|crash_diag|tray_words)|plugin:)/;
+const READS = /^(list_|get_|take_|search_|sync_status|db_info|idea_stats|locate_item|revision_texts|trash_counts|sealed_counts|item_comment_counts|board_column_gate|device_identity|find_space|foreground_space|startup_gate|import_check|hotkey_conflicts|wm_composited|from_ms_store|put_item_thumb|backup_(status|list|auto_status)|set_(foreground_space|crash_diag|tray_words)|plugin:)/;
 /** 慢到人能觉出来的才写时长。 */
 const SLOW = 300;
 

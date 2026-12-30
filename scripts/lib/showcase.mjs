@@ -23,7 +23,7 @@
 export const SHOWCASE = {
   zh: {
     space: "生活",
-    topics: [["家里", "#c0563f"], ["工作", "#3f7a99"], ["读书", "#7f8b3a"], ["身体", "#a8577e"]],
+    topics: [["家里", "#6b5b95"], ["工作", "#3f7a99"], ["读书", "#7f8b3a"], ["身体", "#a8577e"]],
     inbox: ["给妈打电话,问体检结果", "阳台那盆绿萝该换土了", "想写一篇关于纸质笔记本的短文"],
     filed: [["周末把书架第二层整理一遍", 0], ["《长安的荔枝》读完了,想记几句", 2], ["体检报告下周三出,记得去取", 3]],
     featured: "周末露营要带的\n- [x] 帐篷\n- [x] 睡袋\n- [ ] 头灯\n- [ ] 驱蚊液",
@@ -55,7 +55,7 @@ export const SHOWCASE = {
   },
   en: {
     space: "Life",
-    topics: [["Home", "#c0563f"], ["Work", "#3f7a99"], ["Reading", "#7f8b3a"], ["Health", "#a8577e"]],
+    topics: [["Home", "#6b5b95"], ["Work", "#3f7a99"], ["Reading", "#7f8b3a"], ["Health", "#a8577e"]],
     inbox: ["Call Mum, ask how the check-up went", "The pothos on the balcony needs repotting", "Write a short piece about paper notebooks"],
     filed: [["Tidy the second bookshelf this weekend", 0], ["Finished The Remains of the Day, want to jot a few lines", 2], ["Check-up results are out next Wednesday, pick them up", 3]],
     featured: "Weekend camping list\n- [x] Tent\n- [x] Sleeping bag\n- [ ] Head torch\n- [ ] Bug spray",

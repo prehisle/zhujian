@@ -15,8 +15,8 @@
 //! | `check_update`(见 `update.rs`) | 分发通道是 `android.json` 比 versionCode;鸿蒙没有对应的东西 |
 //! | `backup_outbox_dir` | **给 Kotlin 的 SAF 桥比对用的期望值**(backup-plan §17.5 那道运行时相等闸) |
 //!
-//! 另有两样也只在这一端:`tauri-plugin-log`(logcat 后端)与 `tauri-plugin-notification`(用户面 39① 截止提醒;鸿蒙的对位物是 `@ohos.notificationManager`,
-//! 要另写一条 ArkTS 桥,⇒ 那一端前端由 `HAS_NOTIFICATION=false` 把整节摘掉)。
+//! 另有两样也只在这一端:`tauri-plugin-log`(logcat 后端)与 `tauri-plugin-notification`(用户面 39① 截止提醒;鸿蒙的对位物是 ArkTS 桥
+//! `shell/NoticeBridge.ets`,#114)。
 
 mod update;
 

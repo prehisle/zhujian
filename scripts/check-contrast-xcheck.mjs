@@ -77,13 +77,13 @@ const rows = [];
 const lines = out.split(NL);
 for (let i = 0; i < lines.length; i++) {
   const a = lines[i].trim().split(/\s{2,}/);
-  // 343 起多一列字号(`12px` / `?px` = 门禁定不出来)
-  if (a.length !== 7 || !/^\d+\.\d\d$/.test(a[0])) continue;
+  // 343 起多一列字号(`12px` / `?px` = 门禁定不出来),#163 起多一列配色(`-` = 官网,没有第二套)
+  if (a.length !== 8 || !/^\d+\.\d\d$/.test(a[0])) continue;
   const b = (lines[i + 1] ?? "").replace(/\s*\[已登记\]\s*$/, "").trim().split(/\s{2,}/);
   if (b.length !== 2) continue;
   rows.push({
-    mode: a[1] === "暗" ? "dark" : "light", px: a[2] === "?px" ? null : a[2],
-    source: a[3], doc: a[4], file: a[5], sel: a[6],
+    palette: a[1], mode: a[2] === "暗" ? "dark" : "light", px: a[3] === "?px" ? null : a[3],
+    source: a[4], doc: a[5], file: a[6], sel: a[7],
     fg: b[0].replace(/^前景\s*/, ""), bg: b[1].replace(/^背景\s*/, ""),
   });
 }
@@ -97,7 +97,8 @@ const cssOf = (doc) => sheetsOf(doc).map((s) => s.text).join(NL);
 
 /** 签名 → DOM 描述。 */
 function domFor(sel) {
-  return sel.split(/\s+/).map((cp) => {
+  return sel.split(/\s+/).map((whole) => {
+    const cp = whole.replace(/:not\([^)]*\)/g, ""); // 负条件是「不能有」,别把里面那个类名挂上去
     const cls = [], attrs = [];
     let id = "";
     const t = /^[a-zA-Z][\w-]*/.exec(cp);
@@ -132,7 +133,7 @@ try {
       const set = mine.filter((r) => r.mode === mode);
       if (!set.length) continue;
       const sig = JSON.stringify(
-        set.map((r) => ({ sel: r.sel, fg: r.fg, bg: r.bg, px: r.px, dom: domFor(r.sel) })),
+        set.map((r) => ({ sel: r.sel, fg: r.fg, bg: r.bg, px: r.px, pal: r.palette, dom: domFor(r.sel) })),
       );
       // 页内脚本用数组 join 拼,别用模板字面量 —— 337 那次假绿就是模板字面量把 \n
       // 变成了真换行、整段脚本语法错。
@@ -140,6 +141,7 @@ try {
         "const SIG=" + sig + ";",
         'const H=document.getElementById("H"),P=document.getElementById("P"),res=[];',
         "for(const s of SIG){",
+        '  if(s.pal==="-"||s.pal==="zhumo")delete document.documentElement.dataset.palette;else document.documentElement.dataset.palette=s.pal;',
         '  H.textContent="";let cur=H,leaf=null;',
         '  for(const c of s.dom){var e=document.createElement(c.tag);e.className=c.cls.join(" ");',
         "    if(c.id)e.id=c.id;for(const a of (c.attrs||[]))e.setAttribute(a[0],a[1]);",

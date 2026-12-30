@@ -12,10 +12,10 @@
 //  A9  点靠屏下方的卡:操作面(及「更多…」子面)展开后下沿在底栏之上;
 //  A10 点提醒时间框框身 = 调 showPicker(系统选择器本身只能真机看,见原生半截);截止那一格不再是日期框
 //      (应用评审取舍题 R2:换成一枚钮 + 应用自己的月历层)⇒ 这里只核「点那枚钮月历层开、取消即收、不弹系统选择器」,月历层本身归 picks-r;
-//  A13 选中一枚标签再点开过滤框:标签行变窄后选中那枚仍整枚在行内;
+//  A13 在看板上从「筛选」那一层里选上一枚标签(#161 起手机竖放的看板条上只有各列):收层、那枚亮着、「筛选」变红、底下写着在筛它;
 //  A16 空着点「记下」说一声;滚到中段新建,保存后不拉回顶部、回执带「去看看」;
 //  A19 「清空回收站」挪到面底、不通栏;编辑层「取消」的确认条左钮叫「接着改」(别的确认条照旧「取消」);
-//      键盘收着时点过滤框的 × = 清字且不聚焦(不弹键盘)。
+//      键盘收着时点「按文字找」那格的 × = 清字且不聚焦(不弹键盘)。
 // 前置:界面语言中文;没开任何面板;竖屏(视口 < 720 宽,看板形不在此列)。
 // 原生半截(每轮真机发,截图进 .zjshots/158-g12/phone/):
 //   点设置 → 截止提醒的时间框中部 → 弹系统时间选择器;过滤框真打字后按返回收键盘、再真点 × → `mInputShown=false`;
@@ -235,26 +235,28 @@
     window.scrollTo(0, 0);
     await sleep(200);
 
-    // ---- A13:标签选中后点开过滤框 ----
+    // ---- A13:从「筛选」那一层里选上一枚标签 ----
     const tagPill = () => document.querySelector(`#filter-topics .fpill[data-topic="${ids.topic}"]`) ?? [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.includes("G12签"));
     const tp = await until(tagPill, 3000);
-    ok("A13 前置:标签行里有种子标签", !!tp);
+    ok("A13 前置:标签里有种子标签", !!tp);
     if (tp) {
-      click(tp);
-      await until(() => tagPill()?.classList.contains("active"), 2000);
-      const rowEl = $("filter-topics");
-      rowEl.scrollLeft = 0;
+      const layerOpen = () => $("filter-sheet").classList.contains("open");
+      click($("filter-open"));
+      ok("A13 点「筛选」:那一层开了", !!(await until(layerOpen, 1500)));
+      await sleep(400);
+      const lr = $("filter-sheet").getBoundingClientRect();
+      const pr = tagPill().getBoundingClientRect();
+      ok("A13 那枚标签整枚露在层里", pr.width > 0 && pr.left >= lr.left && pr.right <= lr.right, { layer: [lr.left, lr.right], pill: [pr.left, pr.right] });
+      click(tagPill());
+      ok("A13 点它:收层", !!(await until(() => !layerOpen(), 1500)));
+      ok("A13 …那枚亮着、「筛选」变红、底下写着在筛它", tagPill().classList.contains("active") && $("filter-open").classList.contains("active") && !$("filter-now").hidden && $("filter-sum").textContent.includes("标签「G12签」"), $("filter-sum").textContent);
+      await sleep(300);
+      // ---- A19:打完字收了键盘(框仍握着焦点,× 只在有焦点时画)再点 × = 清字且放掉焦点 ----
+      click($("filter-open"));
+      ok("A19 前置:「筛选」那一层开了", !!(await until(layerOpen, 1500)));
+      await sleep(400);
       const ft = $("filter-text");
       ft.focus();
-      // ⚠ 台架:app 刚由 monkey 拉起、还没被真点过时 WebView 窗口没有系统焦点(`document.hasFocus()` false),
-      //   focus() 换得到 activeElement 却不发 focusin ⇒ 框不张开。那时补发一记 focusin(真手势那半见原生半截)。
-      if (!document.hasFocus()) ft.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
-      ok("A13 前置:过滤框张开了", !!(await until(() => ft.classList.contains("wide"), 1000)), { hasFocus: document.hasFocus() });
-      await sleep(500); // 0.18 s 张开过渡 + ResizeObserver
-      const rr = rowEl.getBoundingClientRect();
-      const pr = tagPill().getBoundingClientRect();
-      ok("A13 过滤框张开后选中那枚整枚在标签行里", pr.left >= rr.left - 1 && pr.right <= rr.right + 1, { row: [rr.left, rr.right], pill: [pr.left, pr.right], wide: ft.classList.contains("wide") });
-      // ---- A19:打完字收了键盘(框仍握着焦点,× 只在有焦点时画)再点 × = 清字且放掉焦点 ----
       ft.value = "zz";
       ft.dispatchEvent(new Event("input", { bubbles: true }));
       await sleep(300);
@@ -266,6 +268,9 @@
       ok("A19 点 × 拦了默认动作并放掉焦点(不弹键盘)", pd.defaultPrevented && document.activeElement !== ft);
       await sleep(300);
       ok("A19 清字后列表照常回来", !!(await until(() => card(`${M}-换列`), 2000)));
+      ok("A19 清字不收层(要不要接着找由用户定)", layerOpen());
+      click($("filter-scrim"));
+      ok("A19 点旁边收层", !!(await until(() => !layerOpen(), 1500)));
       click(tagPill()); // 取消标签筛选
       await until(() => !tagPill()?.classList.contains("active"), 2000);
     }
@@ -324,8 +329,9 @@
     ok("A16 新卡不在屏上时回执「已记下」带「去看看」", !!go && $("error").textContent.includes("已记下"), $("error").textContent);
     if (go) {
       click(go);
-      await sleep(1200);
-      const nr = card(`${M}-中段新建`)?.getBoundingClientRect();
+      const at = () => card(`${M}-中段新建`)?.getBoundingClientRect();
+      await until(() => at()?.bottom > 0 && at().top < window.innerHeight, 4000); // 慢慢滑过去的,慢机器上一秒多还在路上
+      const nr = at();
       ok("A16 点去看看 = 新卡进视野", !!nr && nr.bottom > 0 && nr.top < window.innerHeight, nr && { top: nr.top });
     }
   } catch (e) {

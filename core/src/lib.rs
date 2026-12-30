@@ -48,6 +48,8 @@ pub mod history;
 mod frindex;
 pub mod identity;
 pub mod images;
+/// 从别的软件导入(import-plan,#157):一整批一个事务写进去、一次撤回。只有桌面壳接了命令。
+pub mod import;
 pub mod move_item;
 pub mod notes;
 mod oplog;

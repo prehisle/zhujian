@@ -12,6 +12,8 @@
     "versionCode": 1,
     "versionName": "0.1.0",
     "icon": "$media:app_icon",
-    "label": "$string:app_name"
+    "label": "$string:app_name",
+    // 跟着系统的「字体大小」走(#114)。⛔ 别删:不写这一条,系统字体调到多大,壳问到的倍数恒是 1(`FontBridge.ets`)。
+    "configuration": "$profile:configuration"
   }
 }

@@ -92,7 +92,8 @@
   }
 
   // ---- 页面把手 ----------------------------------------------------------
-  const pills = () => [...document.querySelectorAll("#filterbar .fpill")];
+  // #161 起标签 / 类型的整份在「筛选」点开的那一层里(条上随记面那排是同一份标签的第二处,⛔ 别两处一起数)。
+  const pills = () => [...document.querySelectorAll("#filter-topics .fpill, #filter-kinds .fpill")];
   const pillByTopic = (id) => pills().find((p) => p.dataset.topicId === id);
   const pillByText = (t) => pills().find((p) => (p.textContent || "").trim().startsWith(t));
   const isOn = (p) => !!p && p.classList.contains("active");

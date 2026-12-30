@@ -5,6 +5,7 @@
 import { t } from "./i18n";
 import { MOD, modDown } from "./keys";
 import { INPUT_DEBOUNCE_MS } from "./timing";
+import { tagPaint } from "../shared/tag-paint";
 import "./filter-bar.css";
 
 // A topic as the filter consumes it (pill label + optional dot color + optional kind).
@@ -174,7 +175,7 @@ export function renderFilterPills(
     if (color) {
       const d = document.createElement("span");
       d.className = "tf-dot";
-      d.style.setProperty("--tag-color", color);
+      d.style.setProperty("--tag-color", tagPaint(color));
       b.append(d);
     }
     const nEl = document.createElement("span");
@@ -348,8 +349,10 @@ function pillRows(bar: HTMLElement): number {
 const FOLD_ROWS = 2;
 
 /** 给随记页的标签行接上「两行折叠」(看板的标签住在「筛选」弹层里,自己滚,不折 —— #116)。`scope` = 视图的根
- *  (卡片的 dragstart / dragend 冒到它身上,监听随视图 DOM 一起走)。返回卸载钩(视图 unmount 时调)。 */
-export function wireFilterFold(bar: HTMLElement, scope: HTMLElement): () => void {
+ *  (卡片的 dragstart / dragend 冒到它身上,监听随视图 DOM 一起走)。
+ *  `now` = 标签行刚重画完、后面马上要按列表的高摆滚动位时当场折好,不等观察器那一拍(标签多时没折的这一行能把列表挤到
+ *  只剩几十像素高);`off` = 视图 unmount 时调。 */
+export function wireFilterFold(bar: HTMLElement, scope: HTMLElement): { now: () => void; off: () => void } {
   const KEY = "zhujian.tagrows-open.inbox";
   // 读不到 / 读失败 = 收起(默认那一边);写失败 = 这次照做、下次回默认,不为它报错(纯版式偏好)。
   let open = false;
@@ -500,12 +503,18 @@ export function wireFilterFold(bar: HTMLElement, scope: HTMLElement): () => void
   ro.observe(bar);
   refold();
 
-  return () => {
-    mo.disconnect();
-    ro.disconnect();
-    scope.removeEventListener("dragstart", onDragStart);
-    scope.removeEventListener("dragend", onDragEnd);
-    scope.removeEventListener("drop", onDragEnd);
+  return {
+    now() {
+      mo.takeRecords(); // 这几笔就是在这里算掉的,别再来一遍
+      refold();
+    },
+    off() {
+      mo.disconnect();
+      ro.disconnect();
+      scope.removeEventListener("dragstart", onDragStart);
+      scope.removeEventListener("dragend", onDragEnd);
+      scope.removeEventListener("drop", onDragEnd);
+    },
   };
 }
 

@@ -3,7 +3,6 @@
 import { defineMessages } from "./entry";
 
 export const comments = defineMessages({
-  "comments.badge": { zh: "💬 {n}", en: "💬 {n}" },
   "comments.badgeTitle": { zh: "看留言", en: "View comments" },
   "comments.badgeTitleUnread": { zh: "有新留言", en: "New comments" },
   "comments.title": { zh: "留言", en: "Comments" },

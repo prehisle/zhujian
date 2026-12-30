@@ -7,6 +7,8 @@
 
 import { invoke, invokeInSpace, currentSpaceId } from "./space";
 import { t } from "./i18n";
+import { toBase64 } from "../shared/base64";
+import { encodeCanvas } from "../shared/encode";
 import { checklistSiblings, parseChecklistLine } from "../shared/checklist";
 import { saveImageDraft, loadImageDraft, newDraftImageId, type DraftImage } from "./compose-draft";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -92,7 +94,7 @@ export function listImages(itemId: string): Promise<ImageMeta[]> {
 // ⛔ 别把它改成「有缓存就不发 IPC」—— 那才是把「早一帧」换成「永远不对」。
 // 缓的是**已到手的数组**、不缓 Promise(同 thumbCache 的理由:跨空间迟到响应永不决议,
 // 缓 Promise 会把挂起永久钉进 Map,163③ 教训)。
-// 内存:每条几个 {id,seq,mime},比 thumbCache 的 base64 小两个数量级,但**同样随浏览过的
+// 内存:每条几个 {id,seq},比 thumbCache 的 base64 小两个数量级,但**同样随浏览过的
 // 条目线性增长、不是有界的** —— 别读成有界。
 const metaCache = new Map<string, ImageMeta[]>();
 
@@ -126,11 +128,11 @@ const thumbCache = new Map<string, string>(); // imageId → 降采样(长边 �
 const THUMB_PX = 192;
 /** 缩略图的衬底色(908 D3):JPEG 没有透明通道,透明 PNG 不先铺底就 drawImage → toDataURL("image/jpeg"),
  *  透明处被编码成**黑**(卡上一圈黑边 / 黑底)。⇒ 先铺一层纸色再画。
- *  ⚠ 刻意写死**亮档 --raised 的值**、不读当前主题:小图算一次就回存派生表(put_item_thumb)、此后永久复用,
- *  跟着当时的明暗档取色 = 同一张图换档后底色对不上、且两台机器各存各的。透明图多是给浅底画的(深色字 / 图标),
- *  浅纸底两档下都读得出;暗档里它就是一块浅纸,与「图片原本的样子」一致。
- *  909 起 core `thumbs::THUMB_SPEC` 换成 `192fit-jpeg80-matte`,已回存的旧黑边小图看一次即按这里重算(手机 `thumbs.ts` 同做法)。 */
-const THUMB_MATTE = "#faf6ec";
+ *  ⚠ 刻意写死白(白天的卡面色,五套配色都是它)、不读当前的明暗与配色:小图算一次就回存派生表(put_item_thumb)、此后永久复用,
+ *  跟着当时那一套取色 = 换一套之后同一张图底色对不上、且两台机器各存各的。透明图多是给浅底画的(深色字 / 图标),
+ *  白底亮暗都读得出。
+ *  909 铺的是米色;#163 卡面换成纯白以后它会成一块色斑,跟着换白,core `thumbs::THUMB_SPEC` 同轮换名,旧的看一次即重算(手机 `thumbs.ts` 同做法)。 */
+const THUMB_MATTE = "#ffffff";
 /** 缩略框按图的比例定宽(157 G4 / P12):高恒 72,宽 = 72 × 宽高比,夹在 36..160 之间 ——
  *  超出这个区间的极端长图 / 宽图照旧 cover 裁一截,但一眼仍读得出「长」还是「宽」。⚠ 安卓
  *  `thumbs.ts::fitThumbBox` 同一组数(两端不共享代码)。 */
@@ -259,18 +261,6 @@ export function figureSrc(docId: string, imageId: string): string | Promise<stri
   return p;
 }
 
-// Blob -> base64 (no data: prefix) for the IPC hop. Chunked so a large image never
-// blows the argument limit of String.fromCharCode(...spread).
-async function toBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let bin = "";
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(bin);
-}
-
 // 存图前压缩(用户面 147 起**默认关**,设置里「压缩大图」打开才压;纯设备本地,同明暗 / 字号)。
 // 默认关的理由:有损压缩丢掉的东西**事后补不回来**(原图在压的那一刻就没了),而 147 之前
 // 默认开着的那版按**长边** > 2560 等比缩 —— 长截图的长边是它的高,1920×15000 被缩成
@@ -314,7 +304,7 @@ function downsampleForUpload(blob: Blob): Promise<Blob> {
       const ctx = c.getContext("2d");
       if (!ctx) return done(blob);
       ctx.drawImage(img, 0, 0, w, h);
-      c.toBlob((out) => done(out && out.size < blob.size ? out : blob), "image/jpeg", 0.85);
+      void encodeCanvas(c, "image/jpeg", 0.85).then((out) => done(out && out.size < blob.size ? out : blob));
     };
     img.onerror = (): void => done(blob); // 解码失败(HEIC 等):原样交后端,该拒的响亮拒
     img.src = url;
@@ -335,7 +325,7 @@ export async function attachBlob(itemId: string, blob: Blob, space?: string): Pr
 }
 
 // ---- 挂图失败的原因留在哪儿(528,backlog 测试与工装 45)-------------------
-// `attachBatch` / `attachAll` 逐张挂、**一张失败不拖垮其余张**,所以 `catch` 本身是对的;
+// `attachBatch` 逐张挂、**一张失败不拖垮其余张**,所以 `catch` 本身是对的;
 // 错的是此前那两处是**裸 `catch`** —— 只把张数加一、**原因整个丢掉**。⇒ 用户看到「N 张图
 // 未能附加」,而开发者手上一个字都没有:526 那条账因此卡了三轮(515 只好绕道去读屏幕上
 // 那句提示,那是**从外面**看,读不到异常本身;而 526 拿探针猜根,猜错了)。
@@ -403,7 +393,7 @@ async function imageFromShellClipboard(): Promise<Blob | null> {
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("canvas 2d 上下文不可用");
   ctx.putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0);
-  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+  const blob = await encodeCanvas(c, "image/png");
   if (!blob) throw new Error("图片编码失败");
   return blob;
 }
@@ -902,7 +892,7 @@ function appendInline(frag: DocumentFragment, text: string, images: ImageMeta[])
 
 /** 新建入口的「暂存配图」控制器 —— 捕获浮窗 / 灵感「记下灵感」/ 看板「新建任务」三个入口共用
  *  的单一真相源。条目要等提交才存在,粘贴时还没有 id 可挂,所以图先以内存预览暂存(object URL,
- *  移除/清空时 revoke 不漏内存),提交拿到 id 后 attachAll 逐张挂上。规则:凡是能输入条目正文的
+ *  移除/清空时 revoke 不漏内存),提交拿到 id 后 attachBatch 逐张挂上。规则:凡是能输入条目正文的
  *  地方,都能 Ctrl+V 配图 —— 新入口一律接这个控制器,不再各写各的。 */
 /** 902 E7(C8 的编辑态那半):写着字点小图看大图,Esc 回来焦点不在写字框里了 —— 小图不是能停焦点的东西,点它那一下
  *  焦点掉到 body。按下那一刻焦点还在原处(mousedown 先于失焦),记下来;返回的函数在 click 里调:焦点已掉到 body 且
@@ -936,14 +926,15 @@ export function pendingImages(
   root: HTMLElement;
   count: () => number;
   wire: (area: HTMLTextAreaElement) => void;
-  attachAll: (itemId: string) => Promise<AttachOutcome>;
+  /** 「记下」之前先等它:上次没记下的图还在从 IndexedDB 往回读时就取批,那几张会掉出这一条(字是同步回来的,图不是)。
+   *  没在回填 = 当场就好;库卡住了也不拦着存字,至多等 5 秒。 */
+  ready: () => Promise<void>;
   takeBatch: () => PendingImage[];
   putBack: (batch: PendingImage[]) => void;
   disposeBatch: (batch: PendingImage[]) => void;
   attachBatch: (itemId: string, batch: PendingImage[], space?: string) => Promise<AttachOutcome>;
   clear: () => void;
-  /** 启动回填:从 IndexedDB 读回上次没记下的暂存图(仅当前无暂存时,不覆盖已贴的)。
-   *  未传 persistKey 时为 no-op。 */
+  /** 启动回填:从 IndexedDB 读回上次没记下的暂存图。未传 persistKey 时为 no-op。 */
   restore: () => Promise<void>;
 } {
   let held: PendingImage[] = [];
@@ -975,8 +966,7 @@ export function pendingImages(
     opts.onChange?.();
   }
 
-  // restoreId:回填时把磁盘上那张的 id 原样带回,下一次 persist 就只写清单、不重写它的字节。
-  function add(blob: Blob, restoreId?: string): void {
+  function make(blob: Blob, id: string): PendingImage {
     const url = URL.createObjectURL(blob);
     const img = el("img", { className: "img-thumb-img", src: url, title: t("itemImages.clickZoom") });
     const refocus = focusKeeper(img); // 还没存的那几张也一样:人在写字框里点开预览,看完回原处
@@ -987,7 +977,7 @@ export function pendingImages(
     });
     const del = el("button", { className: "img-del", textContent: "×", title: t("itemImages.removeImage") });
     const thumb = el("div", { className: "img-thumb" }, [img, del]);
-    const entry: PendingImage = { id: restoreId ?? freshId(), blob, url, thumb };
+    const entry: PendingImage = { id, blob, url, thumb };
     del.addEventListener("click", () => {
       URL.revokeObjectURL(url);
       thumb.remove();
@@ -995,8 +985,21 @@ export function pendingImages(
       sync();
       persist();
     });
+    return entry;
+  }
+
+  function add(blob: Blob): void {
+    const entry = make(blob, freshId());
     held.push(entry);
-    root.append(thumb);
+    root.append(entry.thumb);
+    sync();
+    persist();
+  }
+
+  /** 插到最前面:退回来的旧批、读回来的旧稿,都排在这期间新贴的图**之前**,「图N」次序不变(codex 三审)。 */
+  function putBack(batch: PendingImage[]): void {
+    held = [...batch, ...held];
+    root.prepend(...batch.map((p) => p.thumb));
     sync();
     persist();
   }
@@ -1007,6 +1010,29 @@ export function pendingImages(
     root.replaceChildren();
     sync();
     persist();
+  }
+
+  let restoring: Promise<void> = Promise.resolve();
+  async function readBack(key: string): Promise<void> {
+    let items: DraftImage[];
+    try {
+      items = await loadImageDraft(key);
+    } catch {
+      return; // IndexedDB 不可用 / 读失败:恢复尽力而为,不拦启动
+    }
+    // ⛔ 字节必须在这里就读进内存,别攥着 IndexedDB 背书的 Blob 走(526):「记下」那一刻 takeBatch 先把这些记录删掉,真去读它们
+    // (attachBlob)隔着一整趟建条目的 IPC —— 那就成了读一份自己刚删掉的字节,规格没担保还读得到。⛔ 也别去调那个先后:
+    // 同步取批是 codex P1 二审 H2 钉死的(等待期间新粘贴的图归下一条)。
+    // **id 原样带回**:这些字节桶里已经有了,下一次 persist 只写清单不重写它们。
+    const loaded: DraftImage[] = [];
+    for (const it of items) {
+      try {
+        loaded.push({ id: it.id, blob: new Blob([await it.blob.arrayBuffer()], { type: it.blob.type }) });
+      } catch {
+        // 这一张此刻就读不出字节:跳过它,别回填一个注定挂不上的缩略图(尽力而为,同上;下次 persist 会顺手删掉它)
+      }
+    }
+    if (loaded.length > 0) putBack(loaded.map((it) => make(it.blob, it.id)));
   }
 
   return {
@@ -1022,8 +1048,7 @@ export function pendingImages(
         );
       });
     },
-    /** 把暂存图逐张挂到刚建好的条目上,随后清空暂存;返回挂失败的张数(fail-fast,调用方
-     *  负责把失败数告诉用户——条目已存在,图可以去卡片编辑态重新粘贴)。 */
+    ready: () => Promise.race([restoring, new Promise<void>((r) => setTimeout(r, 5000))]),
     // 「保存那刻」同步取批(codex P1 二审 H2):按下保存立即把 held 冻结带走并摘预览
     // ——创建 IPC 等待期间新粘贴的图属于下一条,绝不结算进旧条目。创建失败 putBack
     // 原样退回(thumb 未销毁,可重试);成功后 attachBatch 逐张挂上、按张计 failed。
@@ -1035,13 +1060,7 @@ export function pendingImages(
       persist(); // 冻结带走即清持久化(记下成功=草稿了结;失败由 putBack 复写回)
       return batch;
     },
-    putBack(batch: PendingImage[]): void {
-      // 原样恢复:旧批插回等待期间新粘贴的图**之前**,重试时「图N」次序不变(codex 三审)。
-      held = [...batch, ...held];
-      for (const p of [...batch].reverse()) root.prepend(p.thumb);
-      sync();
-      persist();
-    },
+    putBack,
     disposeBatch(batch: PendingImage[]): void {
       // 空间已切走的失败批:不许追加进别的空间的预览区(codex 三审 H),revoke 即弃。
       for (const p of batch) URL.revokeObjectURL(p.url);
@@ -1061,66 +1080,10 @@ export function pendingImages(
       for (const p of batch) URL.revokeObjectURL(p.url);
       return { failed, why: joinWhy(whys) };
     },
-    async attachAll(itemId: string): Promise<AttachOutcome> {
-      // 兼容入口(捕获浮窗:mirrorSpace 保证保存期间空间不动、响应恒到达):
-      // 同一套「先取批再挂」,失败图随批清走(可重粘)。
-      const batch = held;
-      held = [];
-      for (const p of batch) p.thumb.remove();
-      sync();
-      persist();
-      let failed = 0;
-      const whys: string[] = [];
-      for (const p of batch) {
-        try {
-          await attachBlob(itemId, p.blob);
-        } catch (e) {
-          noteAttachFailure(itemId, e); // 同 attachBatch,别退回裸 catch
-          whys.push(whyAttachFailed(p.blob));
-          failed += 1;
-        }
-      }
-      for (const p of batch) URL.revokeObjectURL(p.url);
-      return { failed, why: joinWhy(whys) };
-    },
     clear,
-    async restore(): Promise<void> {
-      if (!opts.persistKey || held.length > 0) return; // 用户已抢先贴图:不覆盖
-      let items: DraftImage[];
-      try {
-        items = await loadImageDraft(opts.persistKey);
-      } catch {
-        return; // IndexedDB 不可用 / 读失败:恢复尽力而为,不拦启动
-      }
-      if (items.length === 0 || held.length > 0) return; // await 期间可能已被贴入:再核一次
-      // ⛔ **字节必须在这里就脱手,不许攥着 IndexedDB 背书的 Blob 走**(526,Linux CI 上
-      // 红了两次的那个)。`loadImageDraft` 交回来的 Blob 底下是 IndexedDB 里那条记录,而
-      // 「记下」那一刻的次序是硬的:`takeBatch()` 同步调 `persist()` 把本桶收敛到空
-      // ——**先把这些记录删掉**;真正去读它们(`attachBlob` → `toBase64` →
-      // `blob.arrayBuffer()`)要等创建条目那趟 IPC 回来**之后**。删在前、读在后,中间
-      // 隔着一整趟 IPC ⇒ 这段代码在**读一份自己刚刚删掉的字节**。
-      // ⚠⚠ **别把下面这条因果读成已证的**(526 当轮被自己的探针打脸,如实记在这儿):
-      // Linux CI 上「回填的草稿一记下就『N 张图未能附加』」红过两次(app 自己弹的
-      // `.form-err`),我据此写下「Chromium 肯让记录已删的 Blob 继续活、WebKit 不肯」——
-      // 而探针在 **Chromium 与 WebKitGTK 上都答 SURVIVES**,那个解释**没有字据**,
-      // 那两次红的根**至今未查实**(backlog 测试与工装 44)。
-      // ⇒ 改这里的理由因此收窄成一条**不依赖那个解释**的:**不该去读一份自己刚删掉的
-      // 字节** —— 那是拿引擎的实现细节当契约,而它今天连契约都算不上(规格没保证)。
-      // ⛔ 修法**不是**去调那个先后:`takeBatch()` 同步取批是 codex P1 二审 H2 钉死的
-      // (IPC 等待期间新粘贴的图必须归下一条)。修的是**让回填出来的图跟粘贴进来的图是
-      // 同一种东西** —— 当场把字节读进内存,从此不欠 IndexedDB 任何东西。
-      // **id 原样带回**:这些字节桶里已经有了,下一次 persist 只写清单不重写它们。
-      const loaded: DraftImage[] = [];
-      for (const it of items) {
-        try {
-          loaded.push({ id: it.id, blob: new Blob([await it.blob.arrayBuffer()], { type: it.blob.type }) });
-        } catch {
-          // 这一张此刻就读不出字节:跳过它,别回填一个注定挂不上的缩略图
-          // (回填本就是尽力而为,与上面那条 catch 同一纪律;下次 persist 会顺手删掉它)。
-        }
-      }
-      if (held.length > 0) return; // 读字节也是 await:再核一次(同上)
-      for (const it of loaded) add(it.blob, it.id);
+    restore(): Promise<void> {
+      if (opts.persistKey) restoring = readBack(opts.persistKey);
+      return restoring;
     },
   };
 }

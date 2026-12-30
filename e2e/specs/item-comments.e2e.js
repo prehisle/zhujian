@@ -4,7 +4,7 @@ import { invoke, tryInvoke, goNotebook, clearInbox, inboxAction } from "./suppor
 // 条目留言(identity-plan §4,0035)。两层,与 item-images.e2e.js 同款分工:
 //  1) 命令层走真 IPC —— 写/读/删/计数、**keyset 分页两页**、后端四道拒(空正文 / 宿主
 //     不存在 / 非规范宿主 id / 200 KiB)原样传上来;
-//  2) UI 层 —— ⋯ 菜单「留言」开层(N=0 时它是唯一入口)、写一条 → 徽章 `💬 1` 出现 →
+//  2) UI 层 —— ⋯ 菜单「留言」开层(N=0 时它是唯一入口)、写一条 → 徽章(气泡 + 1)出现 →
 //     点徽章重开 → 两拍销毁 → 徽章消失;宿主离开视图时这一层自己关掉。
 //
 // ⚠ **`.cm-panel` 存在**这条判据答的是「有没有」,不是「长在哪」——随记侧已改成就地长在
@@ -18,7 +18,7 @@ import { invoke, tryInvoke, goNotebook, clearInbox, inboxAction } from "./suppor
 // 推上去就 MAX 单调退不回来。⇒ 「远端留言点亮红点 → 开层即消」那条全链只有 core 的
 // 行为测覆盖(unread_lifecycle_lights_marks_and_never_regresses);这里验得到的三半是
 // ①聚合的返回形(n/unread)与「本机写的恒不亮」、②mark 命令的幂等与拒、③`.unread`
-// 那枚朱砂点的 CSS 真渲染(手动挂 class 量 ::after)。「unread:true 时 class 真挂上」
+// 那枚主色点的 CSS 真渲染(手动挂 class 量 ::after)。「unread:true 时 class 真挂上」
 // 那一行分支两端 e2e 都够不着,由真机双设备顺手看一眼(backlog 记诚实边界)。
 
 describe("留言 · 命令层(分页 + 计数 + 四道拒)", () => {
@@ -117,7 +117,7 @@ describe("留言 · UI(徽章 → 浮层 → 两拍销毁)", () => {
     await clearInbox();
   });
 
-  it("⋯ 菜单开浮层 → 写一条 → 徽章 💬 1 → 点徽章重开 → 两拍销毁 → 徽章消失", async () => {
+  it("⋯ 菜单开浮层 → 写一条 → 徽章(气泡 + 1)→ 点徽章重开 → 两拍销毁 → 徽章消失", async () => {
     await invoke("capture_note", { content: "E2E-留言-UI" });
     await browser.execute(() => document.querySelector('.sidebar nav button[data-view="board"]').click());
     await browser.execute(() => document.querySelector('.sidebar nav button[data-view="inbox"]').click());
@@ -137,10 +137,11 @@ describe("留言 · UI(徽章 → 浮层 → 两拍销毁)", () => {
     // 关掉浮层 → 卡片徽章跟着出现(onChanged → 视图重取计数)。
     await browser.keys("Escape");
     await $(".cm-badge").waitForExist({ timeout: 5000 });
-    expect(await $(".cm-badge").getText()).toContain("1");
+    // 徽章 = 一枚线条气泡 + 条数,不是表情字符(#163)
+    expect(await browser.execute(() => ({ text: document.querySelector(".cm-badge").textContent.trim(), bubble: !!document.querySelector(".cm-badge > svg") }))).toEqual({ text: "1", bubble: true });
     // 本机写的不亮红点(0038:add 自推水位 ⇒ unread=false ⇒ 不挂 .unread)。
     expect(await browser.execute(() => document.querySelector(".cm-badge").classList.contains("unread"))).toBe(false);
-    // 朱砂点的 CSS 真渲染(文件头注释:数据侧的 true 单机造不出,视觉那半在这儿量):
+    // 主色点的 CSS 真渲染(文件头注释:数据侧的 true 单机造不出,视觉那半在这儿量):
     // 手动挂 class → ::after 真的画出一枚 6px 的点;摘掉即消。
     const dot = await browser.execute(() => {
       const b = document.querySelector(".cm-badge");

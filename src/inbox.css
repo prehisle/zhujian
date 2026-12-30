@@ -1,5 +1,5 @@
 /* 灵感源视图(未归类 / 已归类 / 回收站)— scoped under the view root so it
-   never bleeds into the shell or its sibling views. Grain + window controls
+   never bleeds into the shell or its sibling views. Window controls
    live on the shell (notebook.html); this file is layout + cards only. */
 .v-inbox {
   display: flex;
@@ -21,7 +21,7 @@
      实测要 474px 而只有 428px —— 不换行的话钮右缘落在视口外 646px,**点不到**
      (626 用真 DOM 探针量的,同条件下看板靠 wrap 是干净的);
    ③右侧内边距从 +12 收成 +30(同看板):按钮不许贴上浮动窗控。
-   border-bottom 是原先那条 tab 条带来的分隔线,tab 条撤了由 header 自己接着画。 */
+   页头底下不画线(#163:筛选条下面已有一条,隔几十像素再来一条是多的)。 */
 .v-inbox header {
   flex: none;
   padding: 20px calc(var(--winctl-dead) + 30px) 12px 30px;
@@ -29,9 +29,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
-  border-bottom: 1px solid var(--line);
 }
-/* 标题 h1 与它前面那枚朱砂方印:共享件 .view header h1(见 controls.css,339 抽出)。 */
+/* 标题 h1:共享件 .view header h1(见 controls.css,339 抽出)。 */
 /* 灵感流转统计:头部一行淡字(纯信息,和标签视图的计数同性质)。908 D14:--ink-faint → --ink-soft(小字说明 / 计数要读得到:§2.2 小字底线 5.0,faint 压纸面约 2.2–2.5) */
 .v-inbox header .idea-stats {
   flex: none;
@@ -42,8 +41,8 @@
   white-space: nowrap;
 }
 
-/* ---- 全局快捷键被占着(W4 A6 / Q8 ★①):页头下一条淡朱底提示,「点此改键」直达设置「快捷键」页 ----
-   形照捕获窗那条 #cap-hotkey(index.html):淡朱底、朱砂字、右端一枚 ×。前缀 hkb-:裸 hk- 归卡片
+/* ---- 全局快捷键被占着(W4 A6 / Q8 ★①):页头下一条提示,「点此改键」直达设置「快捷键」页 ----
+   形照捕获窗那条 #cap-hotkey(index.html):一条底、右端一枚 ×。前缀 hkb-:裸 hk- 归卡片
    ⋯ 菜单那族(hotkey-menu.css),同前缀裸类会串样式(settings.css 那条 .hkset- 的同一理由)。
    左右与内容区对齐(30px;它在页头之下,不必再让浮动窗控)。 */
 .v-inbox .hkb-banner {
@@ -54,7 +53,7 @@
   margin: 10px 30px 0;
   padding: 7px 11px;
   border-radius: var(--radius-sm);
-  background: var(--seal-tint);
+  background: var(--raised);
   font-size: var(--fs-13);
   line-height: 1.45;
 }
@@ -66,7 +65,7 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  color: var(--seal-ink-on-seal-tint);
+  color: var(--ink);
   font: inherit;
   padding: 0;
 }
@@ -78,14 +77,14 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  color: var(--seal-ink-on-seal-tint);
+  color: var(--ink-soft);
   font-size: var(--fs-15);
   line-height: 1;
   padding: 0;
 }
-.v-inbox .hkb-x:hover { color: var(--seal); }
+.v-inbox .hkb-x:hover { color: var(--ink); }
 
-/* ---- 这一本已不在账户里(161 / W4 Q12 ★①;sync-gone.ts):页头下一条,形同上面那条淡朱底提示 ----
+/* ---- 这一本已不在账户里(161 / W4 Q12 ★①;sync-gone.ts):页头下一条,形同上面那条提示 ----
    粗体那句说是哪一种(你已退出 / 被移出或停用),后面一句「这台上的内容都还在,之后记的只留在这台」;整条是钮,点了开同步浮层。
    没有 ×(这一档是事实不是提醒,服务器又收了这台或重置后它自己收)。 */
 .v-inbox .gone-banner {
@@ -98,8 +97,8 @@
   padding: 7px 11px;
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--seal-tint);
-  color: var(--seal-ink-on-seal-tint);
+  background: var(--raised);
+  color: var(--ink);
   font: inherit;
   font-size: var(--fs-13);
   line-height: 1.45;
@@ -115,10 +114,9 @@
   align-items: flex-start;
   gap: 9px;
   flex-wrap: wrap;
-  margin-bottom: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px dashed var(--line-strong);
+  margin-bottom: 18px;
 }
+/* 压在纸上的写字框:白底不描边(#163)。压在白卡 / 白面板里的那些框照旧是纸色底 + 细边,见下面 .field。 */
 .v-inbox .compose-input {
   flex: 1;
   min-width: 0;
@@ -127,8 +125,8 @@
   font-size: var(--fs-15);
   line-height: 1.55;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   padding: 10px 12px;
   outline: none;
@@ -136,9 +134,7 @@
   min-height: 42px;
   max-height: 160px; /* same cap as the board compose */
   overflow: hidden; /* 长过封顶才由 autogrow.ts 改成可滚。写成 auto 的话,Mac 上把字号调大,空框里也会冒出两条粗滚动条 */
-  transition: border-color 0.14s;
 }
-.v-inbox .compose-input:focus { border-color: var(--seal-line); }
 /* 占位字是这枚框唯一的说明 ⇒ 走 --ink-soft(336 / 621 J 的判例)。⛔ 别删:没有这条它用的是引擎默认灰
    (#757575),不随明暗档翻面,而写死颜色门禁看不见「没人写过」的值(progress-log 896)。 */
 .v-inbox .compose-input::placeholder { color: var(--ink-soft); }
@@ -147,10 +143,9 @@
   font: inherit;
   font-size: var(--fs-13);
   letter-spacing: 0.04em;
-  font-weight: 600;
   color: var(--on-seal);
   background: var(--seal);
-  border: 1px solid var(--seal);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 9px 18px;
   /* 908 D6:与旁边那只记一笔框单行时同高(此前 40.8 对 45.3,顶对齐、底差 4.5)。值 = 框的一行字(15px × 1.55)
@@ -160,7 +155,7 @@
   cursor: pointer;
   transition: background 0.14s;
 }
-.v-inbox .compose-add:hover { background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
+.v-inbox .compose-add:hover { background: var(--seal-hover); }
 .v-inbox .compose .form-err { flex-basis: 100%; }
 /* when 未归类 is empty, the centered hint sits below the compose bar, not full-height */
 .v-inbox .compose ~ .center { height: auto; padding: 56px 0; }
@@ -196,6 +191,9 @@
   width: 2px;
   background: var(--line);
   border-radius: var(--radius-pill);
+  /* 浏览器按住眼前内容时要挑一样东西当准星,而这根线从头贯到尾、排在最前,挑中的恒是它 —— 它的顶不动,眼前的卡就照挪
+     (#158:往上滚时上面的占位卡换成真卡,一格一抖)。⇒ 让它别当准星。 */
+  overflow-anchor: none;
 }
 .v-inbox .tl-group { position: relative; }
 .v-inbox .tl-date {
@@ -207,37 +205,39 @@
   margin: 2px 0 9px;
 }
 /* the node on the axis, aligned to the rail centre (x=7); paper halo punches a
-   clean gap through the line */
+   clean gap through the line。上下对着这一行的字居中(#163:此前写死 top: 1px,比字高出一截)。 */
 .v-inbox .tl-date::before {
   content: "";
   position: absolute;
-  left: -19.5px; top: 1px;
+  left: -19.5px; top: 50%;
+  transform: translateY(-50%);
   width: 9px; height: 9px;
   border-radius: var(--radius-circle);
   background: var(--seal);
   box-shadow: 0 0 0 3px var(--paper);
 }
 
-/* ---- a note card ---- */
+/* ---- a note card ----
+   一块白,不描边、无渐变、无阴影(#163):靠底色比纸浅一档分出来。那 1px 边是透明的,留给悬停 / 选中。 */
 .v-inbox .note {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   position: relative; /* anchor the ⋯ corner menu */
   padding: 13px 36px 13px 16px; /* right gutter clears the corner icon */
   margin-bottom: 10px;
-  background: linear-gradient(180deg, var(--raised), var(--raised-edge));
-  box-shadow: var(--card-shadow);
+  background: var(--raised);
   transition: opacity 0.18s, border-color 0.16s, transform 0.18s, max-height 0.22s;
 }
 /* ⭐ **入场动画只给「这一发才出现」的卡**(601 补)。此前挂在 `.note` 上 = 每次 `refresh` 都播:
    而 refresh 走 `list.replaceChildren`,**每张卡都是新 DOM** ⇒ 写一条留言 / 打个标签,整列
    一起淡入闪一下。以前留言是遮罩浮层、注意力不在身后,这一格没人计较;改成就地展开后它
    闪在眼皮底下(用户实测点名的第 1 条)。判据由 `inbox.ts` 的 `renderedIds` 给:上一发就在
-   列上的卡不挂 `.fresh`,原地保持不动。⛔ 别改回无条件播 —— 那不是「入场」,是重绘。 */
-.v-inbox .note.fresh {
+   列上的卡不挂 `.fresh`,原地保持不动。⛔ 别改回无条件播 —— 那不是「入场」,是重绘。
+   滚到了才换上的(`data-late`,shared/lazy-cards.ts)也不播。 */
+.v-inbox .note.fresh:not([data-late]) {
   animation: rise 0.3s ease both;
 }
 .v-inbox .note:hover { border-color: var(--line-strong); }
@@ -245,7 +245,7 @@
    neighbours so the dropdown floats over the (opaque) cards below it. */
 .v-inbox .note.is-active { border-color: var(--seal-line); z-index: 4; }
 .v-inbox .note.removing { opacity: 0; transform: translateX(14px); }
-.v-inbox .note.confirming { border-color: var(--seal-line); background: var(--seal-tint); }
+.v-inbox .note.confirming { border-color: var(--bad-line); }
 .v-inbox .note.editing { flex-direction: column; align-items: stretch; gap: 10px; }
 .v-inbox .note.editing .note-time { margin-top: 4px; }
 
@@ -294,58 +294,41 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 12px;
-  padding-bottom: 11px;
-  border-bottom: 1px dashed var(--line-strong);
 }
 .v-inbox .trash-note { font-size: var(--fs-12); color: var(--ink-soft); letter-spacing: 0.02em; } /* 908 D14:--ink-faint → --ink-soft(小字说明 / 计数要读得到:§2.2 小字底线 5.0,faint 压纸面约 2.2–2.5) */
 .v-inbox .note.archived { opacity: 0.82; }
 .v-inbox .note.archived .note-text { color: var(--ink-soft); }
 
-/* ---- provenance chips on a processed card (topics + task flag) ---- */
-.v-inbox .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+/* ---- 标签那一行 ---- */
+.v-inbox .tags { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 3px; }
 .v-inbox .tags:empty { display: none; } /* 无标签时不留 margin(编辑态尤其明显) */
 .v-inbox .tag {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   letter-spacing: 0.02em;
-  background: var(--seal-tint);
-  border: 1px solid var(--seal-line);
   max-width: 100%;
-} /* 其余声明 = 共享件徽记 chip 族(controls.css,352) */
+} /* 其余声明(不套框、有颜色的那粒点)= 共享件(controls.css「卡上那一行小字」) */
 .v-inbox .tag-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; margin-block: -0.25em; } /* 后两句:别裁掉 g / y / p 的下半截,同 tasktime.css 的 `.chip-label` */
-/* 每个标签 chip 尾部的 ✕:去掉这个标签(灵感卡才有;回收站卡只读不给)。 */
+/* 每个标签 chip 尾部的 ✕:去掉这个标签(灵感卡才有;回收站卡只读不给)。平时不画,指到那枚标签上 / 键盘走到它才出来(同看板)。 */
 .v-inbox .tag-x {
   flex: none;
   font: inherit;
   font-size: 9px;
   line-height: 1;
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   background: transparent;
   border: 0;
   padding: 1px;
   margin-right: -2px;
+  opacity: 0;
   cursor: pointer;
   border-radius: var(--radius-pill);
-  transition: color 0.14s, background 0.14s;
+  transition: opacity 0.12s, color 0.12s;
 }
-.v-inbox .tag-x:hover { color: var(--seal); background: color-mix(in srgb, var(--seal) 15%, transparent); }
-.v-inbox .tag.task {
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border-color: var(--line-strong);
-  color: var(--ink-soft);
-}
-/* 有色标签:朱砂淡底换成该色的实心点 + 极淡底色 + 描边染色(同看板 .chip.topic.set.tinted)。 */
-.v-inbox .tag.tinted {
-  color: var(--ink-soft-on-tint-tcard); /* 染色底上 --ink-soft 只有 4.37(< §2.2 小字 5.0)⇒ 借染色卡那枚,八色最紧 5.60;theme.css 那段注释 */
-  border-color: color-mix(in srgb, var(--tag-color) 55%, var(--line-strong));
-  background: color-mix(in srgb, var(--tag-color) 12%, var(--paper));
-}
-.v-inbox .tag.tinted::before {
-  content: "●";
-  color: var(--tag-color);
-  margin-right: 3px;
-}
+.v-inbox .tag:hover .tag-x,
+.v-inbox .tag-x:focus-visible { opacity: 1; }
+.v-inbox .tag-x:hover { color: var(--ink); }
 
 /* ⋯ corner menu + single-key shortcuts now live in the shared hotkey-menu.css
    (.hk-* classes), wired by src/hotkey-menu.ts so 灵感 / 任务看板 share one source of
@@ -370,10 +353,7 @@
   padding: 9px 11px;
   width: 100%;
   outline: none;
-  transition: border-color 0.14s;
 }
-.v-inbox .field:focus,
-.v-inbox .edit-area:focus { border-color: var(--seal-line); }
 /* 编辑态原文框:自动长高(autogrow.ts)、刻意无 max-height——展示态本就全文显示,
    编辑态同样全文可见(列表自己滚动);resize 手柄退役。 */
 .v-inbox .edit-area { min-height: 76px; resize: none; line-height: 1.55; white-space: pre-wrap; }
@@ -391,10 +371,13 @@
   border: 1px solid transparent;
   transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
-.v-inbox .do { background: var(--seal); border-color: var(--seal); color: var(--on-seal); font-weight: 600; }
-.v-inbox .do:hover { background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
-.v-inbox .no { background: transparent; color: var(--ink-soft); border-color: var(--line-strong); }
-.v-inbox .no:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.v-inbox .do { background: var(--seal); color: var(--on-seal); }
+.v-inbox .do:hover { background: var(--seal-hover); }
+/* 彻底删除那枚:危险一族,和「保存 / 记下」不是一个颜色。 */
+.v-inbox .do.danger { background: var(--bad); color: var(--on-bad); }
+.v-inbox .do.danger:hover { background: var(--bad-hover); }
+.v-inbox .no { background: var(--btn); color: var(--ink-soft); }
+.v-inbox .no:hover { color: var(--ink); border-color: var(--seal-line); }
 
 /* topic picker — 输入即筛选的标签选择器(L 键;Esc/点外收起,无取消钮),同看板 openPicker。
    长文视图(.v-docs)的 ⋯「标签」用的是同一个共享件,样式也同这一份(组选择器,别抄第二份)。 */
@@ -412,17 +395,12 @@
   padding: 8px 11px;
   width: 100%;
   outline: none;
-  transition: border-color 0.14s;
 }
-.v-inbox .topic-search:focus,
-.v-docs .topic-search:focus { border-color: var(--seal-line); }
 .v-inbox .topic-choices,
 .v-docs .topic-choices { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
-/* 908 D8:没挂上的候选是**中性**的(透明底 + 灰描边 + 次墨字,同筛选条没选中的 .tf-pill、看板卡上的 .task-meta .choice)。
-   此前整排都是淡朱底 + 朱描边 —— 正是「已挂上」那枚标签章的样子,一排候选读着像全挂上了,点亮的那枚只多一层加粗。
-   尺寸与卡上标签章同族(controls.css 徽记 chip 族那组值:12px / 行高 1 / 4px 9px ⇒ 22px 高),只多一句 `min-height: 24px`:
-   候选是**要点**的(章只是显示),§2.3 桌面热区底线 24 —— 它自带 overflow:hidden(长名省略号)用不了 ::before 外扩,只能自己高 24。
-   有色标签带一颗色点(.tinted::before)。 */
+/* 908 D8:没挂上的候选是**中性**的(没有底、没有框、次墨字,同筛选条没选中的 .tf-pill、看板卡上的 .task-meta .choice);
+   挂上的那枚铺一层淡底。`min-height: 24px`:候选是**要点**的(卡上那枚标签只是显示),§2.3 桌面热区底线 24 ——
+   它自带 overflow:hidden(长名省略号)用不了 ::before 外扩,只能自己高 24。有色标签带一颗色点(.tinted::before)。 */
 .v-inbox .choice,
 .v-docs .choice {
   font: inherit;
@@ -431,7 +409,7 @@
   letter-spacing: 0.02em;
   background: transparent;
   color: var(--ink-soft);
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 4px 9px;
   min-height: 24px;
@@ -444,19 +422,27 @@
 }
 .v-inbox .choice:hover,
 .v-docs .choice:hover { color: var(--ink); border-color: var(--seal-line); }
-/* 已挂上的候选点亮(675):与筛选条 .tf-pill.active / 手机 .p.on 同一套语汇 —— 淡朱底 + 朱砂字 + 朱砂描边 + 加粗。再点一次摘掉。 */
+/* 已挂上的候选点亮(675):与筛选条 .tf-pill.active / 手机 .p.on 同一套语汇 —— 一层淡底。再点一次摘掉。 */
 .v-inbox .choice.on,
-.v-docs .choice.on { color: var(--seal-ink-on-seal-tint); border-color: var(--seal); background: var(--seal-tint); font-weight: 600; }
-/* 有色标签的色点(908 D8;tag-picker.ts 走 applyTagColor 挂 .tinted + --tag-color):只加点、不染底 —— 底色留给「挂上了」。 */
+.v-docs .choice.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
+/* 有色标签的色点(908 D8;tag-picker.ts 走 applyTagColor 挂 .tinted + --tag-color):只加点、不染底 —— 底色留给「挂上了」。
+   候选自己要 overflow:hidden 截长名、不是 flex ⇒ 点走行内块;看板那份选择器在 board.css,同一粒。 */
 .v-inbox .choice.tinted::before,
-.v-docs .choice.tinted::before { content: "●"; color: var(--tag-color); margin-right: 3px; }
-/* 子标签候选(499):虚线描边 = 「父的子项」,与筛选条 .tf-pill.child / 看板侧同一套语汇。 */
-.v-inbox .choice.child,
-.v-docs .choice.child { border-style: dashed; }
+.v-docs .choice.tinted::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  vertical-align: 0.08em;
+  border-radius: var(--radius-circle);
+  background-color: var(--tag-color);
+}
+/* 子标签候选(`.child`,499)不另外标:它写的就是全名「工作/汇报」,排在父的后面(159 / Q10)。 */
 .v-inbox .choice.create,
-.v-docs .choice.create { border-style: dashed; color: var(--seal-ink-on-seal-tint); border-color: var(--seal-line); }
+.v-docs .choice.create { color: var(--ink); }
 .v-inbox .choice.create:hover,
-.v-docs .choice.create:hover { background: var(--seal-tint); border-color: var(--seal); }
+.v-docs .choice.create:hover { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
 .v-inbox .topic-hint,
 .v-docs .topic-hint { font-size: var(--fs-13); color: var(--ink-soft); }
 
@@ -465,10 +451,9 @@
 .v-inbox .hint { margin: 0; font-size: var(--fs-13); color: var(--ink-soft); }
 .v-inbox .form-err {
   margin: 0;
-  color: var(--seal-ink-on-seal-tint);
+  color: var(--bad-ink);
   font-size: var(--fs-12);
-  background: var(--seal-tint);
-  border: 1px solid var(--seal-line);
+  background: var(--bad-tint);
   border-radius: var(--radius-sm);
   padding: 7px 10px;
   white-space: pre-wrap;
@@ -520,6 +505,7 @@
   border: 0;
   cursor: pointer;
   text-align: left;
+  border-radius: var(--radius-xs); /* 键盘焦点圈跟着它走,别成直角框 */
 }
 .v-inbox .hist-entry:hover .hist-time, .hd-panel .hist-entry:hover .hist-time,
 .v-inbox .hist-item.open .hist-time, .hd-panel .hist-item.open .hist-time { color: var(--ink); }
@@ -546,7 +532,7 @@
    同一枚钮两种尺寸、颜色声明逐字双份——改一处漏一处的雷,整块删掉即同款)。 */
 .v-inbox .confirm { flex: none; display: flex; align-items: center; gap: 8px; }
 /* 彻底删除的那句后果(W3 159 / A7:写明无法恢复、连带几张配图),同看板卡的 .confirm-q。 */
-.v-inbox .confirm-q { font-size: var(--fs-12); color: var(--seal-ink-on-seal-tint); letter-spacing: 0.02em; }
+.v-inbox .confirm-q { font-size: var(--fs-12); color: var(--bad-ink); letter-spacing: 0.02em; }
 
 /* 教学期那一行(898 G2,inbox.ts::refresh):字档与颜色同下面空态提示那句(.center > div)。 */
 .v-inbox .teach-hint {
@@ -583,15 +569,12 @@
   margin-left: 8px;
   font-size: var(--fs-12);
   letter-spacing: 0.02em;
-  padding: 1px 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
   color: var(--ink-soft);
 }
 /* 编辑态「＋加图」(157 G4 / P7):缩略图条下面一枚次级钮。 */
 .v-inbox .img-editor .add-img { margin-top: 6px; }
 /* 编辑态按了一次 Esc 而正文改过(157 G4 / P1):再按一次才丢。 */
-.v-inbox .discard-hint { margin: 4px 0 0; font-size: var(--fs-12); color: var(--seal-ink); }
+.v-inbox .discard-hint { margin: 4px 0 0; font-size: var(--fs-12); color: var(--bad-ink); }
 /* 902 F1:编辑框下常驻的一行淡字(同看板放大面板 `.ze-hint` 那一档:12px、ink-soft)。
    按过一次 Esc、红字那句出来时它让位 —— 那句里已经把「回车或点别处保存」说了,两句叠着是重复,且多顶一行高。 */
 .v-inbox .edit-hint { margin: 4px 0 0; font-size: var(--fs-12); color: var(--ink-soft); }

@@ -8,7 +8,8 @@ import { when } from "./tasktime";
 import { applyTagColor } from "./tag-color";
 import { INPUT_DEBOUNCE_MS } from "./timing";
 import "./search.css";
-import { el } from "./dom";
+import { blankCard, el } from "./dom";
+import { lazyCards, lazyMemo } from "../shared/lazy-cards";
 import { errBox, errText } from "./err";
 import { renderContent } from "./item-images";
 import { settlePreviewFolds } from "./fold";
@@ -102,6 +103,7 @@ let lastQuery = "";
 // 上次离开时结果列表滚到哪儿(W3 159 / A17,WD-28):从结果点进时间轴、再点侧栏「搜索」回来,词和结果一直在,
 // 滚动位置却回到了顶。只认同一空间 + 同一个词(换了空间 / 词,那是另一份结果)。
 let lastScroll: { space: string; q: string; top: number } | null = null;
+const heights = lazyMemo(); // 画过的结果各多高(#158):上面那格滚动位靠它落回原处
 // 落点上按 Esc 回来时(W5 Q11):焦点落回刚才点进去的那条结果(不进框)。只活一次挂载。
 let backTo: string | null = null;
 
@@ -122,7 +124,17 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   let restoreTop: { q: string; top: number } | null =
     lastScroll !== null && lastScroll.space === mountSpace && lastScroll.q === lastQuery ? lastScroll : null;
 
+  // 几千条命中时只画眼前那几屏(#158)。
+  const lazy = lazyCards({
+    memo: () => heights,
+    card: ".hit",
+    id: (c) => c.dataset.id as string,
+    scroller: () => list,
+    drawn: (cards) => settlePreviewFolds(cards, ".hit-text", { fold: t("board.fold"), unfold: t("board.unfold") }),
+  });
+
   function renderCenter(big: string, detail: string): void {
+    lazy.reset(list);
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: big }),
@@ -147,6 +159,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     .catch(() => {});
 
   function renderError(message: string): void {
+    lazy.reset(list);
     list.replaceChildren(
       el("div", { className: "center" }, [
         el("div", { className: "big", textContent: t("search.failed") }),
@@ -248,13 +261,14 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         e.preventDefault();
         jump(hit);
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        // ↑ ↓ 在结果之间走;第一条上再按 ↑ 回搜索框(Q12,WD-29 的另一半)。
+        // ↑ ↓ 在结果之间走;第一条上再按 ↑ 回搜索框(Q12,WD-29 的另一半)。隔壁那条还占着位就先画出来(#158):占位的接不住焦点。
         e.preventDefault();
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        lazy.beside(node, step);
         const hits = [...list.querySelectorAll<HTMLElement>(".hit")];
-        const i = hits.indexOf(node);
-        const next = e.key === "ArrowDown" ? hits[i + 1] : hits[i - 1];
+        const next = hits[hits.indexOf(node) + step];
         if (next) next.focus();
-        else if (e.key === "ArrowUp") input.focus();
+        else if (step < 0) input.focus();
       } else if (e.key === "Escape") {
         // 结果上按 Esc 回到搜索框(W4 Q11 / WD-34:此前没反应,焦点停在结果上)。框里那一下 Esc 才清词。
         e.preventDefault();
@@ -286,12 +300,18 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         renderCenter(t("search.noMatch"), t("search.noMatchDetail", { q }));
         return;
       }
+      lazy.reset(list);
       list.replaceChildren(
         el("p", { className: "count", textContent: t("search.matchCount", { n: hits.length }) }),
-        ...hits.map((h) => card(h, q, h.status === "doc" || h.trash_kind === "doc")),
+        ...hits.map((h, i) => {
+          const draw = (): HTMLElement => card(h, q, h.status === "doc" || h.trash_kind === "doc");
+          const far = lazy.far(i, h.id, draw, h.id === back);
+          return far === null ? draw() : blankCard("article", "hit", { id: h.id }, far);
+        }),
       );
-      settlePreviewFolds(list, ".hit-text", { fold: t("board.fold"), unfold: t("board.unfold") });
-      if (top !== null && top.q === q) list.scrollTop = top.top; // ⚠ 在折叠定局之后:还的是夹后几何里的位置
+      lazy.settle(list, () => {
+        if (top !== null && top.q === q) list.scrollTop = top.top;
+      });
       if (back !== null) {
         // 从落点按 Esc 回来:焦点给刚才点进去的那条(它不在了 —— 回窗重跑后没命中 —— 就进框)
         const hit = [...list.querySelectorAll<HTMLElement>(".hit")].find((n) => n.dataset.id === back);
@@ -365,6 +385,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   return {
     unmount() {
       lastScroll = shown ? { space: mountSpace, q: shown, top: list.scrollTop } : null;
+      lazy.reset(list);
       root.replaceChildren();
     },
     onFocus() {

@@ -408,4 +408,43 @@ describe("W5 D1 · 桌面键盘与焦点", () => {
     await $(".v-docs .doc-page").waitForExist({ timeout: 5000 });
     await invoke("archive_note", { id });
   });
+
+  // 苹果电脑、Linux 的引擎在点过鼠标以后不认「键盘来的焦点」(keys.ts armKeyFocus)。真点、真按、真把指针停在列表上才看得出:
+  // 阴性对照 = 摘掉 notebook.ts 里那一句 armKeyFocus(),Linux 上这两例都红(菜单里不亮;↓ 每滚一次就被抢回指针底下那张)。
+  it("点过鼠标再按 ↓:⋯ 菜单里看得出停在哪一项", async () => {
+    await clearInbox();
+    for (let k = 0; k < 24; k++) await invoke("capture_note", { content: `${P}第${String(k).padStart(2, "0")}张` });
+    await inboxShow("ideas");
+    const top = $(`.note*=${P}第23张`);
+    await top.waitForExist({ timeout: 8000 });
+
+    await top.moveTo();
+    await top.$(".hk-btn").click();
+    await waitState((s) => s.inMenu, "点 ⋯ 之后焦点没进菜单");
+    await browser.keys("ArrowDown");
+    const at = await browser.execute(() => {
+      const items = [...document.querySelectorAll(".hk-menu .hk-item")];
+      return { row: items.indexOf(document.activeElement), lit: document.activeElement.matches(":focus-visible") };
+    });
+    expect(at).toEqual({ row: 1, lit: true });
+    await browser.keys("Escape");
+    await waitState((s) => !s.menu, "Esc 没关掉菜单");
+  });
+
+  it("点过侧栏、指针停在列表上:按 ↓ 照样一张张走,不被抢回指针底下那张", async () => {
+    await inboxShow("ideas"); // 上一例记的那 24 张还在
+    await $('.sidebar nav button[data-view="inbox"]').click();
+    await browser.action("pointer").move({ x: 700, y: 400, duration: 0 }).perform();
+    await waitState((s) => s.selected.length === 1, "指针停在列表上,底下那张没成为选中");
+    const nth = async () => Number((await state()).selected[0]?.match(/第(\d+)张/)?.[1]);
+    const from = await nth();
+    const walked = [];
+    for (let k = 0; k < 12; k++) {
+      await browser.keys("ArrowDown");
+      await browser.pause(200); // 滚动补发的那一下悬停要隔一拍才到;不等它就什么也守不到
+      walked.push(await nth());
+    }
+    expect(walked).toEqual(Array.from({ length: 12 }, (_, k) => from - k - 1)); // 后记的在上,往下走号越来越小
+    await clearInbox();
+  });
 });

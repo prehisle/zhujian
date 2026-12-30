@@ -13,6 +13,7 @@ import { exporting } from "./exporting";
 import { feedback } from "./feedback";
 import { filter } from "./filter";
 import { images } from "./images";
+import { importing } from "./importing";
 import { inbox } from "./inbox";
 import { reminder } from "./reminder";
 import { settings } from "./settings";
@@ -20,7 +21,7 @@ import { shell } from "./shell";
 import { sync } from "./sync";
 import { topics } from "./topics";
 
-const parts = [backup, board, capture, checklist, chrome, comments, common, docs, exporting, feedback, filter, images, inbox, reminder, settings, shell, sync, topics];
+const parts = [backup, board, capture, checklist, chrome, comments, common, docs, exporting, feedback, filter, images, importing, inbox, reminder, settings, shell, sync, topics];
 {
   const seen = new Set<string>();
   for (const part of parts) {
@@ -44,6 +45,7 @@ export const messages = {
   ...feedback,
   ...filter,
   ...images,
+  ...importing,
   ...inbox,
   ...reminder,
   ...settings,

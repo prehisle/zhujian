@@ -17,6 +17,14 @@ export const settings = defineMessages({
   "settings.sumBackupUnset": { zh: "还没设置", en: "Not set up" },
   // 901:设置面长说明的折叠钮(index.html `details.notes`);词与桌面同键同值。
   "settings.notes": { zh: "说明", en: "Details" },
+  // 配色(#163)。五套的名字与桌面逐字同(CROSS_END_KEYS)。
+  "settings.palette": { zh: "配色", en: "Colors" },
+  "settings.paletteSub": { zh: "点一下就换。只影响这台设备。", en: "Tap to switch. This device only." },
+  "settings.palZhumo": { zh: "朱墨", en: "Ink" },
+  "settings.palHuaqing": { zh: "花青", en: "Indigo" },
+  "settings.palHuaqingDeep": { zh: "花青·深", en: "Deep indigo" },
+  "settings.palSonglv": { zh: "松绿", en: "Pine" },
+  "settings.palCilan": { zh: "瓷蓝", en: "Porcelain" },
   "settings.langTitle": { zh: "语言", en: "Language" },
   // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 settings.langMore(节下那只「说明」折叠)。
   "settings.langSub": { zh: "界面语言。「自动」跟随系统;改档后本页会重新载入。", en: "Interface language. Auto follows the system; the page reloads after switching." },

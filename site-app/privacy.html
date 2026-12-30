@@ -8,27 +8,27 @@
     <meta name="robots" content="index, follow" />
     <style>
       :root {
-        --paper: #f3eee3;
-        --raised: #faf6ec;
-        --raised-edge: #f0eadd;
-        --ink: #221f19;
-        --ink-soft: #6c6354;
-        --ink-faint: #a89e8c;
-        --line: rgba(34, 31, 25, 0.1);
-        --line-strong: rgba(34, 31, 25, 0.16);
-        --seal: #b3402b;
-        --seal-tint: rgba(179, 64, 43, 0.1);
-        --seal-line: rgba(179, 64, 43, 0.38);
-        --on-seal: #fdf6ee; /* 压在朱砂上的字,随明暗翻面(理由见桌面 src/theme.css) */
+        --paper: #f3f3f2;
+        --raised: #ffffff;
+        --sunken: #ececeb;
+        --ink: #252220;
+        --ink-soft: #5c5955;
+        --ink-faint: #93908d;
+        --line: rgba(37, 34, 32, 0.09);
+        --line-strong: rgba(37, 34, 32, 0.17);
+        --seal: #2e2b28; /* 主按钮的底。当字用就和正文分不出 ⇒ 链接靠下划线认 */
+        --on-seal: #ffffff;
+        --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
+        --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
+        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
-        /* ── 三层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
+        /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
            到计算期才失败(IACVT)⇒ 属性归 unset、**不回退到兜底声明**。不认 color-mix 的引擎
-           (Chrome ≤110 / Safari ≤16.1 / 微信 X5 那一族)上这三处会整个透明 —— 顶栏那处是
+           (Chrome ≤110 / Safari ≤16.1 / 微信 X5 那一族)上这两处会整个透明 —— 顶栏那处是
            **字叠字**(用户面 84 量:2x 下最大色差 208)。app 那边同一个病见用户面 82。 */
-        --topbar-veil: rgba(243, 238, 227, 0.82); /* = --paper 82% */
-        --band-veil: rgba(250, 246, 236, 0.55); /* = --raised 55% */
-        --seal-select: rgba(179, 64, 43, 0.26); /* = --seal 26%,比 --seal-tint 深一档 */
+        --topbar-veil: rgba(243, 243, 242, 0.82); /* = --paper 82% */
+        --seal-select: rgba(46, 43, 40, 0.26); /* = --seal 26%:选中的字垫的底 */
         /* 看大图的遮罩底(653)。⛔ **刻意不随明暗档翻面**:遮罩压的是截图不是纸面,亮色档下
            翻成浅色 = 图与底糊在一起、也不再有「这是一层浮层」的信号。值与桌面客户端那只看大图
            窗(`src/lightbox.css` 的 `.img-lightbox`)逐字相同。 */
@@ -46,22 +46,19 @@
         /* 官网标题一族(改版 1a):自托管的文楷子集,认不到时退回系统楷体。只此一处用它的地方是官网。 */
         --font-display: "Zhujian WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
         /* 手机截图外那圈机身:画的是一台黑色手机,不是纸面。⚠ 暗档另给一个值(下面那块):
-           这枚正好等于暗档的 --paper,不换的话那圈机身在暗色页上是隐形的(progress-log 896)。 */
-        --bezel: #1b1813;
+           这枚和暗档的 --paper 只差一点点,不换的话那圈机身在暗色页上是隐形的(progress-log 896)。 */
+        --bezel: #1c1a18;
         /* 首页「承诺」那块深色带(改版 2b):两档都是深的,暗色档再深一级;前景同族,不借 --ink。 */
-        --band: #1e1a15;
-        --band-ink: #efe7d8;
-        --band-soft: #b1a692;
-        --band-line: rgba(239, 231, 216, 0.12);
-        --band-accent: #e3795e;
+        --band: #242220;
+        --band-ink: #f1f0ee;
+        --band-soft: #b3afaa;
+        --band-line: rgba(241, 240, 238, 0.14);
 
-        --float-shadow: 0 18px 50px -20px rgba(40, 30, 18, 0.55), 0 2px 6px rgba(40, 30, 18, 0.12);
-        --card-shadow: 0 1px 2px rgba(40, 30, 18, 0.06), 0 14px 30px -22px rgba(40, 30, 18, 0.5);
-
-        --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        /* 阴影:只有浮在别的东西上面的才有(产品截图、那张小纸条);贴在纸上的卡片没有。 */
+        --float-shadow: 0 12px 32px -12px rgba(30, 32, 34, 0.28);
 
         --wrap: 1060px;
-        /* 圆角阶(341)。四档 = 4px 栅格;后三个是**形状**不是尺寸阶上的档。
+        /* 圆角阶(341)。四档 = 4px 栅格;后两个是**形状**不是尺寸阶上的档。
            完整理由与三份的对齐关系见桌面 src/theme.css。 */
         --radius-xs: 4px;
         --radius-sm: 8px;
@@ -69,7 +66,6 @@
         --radius-lg: 16px;
         --radius-pill: 999px;
         --radius-circle: 50%;
-        --radius-seal: 25%;
         /* 字号阶(342)。十档 = 一张白名单;最小档 12px 就是 §2.2 第一条(信息性文字
            最小 12px),阶下无档、小于 12px 的一律进门禁登记表签字。为什么用数值命名
            而不是 xs/sm/md/lg,见桌面 src/theme.css。 */
@@ -87,28 +83,27 @@
 
       @media (prefers-color-scheme: dark) {
         :root {
-          --paper: #1b1813;
-          --raised: #242019;
-          --raised-edge: #2c2820;
-          --ink: #ece4d5;
-          --ink-soft: #a59a87;
-          --ink-faint: #7d7463;
-          --line: rgba(236, 228, 213, 0.12);
-          --line-strong: rgba(236, 228, 213, 0.2);
-          --seal: #df6a4f;
-          --seal-tint: rgba(223, 106, 79, 0.14);
-          --seal-line: rgba(223, 106, 79, 0.45);
-          --on-seal: #1b1813;
-          --topbar-veil: rgba(27, 24, 19, 0.82); /* = --paper 82% */
-          --band-veil: rgba(36, 32, 25, 0.55); /* = --raised 55% */
-          --seal-select: rgba(223, 106, 79, 0.26); /* = --seal 26% */
-          --band: #0f0d0a;
-          --bezel: #3a342a; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
-          --band-ink: #ede5d6;
-          --band-soft: #9d927e;
-          --band-line: rgba(237, 229, 214, 0.1);
-          --float-shadow: 0 22px 55px -18px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
-          --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 34px -22px rgba(0, 0, 0, 0.7);
+          --paper: #181715;
+          --raised: #262422;
+          --sunken: #12110f;
+          --ink: #e1dfdd;
+          --ink-soft: #aca9a5;
+          --ink-faint: #7c7874;
+          --line: rgba(225, 223, 221, 0.11);
+          --line-strong: rgba(225, 223, 221, 0.22);
+          --seal: #c4c0b8;
+          --on-seal: #1c1a18;
+          --seal-tint: rgba(225, 223, 221, 0.12);
+          --seal-line: rgba(225, 223, 221, 0.28);
+          --logo: #c14538;
+          --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
+          --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
+          --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
+          --band: #0f0e0d;
+          --band-ink: #e1dfdd;
+          --band-soft: #9d9995;
+          --band-line: rgba(225, 223, 221, 0.1);
+          --float-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.7);
         }
       }
 
@@ -130,26 +125,14 @@
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
       }
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 0;
-        background-image: var(--grain);
-        opacity: 0.035;
-        mix-blend-mode: multiply;
-      }
-      @media (prefers-color-scheme: dark) {
-        body::before { mix-blend-mode: screen; opacity: 0.05; }
-      }
-      a { color: var(--seal); }
-      /* ⛔ 这两处别改回 color-mix:令牌块是从 site/index.html 整段取来的,那三层「纱」的
+      a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--ink-faint); text-underline-offset: 3px; }
+      a:hover { text-decoration-color: currentColor; }
+      /* ⛔ 这两处别改回 color-mix:令牌块是从 site/index.html 整段取来的,那两层「纱」的
          理由与实测就写在取来的那段注释里(用户面 84)。⚠ 三份协议页正是 AGC 表单里填的
          那两个网址 —— 打开它们的浏览器比首页还杂。 */
       ::selection { background: var(--seal-select); }
 
-      .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+      .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 24px; }
 
       .topbar {
         position: sticky; top: 0; z-index: 20;
@@ -163,13 +146,13 @@
         font-family: var(--font-brush); font-size: var(--fs-24); font-weight: 700;
         letter-spacing: 0.06em; text-decoration: none; color: var(--ink);
       }
-      .brand svg { width: 30px; height: 30px; border-radius: var(--radius-sm); }
-      .brand svg rect { fill: var(--seal); }
+      .brand svg { width: 30px; height: 30px; }
+      .brand svg rect { fill: var(--logo); }
       .brand svg path { fill: var(--raised); }
       .topnav { margin-left: auto; display: flex; align-items: center; gap: 22px; }
       .topnav a { text-decoration: none; color: var(--ink-soft); font-size: var(--fs-15); }
       .topnav a:hover { color: var(--ink); }
-      .topnav a[aria-current="page"] { color: var(--seal); }
+      .topnav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
       /* 窄屏(2026-09-29 实量):360 宽时三份协议页的「朱简」被挤成竖排、三个四字链接各断两行,
          而这三份原样烤进手机包,那台 vivo 正是 360 宽。⇒ 词一律不许折断;≤420 收边距与间距(360 恰好一行);
          比 360 还窄只留印章(实量 341 已放不下;字是视觉隐藏、读屏仍念得到;⛔ 别用 font-size 0 —— 条件块里带字号
@@ -196,7 +179,7 @@
         letter-spacing: 0.04em;
         margin: 0 0 10px;
       }
-      .doc-sub { color: var(--ink-faint); font-size: var(--fs-14); margin: 0 0 34px; }
+      .doc-sub { color: var(--ink-soft); font-size: var(--fs-14); margin: 0 0 34px; }
 
       .prose { overflow-wrap: anywhere; } /* 权限的英文名是一整条不断的长串,360 宽时会把整页顶宽 */
 
@@ -218,7 +201,6 @@
         font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
         font-size: var(--fs-14);
         background: var(--raised);
-        border: 1px solid var(--line);
         border-radius: var(--radius-xs);
         padding: 1px 5px;
       }
@@ -236,7 +218,7 @@
         margin-top: 56px;
         border-top: 1px solid var(--line);
         padding: 26px 0 40px;
-        color: var(--ink-faint);
+        color: var(--ink-soft);
         font-size: var(--fs-13);
       }
       .foot .wrap { max-width: 1060px; display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
@@ -262,7 +244,7 @@
         <h1 class="doc-title">朱简 隐私政策</h1>
         <p class="doc-sub">开发者:张大云 · 联系邮箱:support@zhujian.app</p>
         <div class="prose">
-<p>生效日期:2027年1月5日<br />最近更新:2027年1月5日<br />English summary: at the end of this page</p>
+<p>生效日期:2026年12月30日<br />最近更新:2026年12月30日<br />English summary: at the end of this page</p>
 <p>朱简(以下称「本应用」)是一款个人事务记录工具,由张大云(以下称「我们」)开发和运营。</p>
 <p><strong>本页适用于从官网 zhujian.app 下载的朱简,以及从微软商店安装的电脑版。</strong> 它们使用位于中国境外的同步服务器。如果你的朱简是从中国大陆应用市场安装的,请看 zhujian.cool 上的隐私政策:两者的同步服务器不在同一个地方,关于数据存放地点的说明也不一样。</p>
 <p>我们把这份政策写得尽量具体,因为本应用的隐私特点不在于承诺,而在于结构:<strong>你写下的内容默认存在你自己的设备上,不上传任何服务器</strong>;只有你主动开启「多设备同步」之后,你的内容才会离开设备,而且离开之前已在本机加密。唯一的例外是你自己写给我们的反馈(见第一部分第 6 条)。</p>
@@ -388,7 +370,7 @@
 <li><strong>撤回同意</strong>:停止使用同步功能,即撤回你对跨境传输的同意。</li>
 </ul>
 <ul>
-<li><strong>注销账户</strong>:如需删除服务器上的账户与设备注册信息,请通过下方联系方式与我们联系,我们将在核实后 15 个工作日内处理。</li>
+<li><strong>注销账户</strong>:在应用的「同步」里打开「账户」,点「注销账户」,服务器上的账户与设备注册信息当场删除;你装的版本里还没有这一页的,通过下方联系方式告诉我们,我们将在核实后 15 个工作日内处理。</li>
 <li><strong>获取信息副本</strong>:电脑版与安卓版提供加密备份功能,可导出你的完整数据(从备份还原目前只在电脑版上做)。</li>
 <li><strong>解释与投诉</strong>:对本政策或我们的处理行为有疑问,可通过下方联系方式与我们联系。</li>
 </ul>

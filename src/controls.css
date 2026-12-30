@@ -1,10 +1,4 @@
-/* 视图标题 —— 四个主视图(灵感 / 任务 / 标签 / 搜索)的 h1 与它前面那枚朱砂方印。
-   339 之前四份 CSS 各抄一遍(共八条规则、逐字相同),而 `top` 已经漂了:灵感那枚写的是
-   0.32em、其余三个 0.16em,两个值都是初始提交带进来的、从没人对齐过 —— 于是同一枚方块
-   在灵感视图里比别处低 3px。渲图比过四档(0.16 / 0.21 / 0.26 / 0.32),0.16em 的方块中心
-   与 19px 汉字的视觉中心最齐,故统一取它(也是多数派)。
-   868 改成按行框居中:字号涨到 20px、行高跟着正文走之后,0.16em 那枚的中心比字高出约 7px(用户截图点名;
-   改后桌面截图台五个视图量过,中心差 ≤ 1px)。⛔ 别再写死 em 偏移 —— 它只在某一组字号 × 行高下对得上,换一组就漂;居中跟着行框走。
+/* 视图标题 —— 各主视图的 h1,一处写。前面不挂小方块、不挂任何记号(#163:五页都挂 = 什么也没说)。
    钩子用 `.view` 类而不是壳的 `#view` id:后者特异性 (1,0,0),将来哪个视图想覆盖标题样式
    得写得比它还重;类是 (0,2,0),`.v-board header h1` (0,3,0) 就能压过它。 */
 .view header h1 {
@@ -15,27 +9,12 @@
   font-weight: 600;
   letter-spacing: 0.01em;
   white-space: nowrap;
-  position: relative;
-  padding-left: 20px;
-}
-.view header h1::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 12px;
-  height: 12px;
-  border-radius: var(--radius-seal);
-  background: var(--seal);
-  /* 朱砂块上的受光内高光。压的是 --seal 不是纸面,朱砂两档都是暖红,故白高光两档都成立
-     —— 已登记在 scripts/check-hardcoded-colors.mjs(339 之前这一句也是四份抄写)。 */
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 22%, transparent);
 }
 
-/* 共享 header 动作按钮 —— 三个视图(灵感 / 任务 / 标签)头部的全局动作统一长这样,
-   风格一致。右侧可带一个键帽 .k 提示它的全局单键(和卡片 ⋯ 菜单同一套语言)。
-   单一真相源:改这里,三视图同步。tokens 来自 theme.css。 */
+/* 共享动作按钮(次要的那一档)。右侧可带一个 .k 提示它的全局单键(和卡片 ⋯ 菜单同一套语言)。
+   单一真相源:改这里,各处同步。
+   长相(#163):一块底、不描边。压在纸上是白的,压在白面板上是一层淡墨(--btn,见下面那组容器);
+   灰底 / 淡色底只留给「选中」;悬停 = 字变墨 + 描一圈细线。⛔ 悬停别换底色:白往墨压一点正好是纸的颜色,钮像是消失了。 */
 .hbtn {
   flex: none;
   display: inline-flex;
@@ -46,59 +25,49 @@
   font-size: var(--fs-12);
   letter-spacing: 0.03em;
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 5px 13px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.14s, color 0.14s, border-color 0.14s;
 }
-.hbtn:hover { color: var(--ink); border-color: var(--seal-line); background: var(--seal-tint); }
+.hbtn:hover { color: var(--ink); border-color: var(--seal-line); }
 .hbtn.on,
-.hbtn.active { color: var(--seal-ink-on-seal-tint); border-color: var(--seal-line); background: var(--seal-tint); }
+.hbtn.active { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); }
 .hbtn[hidden] { display: none; }
-/* 一页的主行动(898 B1:看板「+ 新建卡片」):实心朱砂,与随记页「记下」同一档(`.v-inbox .do` 的三样:
-   朱砂底 / --on-seal 字 / 600)。一页至多一枚;开着(`.on`,新建框展开)时仍是实心 —— 它不是开关的读法。
-   键帽压在朱砂上:字与边走 --on-seal,底透出朱砂。 */
+/* 一页的主行动(898 B1:看板「+ 新建卡片」):实心主色,与随记页「记下」同一档。一页至多一枚;
+   开着(`.on`,新建框展开)时仍是实心 —— 它不是开关的读法。字不加粗:雅黑只有常规 / 粗两档,粗的那档压过宋体标题。 */
 .hbtn.primary,
 .hbtn.primary.on {
   background: var(--seal);
-  border-color: var(--seal);
   color: var(--on-seal);
-  font-weight: 600;
 }
-.hbtn.primary:hover { background: color-mix(in srgb, var(--seal) 88%, var(--ink)); border-color: var(--seal); color: var(--on-seal); }
+.hbtn.primary:hover { background: var(--seal-hover); border-color: transparent; color: var(--on-seal); }
+/* 白卡、白面板里的次要按钮:白底压白底看不见 ⇒ 换成一层淡墨。⚠ 新做一块 --raised 底的容器,把名字加进这一串。
+   写 `:where` 不写 `:is`:串里有带 # 的,`:is` 会让整条都算那么重,后面想在某一种卡里再换一次(有颜色的看板卡)就压不过它。 */
+:where(
+  .settings-panel, .sync-panel, .space-menu, .bcm-panel, .cm-panel, .hd-panel, .fb-panel, .th-panel, .ze-panel,
+  .update-banner, #sync-toast, #deeplink-pill, .filter-pop, .hk-menu, .purge-panel,
+  .tcard, .note, .doc-card, .doc-page, .hit, .topic-edit, .dtask, .tnote
+) {
+  --btn: color-mix(in srgb, var(--ink) 6%, transparent);
+}
 
-/* 键帽:复用卡片菜单 .hk-key 的视觉,作 header 按钮里的全局单键提示 */
+/* 按钮里那枚全局单键的字母。不套框(#163:钮里再套一个框 = 框里有框);键名是要读的、同屏别处拿不到 ⇒ --ink-soft(896)。 */
 .hbtn .k {
   flex: none;
   font-family: var(--font-sans);
   font-size: var(--fs-12);
-  font-weight: 600;
   letter-spacing: 0.04em;
-  /* 键名是要读的、同屏别处拿不到 ⇒ --ink-soft(用户拍,progress-log 896)。⚠ 亮档压按钮底 4.57,仍差 5.0 一点,知情。 */
   color: var(--ink-soft);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-xs);
-  /* 908 D4:键帽不许撑高按钮 —— 此前 `padding: 1px 5px` + 继承的行高让键帽盒(23.2)比按钮的字行(19.2)高,
-     带键帽的 .hbtn 35.2、不带的 31.2,同一排两种高。收紧到行高 1.4 / 上下零衬垫 ⇒ 键帽盒 18.8 < 字行,按钮恒 31.2。 */
   line-height: 1.4;
-  padding: 0 5px;
-  min-width: 15px;
-  text-align: center;
 }
-.hbtn:hover .k,
 .hbtn.on .k,
-.hbtn.active .k { color: var(--seal); border-color: var(--seal-line); }
+.hbtn.active .k { color: inherit; }
 .hbtn.primary .k,
-.hbtn.primary:hover .k,
-.hbtn.primary.on .k {
-  color: var(--on-seal);
-  background: transparent;
-  border-color: color-mix(in srgb, var(--on-seal) 55%, transparent);
-}
+.hbtn.primary.on .k { color: var(--on-seal); opacity: 0.72; }
 
 /* 顶栏靠右那一组(任务页 = 归档 + 回收站两枚钮;随记页 = 流转统计 + 回收站钮)。
    宽窗时 `margin-left:auto` 把整组顶到右缘;**换行到第二行时也是它接手** —— 那一行里
@@ -150,38 +119,44 @@
 .view .center .err-box {
   white-space: pre-wrap;
   word-break: break-word;
-  color: var(--seal-ink-on-seal-tint);
+  color: var(--bad-ink);
   font-size: var(--fs-13);
   text-align: left;
-  background: var(--seal-tint);
-  border: 1px solid var(--seal-line);
+  background: var(--bad-tint);
+  border: 1px solid var(--bad-line);
   border-radius: var(--radius-md);
   padding: 12px 14px;
 }
 
-/* 徽记 chip 族「2px 9px」—— 搜索命中行的状态徽记与标签 chip、灵感卡的溯源标签、
-   标签视图任务卡的列/截止/优先级三枚,同一个小药丸形制(344 间距盘点翻出的四处)。
-   352 之前四份 CSS 各抄一遍;逐字相同的交集收进来 —— 侦查底稿记「恰 3 条共有」,
-   开工重比是 4 条:color: var(--ink-soft) 四处也都写着,漏数了。**letter-spacing
-   刻意不收**:search .badge 0.03em、inbox/topics 0.02em、search .chip 没写,这是
-   记档的观感现状,不趁合并偷改(346 err-box max-width 那条纪律);border/background
-   四处各不相同,本就不是交集。组选择器不改变各选择器自身的特异性(每条仍 (0,2,0)),
-   .badge.inbox / .tag.task / .dtask-due.overdue 那些 (0,3,0) modifier 照旧压得住。
-   共享规则与各视图余下声明**零重叠**,同权重跨文件不决胜。
-   908 D7:高度收成**一种** —— 行高 1 + 上下 4px + 1px 边 = 22px,与看板卡上那枚 `.task-meta .chip`(tasktime.css)同一形。
-   此前这一族走继承行高(19.2)+ 2px ⇒ 25.2,看板 22,搜索命中行的标签 chip 又没边 23.2,同一个「标签」三种高。
-   长文卡的 `.v-docs .tag`(docs.css)与卡片选标签的候选(inbox.css `.tag-picker .choice`)各自写着同一组值。 */
+/* 卡上那一行小字:标签、日期、优先级、所在的列。#163 起一律**不套框、不铺底** —— 一张卡上一排带边带底的小药丸,
+   谁也不突出,还都抢正文。标签 = 一粒色点 + 字(没颜色的就只有字);日期、优先级就是字,过期才上颜色。
+   五页的都在这一处写(看板卡那枚 `.task-meta .chip` 在 tasktime.css,同一形);特异性每条仍 (0,2,0),各页的 modifier 压得住。
+   高度照 908 D7 恒 22px(行高 1 + 上下 4 + 1px 透明边):一行里几枚并排、和看板那枚同高。 */
 .v-search .badge,
 .v-search .chip,
 .v-inbox .tag,
+.v-docs .tag,
 .v-topics .dtask-col,
 .v-topics .dtask-due,
 .v-topics .dtask-pri {
   font-size: var(--fs-12);
   line-height: 1;
-  padding: 4px 9px;
-  border-radius: var(--radius-pill);
+  padding: 4px 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
   color: var(--ink-soft);
+}
+/* 有颜色的标签前面那粒点,五页同一粒(颜色 = shared/tag-paint.ts 换过的那枚令牌)。 */
+.v-search .chip.tinted::before,
+.v-inbox .tag.tinted::before,
+.v-docs .tag.tinted::before,
+.task-meta .chip.topic.set.tinted::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-circle);
+  background-color: var(--tag-color);
 }
 
 /* 卡片入场的「浮起」—— 四个主视图的列表项共用(animation 引用散在各视图 CSS)。
@@ -195,7 +170,7 @@
    两处 9px+radius-sm、其余三视图 10px+radius-md,两种拼写并存、无一处登记差异理由,
    thumb 半径超半宽夹取后视觉本就近同[341 拖动落点线判例同型]、宽度差 1px 不可感)。
    一旦用 ::-webkit-scrollbar 定制,整条滚动条改走自绘,没写到的部件退回浏览器默认的
-   **白**:轨道白一层(被 thumb 的 3px 纸边遮掉大半),横竖同现时右下角那枚 corner 是
+   **白**:轨道白一层,横竖同现时右下角那枚 corner 是
    明晃晃的白方块(249;窄窗看板实见)——track/corner 必须铺 transparent。
    新增可滚容器把选择器加进这一组,别再各写各的。(161 / W4 A19 起同步浮层封了顶、长了自己滚,也在这一组。)
    900 C4:卡片 ⋯ 菜单 / 设置右栏 / 管理看板面板此前不在这张白名单里 ⇒ 显的是浏览器原生滚动条(暗档里一条白)。
@@ -241,8 +216,9 @@
 .fb-panel::-webkit-scrollbar-thumb,
 .fb-text::-webkit-scrollbar-thumb,
 .fb-scene pre::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border: 3px solid var(--paper);
+  background-color: var(--line-strong);
+  background-clip: padding-box; /* 四周那 3px 是空的,不是「刷成纸色」—— 滚动条也长在白面板上 */
+  border: 3px solid transparent;
   border-radius: var(--radius-md);
 }
 .v-board .col-body::-webkit-scrollbar-track,
@@ -378,13 +354,13 @@
   font: var(--fs-12)/1.4 var(--font-sans);
   letter-spacing: 0.04em;
   color: var(--ink-soft);
-  background: transparent;
-  border: 1px solid var(--line-strong);
+  background: var(--btn);
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
   padding: 3px 12px;
   cursor: pointer;
 }
-.fold-toggle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.fold-toggle:hover { color: var(--ink); border-color: var(--seal-line); }
 
 /* ---- 视口很矮时(900 C9):筛选条跟着内容一起滚 ----------------------------------------
    界面字号放到 200%(WebView 缩放 ⇒ CSS 视口只剩 ~630×350)时,页头 + 提示条 + 筛选条把这 350 吃掉近 300,

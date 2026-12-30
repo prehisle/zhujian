@@ -149,6 +149,7 @@ export function createComposeController(opts: {
 
   function bindSave(w: SaveWiring): () => Promise<void> {
     const doSave = async (): Promise<void> => {
+      await imgs.ready(); // 刚开机、上次没记下的图还在往回读:等它回来,跟着这一条走
       const submitted = w.input.value; // 提交那刻的快照:成功后用它清同内容的输入框/存底
       // 空的待办项在这里摘掉(901):两个视图的「记一笔 / 新建卡片」共用这一个出口,视图的 prepare 拿到的
       // 已是摘过的正文 —— 摘完为空就走它各自原有的空输入策略,不另造提示。⛔ `submitted` 仍是框里的原文:

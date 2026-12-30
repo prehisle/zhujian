@@ -5,6 +5,8 @@ async fn connect_and_auth(
     cfg: &SyncConfig,
     pumps: &mut Pumps,
     url: &str,
+    // 这一趟是在试新地址([`Errand::SwitchServer`])。
+    trying: bool,
 ) -> Result<Connected, String> {
     let wrote = t.wrote.clone();
     // **首次连接就被卡死的那一路也得有断网期 Hello**(实现审二轮 M1):这只计时器出生是空的,
@@ -27,15 +29,23 @@ async fn connect_and_auth(
             sig: sig.to_bytes().to_vec(),
             // 367:live 连接声明名册能力。**声明一个 cap 是一句承诺**(§5.5 的驳回理由),
             // 这一句的义务由片④整条兑现:收 `Roster`/`RosterNack`/`DeviceAdminOk`、按 §5.4
-            // 跑恒在轴、把 `Err` 归属改成白名单。`CAP_ACCOUNT_STATUS_V1` 仍**不**声明 ——
-            // 它的客户端义务(工序 6 的 `SeatClosed` 暂停发射)还没写。
-            caps: vec![CAP_DEVICE_ROSTER_V1.into()],
+            // 跑恒在轴、把 `Err` 归属改成白名单。账户状态那一枚的义务(认得、取号最大的)在
+            // `handle_server`;「收到 `SeatClosed` 就停发」不在它名下,见那个常量的头注。
+            caps: vec![CAP_DEVICE_ROSTER_V1.into(), CAP_ACCOUNT_STATUS_V1.into()],
         })
         .await?;
         loop {
             match recv_server(&mut ws, HANDSHAKE_SECS).await? {
                 // nonce 随连接一起交出去:`DeviceAdmin` 的签名要绑它(§5.5)。
                 ServerMsg::Authed => return Ok((ws, nonce)),
+                // 试新地址时,「不认」说的是那台服务器;照平时那句说就成了「你被移出去了」。
+                ServerMsg::Err { code, .. }
+                    if trying
+                        && [err_code::AUTH_FAILED, err_code::ACCOUNT_GONE]
+                            .contains(&code.as_str()) =>
+                {
+                    return Err("那台服务器上没有这个账户(一本空间只待在一台服务器上)".into());
+                }
                 ServerMsg::Err { code, msg } => return Err(human_err(&code, &msg)),
                 _ => continue,
             }
@@ -63,6 +73,7 @@ async fn connect_and_auth(
                     let _ = reply.send(Err(CONNECTING_BUSY.into()));
                     Woke::Handled
                 }
+                Some(Control::Errand(e)) => return Ok(Connected::Errand(e)),
             },
             w = pump_wait(pumps, &wrote, true) => w,
         };
@@ -75,7 +86,7 @@ async fn connect_and_auth(
 /// 建连期收到 UI 命令的统一回执(三条命令一句话,不各写各的)。
 const CONNECTING_BUSY: &str = "正在连接服务器,请稍后再试";
 
-/// [`connect_and_auth`] 的三种收场。
+/// [`connect_and_auth`] 的收场。
 enum Connected {
     /// 已鉴权的连接 + 本次握手那枚 challenge nonce(`DeviceAdmin` 签名绑它,§5.5)。
     Ready(Ws, Vec<u8>),
@@ -83,6 +94,8 @@ enum Connected {
     Reconfigured,
     /// 控制通道的发送端没了 = 壳层走了(同会话循环那一路)。
     HostGone,
+    /// 有事要办:不连了,回 `run` 顶去办。
+    Errand(Errand),
 }
 
 impl Drop for Ctx<'_> {
@@ -128,6 +141,7 @@ impl Drop for Ctx<'_> {
         // 没了依据;重连后仍无人在线会重新计满一个步长再说。
         self.set_status(|s| {
             s.roster = None;
+            s.account = None;
             s.boot_hint = None;
         });
     }
@@ -140,10 +154,12 @@ pub(super) async fn session(
     pumps: &mut Pumps,
     // 通告面归属已对齐吗(false = 本轮整个关掉通告面,见 reconcile_lan_ad_owner)。
     lan_ad_ready: bool,
+    // `Some` = `cfg` 里的地址是在试的新地址([`Errand::SwitchServer`]);认下了就取走。
+    trial: &mut Option<Done>,
 ) -> Result<SessionEnd, String> {
     let url = ws_endpoint(&cfg.server_url)?;
     // 建连与挑战应答鉴权(§4):**这一段泵照转**(实现审 H1,见 [`connect_and_auth`])。
-    let (mut ws, nonce) = match connect_and_auth(t, cfg, pumps, &url).await? {
+    let (mut ws, nonce) = match connect_and_auth(t, cfg, pumps, &url, trial.is_some()).await? {
         // **鉴权成功到会话仪式之间再自证一次**(实现审四轮 H1):建连期最后一次栅栏检查与
         // 服务器回 `Authed` 之间是一段谁也没查的窗口,而紧随其后的会话仪式(`reconcile` +
         // `on_relay_session_up` + Hello/Want/离线 op)全是拿 `cfg` 干的活——身份恰在这一窗
@@ -157,8 +173,19 @@ pub(super) async fn session(
         }
         Connected::Reconfigured => return Ok(SessionEnd::Reconfigured),
         Connected::HostGone => return Ok(SessionEnd::HostGone),
+        Connected::Errand(e) => return Ok(SessionEnd::Errand(e)),
     };
     *backoff = 1; // 鉴权成功才算连上,退避归位。
+    // 在试的新地址认得这个账户 ⇒ 写进库,这条连接接着当会话用。⛔ 别改成「另拨一次去试、试完就关」:
+    // 服务器一认下登录就把信箱搬给那条连接,关掉 = 箱里别的设备留的东西跟着丢。
+    if let Some(reply) = trial.take() {
+        let kept = set_server(&t.db.lock().expect("db mutex poisoned"), &cfg.server_url);
+        let failed = kept.is_err();
+        let _ = reply.send(kept);
+        if failed {
+            return Ok(SessionEnd::Reconfigured);
+        }
+    }
     // 拆开借:引擎槽要交给 `ctx`,别的几件留在本地给 select 臂用(读端与移交通道刻意不
     // 住在链路集里,否则那条臂会与 `ctx` 的可变借用打架,见 [`LanLinks::inbound_tx`])。
     let Pumps { slot, tick, handoff, lan_inbound, lan_faults, lan_hello_due, seat, .. } = pumps;
@@ -191,6 +218,7 @@ pub(super) async fn session(
         // 另抄一份常量:`tick` 是整个 runtime 那一根,生产恒 `HEARTBEAT_SECS`,验收把它
         // 压到毫秒级时这条性质跟着缩,不因环境而变。
         roster: RosterSched::new(tick.period() * ROSTER_PULL_TICKS),
+        account_rev: None,
         nonce,
         space_blocked: false,
         reopen_required: None,
@@ -257,6 +285,7 @@ pub(super) async fn session(
                     ctx.on_roster_refresh(&mut ws, reply).await?;
                     Woke::Handled
                 }
+                Some(Control::Errand(e)) => return Ok(SessionEnd::Errand(e)),
             },
             frame = ws.next() => {
                 let frame = frame
@@ -407,8 +436,11 @@ pub(super) async fn session(
                 ctx.on_boot_idle();
                 Woke::Handled
             },
-            _ = std::future::ready(()), if ctx.boot_out.is_some() => {
-                // boot_out 恒就绪,两次 tick 间可推完整快照——供流也必须先过闸
+            // 停在 [`BOOT_UNACKED_MAX`] 块上时,叫醒它的就是下一枚回执(上面收帧那一臂)。
+            _ = std::future::ready(()),
+                if ctx.boot_out.is_some() && ctx.boot_unacked() < BOOT_UNACKED_MAX =>
+            {
+                // 回执来得快时,两次 tick 间可推完整快照——供流也必须先过闸
                 // (旧纪元库在切换中当引导源,正是隔离不变量要断的路)。
                 if session_gate_tripped(&t.db, cfg) {
                     return Ok(SessionEnd::Reconfigured);

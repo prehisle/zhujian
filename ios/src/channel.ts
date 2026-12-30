@@ -20,5 +20,8 @@ export const PRIVACY_URL = "https://zhujian.app/privacy.html";
 
 export const SITE_URL = "https://zhujian.app";
 
+/** 不给「去付款」:苹果不许应用指去别处付款(为什么见 `android/src/channel.ts`)。应用内购买是另一件事(`docs/iap-plan.md`)。 */
+export const PAY_ON_SITE: boolean = false;
+
 /** 苹果这一份还没有应用备案(要先有苹果的证书,#129)。 */
 export const ICP_FILING: string | null = null;

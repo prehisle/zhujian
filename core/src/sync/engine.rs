@@ -94,7 +94,8 @@ const QUARANTINE_REASON_MAX: usize = 512;
 ///
 /// **不需要轮转游标**(与 [`BLOB_WANT_BATCH`] 的关键差别):被处理过的行要么 `DELETE`、
 /// 要么 `validator_ver` 抬到当前,两条路都让它**离开 `WHERE` 的工作集**,故工作集严格
-/// 单调收缩、不存在「排最前那几行永远挡着后面」的饿死面,顺序取谁都行。
+/// 单调收缩、不存在「排最前那几行永远挡着后面」的饿死面,顺序取谁都行。(碰上本地故障、没有
+/// 下落的那几行留着,下一拍重来。)
 ///
 /// **这个数封的只是「隔离恢复直接新增的 want」**(实现审 M1/二轮 M2),别读大:
 /// * `drain` 跑到不动点,顺带解锁的既存 pending 可产出**远多于 16** 的 `Event`(与 CPU),
@@ -106,6 +107,8 @@ const QUARANTINE_REASON_MAX: usize = 512;
 // (夹具 20 行 - 一批 16 = 4)。写死那个 4 的话,批上限一改,那只测就在错的期望上红,
 // 而它真正该喊的是「夹具不再越过批上限了」。
 pub(crate) const QUARANTINE_REVERIFY_BATCH: usize = 16;
+// 一批里先放出来的,不许被后放出来的挤出槽池([`Engine::slot_insert`] 挑最久没碰的那只驱逐)。
+const _: () = assert!(ORIGIN_SLOT_CAP > QUARANTINE_REVERIFY_BATCH);
 /// 时钟偏斜提示阈值(§11 SHOULD,评审 P2-h 轮 L1):远端 op 的 HLC 墙钟比本机快过
 /// 24h = LWW 长期偏向它,一次性提示查系统时间(不拒帧——对端时间可能真错,拒了反而
 /// 卡住同步)。
@@ -741,6 +744,17 @@ impl OriginSlot {
             touched,
         }
     }
+
+    /// 除了队列以外的那几格(见 [`Engine::drain`]:队列另有办法放回去,不必每趟抄一遍)。
+    fn without_queue(&self) -> OriginSlot {
+        OriginSlot {
+            queue: BTreeMap::new(),
+            suspended: self.suspended.clone(),
+            suspend_reported: self.suspend_reported.clone(),
+            wanted: self.wanted,
+            touched: self.touched,
+        }
+    }
 }
 
 /// sans-io 收端引擎。除 quarantined/breaker(镜像持久层,装配时装载)外,字段都是
@@ -850,14 +864,13 @@ pub struct Engine {
     /// 好几天)。续做由**心跳**驱动,判据口见 [`Engine::needs_reverify_tick`]。
     /// **保守取值**:批取满即置位,下一批可能空跑一次——空跑只是一条 `SELECT … LIMIT`。
     reverify_backlog: bool,
-    /// **行已放出隔离表,但 drain/outbound 还欠着**(实现审三轮 H2)。
+    /// **放出隔离表的那几枚,outbound 还欠着**(实现审三轮 H2)。
     ///
-    /// 与上面那一位是两件事,**不能合并**:上面问的是「SQL 里还可能有行吗」,而恢复分支
-    /// 一旦 `DELETE` 成功,那些行就**永远不会再被 `WHERE` 选中**——此后 drain 若失败,
-    /// 光靠上面那位是认领不回来的(下一拍 `rows` 空 → `full=false` → 位子被清成 false,
-    /// 既不会再 drain 也不会 outbound,留下「已归池却没结算的 op」和「翻案产出却没推出去
-    /// 的本机修正 op」两类无主义务)。故另设这一位:`slot_insert` 一成功就置起来
-    /// (op 从那一刻起就在内存池里躺着),drain **与** outbound 两件都做成才清。
+    /// 与上面那一位是两件事,**不能合并**:上面问的是「SQL 里还可能有行吗」,而行随回放那一趟
+    /// 一起删掉以后就**永远不会再被 `WHERE` 选中**——此后 outbound 若失败,光靠上面那位是
+    /// 认领不回来的(下一拍 `rows` 空 → `full=false` → 位子被清成 false,「翻案产出却没推
+    /// 出去的本机修正 op」就此无主)。故另设这一位:放出来那一刻置起来,outbound 做成才清。
+    /// (回放那一趟没走完的不归它管:没有下落的那几行都还在表里,靠上面那位重来。)
     settle_pending: bool,
     /// op 追赶供流的计划表(§6.2 ⑤(a);L-d″ 第⑤笔)。**`Arc` 是把手不是所有权**——
     /// 所有权仍在 `EngineSlot.ops`,那里 `retire` 时换整只,故新一代引擎必然拿到新那只
@@ -1910,7 +1923,7 @@ impl Engine {
     /// 位**恒不可达**——264 判过同一条:不可达的防护就是死码。
     ///
     /// 代价是这个门槛的正确性依赖远处那句保守置位,故由
-    /// `reverify_still_owes_a_drain_after_the_row_is_gone` 直接钉住「drain 失败之后这里
+    /// `reverify_still_owes_an_outbound_after_the_row_is_gone` 直接钉住「没做成之后这里
     /// 必须还是 true」——**不变量靠测试钉,不靠冗余代码兜**。
     pub fn needs_reverify_tick(&self) -> bool {
         self.reverify_backlog
@@ -2056,12 +2069,16 @@ impl Engine {
         }
 
         let wm = watermark(conn, &origin)?;
-        // 该 origin 已应用日志的 hlc 上界(日志无洞且双序一致,MAX 即最后一条;本帧
+        // 该 origin 已应用日志的 hlc 上界(日志无洞且双序一致,最后一条的就是最大的;本帧
         // 处理期间不 drain,循环外查一次即可)——池中无前驱时的双序下界。
+        // ⛔ 别写成 `MAX(hlc)`:没有 (origin, hlc) 的索引,那是把这台的日志从头翻一遍,而每收
+        // 一帧都要问一次 —— 记得越多、收得越慢(#158)。
         let applied_max_hlc: Option<String> = conn
-            .query_row("SELECT MAX(hlc) FROM oplog WHERE origin = ?1", [&origin], |r| {
-                r.get::<_, Option<String>>(0)
-            })
+            .prepare_cached(
+                "SELECT hlc FROM oplog WHERE origin = ?1 ORDER BY origin_seq DESC LIMIT 1",
+            )
+            .and_then(|mut s| s.query_row([&origin], |r| r.get(0)))
+            .optional()
             .map_err(|e| e.to_string())?;
         for op in ops {
             if op.origin_seq <= wm {
@@ -2087,7 +2104,8 @@ impl Engine {
                 return self.freeze(conn, &origin, reason, out);
             }
             let hlc_owner: Option<String> = conn
-                .query_row("SELECT op_id FROM oplog WHERE hlc = ?1", [&op.hlc], |r| r.get(0))
+                .prepare_cached("SELECT op_id FROM oplog WHERE hlc = ?1")
+                .and_then(|mut s| s.query_row([&op.hlc], |r| r.get(0)))
                 .optional()
                 .map_err(|e| e.to_string())?;
             if let Some(k) = hlc_owner {
@@ -2156,7 +2174,7 @@ impl Engine {
                 }
             }
         }
-        self.drain(conn, clock, out)?;
+        self.drain(conn, clock, &[], out)?;
         // 池上限(评审①-M5)在 drain **之后**查:连续可应用的大帧(hello 一次补几百
         // 条)drain 完池自然空,永不误杀;drain 后仍滞留的才是「洞/挂起后面的堆积」
         // ——这正是上限要防的内存增长。超限丢该 origin 全部 pending(整槽释放,§5.1
@@ -2232,17 +2250,89 @@ impl Engine {
         Ok(())
     }
 
-    /// 连续喂入到不动点:每个 origin 只要队头 seq == watermark+1 就出队喂
-    /// apply_remote_op;任何 op 落地 → 全部挂起头解锁重试(§5.3)。队列喂空 =
-    /// 缺口补齐 → 整槽删除即释放(§5.1:不留半释放状态)。
+    /// 一趟回放([`Self::drain_queue`])= **一个事务**(#158)。
     ///
-    /// 输出写**调用方**的缓冲（实现审三轮 H1）：这个循环里遍布已提交的事实——隔离行已
-    /// INSERT、槽已释放、翻案已落库——而任何一条 op 的本地故障都会 `?` 出去。私有 `Vec`
-    /// 的话，那些事实的通知就随 Err 一起没了，而它们**已经发生**，没人会再报一次。
+    /// 每枚 op 仍各自原子:[`replay::apply_remote_op`] 自带一个保存点,拒收只退它自己。包这一层
+    /// 省的是重复的活 —— 同一张页整趟只写一遍、整趟只等一次盘。逐枚提交的话,对端收一次
+    /// 5000 条的导入(一万五千枚 op)要半分钟。
+    ///
+    /// **成了败了都提交**:一枚本地故障已经由它自己的保存点退干净,它前面落地的照样算数。
+    ///
+    /// **提交没成 = 这一趟什么都没发生**。规矩与从前「一枚没提交成就放回队头」是同一条,单位从一枚
+    /// 变成一趟:池子、隔离名册与 breaker 原样摆回开头那份,这一趟写进 `out` 的通知作废(说的都是
+    /// 没发生的事)。时钟与缺字节清单刻意不退:都停在安全那一侧,同一批重来时自己对上。
+    ///
+    /// `released` = 刚从隔离里放出来的那几台([`Self::reverify_quarantined`]),它们的隔离行在这儿删:
+    /// 那份材料可能是世上唯一的一份,删它与它的下落必须是同一次提交。删不掉 = 这一趟没存住。
     fn drain(
         &mut self,
         conn: &mut Connection,
         clock: &mut Clock,
+        released: &[String],
+        out: &mut Vec<Output>,
+    ) -> Result<(), String> {
+        let (said, roster, breaker) = (out.len(), self.quarantined.clone(), self.breaker.clone());
+        let slots: Vec<(String, OriginSlot)> =
+            self.slots.iter().map(|(o, s)| (o.clone(), s.without_queue())).collect();
+        let mut taken = vec![];
+        conn.execute_batch("BEGIN").map_err(|e| e.to_string())?;
+        let done = self.drain_queue(conn, clock, &mut taken, out);
+        let stored = self
+            .clear_released(conn, released)
+            .and_then(|()| conn.execute_batch("COMMIT").map_err(|e| e.to_string()));
+        let Err(e) = stored else { return done };
+        out.truncate(said);
+        self.quarantined = roster;
+        self.breaker = breaker;
+        // 一趟里只拆槽、不建槽 ⇒ 还在的都在开头那份里,离了池的也都有槽可回。
+        let mut left = std::mem::take(&mut self.slots);
+        for (origin, mut slot) in slots {
+            if let Some(s) = left.remove(&origin) {
+                slot.queue = s.queue;
+            }
+            self.slots.insert(origin, slot);
+        }
+        for (origin, p) in taken {
+            let slot = self.slots.get_mut(&origin).expect("开头就有它的槽");
+            slot.queue.insert(p.op.origin_seq, p);
+        }
+        // 盘满、IO 错这类会让 SQLite 自己把整个事务退掉,那时没有事务可退了。
+        if !conn.is_autocommit() {
+            conn.execute_batch("ROLLBACK").map_err(|e| e.to_string())?;
+        }
+        Err(done.err().unwrap_or(e))
+    }
+
+    /// 放出来的那几台里有了下落的,隔离行删掉:落了地的、转成普通挂起的。又被判成毒的,那一行刚换成
+    /// 新的,留着;还没轮到的(前头出了本地故障)也留着。
+    fn clear_released(&self, conn: &Connection, released: &[String]) -> Result<(), String> {
+        for origin in released.iter().filter(|o| !self.quarantined.contains(*o) && !self.waiting(o)) {
+            conn.execute("DELETE FROM sync_quarantine WHERE origin = ?1", [origin])
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// 刚放出来的这一台还没有下落:它那枚躺在池里,又没挂起。
+    fn waiting(&self, origin: &str) -> bool {
+        self.slots.get(origin).is_some_and(|s| s.suspended.is_none())
+    }
+
+    /// 连续喂入到不动点:每个 origin 只要队头 seq == watermark+1 就出队喂
+    /// apply_remote_op;任何 op 落地 → 全部挂起头解锁重试(§5.3)。队列喂空 =
+    /// 缺口补齐 → 整槽删除即释放(§5.1:不留半释放状态)。
+    ///
+    /// 输出写**调用方**的缓冲（实现审三轮 H1）：这个循环里遍布做成了的事——隔离行已
+    /// INSERT、槽已释放、翻案已落库——而任何一条 op 的本地故障都会 `?` 出去。私有 `Vec`
+    /// 的话，那些事实的通知就随 Err 一起没了，而它们**已经发生**，没人会再报一次。
+    ///
+    /// `taken` 收的是离了池、没放回去的每一枚(落了地的、判成毒的、跟着毒的那枚整槽拆掉的):
+    /// 提交没成时要原样放回。
+    fn drain_queue(
+        &mut self,
+        conn: &mut Connection,
+        clock: &mut Clock,
+        taken: &mut Vec<(String, PendingOp)>,
         out: &mut Vec<Output>,
     ) -> Result<(), String> {
         loop {
@@ -2282,6 +2372,7 @@ impl Engine {
                                 s.suspend_reported = None;
                             }
                             self.settle_outcome(&p.op, outcome, &pre, out);
+                            taken.push((origin.clone(), p));
                         }
                         // 本地 IO/SQL 故障(typed poison §4):与 op 内容无关,原样
                         // 冒泡给会话层(断线重连重喂),不挂起不隔离——挂起会把本地
@@ -2298,7 +2389,12 @@ impl Engine {
                         // 存进隔离行(此后帧到即丢、源可能永不重发,不存则升级重验
                         // 无材料),不放回池。
                         Err(replay::OpError::InvalidOp(reason)) => {
-                            self.quarantine_origin(conn, &origin, &p, &reason, out)?;
+                            let filed = self.quarantine_origin(conn, &origin, &p, &reason, out);
+                            taken.push((origin.clone(), p));
+                            filed?;
+                            // 整槽释放(§5.1)。
+                            let slot = self.slots.remove(&origin).expect("刚取过");
+                            taken.extend(slot.queue.into_values().map(|p| (origin.clone(), p)));
                             break;
                         }
                         // UnsupportedVocab(版本偏斜)/ DependencyMissing(因果未到)
@@ -2372,7 +2468,7 @@ impl Engine {
     /// **纯内存、不可失败**(实现审四轮 H2)——库事实由 [`settle_precheck`] 在 apply
     /// **之前**取好。原先这里自己查库,而那时 op 已经写进 oplog、水位已经推进、它自己
     /// 也已经离开队列:查询一失败,这枚 op 的收尾(缺字节登记 / 死图清理)就**再没有人
-    /// 重来**——`settle_pending` 只记得「还欠一次 drain」,重放不了「哪一枚 op 还欠
+    /// 重来**——`settle_pending` 只记得「还欠一次 outbound」,重放不了「哪一枚 op 还欠
     /// settle」。与其加一份可重入的 settlement 记录,不如**把失败点搬走**。
     fn settle_outcome(
         &mut self,
@@ -2920,11 +3016,12 @@ impl Engine {
         // 一遍,表照涨,这道上界被打回原形。反过来排:trip 失败则这一行不落、origin 不
         // 入册,水位没动,对端的 hello/want 会把同一枚 op 再送来一遍,下次重试。
         // (trip 成功而 INSERT 失败是安全的那一侧:breaker 只会更严。)
+        // 数的是**别的**行:它自己那一行要是还在(放出来又被判成毒的),下面是换掉、不是多一行。
         let (rows, bytes): (i64, i64) = conn
             .query_row(
                 "SELECT COUNT(*), COALESCE(SUM(COALESCE(length(op_blob), 0) + length(reason)), 0) \
-                 FROM sync_quarantine",
-                [],
+                 FROM sync_quarantine WHERE origin <> ?1",
+                [origin],
                 |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .map_err(|e| e.to_string())?;
@@ -2955,7 +3052,6 @@ impl Engine {
         )
         .map_err(|e| e.to_string())?;
         self.quarantined.insert(origin.into());
-        self.slots.remove(origin); // 整槽释放(§5.1)。
         out.push(Output::Event(Event::OriginQuarantined {
             origin: origin.into(),
             relay_from: p.relay_from.clone(),
@@ -2989,7 +3085,8 @@ impl Engine {
     /// 升级重验状态机(§4):对 `validator_ver < 当前版本` 且有完整材料(op_blob)的
     /// 隔离行,以新校验器重跑——
     ///   * 仍 InvalidOp → 保留,只把 validator_ver 抬到当前(下次升级前不再重跑);
-    ///   * 变 UnsupportedVocab → 清隔离、op 放回 pending(drain 会按型转普通版本挂起);
+    ///   * 变 UnsupportedVocab → 清隔离、op 放回 pending(drain 会按型转普通版本挂起);隔离行在
+    ///     那一趟里才删,下同;
     ///   * shape 已接受 → 清隔离、op 放回 pending、发 want{watermark+1} 追回被丢弃的
     ///     后续帧;到 apply 位置仍状态型 Invalid → drain 里以新 validator_ver 重新隔离。
     /// op_blob 为 NULL 的行(超限指纹档)不可自动重验,原样保留等人工。
@@ -3023,6 +3120,44 @@ impl Engine {
         // 永久躺住——两边不对称,取保守的那边。
         let full = rows.len() == QUARANTINE_REVERIFY_BATCH;
         self.reverify_backlog = true;
+        let mut released: Vec<String> = vec![];
+        let done = self.release(conn, clock, rows, &mut released, out);
+        // **没有下落的照旧隔离着**:行还在表里,名册补回、池里那份拿掉,下一拍重放。名册与表恒是同一份 ——
+        // ⛔ 停在「行还在、名册里却没有」的半路上的话,它的帧收得进来:同一个序号上能落下另一枚 op(随后
+        // 行一删,分叉的证据也没了),还可能先被冻结、再从这条路绕过去。
+        for origin in released {
+            if self.waiting(&origin) {
+                self.slots.remove(&origin);
+                self.quarantined.insert(origin);
+            }
+        }
+        done?;
+        // 判据是**这一位**,不是「本批放了谁」(实现审三轮 H2):上一拍行已经删了、outbound 却
+        // 没做成的,此刻在 SQL 里已经一行都选不到,只有它记得那笔债。
+        if self.settle_pending {
+            // **放出来之后必须 outbound**(实现审 H4),与 `on_ops` 尾部同款:回放「图 N」
+            // 撞号翻案会真写一枚本机 `set_field` op(`replay.rs`),不当场推的话,稳定的
+            // 纯 LAN 会话里它可以无限期不发——会话仪式那条路是先 outbound 后 reverify,
+            // 兜不到这一枚。
+            self.outbound(conn, out)?;
+            self.settle_pending = false;
+        }
+        // 全程无本地故障才落准确值(见开头那段)。
+        self.reverify_backlog = full;
+        Ok(())
+    }
+
+    /// [`Self::reverify_quarantined`] 的前一半:逐行重判,放得出来的进池、走一趟回放。
+    ///
+    /// `released` 由调用方持有:哪一步 `?` 出去了,它都要照着这份名单收拾。
+    fn release(
+        &mut self,
+        conn: &mut Connection,
+        clock: &mut Clock,
+        rows: Vec<(String, Vec<u8>)>,
+        released: &mut Vec<String>,
+        out: &mut Vec<Output>,
+    ) -> Result<(), String> {
         for (origin, blob) in rows {
             let Ok(op) = serde_json::from_slice::<RemoteOp>(&blob) else {
                 // 材料本身坏了(不该发生):当「仍 Invalid」处置,抬版本保留。
@@ -3051,11 +3186,8 @@ impl Engine {
                 // shape 过(Ok)或转版本挂起(UnsupportedVocab):清隔离、op 归池——
                 // 后续由 drain 按型处置(apply 层状态型仍可能重新隔离,带新版本号)。
                 _ => {
-                    // **先把会失败的事做完,再动那份唯一材料**(实现审 H3)。原先 DELETE
-                    // 打头,其后的 watermark 查询 / `slot_insert` 一旦本地故障,这枚 op
-                    // **既没进 oplog、隔离表里那份唯一完整材料也已经没了** = 真丢数据。
-                    // 反过来排:失败只让这一行留在表里下轮重做(op_id 幂等,重做无害)。
-                    // 与 `on_lan_link_up` 同一条纪律——**改状态之前先把会失败的事做完**。
+                    // **那一行这里不删**(实现审 H3 的那份「唯一完整材料」):由下面那趟
+                    // [`Self::drain`] 和它的下落一起定。
                     let need = watermark(conn, &origin)? + 1;
                     self.slot_insert(
                         conn,
@@ -3066,15 +3198,8 @@ impl Engine {
                         },
                         out,
                     )?;
-                    // 入池成功那一刻起就欠一次结算(实现审三轮 H2):op 已在内存池里躺着,
-                    // 而这一行马上就要离开 `WHERE` 的工作集——`reverify_backlog` 认领不了
-                    // 它,得由这一位来。置位在 `DELETE` **之前**是刻意的:DELETE 失败时
-                    // 下一拍照样能选到这行重做一遍(op_id 幂等),多空转一次 drain 无害,
-                    // 而漏置一次就是永久无人认领。
-                    self.settle_pending = true;
-                    conn.execute("DELETE FROM sync_quarantine WHERE origin = ?1", [&origin])
-                        .map_err(|e| e.to_string())?;
                     self.quarantined.remove(&origin);
+                    self.settle_pending = true;
                     // 追回隔离期间帧到即丢的后续 op(§4):谁有谁答;节流状态在槽内。
                     if let Some(slot) = self.slots.get_mut(&origin) {
                         slot.wanted = Some(need);
@@ -3085,24 +3210,14 @@ impl Engine {
                         route_hint: RouteHint::Auto,
                         msg: Msg::Want { origin: origin.clone(), from_seq: need },
                     });
+                    released.push(origin);
                 }
             }
         }
-        // 判据是**这一位**,不是「本批恢复了谁」(实现审三轮 H2):上一拍放出来却没 drain
-        // 成的行,此刻在 SQL 里已经一行都选不到,只有它记得那笔债。
-        if self.settle_pending {
-            self.drain(conn, clock, out)?;
-            // **drain 之后必须 outbound**(实现审 H4),与 `on_ops` 尾部同款:回放「图 N」
-            // 撞号翻案会真写一枚本机 `set_field` op(`replay.rs`),不当场推的话,稳定的
-            // 纯 LAN 会话里它可以无限期不发——会话仪式那条路是先 outbound 后 reverify,
-            // 兜不到这一枚。
-            self.outbound(conn, out)?;
-            // 两件都做成才销账;中间任一步 `?` 出去,位子留着下一拍重来。
-            self.settle_pending = false;
+        if released.is_empty() {
+            return Ok(());
         }
-        // 全程无本地故障才落准确值(见开头那段)。
-        self.reverify_backlog = full;
-        Ok(())
+        self.drain(conn, clock, released, out)
     }
 }
 
@@ -3464,12 +3579,9 @@ fn window_fingerprint<'a>(keys: impl Iterator<Item = &'a String>) -> u64 {
 
 /// 单 origin 水位 = 本机日志该 origin 的 MAX(origin_seq)(严格连续应用保证无洞)。
 fn watermark(conn: &Connection, origin: &str) -> Result<i64, String> {
-    conn.query_row(
-        "SELECT COALESCE(MAX(origin_seq), 0) FROM oplog WHERE origin = ?1",
-        [origin],
-        |r| r.get(0),
-    )
-    .map_err(|e| e.to_string())
+    conn.prepare_cached("SELECT COALESCE(MAX(origin_seq), 0) FROM oplog WHERE origin = ?1")
+        .and_then(|mut s| s.query_row([origin], |r| r.get(0)))
+        .map_err(|e| e.to_string())
 }
 
 /// 全量水位向量(hello 的 payload)。BTreeMap 保证遍历序确定。

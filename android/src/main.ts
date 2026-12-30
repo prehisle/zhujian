@@ -11,7 +11,9 @@ import { invoke } from "./ipc";
 import { listen } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { applyStaticI18n, currentLangChoice, initLang, setLangChoice, t, type LangChoice } from "./i18n";
-import { currentThemeMode, initTheme, setThemeMode, type ThemeMode } from "./theme";
+import { currentThemeMode, initTheme, setPalette, setThemeMode, type ThemeMode } from "./theme";
+import { palettePicks } from "../../shared/palettes";
+import { tagPaint } from "../../shared/tag-paint";
 import { currentTextSize, initTextSize, setTextSize, type TextSize } from "./textsize";
 import {
   getCurrentSpace,
@@ -62,6 +64,7 @@ import {
   showBar,
   showError,
   showUndone,
+  slotHtml,
   splitCols,
 } from "./ui";
 import { errDetail, errText, initErr, showErr } from "./err";
@@ -92,12 +95,14 @@ import {
   type Board,
 } from "./columns";
 import { initTaskMove, inView } from "./taskmove";
-import { initBoardScroll, restoreBoardScroll, scrollByFor } from "./boardscroll";
-import { initChromeHide, showChrome, syncPeek } from "./chromehide";
+import { columnOf, initBoardScroll, restoreBoardScroll, scrollByFor } from "./boardscroll";
+import { blanksAbove, type LazyMemo, lazyCards, lazyMemo } from "../../shared/lazy-cards";
+import { chromeMoved, initChromeHide, showChrome, syncPeek } from "./chromehide";
+import { gliding } from "./glide";
 import { capturePhoto, composeImages, compressImagesOn, PICK_MAX, pickImages, setCompressImages } from "./images";
 import { INPUT_DEBOUNCE_MS } from "./timing";
 // **平台接缝**(OH-d/D3):只在安卓壳里存在的那三条命令。鸿蒙那端由 vite 换成另一份实现。
-import { HAS_BROWSER, HAS_NOTIFICATION, HAS_SAF_BRIDGE, HAS_TEXT_ZOOM, notifyPermissionGranted, notifyPermissionOk, takeDeepLink, takeSharedText, writeClipboard } from "./platform";
+import { HAS_BROWSER, HAS_SAF_BRIDGE, notifyPermissionGranted, notifyPermissionOk, takeDeepLink, takeSharedText, writeClipboard } from "./platform";
 // **渠道接缝**(651):这份包发给谁 —— 鸿蒙那端同样由 vite 换成国内渠道那份。
 import { checkUpdate, ICP_FILING, PRIVACY_URL, SITE_URL, SYNC_DEFAULT_URL, type MobileUpdate } from "./channel";
 import { initDueReminder, reminderCfg, saveReminderCfg, sendTestNotification } from "./reminder";
@@ -126,12 +131,14 @@ import {
 import { closeEditSheetNow, initEditSheet, isEditSheetDirty, isEditSheetOpen, saveEditSheet } from "./editsheet";
 import { closeDatePickNow, initDatePick, isDatePickOpen } from "./datepick";
 import { closeMoreSheetNow, initMoreSheet, isMoreSheetOpen } from "./moresheet";
+import { closeFilterSheet, closeFilterSheetNow, initFilterSheet, isFilterSheetOpen, openFilterSheet, type FilterFace } from "./filtersheet";
 import { disconnectThumbObserver, fillThumb, hydrateThumbs } from "./thumbs";
 import { onFoldClick, resettleFolds, settleFolds } from "./fold";
 import { closeViewerNow, initViewer, isViewerOpen, openLocalViewer, openViewer } from "./viewer";
 import {
   configuredServer,
   currentGone,
+  goneWord,
   dismissScanOverlay,
   forgetGone,
   goneSpaces,
@@ -227,6 +234,9 @@ let allFilterTopics: filter.FilterTopic[] = [];
 let navSeq = 0;
 // 「记下」single-flight(146 ▲H1):在飞期间禁再点、禁 mode/pane/空间切换。
 let captureSaving = false;
+/** 「记下」之后图还在一张张存:记一笔框里的灰字说存到第几张(#158)。字和图那一刻都已经收走,
+ *  手机原图一张约半秒,九张四秒多 —— 不说一声,看着像刚写的东西没了。空串 = 没在存。 */
+let storingHint = "";
 // 在飞期间发生过新输入/分享追加(哪怕后来又删空,实现审 L1):成功回执据此判
 // 「用户正在打字」——不 blur、不抢焦点、不滚动;别用「框是否为空」当替身。
 let captureLiveTouched = false;
@@ -313,7 +323,7 @@ function homeOf(it: TimelineItem): ViewMode | "docs" {
 // 任务面的分组 = **当前空间真实的那几列**(B-f 第 1 段起从库里来;此前是四值字面量)。
 // 序 = core 按 position 排好的序;空组不显;组内沿时间倒序 —— 手机不读 position、不做拖排,
 // 组内时间序是本端自己的确定性顺序(146 §2.1)。
-// ⚠ 0043 起已删但还扣着卡的列**不再**留在看板上,统一进收容区(multiboard-plan §3a;切换那排末尾那一枚)。
+// ⚠ 0043 起已删但还扣着卡的列**不再**留在看板上,统一进收容区(multiboard-plan §3a;换看板那张单子的末行)。
 // 0043(multiboard-plan §6 第 4 段):只画**当前那块看板**的列;看着收容区时 = 收容区那几列,节头说来处。
 const taskSections = (view: BoardView | null): { stage: string; label: string }[] => {
   if (view === null) return [];
@@ -324,7 +334,7 @@ const taskSections = (view: BoardView | null): { stage: string; label: string }[
 const boardsReady = (): boolean => liveBoards().length > 0;
 type BoardView = Board | typeof HOLDING;
 /** 这一次投影画的是哪块看板(任务面 ∧ 看板已落定;否则 null)。mbopt M14:**每次投影只解析一次**(currentView 要读 localStorage
- *  再滤一遍看板),往下传给分节 / 筛选条 / 切换排;此前一次重画要解析七回左右。⛔ 只在 projectTimeline 里写。 */
+ *  再滤一遍看板),往下传给分节 / 筛选条 / 换看板的单子;此前一次重画要解析七回左右。⛔ 只在 projectTimeline 里写。 */
 let shownView: BoardView | null = null;
 /** 横滚位置按「空间 + 看板」记的那枚身份串(boardscroll.ts;mbopt M4)。随 shownView 一起写。 */
 let shownBoardKey = "";
@@ -349,7 +359,7 @@ const PRIORITY_LABEL: Record<number, string> = {
 };
 
 // 截止日期相对表达(抄桌面 src/tasktime.ts 的 dueState/dueLabel 算法,两端不共享代码——
-// 同 PRIORITY_LABEL 那行既有的形)。今天/逾期用朱砂强调追平桌面看板「一眼看出」的效果;
+// 同 PRIORITY_LABEL 那行既有的形)。今天加深、逾期用「过期」那个颜色,追平桌面看板「一眼看出」的效果;
 // 完成态的视觉降噪交给 CSS 的 `.card.done .chip.due`(同 `.pill` 那条已有的做法),这里
 // 不用管 done。
 function localToday(): string {
@@ -428,7 +438,7 @@ function dueSummaryFullLabel(late: number, now: number, soon: number): string {
 //    「想法 sits in a per-day timeline → time-of-day only; 回收站 is flat → full stamp」)。
 function renderCard(it: TimelineItem, hideTopic: string | null, underDayHead = false): string {
   // 906(用户拍「卡片左边…那么丑,要做」):任务卡左边那枚勾完成的圆圈撤了 —— 「完成」是操作面第一层最前面那一枚
-  // (cardpanel.ts renderActions,出现条件 = 原来画圆圈的条件),正文左缘与随记卡同一条线。已完成的卡在正文前带一枚朱砂 ✓
+  // (cardpanel.ts renderActions,出现条件 = 原来画圆圈的条件),正文左缘与随记卡同一条线。已完成的卡在正文前带一枚 ✓
   // (index.html `.card.done .content::before`,同桌面看板完成列);挪回去走操作面的「列」那枚。
   const done = isDoneStage(it.stage);
   // ⛔ 卡上不再盖状态印(用户面 85 ④ / ui-consistency M10):任务面**恒按状态分段**
@@ -439,7 +449,7 @@ function renderCard(it: TimelineItem, hideTopic: string | null, underDayHead = f
     .filter((t) => t.id !== hideTopic)
     .map(
       (t) =>
-        `<span class="chip topic${t.color ? " tinted" : ""}"${t.color ? ` style="--tc:${esc(t.color)}"` : ""}>${esc(t.title)}</span>`,
+        `<span class="chip topic${t.color ? " tinted" : ""}"${t.color ? ` style="--tc:${esc(tagPaint(t.color))}"` : ""}>${esc(t.title)}</span>`,
     )
     .join("");
   // 配图缩略(117):只渲染占位框,字节滚到可视区才拉(thumbObserver)。
@@ -455,7 +465,7 @@ function renderCard(it: TimelineItem, hideTopic: string | null, underDayHead = f
         .join("")}</div>`
     : "";
   // 120:data-id 供卡片操作面板定位;截止/优先级角标(任务行、有值才显)。截止追平桌面
-  // 看板:相对日期文字 + 今天/逾期朱砂强调,不再是原始 ISO 串。
+  // 看板:相对日期文字 + 今天加深 / 逾期上色,不再是原始 ISO 串。
   const meta: string[] = [];
   if (it.due_on) {
     const today = localToday();
@@ -597,15 +607,17 @@ function renderDayGroups(items: TimelineItem[], hideTopic: string | null): strin
   const n = (noteCols = measureNoteCols());
   const days: { head: string; cards: string[] }[] = [];
   let key: string | null = null;
+  let i = 0;
   for (const it of items) {
     const k = dayKey(it.created_at);
     if (k !== key) {
       days.push({ head: `<h3 class="tl-sec">${esc(dayLabel(it.created_at))}</h3>`, cards: [] });
       key = k;
     }
-    days[days.length - 1].cards.push(renderCard(it, hideTopic, true));
+    days[days.length - 1].cards.push(slot(i++, it, hideTopic, true));
   }
-  const section = (d: { head: string; cards: string[] }, body: string) => `<section class="tl-group">${d.head}${body}</section>`;
+  // `data-far`:这一天一张卡都还没画出来,节头先不吸顶(index.html);画出头一张时由 drawn 摘掉。
+  const section = (d: { head: string; cards: string[] }, body: string) => `<section class="tl-group" data-far>${d.head}${body}</section>`;
   const flow = (c: string[][]) => `<div class="tl-cols tl-flow">${c.map((x) => `<div class="tl-col">${x.join("")}</div>`).join("")}</div>`;
   if (n === 1) return days.map((d) => section(d, d.cards.join(""))).join("");
   const out: string[] = [];
@@ -633,6 +645,42 @@ function renderDayGroups(items: TimelineItem[], hideTopic: string | null): strin
   flush();
   return out.join("");
 }
+
+// ---- 几百上千条时只画眼前那几屏(#158)----
+/** 这几张真卡刚进文档(头一批、后来滚到了才换上的都走这里)。 */
+function drawn(cards: HTMLElement[]): void {
+  // 159 / W3 Q8(WM-26 / X-06):过滤词在卡上标红(同搜索命中;整串匹配,与 applyFilter 同一口径)。
+  // ⚠ 排在量折叠之前:标红改了字重,夹线要按标完的样子量。
+  const q = filters[viewMode].text.trim();
+  for (const c of cards) {
+    if (q !== "") markHits(c.querySelector<HTMLElement>(".content")!, [q]);
+    hydrateThumbs(c);
+    delete c.closest<HTMLElement>(".tl-group")!.dataset.far;
+  }
+  settleFolds(cards);
+}
+/** 画过的卡各多高:两个主视图各两份(没筛、筛着),各自的平均高不一样,清掉筛选、切回来都要落回原处。 */
+const heights: Record<ViewMode, { all: LazyMemo; some: LazyMemo }> = {
+  ideas: { all: lazyMemo(), some: lazyMemo() },
+  tasks: { all: lazyMemo(), some: lazyMemo() },
+};
+/** 时间轴上此刻那些卡记在哪一份。 */
+let heightsShown = heights.ideas.all;
+const lazy = lazyCards({
+  memo: () => heightsShown,
+  card: "article.card[data-id]",
+  id: (c) => c.dataset.id!,
+  lane: ".tl-col",
+  scroller: columnOf,
+  drawn,
+  moved: chromeMoved,
+  wait: gliding,
+});
+/** 一列里的第 `i` 张。操作面正开着的那张恒是真的(重画之后面要接回它身上)。 */
+const slot = (i: number, it: TimelineItem, hideTopic: string | null, underDayHead: boolean): string =>
+  slotHtml(lazy, i, "data-id", it.id, () => renderCard(it, hideTopic, underDayHead), it.id === cardPanel.openId());
+/** 上一次投影时时间轴正藏着(开着面板时同步来了一条):折叠、卡高都量不出来 ⇒ 关面时重画一次。 */
+let drawnHidden = false;
 
 // 时间轴最新一次渲染的条目快照(卡片操作面板的真值来源;refreshOnce 每轮重建)。
 let lastItems = new Map<string, TimelineItem>();
@@ -745,6 +793,7 @@ function closeTopCover(): boolean {
     if (isViewerOpen()) closeViewerNow();
     else if (isDatePickOpen()) closeDatePickNow();
     else if (isMoreSheetOpen()) closeMoreSheetNow();
+    else if (isFilterSheetOpen()) closeFilterSheetNow();
     else if (isEditSheetOpen()) {
       if (isEditSheetDirty()) {
         saveEditSheet(); // 157 G4 / P1:离开 = 保存;存成了宿主照常收层销账,存不成层与挂账都留着
@@ -801,7 +850,7 @@ function clearTaskFiltersByBack(): boolean {
 // 开着面板就收面;开着编辑 / 留言 / 大图 / 记一笔这些层、或有卡片草稿时不动(那是正在做的事,别被一条通知拽走)。
 window.addEventListener("zhujian-notif-tap", () => {
   if (switching || captureSaving || !lastRefreshOk) return;
-  if (cardPanel.hasDirtyDraft() || isViewerOpen() || isEditSheetOpen() || isDatePickOpen() || isMoreSheetOpen() || captureOpen || isCommentsOpen()) return;
+  if (cardPanel.hasDirtyDraft() || isViewerOpen() || isEditSheetOpen() || isDatePickOpen() || isMoreSheetOpen() || isFilterSheetOpen() || captureOpen || isCommentsOpen()) return;
   navSeq++; // 作废在途的定位(同主动导航)
   if (activePane !== null) {
     closePaneNow();
@@ -848,6 +897,11 @@ window.addEventListener("popstate", () => {
   // 卡片「更多…」的屏底菜单(906):返回键 = 收层,什么都不做;卡片上的操作面原样留着。
   if (isMoreSheetOpen()) {
     closeMoreSheetNow();
+    return;
+  }
+  // 筛选条点开的那一层(#161:换看板 / 筛选):返回键 = 收层,已经挑好的照旧生效。
+  if (isFilterSheetOpen()) {
+    closeFilterSheetNow();
     return;
   }
   // 编辑层(706)在最上头(留言层开着时它开不出来:遮罩压着卡片操作面)。
@@ -1148,8 +1202,10 @@ function fillSealedHint(box: HTMLElement, view: BoardView | null): void {
   );
 }
 
-function projectTimeline(): void {
+/** `at` = 画完整页停在哪儿(切面、换空间、关面时还原用);null = 不动。 */
+function projectTimeline(at: number | null = null): void {
   const box = $("timeline");
+  lazy.reset(box); // ⚠ 排在最前:趁旧卡还照旧的排法摆着,记下它们各多高
   // index.html 按面分排法(随记面的分栏在 renderDayGroups,不靠它)。
   // ⭐ 只在这里写 —— 投影是「屏上现在是哪一面」唯一落地的地方。
   document.body.dataset.view = viewMode;
@@ -1171,6 +1227,7 @@ function projectTimeline(): void {
   const fs = filterScroll[viewMode];
   const nowFiltered = filter.filterActive(f) || (viewMode === "tasks" && (taskStageFilter !== null || dueOnly));
   if (nowFiltered && !fs.was) fs.y = window.scrollY;
+  heightsShown = heights[viewMode][nowFiltered ? "some" : "all"];
   // 死标签/死类型回落(纯状态,先于渲染 pills 与应用过滤,同桌面共享件次序)。
   filter.reconcileTopicFilter(f, allFilterTopics);
   filter.reconcileKindFilter(f, allFilterTopics);
@@ -1191,12 +1248,12 @@ function projectTimeline(): void {
       : modeItems.length === 0
         ? emptyModeHtml(t("main.emptyIdeas"), t("main.emptyIdeasHint"))
         : filteredEmptyHtml(f);
-    paintFilterSum(nowFiltered ? shown.length : null, f);
+    paintFilterNow(modeItems.length === 0 ? null : shown);
   } else {
     // 宽屏上任务面是看板(tablet-plan 格 2):**全部列都画**(空列一枚「空」,把一列的卡挪光、别的列不跟着变宽)、
-    // 列头带计数(158 G3 起竖屏节头也带);「状态」那排收掉(列头就是状态,index.html)⇒ 状态维在看板上当「全部」—— 否则分屏拖窄时选过的
-    // 状态,拖宽后成了一条看不见的筛选,看板只剩一列有卡。⚠ 只是**不应用**,不清:拖回窄屏,那排重新露出来时
-    // 选中的那枚照旧亮着、照旧生效。窄屏(手机竖放):空节不画、状态那排在。
+    // 列头带计数(158 G3 起竖屏节头也带);条上不放各列那几枚(列头就是状态,renderStagePills)⇒ 状态维在看板上当「全部」—— 否则分屏拖窄时选过的
+    // 状态,拖宽后成了一条看不见的筛选,看板只剩一列有卡。⚠ 只是**不应用**,不清:拖回窄屏,那几枚重新露出来时
+    // 选中的那枚照旧亮着、照旧生效。窄屏(手机竖放):空节不画、条上放各列那几枚。
     const stageF = board ? null : taskStageFilter;
     // 本面专属的两维(状态 / 到期)最后应用,在共享三维之后:空态的话语权也按同序——
     // 词/标签/类型筛空的提示优先(shown 已空),三维有结果、被状态维筛空才说「该状态下
@@ -1232,6 +1289,7 @@ function projectTimeline(): void {
     const curDone = view === null || view === HOLDING ? null : view.done;
     const doneAll = curDone === null ? 0 : modeItems.filter((i) => i.stage === curDone).length;
     // `emptyHtml`:这一列空着时画什么(默认那枚「空」;空看板横放时第一列装空态那几句,mbopt M12)。
+    let nth = 0; // 竖放时几节串成一条长列表,一路数下来;看板上各列各滚各的,各数各的
     const section = (s: { stage: string; label: string }, emptyHtml?: string): string => {
       const rows = inSection(s.stage);
       const count =
@@ -1240,7 +1298,7 @@ function projectTimeline(): void {
           ? `<button type="button" class="tl-act" data-seal-all="${doneAll}">${t("main.sealAll")}</button>`
           : "");
       const cards =
-        board && rows.length === 0 ? (emptyHtml ?? `<p class="tl-empty">${t("main.boardEmpty")}</p>`) : rows.map((it) => renderCard(it, hideTopic)).join("");
+        board && rows.length === 0 ? (emptyHtml ?? `<p class="tl-empty">${t("main.boardEmpty")}</p>`) : rows.map((it, k) => slot(board ? k : nth++, it, hideTopic, false)).join("");
       // data-col:长按拖认落点在哪一列(carddrag.ts)。
       return `<section class="tl-group" data-col="${esc(s.stage)}"><h3 class="tl-sec">${esc(s.label)}${count}</h3>${cards}</section>`;
     };
@@ -1248,7 +1306,7 @@ function projectTimeline(): void {
     // 空看板(mbopt M12):横放的看板上照样画出各列 + 「空」,空态那几句放进第一列(同桌面画列;此前一句话盖掉全部列,
     // 看不出这块看板有哪几列)。初始同步还在拉 / 竖放 照旧一句话。
     const emptyBoardCols = board && !isBooting() && view !== null && sections.length > 0;
-    // 看着收容区时那句说明(mbopt M10):竖放 = 时间轴首行、随内容滚走;横放的看板留在筛选条里压成一行(renderBoardPills)。
+    // 看着收容区时那句说明(mbopt M10):竖放 = 时间轴首行、随内容滚走;横放的看板留在筛选条里压成一行(renderBoardSwitch)。
     const heldNote = view === HOLDING && !board ? `<p class="muted held-note">${t("boards.holdingBar")}</p>` : "";
     box.innerHTML = dueShown.length
       ? heldNote + (board ? sections : sections.filter((s) => dueShown.some((t) => t.stage === s.stage))).map((s) => section(s)).join("")
@@ -1265,85 +1323,108 @@ function projectTimeline(): void {
             : filteredEmptyHtml(f);
     // 每排几列要在量折叠(settleFolds)**之前**定下来:列宽决定正文折几行。
     if (board) syncBoardCols();
-    paintFilterSum(nowFiltered ? dueShown.length : null, f);
+    paintFilterNow(modeItems.length === 0 ? null : dueShown);
     fillSealedHint(box, view);
   }
-  // 159 / W3 Q8(WM-26 / X-06):过滤词在卡上标红(同搜索命中;整串匹配,与 applyFilter 同一口径)。
-  // ⚠ 排在量折叠之前:标红改了字重,夹线要按标完的样子量。
-  const q = f.text.trim();
-  if (q !== "") for (const el of box.querySelectorAll<HTMLElement>(".card .content")) markHits(el, [q]);
-  hydrateThumbs(box);
-  settleFolds(box); // ⚠ 必须在 restore **之前**:编辑态那张卡的正文被盖着,量出来两个高都是 0
-  cardPanel.restore(box); // 展开态跨重画恢复(条目已不在=清态)
-  restoreBoardScroll(); // 889:看板上列各自滚,整片重建会把它们清回 0 ⇒ 摆回去(不是看板时空操作)
-  if (fs.was && !nowFiltered) window.scrollTo(0, fs.y);
+  drawnHidden = box.clientWidth === 0;
+  const y = at ?? (fs.was && !nowFiltered ? fs.y : null);
   fs.was = nowFiltered;
+  let restored = false;
+  lazy.settle(box, () => {
+    // 展开态跨重画恢复(条目已不在=清态)。⚠ 必须在量折叠**之后**(settle 先量头一批再叫这里):编辑态那张卡的正文被盖着,
+    // 量出来两个高都是 0;也要在摆滚动位**之前**:面有高。
+    if (!restored) cardPanel.restore(box);
+    restored = true;
+    restoreBoardScroll(); // 889:看板上列各自滚,整片重建会把它们清回 0 ⇒ 摆回去(不是看板时空操作)
+    if (y !== null) window.scrollTo(0, y);
+  });
 }
 
-/** 筛选条:本面有条目才显示(空面无可筛)。类型行 + 标签行由 filter.ts 渲染,文本框
- *  是常驻元素(不随 pills 重建、打字不丢焦点),值在 applyMode/清筛处另行同步。 */
+/** 筛选条此刻说的那一批卡(这一面、这一块看板的全部,筛之前)。点父标签的箭头只翻显隐、不重投影,另一处要照它再画一遍(paintTags)。 */
+let barItems: TimelineItem[] = [];
+
+/** 筛选条(#161:用户 2026-12-28 拿着手机说「看板\列\标签占用了大量的空间」,看图拍「收成一排」)。此前看板 / 列 / 类型 / 标签 / 过滤框各占一排,
+ *  手机竖放上三成屏是条。现在只有一排:「任务 ▾」(点开换看板)、中间能横划的一截、「筛选」(点开是按文字找 / 类型 / 全部标签)——
+ *  点开的都是屏底层(filtersheet.ts)。
+ *  中间那截放这一面换得最勤的东西:任务面 = 各列(到期那枚打头);随记面 = 标签;宽屏的看板上列自己就摆在下面 ⇒ 也放标签。
+ *  ⛔ 一排里只剩孤零零一枚「筛选」时整条不画(随记里一枚标签都没有就是这样):只为按文字找占一排不值,顶栏那枚「搜索」就是干这个的。
+ *  正筛着时恒画,不然没处取消。这块看板空着:只留「任务 ▾」—— 否则切不回别的看板(0043)。 */
 function renderFilterBar(modeItems: TimelineItem[], view: BoardView | null): void {
+  barItems = modeItems;
   const bar = $("filterbar");
-  // 0043:看板切换那排在,当前这块空着也得留着这条 —— 否则空看板上切不回别的看板。
-  const boardsRow = renderBoardPills($("filter-boards"), view);
-  bar.hidden = modeItems.length === 0 && !boardsRow;
-  bar.classList.toggle("boards-on", boardsRow); // 横放:过滤框并进切换那排的右端(index.html「看板」那段,mbopt M9)
-  if (boardsRow) revealActiveBoard(view!);
-  const fmain = bar.querySelector<HTMLElement>(".fmain")!;
-  fmain.hidden = modeItems.length === 0;
-  if (modeItems.length === 0) {
-    // 只剩看板那排:其余几排清掉(:empty 隐),别留着上一块看板的状态 / 类型钮。
-    for (const id of ["filter-stages", "filter-kinds"]) $(id).replaceChildren();
-    bar.classList.remove("boards-wrap");
-    return;
-  }
-  renderStagePills($("filter-stages"), modeItems, view);
+  bar.hidden = false; // 先露着再画:末尾「把选中那枚挪进来」要量宽
   const f = filters[viewMode];
+  const filtering = filter.filterActive(f);
+  const boards = renderBoardSwitch(view);
+  renderStagePills(view);
   filter.renderKindPills($("filter-kinds"), modeItems, allFilterTopics, f, onFilterPick);
-  filter.renderTopicPills($("filter-topics"), modeItems, allFilterTopics, f, onFilterPick);
-  // 横放有切换排时,第一行 = 切换排 + 过滤框;下面还有到期钮 / 标签才断到第二行(index.html `.boards-wrap`,mbopt M9)。
-  bar.classList.toggle("boards-wrap", boardsRow && ($("filter-topics").childElementCount > 0 || $("filter-stages").querySelector(".fdue") !== null));
-  // 159 / W3 A5(WM-03 前半):筛选清掉的那一下,标签条滚回开头 —— 此前「所有」停在屏外(x=−245),
-  // 看得见的几枚都没选中,看不出现在是「全部」。只在「筛着 → 不筛」那一下滚(平时自己横划到哪儿就停哪儿)。
-  const was = barWasPicked[viewMode];
-  if (was.topics && f.topics.length === 0) $("filter-topics").scrollLeft = 0;
-  if (was.kind && f.kind === "all") $("filter-kinds").scrollLeft = 0;
-  barWasPicked[viewMode] = { topics: f.topics.length > 0, kind: f.kind !== "all" };
-  syncTagsToggle(); // pills 换了 = 「一行装不装得下」的答案可能也换了
+  paintTags();
+  const middle = $("filter-stages").childElementCount > 0 || $("filter-quick").childElementCount > 0;
+  $("filter-board").classList.toggle("split", middle);
+  const open = $("filter-open");
+  open.hidden = modeItems.length === 0;
+  open.classList.toggle("active", filtering); // 只变红、不写数:紧挨着的几枚写的都是「几张卡」,这里写「几样在筛」会被读成同一种数
+  bar.hidden = !boards && (modeItems.length === 0 || (!middle && !filtering));
+  // ⚠ 排在最后:几样都摆定了,中间那截才是它真正的宽(列那排画好时标签那排还没清,两排各分一半)。
+  settleStagePills($("filter-stages"));
+  settleQuickTags($("filter-quick"));
 }
-/** 每一面上一发标签轴 / 类型轴是不是选着东西(A5 只在「选着 → 清掉」那一下把条滚回开头)。 */
-const barWasPicked: Record<ViewMode, { topics: boolean; kind: boolean }> = {
-  ideas: { topics: false, kind: false },
-  tasks: { topics: false, kind: false },
-};
 
-/** 筛选条底下那一行(159 / W3 Q8,WM-26 / X-06):筛着时写「筛出 N 条」(同桌面 filter.count),选着标签时把选了哪几枚
- *  写全 —— 收起态的标签条是一行横滑,多选的第二枚往往在屏外,此前看不出选了哪几个。`n === null` = 没在筛;
- *  筛空(0)交给时间轴的空态那句,这里收起。 */
-function paintFilterSum(n: number | null, f: filter.FilterState): void {
-  const el = $("filter-sum");
-  if (n === null || n === 0) {
-    el.hidden = true;
-    el.textContent = "";
-    syncPeek();
-    return;
+/** 标签那一排,两处同一份:筛选层里恒有;条上中间那截在随记面与宽屏的看板上有。「哪些父标签展开着」两处共用一份(filter.ts)。 */
+function paintTags(): void {
+  const f = filters[viewMode];
+  filter.renderTopicPills($("filter-topics"), barItems, allFilterTopics, f, onFilterPick);
+  const quick = $("filter-quick");
+  if (viewMode === "ideas" || document.body.classList.contains("board")) {
+    filter.renderTopicPills(quick, barItems, allFilterTopics, f, onFilterPick);
+  } else quick.replaceChildren();
+}
+
+/** 一批卡里逾期 / 今天到期 / 快到期(60-A)各几张。已完成的不算(dueAttentionState)。 */
+function dueCounts(items: TimelineItem[]): { late: number; now: number; soon: number } {
+  const today = localToday();
+  const n = { late: 0, now: 0, soon: 0 };
+  for (const it of items) {
+    const st = dueAttentionState(it, today);
+    if (st === "overdue") n.late++;
+    else if (st === "today") n.now++;
+    else if (isDueSoon(it, today)) n.soon++;
   }
-  const parts = [t("filter.count", { n })];
-  if (f.topics.length === 1 && f.topics[0] === "none") parts.push(t("filter.none"));
-  else if (f.topics.length > 0) {
-    const labels = filter.selectedTopicLabels(f, allFilterTopics).join(t("main.listSep"));
-    parts.push(f.topics.length > 1 ? t("main.filterSumTagsAny", { labels }) : t("main.filterSumTags", { labels }));
+  return n;
+}
+
+/** 筛着时底下那一行(159 / W3 Q8,WM-26 / X-06):「筛出 N 条 · 逾期 1 · 今天 2 · 标签「家里」 · 类型「…」 · 含「…」」,右端一枚「不筛了 ✕」。
+ *  #161 起标签、类型、文字都收进筛选层里 ⇒ 条上得有一处说清现在在筛什么、并且一下就能不筛。
+ *  只选了某一列不算筛(那枚列钮自己亮着,点「全部」就回来)。`shown` = 筛出来的那些;null = 这一块本来就空着。
+ *  筛空(一条都不剩)照出 —— 那时候最要那枚「不筛了」。 */
+function paintFilterNow(shown: TimelineItem[] | null): void {
+  const f = filters[viewMode];
+  const due = viewMode === "tasks" && dueOnly;
+  const row = $("filter-now");
+  row.hidden = shown === null || !(due || filter.filterActive(f));
+  if (shown !== null && !row.hidden) {
+    const parts = [t("filter.count", { n: shown.length })];
+    if (due) {
+      const n = dueCounts(shown);
+      parts.push(n.late + n.now + n.soon === 0 ? t("main.duePill") : dueSummaryFullLabel(n.late, n.now, n.soon));
+    }
+    if (f.topics.length === 1 && f.topics[0] === "none") parts.push(t("filter.none"));
+    else if (f.topics.length > 0) {
+      const labels = filter.selectedTopicLabels(f, allFilterTopics).join(t("main.listSep"));
+      parts.push(f.topics.length > 1 ? t("main.filterSumTagsAny", { labels }) : t("main.filterSumTags", { labels }));
+    }
+    if (f.kind !== "all") parts.push(t("main.filterSumKind", { kind: f.kind }));
+    const q = f.text.trim();
+    if (q !== "") parts.push(t("main.filterSumText", { q }));
+    $("filter-sum").textContent = parts.join(" · ");
   }
-  el.textContent = parts.join(" · ");
-  el.hidden = false;
   syncPeek(); // 顶栏收着时屏顶那枚细条跟着这句走(890)
 }
 
 // ---- 筛选条常驻要的顶栏高度(604)---------------------------------------------
 // `#filterbar` 是 sticky、要贴在顶栏下沿,而顶栏高度含 `env(safe-area-inset-top)`(刘海 /
 // 状态栏那一条),**CSS 里写不死** ⇒ 量出来喂给 `--head-h`。转屏、字号(251 的 textZoom)、
-// 空间徽章变长都会改它的高 ⇒ 接 ResizeObserver 跟着走,⛔ 别只在启动量一次(同下面那枚
-// 摊开钮的由头)。不自激:这个变量只被 filterbar 的 `top` 吃,改不回顶栏自己的高。
+// 空间徽章变长都会改它的高 ⇒ 接 ResizeObserver 跟着走,⛔ 别只在启动量一次。不自激:这个变量只被 filterbar 的 `top` 吃,改不回顶栏自己的高。
 {
   const head = document.querySelector("header")!;
   const syncHeadHeight = (): void =>
@@ -1357,7 +1438,7 @@ function paintFilterSum(n: number | null, f: filter.FilterState): void {
   syncHeadHeight();
 }
 // 时间轴节头吸顶要的筛选条高度(用户面 85 ④ / ui-consistency M10 的前置):节头贴在筛选条下沿,
-// 而筛选条收起 / 摊开 / 整条 hidden 时高度都不同 ⇒ 同上量出来喂给 `--fbar-h`。hidden 时
+// 而筛选条一行 / 筛着时两行 / 整条 hidden 时高度都不同 ⇒ 同上量出来喂给 `--fbar-h`。hidden 时
 // offsetHeight = 0,节头自然贴到顶栏下沿。不自激:这个变量只被 `.tl-sec` 的 `top` 吃。
 {
   const bar = $("filterbar");
@@ -1365,7 +1446,7 @@ function paintFilterSum(n: number | null, f: filter.FilterState): void {
     document.documentElement.style.setProperty("--fbar-h", `${bar.getBoundingClientRect().height}px`); // 小数,理由同 --head-h
   new ResizeObserver(() => {
     syncBarHeight();
-    syncBoardTop(); // 看板上沿跟着筛选条走(889:摊开 / 收起标签)
+    syncBoardTop(); // 看板上沿跟着筛选条走(889:筛上 / 不筛了,条高差一行)
   }).observe(bar);
   syncBarHeight();
 }
@@ -1387,189 +1468,55 @@ new ResizeObserver(() => {
   else if (boardShown()) syncBoardCols();
 }).observe($("timeline"));
 
-// ---- 标签行摊开 / 收起(用户面 36)---------------------------------------------
-// 标签行平时是**单行横滑**,窄屏上常常一枚真标签都露不出来(屏上只剩「所有 / 无标签」),
-// 找标签只能盲着往右滑。这枚钮把它翻成多行全展 —— 桌面 `.topic-filter` 本来就是
-// `flex-wrap: wrap` 全展开的,安卓这一格是当初为窄屏做的取舍,现在把选择权交回用户。
-// ⛔ **它只翻布局,不动父子折叠**(那是父 pill 上那枚箭头的事)。
-// 纯设备本地 UI 偏好,**不进同步** —— 同明暗档 / 字号:它是「这块屏幕多宽」的属性。
-// ⛔ 刻意不放进 `filter.ts`:那份是与桌面逐字对齐、被 check-filter-parity 压着的纯逻辑,
-//    而「这一端要不要换行」恰恰是两端**该**不一样的地方。
-const TAGS_OPEN_KEY = "zhujian.filter-tags-open";
-let tagsOpen = localStorage.getItem(TAGS_OPEN_KEY) === "1";
+// ---- 筛选条点开的那一层(#161,filtersheet.ts)------------------------------------
 
-/** 过滤框**歇着**时多宽(它一聚焦就张到 11em;按张开时的宽去判「装不装得下」,打字时标签行就会在两种排法间来回跳)。 */
-let ftextRestW = 0;
-/** 收起态里**一行放不下、但单独占一行放得下**(159 / W3 A23 新撞):直接摊成那一行,不长 ▾ —— 此前空间里只有一枚标签时,
- *  「所有 / 无标签 / 家里」三枚挤在过滤框左边那一截里,第三枚被切成「○ 家」,而点 ▾ 摊开后也只有这一行。 */
-let tagsAutoOpen = false;
-
-/** 摊开 / 收起那枚钮与摊开态第一行的垫片(906)。⚠ 钮在摊开态被搬进标签块当最后一枚,而 filter.ts 每次重画都
- *  `replaceChildren` ⇒ 那一刻它不在文档里,⛔ 别在这一段里用 `$("filter-expand")` 现查,一律走这两枚引用。 */
-const tagsBtn = $("filter-expand") as HTMLButtonElement;
-const tagsSpacer = document.createElement("span");
-tagsSpacer.className = "fspacer";
-tagsSpacer.setAttribute("aria-hidden", "true");
-
-/** 收起态那一行里**没露全**的标签钮有几枚(906:「更多 N ▾」的 N)。按标签行歇在开头(没横划过)时的排法数 ——
- *  横划之后这个数不跟着变(它说的是「这一行一共还藏着几枚」,不是此刻屏上的瞬时读数)。 */
-function hiddenPillCount(topics: HTMLElement): number {
-  const edge = topics.getBoundingClientRect().left + topics.clientWidth;
-  let n = 0;
-  for (const p of topics.querySelectorAll<HTMLElement>(":scope > .fpill")) {
-    if (p.offsetWidth === 0) continue; // 收着的子标签不占位,不算
-    if (p.getBoundingClientRect().right + topics.scrollLeft > edge + 1) n++;
+/** 「任务 ▾」/「筛选」点开。有卡片草稿时不开:里头随便选哪样都要重投影,会拆掉草稿 —— 先说清,别让人选完才碰壁。 */
+function openFilters(face: FilterFace): void {
+  if (cardPanel.hasDirtyDraft()) {
+    showError(t("main.finishDraftFirst"));
+    return;
   }
-  return n;
+  // 键盘开着(卡片里「新标签名」握着焦点)时先收掉,同选日期、「更多…」那两层。
+  const a = document.activeElement;
+  if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement) a.blur();
+  openFilterSheet(face);
+  // 一枚标签都没有、也没有类型 ⇒ 这一层里只有那个写字框,点开就是要打字。
+  if (face === "panel" && $("filter-topics").childElementCount === 0 && $("filter-kinds").childElementCount === 0) $("filter-text").focus();
 }
+$("filter-board").addEventListener("click", () => openFilters("boards"));
+$("filter-open").addEventListener("click", () => openFilters("panel"));
 
-/** 钮上的字:词 + 一枚不念出来的箭头(读屏念 aria-label)。 */
-function setTagsBtnLabel(text: string, arrow: string): void {
-  const a = document.createElement("span");
-  a.className = "fexpand-arrow";
-  a.setAttribute("aria-hidden", "true");
-  a.textContent = arrow;
-  tagsBtn.replaceChildren(text, a);
-}
-
-function syncTagsToggle(): void {
-  const topics = $("filter-topics");
-  const btn = tagsBtn;
-  const ft = $("filter-text");
-  const fmain = ft.parentElement as HTMLElement;
-  // 907 T2:上一趟写死的行宽先摘掉 —— 下面所有量法(一行装不装得下、没露全的有几枚)都按标签行「自然」的宽算,量完再裁。
-  topics.style.flex = "";
-  $("filterbar").classList.remove("tags-cut");
-  // 906:先把摊开态搬进标签块的那两样摘回原位(钮回到过滤框前头),下面的量法与「标签行空不空」都按 filter.ts 画的那几枚算。
-  tagsSpacer.remove();
-  if (btn.parentElement !== fmain) fmain.insertBefore(btn, ft);
-  // 全部 pill 排成一行要多宽:逐枚量(⛔ 别用 scrollWidth —— 摊开态它恒等于 clientWidth,而这个数两态都要用)。
-  // 收起的子标签(`.fpill.hidden`)宽 0,不算;gap 8 = `.ftopics` 的 gap。
-  const pills = [...topics.children].filter((k): k is HTMLElement => k instanceof HTMLElement && k.offsetWidth > 0);
-  const need = pills.reduce((w, k) => w + k.offsetWidth, 0) + 8 * Math.max(0, pills.length - 1);
-  if (!ft.classList.contains("wide") && ft.offsetWidth > 0) ftextRestW = ft.offsetWidth;
-  const full = (topics.parentElement as HTMLElement).clientWidth; // `.fmain` 一整行
-  // 收起态那一行留给标签的宽 = 整行 − 歇着的过滤框 − gap 10(`.fmain` 的 gap)。⭐ 按「▾ 不在」算:
-  // 此前拿当时的 scrollWidth / clientWidth 判,▾ 一旦现身就把自己那 40px 也算成「装不下」,过滤框张开过一次
-  // (标签行被挤窄 ⇒ ▾ 现身)之后就再也藏不回去。
-  const fitsInline = need <= full - ftextRestW - 10 + 1;
-  // 有哪枚的名字正被省略号截着(`.fpill` 的 max-width:100% 按标签行的宽封顶)⇒ 它的宽随排法变,量出来的 need
-  // 两态不一样,会在「摊开 / 收起」之间来回翻 ⇒ 那种不自动摊开,照旧给 ▾(超长名字本来也要摊开态才看得全)。
-  const clipped = pills.some((p) => {
-    const l = p.querySelector<HTMLElement>(".flabel");
-    return l !== null && l.scrollWidth > l.clientWidth + 1;
-  });
-  // 看板形(`body.board`)的筛选条是另一套排法(`.fmain` 是 display:contents,量不出整行宽),不进这一格。
-  // 165 / W5 A21:窄屏(手机竖放)上标签少到单独一行放得下时**一律**排成这一形(连「和过滤框一行也放得下」的那种 —— 412 宽的
-  // 机器上第一枚短标签就是),好让下面「空着先占位」那一形的两行高与它逐像素相同:挂上 / 摘光第一个标签,卡都不跳。
-  // 宽屏照旧只在一行放不下时才摊(那儿第一枚标签和过滤框一行放得下,也就不占位)。
-  const board = document.body.classList.contains("board");
-  const narrow = !isWide();
-  tagsAutoOpen = !tagsOpen && (narrow || !fitsInline) && !clipped && need <= full + 1 && pills.length > 0 && !board;
-  const empty = topics.childElementCount === 0; // ⚠ 赶在下面往标签块里搬东西之前读
-  $("filterbar").classList.toggle("tags-open", tagsOpen || tagsAutoOpen);
-  $("filterbar").classList.toggle("tags-fit", tagsAutoOpen);
-  btn.classList.toggle("on", tagsOpen);
-  btn.setAttribute("aria-label", tagsOpen ? t("shell.tagsCollapse") : t("shell.tagsExpand"));
-  btn.setAttribute("aria-expanded", String(tagsOpen));
-  // 一行装得下就整枚藏起(一枚点了没变化的钮比没有更糟);自动摊开那一形同理(摊开了也还是那一行)。
-  // 摊开态(用户自己按的)照留「收起 ▴」,否则收不回来。
-  // 标签行整行没发(一枚真标签都没有,filter.ts renderTopicPills)⇒ 摊开态也藏,别留一枚摊不出东西的钮。
-  btn.hidden = empty || (!tagsOpen && (fitsInline || tagsAutoOpen));
-  // 906(用户拍「收起钮放到标签末尾」):此前收起态是一枚只有「▾」的小圆钮,摊开后它连同「过滤…」另起一行靠右、左边空着。
-  // 摊开态:钮写「收起 ▴」、搬进标签块当**最后一枚**;竖放上过滤框回到「标签 所有 无标签」那一行的右端 —— 那一行末尾垫一枚
-  //   吃掉余宽的垫片(真标签从下一行排起),过滤框绝对定位叠在垫片上(它不能搬进标签块:filter.ts 每次重画整块换掉,
-  //   搬进去打着字就丢焦点)。垫片的基宽 = 歇着的过滤框;一行连垫片都放不下(特大字号)时垫片自己落到第二行,过滤框跟着它。
-  //   看板形(横放)不垫:那儿过滤框本来就和到期钮同一行(index.html `body.board` 那组)。
-  // 收起态:钮写「更多 N ▾」(N = 这一行没露全的标签枚数,说法同桌面 `filter.more`);量不出一个站得住的数就只写「更多 ▾」。
-  ft.style.top = "";
-  if (tagsOpen && !empty) {
-    setTagsBtnLabel(t("filter.less"), "▴");
-    if (!board) {
-      tagsSpacer.style.flexBasis = `${ftextRestW}px`;
-      const firstTag = topics.querySelector(":scope > .fpill[data-topic-id]");
-      if (firstTag) firstTag.before(tagsSpacer);
-      else topics.append(tagsSpacer);
-    }
-    topics.append(btn);
-    if (tagsSpacer.isConnected) ft.style.top = `${tagsSpacer.getBoundingClientRect().top - fmain.getBoundingClientRect().top + fmain.scrollTop}px`;
-  } else if (!btn.hidden) {
-    // 数字的位数会改钮的宽、钮的宽又改标签行的宽 ⇒ 写上去再量,量到「写的数 = 量的数」才算数(至多三拍);对不上就不写数。
-    let n = pills.length;
-    let settled = false;
-    for (let i = 0; i < 3 && !settled; i++) {
-      setTagsBtnLabel(t("filter.more", { n }), "▾");
-      const got = hiddenPillCount(topics);
-      settled = got === n;
-      n = got;
-    }
-    // 钮摆上去之后一枚都没被藏住、也没有哪枚名字被截着 ⇒ 摊开了也不会多露出什么:整枚藏起(同上面「一行装得下」那条;
-    // 看板形量不出整行宽、fitsInline 恒 false,宽屏上标签明明全露着也曾挂着一枚 ▾)。量的那一下恒在「钮摆着」时做 ⇒ 结论不随它显隐翻。
-    if (settled && n === 0 && !clipped) btn.hidden = true;
-    else if (!settled || n <= 0) setTagsBtnLabel(t("shell.tagsMore"), "▾");
-    // 907 T2:行尾那枚别露半截(「无标签」剩「无标」)—— 把标签行收到「最后一枚整枚露着的」右沿为止,「更多 N」紧跟其后、过滤框照旧贴右
-    // (`.tags-cut`)。N 数的本来就是「没露全的」,裁完那几枚从半截变成整枚不露,数不变。只在数站得住(settled)时裁;
-    // 一枚钮都放不全(过滤框张开、行只剩几十像素)就不裁 —— 那时宁可露半截,也别让这一行空掉。看板形是另一套排法,不进这一格。
-    // 选着某枚标签时也不裁:那时这一行会横滚到选中那枚(revealActiveTopic),行要留着自然的宽,选中那枚才整枚放得进来。
-    // ⚠ 不自激:裁完的宽只由钮自己的宽与行的自然宽定,下一趟(ResizeObserver 被这次改宽叫起来)先摘再量、裁出同一个数。
-    const picked = filters[viewMode].topics.length > 0; // 含「无标签」
-    if (!btn.hidden && settled && n > 0 && !board && !picked) {
-      const left = topics.getBoundingClientRect().left - topics.scrollLeft;
-      const room = topics.clientWidth;
-      let cut = 0;
-      let wholePills = 0;
-      for (const k of pills) {
-        const right = k.getBoundingClientRect().right - left;
-        if (right > room + 1) break;
-        cut = right;
-        if (k.classList.contains("fpill")) wholePills++;
-      }
-      if (wholePills > 0 && cut < room - 1) {
-        topics.style.flex = `0 0 ${Math.ceil(cut)}px`;
-        $("filterbar").classList.add("tags-cut");
-      }
-    }
+/** 「不筛了 ✕」:标签、类型、文字、到期一起清;选着的那一列不动(它有自己那枚钮亮着)。 */
+$("filter-off").addEventListener("click", () => {
+  if (cardPanel.hasDirtyDraft()) {
+    showError(t("main.finishDraftFirst"));
+    return;
   }
-  // 标签行空了而类型轴还在 ⇒ 过滤框并进类型那一行右端,别独占一行(用户面 150;CSS 见 `.kinds-inline`)。
-  const kindsInline = empty && $("filter-kinds").childElementCount > 0;
-  $("filterbar").classList.toggle("kinds-inline", kindsInline);
-  // 标签、类型两行都空着 ⇒ 过滤框并进「列」那排右端(mbopt M9;CSS 见 `.stages-inline`)。看板形有自己那套排法,不进这一格。
-  const stagesInline = !board && empty && $("filter-kinds").childElementCount === 0 && $("filter-stages").childElementCount > 0;
-  $("filterbar").classList.toggle("stages-inline", stagesInline);
-  // ⛔ 一枚真标签都没有时不占标签行(879 用户拍,翻 165 / W5 A21 的 `.tags-reserve`;由头在 index.html `.tags-fit .ftext` 下面)。
+  filters[viewMode] = { kind: "all", topics: [], text: "" };
+  if (viewMode === "tasks") dueOnly = false;
+  ($("filter-text") as HTMLInputElement).value = "";
+  projectTimeline();
+});
+
+// 父标签上那枚箭头只翻它自己那一排的显隐(filter.ts 就地改类、不重画),而「哪些展开着」两排共用 ⇒ 另一排跟着重画,
+// 不然那边的箭头还是旧样子,点一下没反应。⚠ 听捕获阶段:箭头自己的处理里不让事件往上走;等它翻完再画(下一拍)。
+for (const id of ["filter-topics", "filter-quick"]) {
+  $(id).addEventListener(
+    "click",
+    (e) => {
+      if ((e.target as HTMLElement).closest(".fcaret")) window.setTimeout(paintTags, 0);
+    },
+    true,
+  );
 }
-tagsBtn.addEventListener("click", () => {
-  tagsOpen = !tagsOpen;
-  localStorage.setItem(TAGS_OPEN_KEY, tagsOpen ? "1" : "0");
-  syncTagsToggle();
-});
-// 父标签上那枚箭头翻子标签显隐(filter.ts 就地改类,不重画、也不改标签行盒子的宽)⇒ 「没露全的有几枚」要跟着重数(906)。
-$("filter-topics").addEventListener("click", (e) => {
-  if ((e.target as HTMLElement).closest(".fcaret")) syncTagsToggle();
-});
-// ⚠ 那枚钮的显隐是**量出来的**,而量的结果会随视口(转屏)与字号(251 的 textZoom:
-// `.ftext` 是 em,放大字号就吃掉更多横向空间)一起变 —— 只在 renderFilterBar 里算的话,
-// 钮会停在上一个答案上。**实测**:把视口从 1138 压到 412,标签行溢出了而钮还藏着,
-// 也就是这个功能在竖屏上整个消失。⇒ 再接一只 ResizeObserver 盯标签行自己的盒。
-// 不会自激:159 起判据只吃 pill 自己的宽、整行宽与歇着的过滤框宽,三样都不随 ▾ 显隐、也不随摊开 / 收起变
-// (名字被省略号截着的那种不自动摊开,理由在 syncTagsToggle 里)⇒ 量一次就稳。
-new ResizeObserver(() => {
-  syncTagsToggle();
-  // 158 G2(W2 走查 A13 / WM-08):过滤框一张开,标签行被挤窄,选中的那枚被裁成半截或整个滚出视野
-  // ⇒ 标签行盒子一变就把选中那枚滚回视野(只在它确实出界时滚;用户自己横划不改盒宽,不受打扰)。
-  if (!tagsOpen && !tagsAutoOpen) revealActiveTopic();
-}).observe($("filter-topics"));
-// 过滤框歇着 6em、动笔才张到 11em(用户面 36:那个框此前吃掉窄屏三分之一宽,而这一行
-// 真正要给的是标签)。⛔ 张开走**类**不走 `.ftext:focus`,理由印在 index.html 那条 CSS 上头。
+
+// 158 G2(W2 走查 A19 / WM-25):打完字按返回收了键盘,框仍握着焦点、×(type=search 自带的清除钮,
+// 只在框有焦点时画)还在;这时点 × ⇒ 字清了、键盘又弹起来盖半屏。键盘收着时点 × = 只想清掉 ⇒
+// 按下那一刻拦住默认动作,自己清(照常走 input 那条去抖投影),再放掉焦点。
+// × 的位置:框右端、宽约一个框高的那一块(Chromium 把清除钮画在右内边距里;没有别的 API 认得出它)。
+// 键盘起着(`kb-up`)时不管:正在打字,点 × 清了接着打,键盘本来就在。
 {
   const ft = $("filter-text") as HTMLInputElement;
-  ft.addEventListener("focusin", () => ft.classList.add("wide"));
-  ft.addEventListener("focusout", () => ft.classList.remove("wide"));
-  // 158 G2(W2 走查 A19 / WM-25):打完字按返回收了键盘,框仍握着焦点、×(type=search 自带的清除钮,
-  // 只在框有焦点时画)还在;这时点 × ⇒ 字清了、键盘又弹起来盖半屏。键盘收着时点 × = 只想清掉 ⇒
-  // 按下那一刻拦住默认动作,自己清(照常走 input 那条去抖投影),再放掉焦点(框缩回歇着的宽度)。
-  // × 的位置:框右端、宽约一个框高的那一块(Chromium 把清除钮画在右内边距里;没有别的 API 认得出它)。
-  // 键盘起着(`kb-up`)时不管:正在打字,点 × 清了接着打,键盘本来就在。
   ft.addEventListener("pointerdown", (e) => {
     if (document.activeElement !== ft || ft.value === "") return;
     if (document.documentElement.classList.contains("kb-up")) return;
@@ -1582,17 +1529,17 @@ new ResizeObserver(() => {
   });
 }
 
-// 165 / W5 A47:筛选条那三行(列 / 类型 / 标签)能横划,被右缘裁掉的那一截此前没有任何「后面还有」的暗示(手机任务页「列」那行
-// 第五枚「已完成」只露一道弧)⇒ 哪头还有没露出来的,那头淡出一截(index.html `.fade-l` / `.fade-r`)。
-// 跟着三样走:自己横划(scroll)、盒子变宽窄(转屏 / 过滤框张开挤窄,ResizeObserver)、里头的钮换了或显隐翻了(重画 / 父标签箭头
-// 翻子标签,MutationObserver —— 那几下不改盒子的宽,RO 看不见)。不自激:只读 scroll 几何、只改这三行自己的类(类不改宽)。
+// 165 / W5 A47:条上中间那截能横划,被裁掉的那一头此前没有任何「后面还有」的暗示(手机任务页「列」那行第五枚「已完成」只露一道弧)
+// ⇒ 哪头还有没露出来的,那头淡出一截(index.html `.fade-l` / `.fade-r`)。
+// 跟着三样走:自己横划(scroll)、盒子变宽窄(转屏,ResizeObserver)、里头的钮换了或显隐翻了(重画 / 父标签箭头翻子标签,
+// MutationObserver —— 那几下不改盒子的宽,RO 看不见)。不自激:只读 scroll 几何、只改这两行自己的类(类不改宽)。
 {
   const syncFade = (r: HTMLElement): void => {
     const max = r.scrollWidth - r.clientWidth;
     r.classList.toggle("fade-l", max > 1 && r.scrollLeft > 1);
     r.classList.toggle("fade-r", max > 1 && r.scrollLeft < max - 1);
   };
-  for (const id of ["filter-boards", "filter-stages", "filter-kinds", "filter-topics"]) {
+  for (const id of ["filter-stages", "filter-quick"]) {
     const r = $(id);
     r.addEventListener("scroll", () => syncFade(r), { passive: true });
     new ResizeObserver(() => syncFade(r)).observe(r);
@@ -1610,11 +1557,19 @@ document.addEventListener("click", (e) => {
   el.showPicker();
 });
 
-/** 任务面的状态 chips 行:全部 + 四态(固定成员,含 0 计数——行的成员不随数据增减,
- *  布局稳定),与标签/类型 pills 同皮(.fpill)。计数随标签 / 类型筛选收缩、不随文本收缩(158 Q9 / 192)。
- *  灵感面清空该行(CSS :empty 隐)。 */
-function renderStagePills(bar: HTMLElement, modeItems: TimelineItem[], view: BoardView | null): void {
-  if (viewMode !== "tasks") {
+/** 药丸里的字包一层再放(同 filter.ts 的 `pill`):安卓 11 的网页部件不认 `gap`,替它补的间距只隔得开相邻的两个元素 ⇒ 光一段字就和计数贴住。 */
+function pillLabel(text: string): HTMLSpanElement {
+  const l = document.createElement("span");
+  l.className = "flabel";
+  l.textContent = text;
+  return l;
+}
+
+/** 任务面条上中间那截:到期那枚 + 全部 + 各列(固定成员,含 0 计数——行的成员不随数据增减,布局稳定),与标签 / 类型 pills 同皮(.fpill)。
+ *  计数随标签 / 类型筛选收缩、不随文本收缩(158 Q9 / 192)。宽屏的看板上列自己就摆在下面 ⇒ 只留到期那枚。随记面、空看板清空(CSS :empty 隐)。 */
+function renderStagePills(view: BoardView | null): void {
+  const bar = $("filter-stages");
+  if (viewMode !== "tasks" || barItems.length === 0) {
     bar.replaceChildren();
     return;
   }
@@ -1623,7 +1578,7 @@ function renderStagePills(bar: HTMLElement, modeItems: TimelineItem[], view: Boa
     b.type = "button";
     b.className = `fpill${taskStageFilter === stage ? " active" : ""}`;
     b.dataset.stage = stage ?? "all";
-    b.append(document.createTextNode(label));
+    b.append(pillLabel(label));
     if (count !== null) {
       const n = document.createElement("span");
       n.className = "fn";
@@ -1633,57 +1588,66 @@ function renderStagePills(bar: HTMLElement, modeItems: TimelineItem[], view: Boa
     b.addEventListener("click", () => onStagePick(stage));
     return b;
   };
-  const axis = document.createElement("span");
-  axis.className = "faxis";
-  axis.textContent = t("main.stageAxis");
-  const nodes: HTMLElement[] = [axis, mk(t("main.stageAll"), null, null)];
-  // 158 G3 / Q9(WM-14):计数跟着标签 / 类型筛选走(选了「读书」只剩一张卡,此前这一排照旧报全量)。
-  // ⚠ 文本维仍不收缩计数(192 那条口径:打字过程中一排数字跟着跳没有信息量);状态维与到期维是这一排
-  // 自己 / 并排那枚的事,不叠进来。
-  const f = filters[viewMode];
-  const scoped = filter.applyFilter(modeItems, { ...f, text: "" }, (i) => i.content, allFilterTopics);
-  for (const s of taskSections(view)) {
-    nodes.push(mk(s.label, s.stage, scoped.filter((i) => i.stage === s.stage).length));
+  const due = dueSummaryPill();
+  const nodes: HTMLElement[] = due ? [due] : []; // 最前,理由见 dueSummaryPill 的注释
+  if (!document.body.classList.contains("board")) {
+    nodes.push(mk(t("main.stageAll"), null, null));
+    // 158 G3 / Q9(WM-14):计数跟着标签 / 类型筛选走(选了「读书」只剩一张卡,此前这一排照旧报全量)。
+    // ⚠ 文本维仍不收缩计数(192 那条口径:打字过程中一排数字跟着跳没有信息量);状态维与到期维是这一排
+    // 自己 / 并排那枚的事,不叠进来。
+    const scoped = filter.applyFilter(barItems, { ...filters.tasks, text: "" }, (i) => i.content, allFilterTopics);
+    for (const s of taskSections(view)) {
+      nodes.push(mk(s.label, s.stage, scoped.filter((i) => i.stage === s.stage).length));
+    }
   }
-  const due = dueSummaryPill(modeItems);
-  if (due) nodes.unshift(due); // 最前,理由见 dueSummaryPill 的注释
   bar.replaceChildren(...nodes);
-  revealActiveStage();
 }
 
-/** 选中的那一列整枚露在这一排里(907 T6):英文档 360 宽上,到期汇总钮一长(「12 late · 10 today · 11 in 3d」),
- *  排在它后面的「Column」与选中的「All」就被挤出右缘 —— 一进看板,看不出现在筛的是哪一列。⇒ 重画完把选中那枚滚进来。
- *  「露着」按淡出那一截之外算:这一排哪头还有没露出来的,那头的 32 是淡的(`.fade-l` / `.fade-r`),选中那枚压在里面等于半截看不清
- *  ⇒ 它后面 / 前面还有钮时多让出那 32。本来就整枚露在清楚的那一段里时一动不动;用户自己横划不重画,不受打扰。
- *  做法取「滚进视野」:汇总钮的英文后来也收短了(一位数时整排放得下、不用滚),两位数时照旧要靠它。 */
-const STAGE_FADE = 32; // = index.html `.fade-l` / `.fade-r` 淡出那一截的宽
-function revealActiveStage(): void {
-  const row = $("filter-stages");
-  const pill = row.querySelector<HTMLElement>(".fpill.active[data-stage]");
-  if (!pill || row.clientWidth === 0) return; // 还没排版(面开着 / 条藏着):下回重画再滚
+/** 把一枚整枚露进它那一排里(907 T6)。「露着」按淡出那一截之外算:哪头还有没露出来的,那头的 32 是淡的(`.fade-l` / `.fade-r`),
+ *  压在里面等于半截看不清 ⇒ 它前面 / 后面还有钮时多让出那 32。本来就整枚露在清楚的那一段里时一动不动。 */
+const ROW_FADE = 32; // = index.html `.fade-l` / `.fade-r` 淡出那一截的宽
+function revealPill(row: HTMLElement, pill: HTMLElement): void {
   const r = row.getBoundingClientRect();
   const p = pill.getBoundingClientRect();
-  const over = p.right + (pill.nextElementSibling ? STAGE_FADE : 0) - r.right;
-  if (over > 0) row.scrollLeft += Math.max(0, Math.min(over, p.left - r.left)); // 行比这一枚还窄时先保它的左沿
-  else if (p.left < r.left) row.scrollLeft -= r.left - p.left + (pill.previousElementSibling ? STAGE_FADE : 0);
+  const before = pill.previousElementSibling ? ROW_FADE : 0;
+  const over = p.right + (pill.nextElementSibling ? ROW_FADE : 0) - r.right;
+  if (over > 0) row.scrollLeft += Math.max(0, Math.min(over, p.left - r.left)); // 排比这一枚还窄时先保它的左沿
+  else if (p.left - before < r.left) row.scrollLeft -= r.left - p.left + before;
+}
+
+/** 条上中间那截横滚到哪儿:**选的换了才挪**(选上的那枚整枚露出来;回到「全部」就滚回开头,159 / W3 A5)。别的重画 —— 同步推来的、
+ *  打字的 —— 一律不动:用户自己横划到哪儿就停哪儿。还没排版(面开着 / 条藏着)时不记账,下回重画再挪。 */
+let stageAt = "";
+function settleStagePills(row: HTMLElement): void {
+  const key = `${shownBoardKey} ${taskStageFilter ?? ""}`;
+  if (row.clientWidth === 0 || key === stageAt) return;
+  stageAt = key;
+  if (taskStageFilter === null) row.scrollLeft = 0;
+  const pill = row.querySelector<HTMLElement>(".fpill.active[data-stage]");
+  if (pill) revealPill(row, pill);
+}
+/** 同上,标签那一份(随记面 / 宽屏看板共用一排 ⇒ 换了面、空间、看板都算另一排)。多选时只跟刚加上的那一枚;摘掉一枚不挪。 */
+let quickAt: { where: string; topics: string[] } = { where: "", topics: [] };
+function settleQuickTags(row: HTMLElement): void {
+  if (row.clientWidth === 0) return;
+  const topics = filters[viewMode].topics;
+  const where = `${viewMode} ${shownBoardKey}`;
+  const was = where === quickAt.where ? quickAt.topics : [];
+  if (where !== quickAt.where || (topics.length === 0 && was.length > 0)) row.scrollLeft = 0;
+  const added = topics.find((id) => !was.includes(id));
+  const pill = added === undefined ? null : row.querySelector<HTMLElement>(added === "none" ? ".fpill.active" : `.fpill[data-topic-id="${added}"]`);
+  if (pill) revealPill(row, pill);
+  quickAt = { where, topics: [...topics] };
 }
 
 /** 到期汇总钮(用户面 60-D,对齐桌面 502 那枚):一眼答「今天该处理什么」,点一下只看
- *  这些。⭐ 计数按**整块任务面**算(`modeItems`,不随状态 / 标签 / 类型 / 文本任一维
+ *  这些。⭐ 计数按**整块任务面**算(`barItems`,不随状态 / 标签 / 类型 / 文本任一维
  *  收缩)—— 同桌面的理由:那句话的意思不该被当前视野改写。
- *  ⭐ **摆在这一行最前面**(「状态」轴标之前),不是末尾:`.fstages` 是单行横滑的,窄屏上
- *  「全部 + 四态」本就已经滑出去了,摆末尾等于没做。两者皆零时整枚不渲染(同桌面 hidden)。 */
-function dueSummaryPill(modeItems: TimelineItem[]): HTMLButtonElement | null {
-  const today = localToday();
-  let now = 0;
-  let late = 0;
-  let soon = 0; // 快到期(60-A)
-  for (const it of modeItems) {
-    const st = dueAttentionState(it, today);
-    if (st === "today") now++;
-    else if (st === "overdue") late++;
-    else if (isDueSoon(it, today)) soon++;
-  }
+ *  ⭐ **摆在这一排最前面**,不是末尾:这一排是横滑的,摆末尾等于没做。
+ *  #161:字缩成「到期 N」(N = 逾期 + 今天 + 3 天内 = 点下去看到的张数)—— 整句「逾期 1 · 今天 2 · 3 天内 1」比一排里剩下的宽还长,
+ *  把各列全挤出屏;整句照旧念给读屏听,点开后写在底下那一行(paintFilterNow)。有逾期整枚上「过期」那个颜色。 */
+function dueSummaryPill(): HTMLButtonElement | null {
+  const { late, now, soon } = dueCounts(barItems);
   // ⭐ **三者皆零才不渲染**:「今天没事、但后天有」正是提前预警最该说话的那天(同桌面)。
   if (now + late + soon === 0) {
     dueOnly = false; // 筛着到期时把最后一条做掉了:别留下一个筛空的面(同桌面 paintDueSoon)
@@ -1691,9 +1655,13 @@ function dueSummaryPill(modeItems: TimelineItem[]): HTMLButtonElement | null {
   }
   const b = document.createElement("button");
   b.type = "button";
-  // ⛔ 朱砂只跟着逾期走(`late` 的条件一个字没动):快到期不是坏消息,不该抢眼。
+  // ⛔ 颜色只跟着逾期走(`late` 的条件一个字没动):快到期不是坏消息,不该抢眼。
   b.className = `fpill fdue${late > 0 ? " late" : ""}${dueOnly ? " active" : ""}`;
-  b.textContent = dueSummaryFullLabel(late, now, soon);
+  const n = document.createElement("span");
+  n.className = "fn";
+  n.textContent = String(late + now + soon);
+  b.append(pillLabel(t("main.duePill")), n);
+  b.setAttribute("aria-label", dueSummaryFullLabel(late, now, soon));
   b.addEventListener("click", onDuePick);
   return b;
 }
@@ -1708,43 +1676,59 @@ function onDuePick(): void {
   projectTimeline();
 }
 
-/** 任务面的看板切换那排(0043,multiboard-plan §6 手机「任务面顶上一枚看板切换」)。
- *  渐进式披露(§6 末 ①):只有一块活看板、收容区也空 ⇒ 整排不画(:empty 隐),手机上看不出有「看板」这回事。
- *  一枚一块活看板(core 给的序,最前 = 默认看板),收容区有卡时末尾多一枚「已删除的看板 / 列 N」。
- *  返回这排画没画。看着收容区时下面再挂一行说明(只能挪出去、怎么挪)。 */
-function renderBoardPills(row: HTMLElement, view: BoardView | null): boolean {
+/** 任务面换看板(0043,multiboard-plan §6;#161 起一排只占一枚):条上「任务 ▾」写着正看的那块,点开是一张单子 —— 一行一块活看板
+ *  (core 给的序,最前 = 默认看板),收容区有卡时末尾多一行「已删除的看板 / 列 N」。
+ *  渐进式披露(§6 末 ①):只有一块活看板、收容区也空 ⇒ 这一枚不画,手机上看不出有「看板」这回事。返回条上这枚画没画。
+ *  看着收容区时下面再挂一行说明(只能挪出去、怎么挪)。 */
+function renderBoardSwitch(view: BoardView | null): boolean {
+  const btn = $("filter-board");
+  const list = $("filter-boards");
   const note = $("board-note");
   if (view === null || !switcherShown()) {
-    row.replaceChildren();
+    btn.hidden = true;
     note.hidden = true;
+    list.replaceChildren();
     return false;
   }
-  const mk = (label: string, id: string, count: number | null): HTMLButtonElement => {
+  const cur = viewId(view);
+  const row = (id: string, label: string, count: number): HTMLButtonElement => {
     const b = document.createElement("button");
     b.type = "button";
-    const on = view === HOLDING ? id === HOLDING : view.id === id;
-    b.className = `fpill${on ? " active" : ""}`;
+    b.className = `ms-item fb-row${id === cur ? " active" : ""}`;
     b.dataset.board = id;
-    b.dataset.label = label; // 横放收起顶栏后屏顶那枚细条写当前看板名(chromehide.ts syncPeek,mbopt M11)
-    b.append(document.createTextNode(label));
-    if (count !== null) {
+    b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", String(id === cur));
+    const name = document.createElement("span");
+    name.className = "flabel";
+    name.textContent = label;
+    b.append(name);
+    if (count > 0) {
       const n = document.createElement("span");
       n.className = "fn";
       n.textContent = String(count);
       b.append(n);
     }
+    if (id === cur) {
+      const on = document.createElement("span");
+      on.className = "fb-on";
+      on.setAttribute("aria-hidden", "true");
+      on.textContent = "✓";
+      b.append(on);
+    }
     b.addEventListener("click", () => onBoardPick(id));
     return b;
   };
-  const axis = document.createElement("span");
-  axis.className = "faxis";
-  axis.textContent = t("boards.axis");
-  // 看板名右侧的灰小字 = 这块看板还没完成的卡数(mbopt C13 / R7:core 的 `open_items`,不在完成列的活卡;没有完成列 = 全部)。
+  // 看板名右边的灰小字 = 这块看板还没完成的卡数(mbopt C13 / R7:core 的 `open_items`,不在完成列的活卡;没有完成列 = 全部)。
   // 0 不显(同收容那枚 —— 空了就不写数)。⚠ 它与下面画的卡是两次独立读,并发写下可能差一拍,⛔ 别拿屏上卡数去校它。
-  const nodes: HTMLElement[] = [axis, ...liveBoards().map((b) => mk(boardName(b), b.id, b.open_items > 0 ? b.open_items : null))];
+  const rows = liveBoards().map((b) => row(b.id, boardName(b), b.open_items));
   const held = holdingCount();
-  if (held > 0) nodes.push(mk(t("boards.holdingPill"), HOLDING, held));
-  row.replaceChildren(...nodes);
+  if (held > 0) rows.push(row(HOLDING, t("boards.holdingPill"), held));
+  list.replaceChildren(...rows);
+  const name = view === HOLDING ? t("boards.holdingPill") : boardName(view);
+  btn.dataset.label = name; // 横放收起顶栏后屏顶那枚细条写当前看板名(chromehide.ts syncPeek,mbopt M11)
+  btn.querySelector(".flabel")!.textContent = name;
+  btn.setAttribute("aria-label", t("boards.switch", { board: name }));
+  btn.hidden = false;
   // 收容区那句说明(mbopt M10):竖放时它是时间轴的首行、随内容滚走(projectTimeline 画),⛔ 别放回吸顶的筛选条里 ——
   // 那儿它压两三行、一直钉在屏顶。横放的看板整页不滚(列各自滚),没有「滚走」这回事 ⇒ 留在筛选条里、压成一行(index.html)。
   note.textContent = t("boards.holdingBar");
@@ -1752,27 +1736,13 @@ function renderBoardPills(row: HTMLElement, view: BoardView | null): boolean {
   return true;
 }
 
-/** 切到某块看板后(点切换排、「去看看」跳过去、记一笔从收容区落回默认看板…)那枚看板钮滚进视野(mbopt M13,仿 revealActiveTopic)。
- *  只在「看的看板换了」那一下滚:同一块看板上的重画(同步、筛选)不动 —— 用户自己横划到哪儿就停哪儿。 */
-let revealedBoard = "";
-function revealActiveBoard(view: BoardView): void {
-  const key = shownBoardKey;
-  if (key === revealedBoard) return;
-  const row = $("filter-boards");
-  const pill = row.querySelector<HTMLElement>(`.fpill[data-board="${viewId(view)}"]`);
-  if (!pill || row.clientWidth === 0) return; // 还没排版(面开着 / 条藏着):下回重画再滚
-  revealedBoard = key;
-  const r = row.getBoundingClientRect();
-  const p = pill.getBoundingClientRect();
-  if (p.left < r.left || p.right > r.right) row.scrollLeft += p.left - r.left - 8;
-}
-
-/** 点看板钮:同 onStagePick 的草稿闸。换看板是本机 UI 态(不同步)。 */
+/** 单子里点一块看板:同 onStagePick 的草稿闸。换看板是本机 UI 态(不同步)。 */
 function onBoardPick(id: string): void {
   if (cardPanel.hasDirtyDraft()) {
     showError(t("main.finishDraftFirst"));
     return;
   }
+  closeFilterSheet();
   enterBoard(getCurrentSpace(), id);
   window.scrollTo({ top: 0 });
   projectTimeline();
@@ -1810,25 +1780,10 @@ function onFilterPick(patch: Partial<filter.FilterState>): void {
     showError(t("main.finishDraftFirst"));
     return;
   }
-  // 157 G3(WM-14):摊开态下点了一枚标签 = 找到了,收回单行把屏还给结果(摊开时那块占三四成屏)。
-  // 只收这一回、不改存着的偏好(下次进 app 仍按他上次自己按的那样摊着)。选中那枚滚进单行的视野里。
-  const collapse = tagsOpen && patch.topics !== undefined;
-  if (collapse) tagsOpen = false;
+  // 157 G3(WM-14)的老规矩:点了一枚标签 = 找到了,收层、把屏还给结果。换类型不收 —— 那只是把下面这批标签收窄,多半还要接着点。
+  if (patch.kind === undefined) closeFilterSheet();
   Object.assign(filters[viewMode], patch);
   projectTimeline();
-  if (collapse) revealActiveTopic();
-}
-
-function revealActiveTopic(): void {
-  const row = $("filter-topics");
-  const pill = row.querySelector<HTMLElement>(".fpill.active");
-  if (!pill) return;
-  const r = row.getBoundingClientRect();
-  const p = pill.getBoundingClientRect();
-  // 左边留 8 的引子;行窄到「引子 + 这一枚」放不下时(906:收起态那枚钮写了字、比原来的 ▾ 宽,过滤框一张开标签行只剩九十来宽)
-  // 引子让出来,先保这一枚整枚在行里。
-  const lead = Math.max(0, Math.min(8, r.width - p.width));
-  if (p.left < r.left || p.right > r.right) row.scrollLeft += p.left - r.left - lead;
 }
 
 /** 筛空(本面有条目、被当前筛选滤没了)的空态文案:词优先,再标签,再类型——别让
@@ -1935,17 +1890,18 @@ async function refreshOnce(): Promise<void> {
     renderBottomBar();
     lastRefreshOk = true;
     sealedCache = null; // 成就册张数随这一轮作废(空看板那句提示要时再问一次,mbopt M3)
-    projectTimeline();
     // Q6:这份筛选 / 位置从此归这个空间;切回来的那一下还它上次读到的位置(落的是同一面才还)。
-    viewSpace = space;
+    let at: number | null = null;
     if (pendingSpaceAt !== null && pendingSpaceAt.space === space) {
-      const at = pendingSpaceAt;
+      const back = pendingSpaceAt;
       pendingSpaceAt = null;
-      if (at.mode === viewMode) {
-        if (activePane === null) window.scrollTo(0, at.y);
-        else timelineScrollY = at.y; // 面还开着:关面时还到这儿
+      if (back.mode === viewMode) {
+        if (activePane === null) at = back.y;
+        else timelineScrollY = back.y; // 面还开着:关面时还到这儿
       }
     }
+    projectTimeline(at);
+    viewSpace = space;
     // 留言层:宿主还在就重拉第一页(别端写的留言自己冒出来),已经不在这批里就收层
     // ——判据是「这个视图还认不认识它」,详见 comments.ts refreshOpenComments 的注释。
     refreshOpenComments(space, lastItems.keys());
@@ -1955,9 +1911,7 @@ async function refreshOnce(): Promise<void> {
       refreshDeferred = true;
       return;
     }
-    disconnectThumbObserver();
-    $("timeline").innerHTML =
-      `<p class="empty warn-ink">${t("main.timelineLoadFailed", { error: esc(errDetail(err)) })}</p>`;
+    clearTimeline(`<p class="empty warn-ink">${t("main.timelineLoadFailed", { error: esc(errDetail(err)) })}</p>`);
     lastRefreshOk = false; // 快照失效:mode 切换不投影、定位不误报"已归档"
   }
 }
@@ -1978,15 +1932,23 @@ function refresh(): Promise<void> {
   return refreshRun;
 }
 
+/** 时间轴换成一句话(读失败 / 换空间):旧卡身上挂着的两样观察一起断开。 */
+function clearTimeline(html: string): void {
+  disconnectThumbObserver();
+  lazy.reset($("timeline"));
+  drawnHidden = false;
+  $("timeline").innerHTML = html;
+}
+
 /** 空间已切换(currentSpace 刚翻):旧空间的时间轴立即离场(codex 四审——旧 DOM
  *  多留一拍,点它的缩略图/操作面就会拿旧条目 id 打到新空间;清屏 = 没有可点的旧目标),
  *  随后的 refresh 负责画新空间。 */
 function blankTimelineForSpaceChange(): void {
   refreshDeferred = false; // 旧空间欠的刷新作废:新空间马上整轴重拉
+  drawnHidden = false; // 同上:下面关面时别拿旧空间的卡再画一遍
   closeComments(); // 留言层指着旧空间的条目(没开就是 no-op)
   cardPanel.forceClose(t("main.spaceSwitchedDraftDropped")); // 有草稿才响,静默无草稿路
   resetPanesForSpaceChange(); // 统一复位:关全部面 + 清陈旧内容 + 诊断缓存作废
-  disconnectThumbObserver();
   lastItems = new Map();
   boardOrder = []; // 同 lastItems:旧空间的序别留给新空间的挪卡算落点
   // 列同 lastItems 一起作废:每个空间是自己一套列(B-f 第 1 段)。⭐ **清空比留着旧的安全** ——
@@ -1997,7 +1959,7 @@ function blankTimelineForSpaceChange(): void {
   hasDocs = false; // 旧空间的「长文」钮不许挂到新空间数据到达前
   renderBottomBar();
   lastRefreshOk = false; // 快照失效(146 ▲▲M2):新空间读到之前,mode 切换不许投影旧数据
-  $("timeline").innerHTML = `<p class="muted empty">${t("main.loading")}</p>`;
+  clearTimeline(`<p class="muted empty">${t("main.loading")}</p>`);
 }
 
 // 「全部归档」(158 G3 / Q3,WM-28):「已完成」节头那枚。问一次(归档后可查、不可删,这件事要在动手前说),
@@ -2083,6 +2045,7 @@ async function pullSharedText() {
       ta.value = ta.value.trim() ? `${ta.value}\n${text}` : text;
       persistComposeText(); // 分享追加的文字也持久化(程序改值不触发 input)
       if (captureSaving) captureLiveTouched = true; // 分享追加=在飞新输入(实现审 L1)
+      closeFilterSheet(); // 开着筛选层去别的应用点了分享:记一笔那座会被它盖在下面
       ta.focus();
     }
   } catch (err) {
@@ -2134,6 +2097,7 @@ async function pullDeepLink(): Promise<void> {
     if (!raw) return;
     const p = parseDeepLink(raw);
     if (!p) return;
+    closeFilterSheet(); // 同分享那条:要去看的那张卡别被它盖着
     let target: string | null = null;
     if (p.space) {
       const spaces = await listSpaces();
@@ -2260,7 +2224,10 @@ async function save() {
     // 条目已建 → 把冻结的暂存图逐张挂上(失败按张计,条目在、图可去卡片「加图」重贴)。
     // 挂完再刷新,新卡带着缩略图一次呈现。
     if (savingImgs.length) {
-      const { failed, why } = await compImgs.attachBatch(space, newId, savingImgs);
+      const { failed, why } = await compImgs.attachBatch(space, newId, savingImgs, (k) => {
+        storingHint = t("main.storingImages", { k, n: savingImgs.length });
+        paintComposePh();
+      });
       // ⛔ why 说得准就**替掉**「可在该卡片『加图』重贴」那句(538,用户面 56):
       // 不支持的格式 / 过大都是确定性拒法,叫用户重贴等于支他去做一件注定失败的事。
       if (failed > 0)
@@ -2349,6 +2316,8 @@ async function save() {
     ta.setSelectionRange(ta.value.length, ta.value.length);
   } finally {
     captureSaving = false;
+    storingHint = "";
+    paintComposePh();
     refreshSaveDisabled();
   }
 }
@@ -2460,7 +2429,7 @@ function paintGoneBar(): void {
   // ⚠ 先问本机那本账:刚重置 / 刚切走时,`currentGone` 还是上一份状态说的,下一份到之前别替这一本挂着。
   const gone = goneSpaces().has(getCurrentSpace()) ? currentGone() : null;
   $("sync-gone-bar").hidden = gone === null;
-  $("sync-gone-bar-head").textContent = gone === "left" ? t("sync.goneLeft") : gone === "revoked" ? t("sync.goneRevoked") : "";
+  $("sync-gone-bar-head").textContent = gone === null ? "" : goneWord(gone);
 }
 
 function renderSpaceChip() {
@@ -2484,6 +2453,10 @@ function renderSpaceChip() {
 function paintComposePh(): void {
   const cur = spacesCache.length > 1 ? spacesCache.find((s) => s.id === getCurrentSpace()) : undefined;
   const ta = $("text") as HTMLTextAreaElement;
+  if (storingHint !== "") {
+    ta.placeholder = storingHint;
+    return;
+  }
   const blocked = landingBlocked(); // mbopt R2:放不进卡时灰字就说为什么(「记下」同时是灰的)
   if (blocked !== null) {
     ta.placeholder = blocked;
@@ -2537,7 +2510,7 @@ function renderSpaceList() {
       }
       // Q12(A40 / WP-13):已不在账户里的那一本标「已不再同步」(此前和平时一模一样,看不出已被移除)。
       const tag =
-        (s.current ? `<span class="tag warn">${t("main.tagCurrent")}</span>` : "") +
+        (s.current ? `<span class="tag">${t("main.tagCurrent")}</span>` : "") +
         (gone.has(s.id)
           ? `<span class="tag warn">${t("main.tagUnsynced")}</span>`
           : s.current || s.configured
@@ -2791,13 +2764,17 @@ function closePaneNow() {
   dropErrorBar(); // 164:同上,别盖在时间轴顶上
   for (const id of Object.values(PANE_EL)) $(id).hidden = true;
   document.body.classList.remove("pane-open"); // 恢复 compose+时间轴
-  // 折叠上限跟着界面字号重算(705)。⛔ 夹在这两行**中间**不是随手放的:上一行之后时间轴
-  // 才量得到真高(隐藏时行高读得出、但那趟白算),而它会改文档高度 ⇒ 必须赶在下面 scrollTo 之前。
-  resettleFolds("#timeline");
-  restoreBoardScroll(); // 889:时间轴 display:none 那一段把看板各列的滚动位置清了 ⇒ 摆回去(不是看板时空操作)
-  // 还原开面前的位置 —— ⛔ 必须在上一行**之后**:时间轴还 display:none 时文档不够高,
-  // 滚过去会被当场钳回文档底(正是本条要修的那个钳)。
-  window.scrollTo({ top: timelineScrollY });
+  // ⛔ 以下都排在上一行**之后**:时间轴还 display:none 时量不到真高、文档也不够高,滚过去会被当场钳回文档底。
+  if (drawnHidden) projectTimeline(timelineScrollY); // 开着面那会儿重画过:当时折叠与卡高都量成了 0
+  else {
+    resettleFolds("#timeline"); // 折叠上限跟着界面字号重算(705);它会改文档高度 ⇒ 赶在还原位置之前
+    const back = (): void => {
+      restoreBoardScroll(); // 889:时间轴 display:none 那一段把看板各列的滚动位置清了 ⇒ 摆回去(不是看板时空操作)
+      window.scrollTo({ top: timelineScrollY }); // 还原开面前的位置
+    };
+    back();
+    lazy.look(back);
+  }
   renderBottomBar();
 }
 
@@ -2852,13 +2829,12 @@ function openPane(name: string, landing = false) {
   else if (name === "docs") openDocs();
   else if (name === "topics") void topics.loadTopics();
   else if (name === "search") {
-    panes.focusSearch(); // 有结果时不抢焦点(那会滚回顶、弹键盘),A17
-    // 结果卡按现在的字号重量过一遍(resettleFolds)⇒ 卡高可能变了,位置照上次的再落一次。
-    window.scrollTo({ top: paneScrollY.search ?? 0 });
+    panes.focusSearch(paneScrollY.search ?? 0); // 有结果时不抢焦点(那会滚回顶、弹键盘),A17
   }
   else if (name === "settings") {
     // 906:首页只剩三排分段钮 + 入口行;各节住进自己的二级页,进那一页才画 / 才读(下面几支)。
     paintThemeSeg();
+    paintPaletteRow();
     paintTextSizeSeg();
     paintLangSeg();
     paintSettingsSummaries();
@@ -2895,13 +2871,13 @@ function openPane(name: string, landing = false) {
 
 /** 切面落地:翻 mode → placeholder/底栏高亮 → 投影。快照失效(读失败/清屏中)时
  *  不投影旧数据——错误页/载入页保留,顺手触发一次重试(▲▲M2)。 */
-function applyMode(target: ViewMode) {
+function applyMode(target: ViewMode, at: number | null = null) {
   showChrome(); // 切面 = 刚点过顶栏里的导航:露着(890)
   viewMode = target;
   paintComposePh();
   ($("filter-text") as HTMLInputElement).value = filters[target].text; // 各面记忆自己的过滤词
   renderBottomBar();
-  if (lastRefreshOk) projectTimeline();
+  if (lastRefreshOk) projectTimeline(at);
   else void refresh();
 }
 
@@ -2923,7 +2899,7 @@ function onModeButton(target: ViewMode) {
     // 157 G4 / P8:已在这一面再点一下 = 回顶(长列表读到底下,此前只有点「朱简」两字才回得去)。
     // 已经在顶上才落到老行为(拉起记一笔)。面板刚关的那一下不算(用户是要回这一面,不是要回顶)。
     if (hadPane) return;
-    if (document.scrollingElement!.scrollTop > 0) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (document.scrollingElement!.scrollTop > 0) window.scrollTo({ top: 0, behavior: blanksAbove($("timeline")) ? "auto" : "smooth" });
     else {
       // mbopt R2(第一波小账):这块看板放不进卡时 ＋ 是灰的,这条「一步回捕获」也拦 —— 同点灰 ＋:不开记一笔,说原因。
       const blocked = landingBlocked();
@@ -2935,8 +2911,7 @@ function onModeButton(target: ViewMode) {
   // 165 / W5 A27:随记与任务各记各的滚动位置。此前切面不动 scrollY ⇒ 从随记划到中段再点「任务」,看板落在半中间
   // (横放时右边「进行中 3」只剩列头吸着、下面一片空,像是进行中的任务没了);切回来随记也不在刚才那儿。
   modeScrollY[viewMode] = window.scrollY; // 面板刚关的那一下,这里已是关面还原回来的时间轴位置
-  applyMode(target);
-  window.scrollTo({ top: modeScrollY[target] });
+  applyMode(target, modeScrollY[target]);
 }
 /** 两个主视图各自上次滚到哪儿(A27)。只在底栏 / 顶栏点面切换时记、还;换空间清零(另一份内容)。 */
 const modeScrollY: Record<ViewMode, number> = { ideas: 0, tasks: 0 };
@@ -2949,6 +2924,7 @@ function resetPanesForSpaceChange() {
   // 新空间是另一份时间轴 ⇒ 旧空间那个偏移量没有意义,先清账再关面(79)。
   timelineScrollY = 0;
   modeScrollY.ideas = modeScrollY.tasks = 0; // 同上(A27 两个主视图各记的位置)
+  closeFilterSheet(); // 里头列的是旧空间的看板与标签
   closePaneNow();
   paneScrollY = {}; // 同上:各面记的位置是旧空间那份内容的(⚠ 排在关面之后 —— 关面那一下会再记一笔)
   settleHistory(); // 守门条目同轮消掉,不给返回键留「按一下没反应」的空炮
@@ -3101,12 +3077,19 @@ async function focusTimelineCard(id: string, opts: FocusOpts = {}) {
     if (cleared && viewMode === "tasks") projectTimeline();
   }
   if (target !== viewMode) applyMode(target); // 快照有效,applyMode 同步投影
+  lazy.real(id);
   const card = document.querySelector<HTMLElement>(`#timeline [data-id="${id}"]`); // ULID 仅字母数字,选择器安全
   if (!card) {
     showError(t("main.itemGone"));
     return;
   }
-  card.scrollIntoView({ block: "center", behavior: "smooth" });
+  // 还有占位卡时直接到位:滑过去的路上它们一张张换真,高矮一变就停偏(同桌面看板)。
+  if ($("timeline").querySelector("[data-lazy]") === null) card.scrollIntoView({ block: "center", behavior: "smooth" });
+  else {
+    const center = (): void => card.scrollIntoView({ block: "center" });
+    center();
+    lazy.look(center);
+  }
   if (opts.cold) {
     // A4:只在旧版本里命中的,卡上说一句「去哪儿看那一版」(同桌面 locate-note;随下一次重画自然消失)。
     if (opts.note) {
@@ -3204,7 +3187,7 @@ $("topics-toggle").addEventListener("click", () => openPane("topics"));
 $("search-toggle").addEventListener("click", () =>
   activePane === "trash" || activePane === "sealed" ? openSubPane("search") : openPane("search"),
 );
-// 文本过滤(常驻框,不随 pills 重建):输入即筛,走 projectTimeline 单一渲染路径。
+// 文本过滤(筛选层里的常驻框,不随 pills 重建):输入即筛,走 projectTimeline 单一渲染路径。
 // 卡片编辑草稿在场时不受理(重投影会拆掉草稿)——把框回退到已存值、响一声,不静默毁稿。
 // 去抖(§2.4 `INPUT_DEBOUNCE`,两端同值):投影虽是纯客户端(无 IPC,比桌面轻一档),
 // 但中文 IME 组合期每次候选变化都触发 input,几百张卡上每击键 innerHTML 全量重建 +
@@ -3222,7 +3205,7 @@ $("filter-text").addEventListener("input", () => {
   window.clearTimeout(filterTextTimer);
   filterTextTimer = window.setTimeout(projectTimeline, INPUT_DEBOUNCE_MS);
 });
-// 165 / W5 Q9:「过滤…」按回车 / 键盘右下那颗键 = 收键盘(结果边打边出,早就在了;此前按了没变化、键盘一直挡着下半屏)。
+// 165 / W5 Q9:过滤框按回车 / 键盘右下那颗键 = 看结果(结果边打边出,早就在了):收键盘,#161 起连同筛选那一层一起收。
 // 还没到点的那一趟去抖当场投影,收起来看到的就是这个词的结果。组字期的回车是上屏(§3.3)。
 $("filter-text").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;
@@ -3232,7 +3215,7 @@ $("filter-text").addEventListener("keydown", (e) => {
     filterTextTimer = undefined;
     projectTimeline();
   }
-  ($("filter-text") as HTMLInputElement).blur();
+  closeFilterSheet(); // 收层那一下连键盘一起收(kbsheet.ts)
 });
 $("bottombar").addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>("#bottombar button");
@@ -3390,12 +3373,16 @@ $("bottombar").addEventListener("click", (e) => {
     const a = anchor;
     const root = scope();
     if (a && root) {
-      // 时间轴重投影会整片重建 ⇒ 卡片按 id 现找;面板里的子块没被重建,还是那一个。
-      const el = a.id !== null ? root.querySelector<HTMLElement>(`article.card[data-id="${CSS.escape(a.id)}"]`) : a.el.isConnected ? a.el : null;
-      if (el && el.getClientRects().length > 0) {
-        quietUntil = performance.now() + 400;
-        scrollByFor(el, el.getBoundingClientRect().top - bandTop() - a.off); // 看板上推的是它那一列(889)
-      }
+      const put = (): void => {
+        // 时间轴重投影会整片重建 ⇒ 卡片按 id 现找;面板里的子块没被重建,还是那一个。
+        const el = a.id !== null ? root.querySelector<HTMLElement>(`article.card[data-id="${CSS.escape(a.id)}"]`) : a.el.isConnected ? a.el : null;
+        if (el && el.getClientRects().length > 0) {
+          quietUntil = performance.now() + 400;
+          scrollByFor(el, el.getBoundingClientRect().top - bandTop() - a.off); // 看板上推的是它那一列(889)
+        }
+      };
+      put();
+      if (activePane === null) lazy.look(put);
       if (activePane === null && root.querySelector(".panel")) cardPanel.revealPanel();
     }
     revealFocusedRow();
@@ -3473,10 +3460,8 @@ function paintSettingsSummaries(): void {
   put("set-sum-feedback", feedbackSummary());
   put("set-sum-spaces", spacesCache.length > 0 ? t("settings.sumSpaces", { n: spacesCache.length }) : "");
   put("set-sum-compress", compressImagesOn() ? t("settings.compressOn") : t("settings.compressOff"));
-  if (HAS_NOTIFICATION) {
-    const cfg = reminderCfg();
-    put("set-sum-remind", cfg.on ? t("settings.sumRemindOn", { time: cfg.time }) : t("settings.sumRemindOff"));
-  }
+  const cfg = reminderCfg();
+  put("set-sum-remind", cfg.on ? t("settings.sumRemindOn", { time: cfg.time }) : t("settings.sumRemindOff"));
   const space = getCurrentSpace();
   void deviceIdentity(space).then(
     (d) => {
@@ -3530,7 +3515,7 @@ $("theme-seg").addEventListener("click", (e) => {
   paintThemeSeg();
 });
 
-/** 设置里那几排分段钮(明暗 / 字号 / 语言 / 压缩大图 / 截止提醒)的选中态:样子(朱底 + 加粗)之外,读屏也要读得出哪一段是选中的
+/** 设置里那几排分段钮(明暗 / 字号 / 语言 / 压缩大图 / 截止提醒)的选中态:样子(浮起来的一块)之外,读屏也要读得出哪一段是选中的
  *  (165 / W5 A41 查到手机这头:此前只有样子、没有 aria-pressed,读屏念不出;规范「状态不单靠颜色」)。 */
 function markSeg(b: HTMLButtonElement, on: boolean): void {
   b.classList.toggle("on", on);
@@ -3542,6 +3527,18 @@ function paintThemeSeg() {
   $("theme-seg")
     .querySelectorAll<HTMLButtonElement>("[data-theme-mode]")
     .forEach((b) => markSeg(b, b.dataset.themeMode === now));
+}
+
+/** 配色那一排(#163):点哪套当场换,选中那一圈 palettePicks 自己跟着画。 */
+function paintPaletteRow(): void {
+  const names = {
+    zhumo: t("settings.palZhumo"),
+    huaqing: t("settings.palHuaqing"),
+    "huaqing-deep": t("settings.palHuaqingDeep"),
+    songlv: t("settings.palSonglv"),
+    cilan: t("settings.palCilan"),
+  };
+  $("palette-row").replaceChildren(palettePicks(names, setPalette));
 }
 
 // 界面字号(251):与明暗三档同形——点哪档写哪档,整排按当前档重画;立刻生效,
@@ -3669,7 +3666,7 @@ function paintRemindRow() {
  *  ⚠ 只挂在开面那一下,不挂进 `paintRemindRow`:拨到「开」那一拍正要弹授权框,这边抢先
  *  问到的「还没许」会在框上面先闪一行红字。 */
 function paintRemindPermission(): void {
-  if (!HAS_NOTIFICATION || !reminderCfg().on) return;
+  if (!reminderCfg().on) return;
   void notifyPermissionGranted().then((ok) => {
     const denied = t("reminder.permDenied");
     // null = 系统还没问过他:到点或点「试一条」时自会弹框,⛔ 别先替系统说「没允许」。
@@ -4375,6 +4372,7 @@ initErr((url) => {
 initEditSheet({ pushLayer, settleHistory });
 initDatePick({ pushLayer, settleHistory });
 initMoreSheet({ pushLayer, settleHistory });
+initFilterSheet({ pushLayer, settleHistory });
 // 留言层(314 第③笔):写/删成功即整轴重拉(徽章计数跟着走),开合各压/平一枚返回键守门条目。
 initComments({ refresh, pushLayer, settleHistory });
 // 长文面(longform-plan 第 4 格):留言走同一个入口;写成功后整轴重拉(底栏「长文」钮跟着显形)。
@@ -4623,16 +4621,12 @@ async function init() {
   initTheme();
   // 界面字号(251):首帧应用同样已由内联脚本做掉,这里兜同一规则(幂等)。
   initTextSize();
-  // 471(用户面 33):**这一端没有的桥,静态壳里对应那几块整个摘掉**。⛔ 不是禁用、更不是
-  // 留着让它点了高亮却什么也不动(469 在鸿蒙真机上量到的正是后者 = 界面在说谎),也不是
+  // 471(用户面 33):**这一端没有的桥,静态壳里对应那几块整个摘掉**(今天只剩备份那几句,鸿蒙没有)。⛔ 不是禁用、
+  // 更不是留着让它点了高亮却什么也不动(469 在鸿蒙真机上量到的正是后者 = 界面在说谎),也不是
   // 留着几句只有另一端才成立的说明(471 真机上第二眼看见的那三句备份脚注)。
   // ⚠ 放在启动闸之前:这些都是静态壳的一部分,摘早不摘晚(晚一帧就是"闪一下才消失")。
-  // ⭐ 加新的桥专属 UI 时:元素上挂 data-needs="<桥名>",然后在这张表里加一行。
-  for (const [need, has] of [["textzoom", HAS_TEXT_ZOOM], ["saf", HAS_SAF_BRIDGE], ["notification", HAS_NOTIFICATION]] as const) {
-    if (has) continue;
-    document.querySelectorAll<HTMLElement>(`[data-needs="${need}"]`).forEach((e) => (e.hidden = true));
-  }
-  // 「检查更新」那一行只在有应用内更新的渠道上在(161 / W4 Q10;理由见那枚钮的监听)。渠道接缝,不是平台接缝 ⇒ 不进上面那张表。
+  if (!HAS_SAF_BRIDGE) document.querySelectorAll<HTMLElement>('[data-needs="saf"]').forEach((e) => (e.hidden = true));
+  // 「检查更新」那一行只在有应用内更新的渠道上在(161 / W4 Q10;理由见那枚钮的监听)。渠道接缝,不是平台接缝。
   if (checkUpdate === null) $("update-check-row").remove();
   // 651(渠道接缝):三处服务器地址输入框的默认值来自**渠道**,不再写死在静态壳里
   // (国内渠道连境内那台,境外渠道连 sync.zhujian.app)。⛔ 静态壳里刻意不留 value ——
@@ -4649,7 +4643,7 @@ async function init() {
   initLang();
   applyStaticI18n();
   // 165 / W5 A34(WM-07):同步第一屏那句指去「设置 → 备份」—— 没有备份这条路的端(鸿蒙,HAS_SAF_BRIDGE = false)上
-  // 那是一句指错路的话,换成这一端的那句(同上面 data-needs 那张表:构建期常数,⛔ 不是运行期探测)。
+  // 那是一句指错路的话,换成这一端的那句(同上面 data-needs 那句:构建期常数,⛔ 不是运行期探测)。
   if (!HAS_SAF_BRIDGE) $("sync-intro").textContent = t("sync.introOffNoBackup");
   // 651:首启隐私政策告知。⭐ **位置是有讲究的** —— 语言已经生效(告知要说用户那门
   // 话),而后面每一件会碰数据或联网的事(装配空间 / 查更新)都还没开始。
@@ -4681,7 +4675,14 @@ async function init() {
   // 先于下方 pullSharedText——冷启动被分享拉起时,分享文本追加在已恢复的草稿之后。
   const draftText = localStorage.getItem(COMPOSE_DRAFT_KEY);
   if (draftText) ($("text") as HTMLTextAreaElement).value = draftText;
-  void compImgs.restore();
+  // 图是异步读回来的,字已经在框里了:这一会儿「记下」「加图」先不受理(同取图那几秒)—— 早一步点下去,图就掉出这一条。
+  // 库卡住了也不拦着存字,至多等 5 秒。
+  picking = true;
+  refreshSaveDisabled();
+  void Promise.race([compImgs.restore(), new Promise((r) => setTimeout(r, 5000))]).finally(() => {
+    picking = false;
+    refreshSaveDisabled();
+  });
   // 上次空间恢复(设备本地 UI 记忆,与桌面 zhujian.last-space 同哲学):后端启动
   // 恒在 main,记忆指向别的空间就切过去;失效记忆清掉。
   await refreshSpaces();
@@ -4699,10 +4700,7 @@ async function init() {
   void initUpdate();
   // 截止提醒(用户面 39①):**接在闸放行与空间恢复之后** —— 它第一件事就是读当前空间的
   // 任务,早了会撞上「正在切换空间」那道响亮拒(那一形只会白丢一拍,但没必要)。
-  // ⭐ 装配本身也由 `HAS_NOTIFICATION` 门着(不只是把设置面那一节摘掉):没有通知这条路
-  // 的端上,那 30 秒一拍的取数与判定**是纯浪费**,而判定完还会走到 `showNotification`
-  // 那个刻意「响亮抛」的桩上去。⇒ 那一端连定时拍都不起。
-  if (HAS_NOTIFICATION) initDueReminder(dueDigest);
+  initDueReminder(dueDigest);
   initFeedback(openFeedback);
   void refresh();
   // 161 / W4 A13(WM-06):改了语言、页面重载完 ⇒ 回到设置的语言那一行(那一笔是 lang-seg 的监听在 reload 前写下的)。

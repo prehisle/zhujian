@@ -94,6 +94,9 @@ const NET_KINDS: Kind[] = [
  *  下一步在同步浮层里,而这类错误本来就显在同步浮层上 ⇒ 不挂钮。 */
 const REVOKED = /已吊销|本设备未注册|不被承认|不在本账户的设备名单/;
 
+/** 服务器明说这个账户已经注销了(transport.rs human_err 的 ACCOUNT_GONE 那句,改字要一起改)。 */
+const CLOSED = /^这个账户已经注销了$/;
+
 /** #128:core / 壳照规矩拒的那几句 —— 正常操作就会撞上。原话本来就是人话 ⇒ 中文照原话说,不挂「出错:」也不挂「(原文:…)」;
  *  英文屏此前照样冒整句中文,这里给它英文。撞名那两句字留在框里、红字在框下,不引导合并(W3 159 / A11 + Q12)。
  *  **排在最前、从头锚起**:里面有用户自己起的名字,名字里可以有「不存在」「timed out」这些会被后面几条认走的字。
@@ -111,6 +114,15 @@ const RULE_KINDS: Kind[] = [
   // 自己点的「取消」。原话还让人「联系运营者吊销闲置设备」—— 有了设备名单以后,在管理设备上移除就行。
   { test: /^已取消加入(空间)?$/, text: () => t("err.joinCancelled"), next: null, bare: true },
   { test: /^已取消加入空间。若配对已完成/, text: () => t("err.joinCancelledPaired"), next: null, bare: true },
+  // #140:注销账户 / 换服务器 / 服务器满了。
+  { test: CLOSED, text: () => t("err.accountClosed"), next: null, bare: true },
+  { test: /^那台服务器上没有这个账户/, text: () => t("err.noAccountThere"), next: null, bare: true },
+  { test: /^连不上服务器:它正忙/, text: () => t("err.serverBusy"), next: null, bare: true },
+  { test: /^没等到结果,请再试一次$/, text: () => t("err.noAnswer"), next: null, bare: true },
+  { test: /^这台服务器的版本旧,还不能从应用里注销账户$/, text: () => t("err.closeOldServer"), next: null, bare: true },
+  { test: /^只有管理设备能注销账户$/, text: () => t("err.closeNotAdmin"), next: null, bare: true },
+  { test: /^服务器没有回话,不知道注销成没成/, text: () => t("err.closeUnsure"), next: null, bare: true },
+  { test: /^这个空间以前和别的设备一起同步过/, text: () => t("err.joinNotAlone"), next: null, bare: true },
   { test: /^两个快捷键不能设成一样的$/, text: () => t("err.hotkeySame"), next: null, bare: true },
   { test: /^备份码不对\(/, text: () => t("err.backupCodeShape"), next: null, bare: true },
   { test: /^这份备份不是你输入的这个备份码的/, text: () => t("err.backupCodeOther"), next: null, bare: true },
@@ -224,6 +236,17 @@ function rawTail(k: Kind, s: string): string {
 /** 服务器拒了这台(被移出账户 / 账户被停用;core `AUTH_FAILED` 那句与名册判死那几句)。sync-gone.ts 拿它认「这台已不在账户里」(Q12)。 */
 export function isRevoked(e: unknown): boolean {
   return REVOKED.test(String(e));
+}
+
+/** 这个账户已经注销了(#140)。sync-gone.ts 拿它认「账户已注销」那一档 —— 分得清是注销还是被移出,后面的路不一样。 */
+export function isClosed(e: unknown): boolean {
+  return CLOSED.test(String(e));
+}
+
+/** 服务器说「刚答过,别催」(名册 5 秒一枚的闸;core 把 `busy` 译成「服务器繁忙,稍后再试」)。
+ *  设备名单拿它判:撞上它 = 名单是几秒前刚取的,不是出错(同手机)。 */
+export function isBusy(e: unknown): boolean {
+  return /服务器繁忙/.test(String(e));
 }
 
 /** 文案里没有上下文前缀时用:认得出 = 人话 +(原文),认不出 = 「出错:」+ 原文。 */

@@ -1,31 +1,40 @@
-/* 条目留言(identity-plan §4.7)——徽章 + 浮层。基调沿用「纸与朱墨」令牌。 */
+/* 条目留言(identity-plan §4.7)——徽章 + 浮层。 */
 
-/* 卡片上的 💬 N 徽章:安静的小牌,和时间戳同一档存在感(N=0 根本不渲染)。 */
+/* 卡片上的「气泡 + 几条」:和时间戳同一档存在感,不套框(N=0 根本不渲染)。 */
 .cm-badge {
-  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-soft);
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   line-height: 1.5;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
+  padding: 0;
+  border-radius: var(--radius-xs);
   cursor: pointer;
 }
-.cm-badge:hover {
-  border-color: var(--seal-line);
-  color: var(--seal-ink);
+.cm-badge svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
 }
-/* 未读态(0038):右上角一枚朱砂点,开过留言层即消。字色不动 —— 点才是「有新的」的
-   信号,整枚变红会与 hover 态混淆。 */
+.cm-badge:hover { color: var(--ink); }
+/* 未读态(0038):气泡右上角一枚主色的点,开过留言层即消。字色不动 —— 点才是「有新的」的
+   信号,整枚变色会与 hover 态混淆。 */
 .cm-badge.unread {
   position: relative;
 }
 .cm-badge.unread::after {
   content: "";
   position: absolute;
-  top: -3px;
-  right: -3px;
+  top: 0;
+  left: 10px;
   width: 6px;
   height: 6px;
   border-radius: var(--radius-circle);
@@ -99,7 +108,6 @@
 }
 .cm-inline .cm-compose {
   padding: 8px 0 2px;
-  background: transparent;
 }
 
 .cm-head {
@@ -123,18 +131,18 @@
   cursor: pointer;
 }
 .cm-close:hover {
-  color: var(--seal);
+  color: var(--ink);
 }
 
 /* 宿主正文(只在浮层那一形):居中浮层会盖住看板卡本身,所以把「在给谁留言」带进来。
-   引用体 —— 左侧一道细线 + 淡一档的字色,与下面真正的留言拉开层级;长正文限高自滚,
+   淡一档的字色 + 底下一道细线,与真正的留言拉开层级;长正文限高自滚,
    ⛔ 别截断加省略号(看板卡的正文常常是一整段,截了等于没带)。 */
 .cm-quote {
+  flex: none;
   margin: 0;
-  padding: 8px 14px 8px 12px;
-  border-left: 2px solid var(--seal-line);
-  margin-left: 12px;
-  max-height: 5.4em;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  max-height: 7.4em;
   overflow: auto;
   font-family: var(--font-serif);
   font-size: var(--fs-13);
@@ -190,17 +198,17 @@
   cursor: pointer;
 }
 .cm-del:hover {
-  color: var(--seal-ink);
+  color: var(--bad-ink);
 }
-/* 确认那一拍:问句在左、销毁在右,红字明说「不进回收站」。 */
+/* 确认那一拍:问句在左、销毁在右,明说「不进回收站」。 */
 .cm-confirm {
   margin-left: auto;
-  color: var(--seal-ink);
+  color: var(--bad-ink);
 }
 .cm-del.danger {
   margin-left: 0;
-  color: var(--seal-ink);
-  border-color: var(--seal-line);
+  color: var(--bad-ink);
+  border-color: var(--bad-line);
   border-radius: var(--radius-xs);
 }
 .cm-no {
@@ -216,25 +224,25 @@
 
 .cm-more {
   margin: 0 14px 8px;
-  border: 1px solid var(--line);
-  background: transparent;
+  border: 1px solid transparent;
+  background: var(--btn);
   color: var(--ink-soft);
   font-family: var(--font-sans);
   font-size: var(--fs-12);
   padding: 4px 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   cursor: pointer;
 }
 .cm-more:hover {
   border-color: var(--seal-line);
-  color: var(--seal-ink);
+  color: var(--ink);
 }
 
 .cm-err {
   margin: 0 14px 8px;
   font-family: var(--font-sans);
   font-size: var(--fs-12);
-  color: var(--seal-ink);
+  color: var(--bad-ink);
 }
 
 .cm-compose {
@@ -243,7 +251,6 @@
   align-items: flex-end;
   padding: 10px 14px;
   border-top: 1px solid var(--line);
-  background: var(--raised-edge);
 }
 .cm-input {
   flex: 1;
@@ -251,7 +258,7 @@
   resize: none;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--raised);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--font-serif);
   font-size: var(--fs-14);
@@ -261,11 +268,7 @@
   max-height: calc(var(--fs-14) * 1.6 * 6 + 14px);
   overflow: hidden;
 }
-.cm-input:focus {
-  outline: none;
-  border-color: var(--seal-line);
-}
-/* 909 E8:与随记记一笔框那枚「记下」(inbox.css .compose-add)同族 —— 满朱圆头药丸、字档 13 / 600;
+/* 909 E8:与随记记一笔框那枚「记下」(inbox.css .compose-add)同族 —— 实心主色的圆头药丸、字档 13;
    高度钉到旁边留言框**单行**时的高(14px × 1.6 + 上下衬垫 6 × 2 + 边 1 × 2,从 .cm-input 那几句派生 ——
    改那边的字号 / 行高 / 衬垫,这里跟着改);框长高时它贴底(.cm-compose align-items: flex-end)。
    钉死不靠字形撑(Linux CI 缺中文字体,908 那次就红在撑出来的高上)。此前框是两行、钮跟着 58.8 高 ≈ 圆,909 改单行长高。 */
@@ -273,19 +276,18 @@
   flex: none;
   height: calc(var(--fs-14) * 1.6 + 14px);
   min-height: 24px; /* 热区自保那一格(§2.3)写成显式 px 给热区门禁认:它读不出上面那句 calc(恒 ≈ 36.4,本就远大于 24) */
-  border: 1px solid var(--seal);
+  border: 1px solid transparent;
   background: var(--seal);
   color: var(--on-seal);
   font-family: var(--font-sans);
   font-size: var(--fs-13);
-  font-weight: 600;
   letter-spacing: 0.04em;
   padding: 0 18px;
   border-radius: var(--radius-pill);
   cursor: pointer;
   transition: background 0.14s;
 }
-.cm-send:hover:not(:disabled) { background: color-mix(in srgb, var(--seal) 88%, var(--ink)); }
+.cm-send:hover:not(:disabled) { background: var(--seal-hover); }
 .cm-send:disabled {
   opacity: 0.5;
   cursor: default;

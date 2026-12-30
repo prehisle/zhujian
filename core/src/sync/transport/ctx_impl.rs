@@ -284,9 +284,9 @@ impl Ctx<'_> {
                 self.boot_rotate();
                 self.try_boot_request(ws).await?;
             }
-            Sent::BootOut if code == err_code::NOT_ONLINE => {
-                // 接收方掉线:作废供流,删临时快照(drop 先落 File 句柄再删)。
-                if let Some(bo) = self.boot_out.take() {
+            Sent::BootOut { transfer } if code == err_code::NOT_ONLINE => {
+                // 接收方掉线:作废那一份供流,删临时快照(drop 先落 File 句柄再删)。
+                if let Some(bo) = self.boot_out.take_if(|bo| bo.sender.transfer() == transfer) {
                     discard_boot_out(bo);
                 }
             }
@@ -426,6 +426,12 @@ impl Ctx<'_> {
             }
             ServerMsg::Peer { device, online } => {
                 if online {
+                    // 正供着的那台换了一条连接进来(换网、锁屏回来,旧连接还没被发现断了):它那头的
+                    // 收流随旧会话没了,手里这份没人要。不作废的话,它新发来的 `Req` 会被「已在供流」
+                    // 静默挡掉,一直等到这份白发完 —— 供得跟它收得一样慢以后,那是好几分钟(#162)。
+                    if let Some(bo) = self.boot_out.take_if(|bo| bo.to == device) {
+                        discard_boot_out(bo);
+                    }
                     // 对端级 relay 连接态的**唯一**置位路径(§6 三轮 M1):不许拿
                     // 「收到过它的帧」当在线证据——mail 可能来自信箱,发送者早已离线。
                     let outs =
@@ -601,10 +607,32 @@ impl Ctx<'_> {
             | ServerMsg::Authed
             | ServerMsg::Pong
             | ServerMsg::SeatLease { .. } => Ok(()),
-            // 工序4:AccountStatusV1 只对声明 account_status_v1 能力者下发;本轮客户端不
-            // 声明,故正常永不收到。收到=服务端门控 bug——**忽略**(非断连:良性控制帧,
-            // 不改同步数据/密钥/水位;声明 cap 与渲染属未来轮,服务端阴性测负责抓门控)。
-            ServerMsg::AccountStatusV1 { .. } => Ok(()),
+            // 账户状态:几条线程各推各的,到达顺序不保证 ⇒ 只认号更大的那枚(信封注释里那条契约)。
+            // 号只在服务器这一次启动里单调,而它重启必然断连 ⇒ 记号住 `Ctx`,每条会话从头记。
+            ServerMsg::AccountStatusV1 {
+                status_revision,
+                configured_tier,
+                expires_at,
+                seat_quota,
+                fastlane_used,
+                fastlane_quota,
+                period_end,
+                ..
+            } => {
+                if self.account_rev.is_none_or(|seen| status_revision > seen) {
+                    self.account_rev = Some(status_revision);
+                    let face = AccountFace {
+                        tier: configured_tier,
+                        expires_at,
+                        seat_quota,
+                        used: fastlane_used,
+                        quota: fastlane_quota,
+                        period_end,
+                    };
+                    self.set_status(|s| s.account = Some(face));
+                }
+                Ok(())
+            }
             // 权威名册(§5.4)。**两条判据分家**(二轮 M1):`request` 号只管「结不结账」,
             // `revision` 只管「用不用这份数据」。反过来 `request == None` 的主动推送不结账,
             // 但 revision 更新时照样应用 —— 它仍是权威名册。
@@ -1081,12 +1109,18 @@ impl Ctx<'_> {
         }
     }
 
+    /// 供出去、还没等到回执的有几块。派生不存:每枚 `Send` 恰回一枚 Ack / Nack,`tracked` 就是真相。
+    /// **不分是哪一份供流**:作废了的那份,没回的几块照样占着服务器手里的名额。
+    pub(super) fn boot_unacked(&self) -> usize {
+        self.sess.tracked.values().filter(|t| matches!(t.sent, Sent::BootOut { .. })).count()
+    }
+
     /// 供流泵:每次 select 空转发一块(与收帧/心跳互相穿插,不独占循环)。
     pub(super) async fn pump_boot_out(&mut self, ws: &mut Ws) -> Result<(), String> {
         let step = {
             let bo = self.boot_out.as_mut().expect("select 守卫已判");
             match bo.sender.next_msg() {
-                Ok(Some(msg)) => Some((bo.to.clone(), msg)),
+                Ok(Some(msg)) => Some((bo.to.clone(), bo.sender.transfer().to_owned(), msg)),
                 Ok(None) => None,
                 Err(e) => {
                     self.set_status(|s| s.error = Some(format!("引导供流中断:{e}")));
@@ -1095,7 +1129,7 @@ impl Ctx<'_> {
             }
         };
         match step {
-            Some((to, msg)) => {
+            Some((to, transfer, msg)) => {
                 let blob = crypto::seal_msg(
                     &self.cfg.k_acc,
                     &FrameAddr {
@@ -1106,7 +1140,8 @@ impl Ctx<'_> {
                     },
                     &msg,
                 );
-                self.deck(ws).send_envelope(&to, WireLane::Direct, blob, Sent::BootOut).await
+                let sent = Sent::BootOut { transfer };
+                self.deck(ws).send_envelope(&to, WireLane::Direct, blob, sent).await
             }
             None => {
                 if let Some(bo) = self.boot_out.take() {

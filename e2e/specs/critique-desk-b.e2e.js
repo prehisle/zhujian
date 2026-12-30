@@ -66,7 +66,16 @@ describe("应用评审 B · 看板页头收纳", () => {
         ids: [...tools.children].map((n) => n.id),
         primary: [...tools.querySelectorAll(".hbtn.primary")].map((n) => n.id),
         addBg: cs.backgroundColor,
+        addWant: (() => {
+          const d = document.createElement("i");
+          d.style.backgroundColor = "var(--seal)";
+          document.body.append(d);
+          const c = getComputedStyle(d).backgroundColor;
+          d.remove();
+          return c;
+        })(),
         addBorder: cs.borderTopColor,
+        ghostBorder: ghost.borderTopColor,
         ghostBg: ghost.backgroundColor,
         addText: add.innerText.replace(/\s+/g, " ").trim(),
         inHeader: !!tools.querySelector("#manage-cols, #copy-board, #board-sort, #seal-toggle, #trash-toggle"),
@@ -74,8 +83,9 @@ describe("应用评审 B · 看板页头收纳", () => {
     });
     expect(h.ids).toEqual(["due-soon", "board-filter-btn", "add-task", "board-more"]);
     expect(h.primary).toEqual(["add-task"]);
-    expect(h.addBg).not.toBe(h.ghostBg); // 实心:有底色,且底与边同色(幽灵钮底是透明的)
-    expect(h.addBg).toBe(h.addBorder);
+    expect(h.addBg).toBe(h.addWant); // 实心 = 主色
+    expect(h.addBg).not.toBe(h.ghostBg); // 旁边那枚次要钮是一块白,不是主色
+    expect([h.addBorder, h.ghostBorder]).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]); // 平时都不描边(#163)
     expect(h.addText).toContain("新建卡片");
     expect(h.inHeader).toBe(false);
     // 原有的单键一个没丢:N 照旧开新建框
@@ -201,7 +211,7 @@ describe("应用评审 B · 设置", () => {
         };
       }),
     );
-    expect(rows.map((r) => r.name)).toEqual(["空间", "开机自动启动", "外观", "语言", "界面字号", "压缩大图", "本机别名", "截止提醒"]);
+    expect(rows.map((r) => r.name)).toEqual(["空间", "开机自动启动", "外观", "配色", "语言", "界面字号", "压缩大图", "本机别名", "截止提醒"]);
     for (const r of rows) {
       expect({ name: r.name, descBelow: r.descBelow, overflow: r.overflow }).toEqual({ name: r.name, descBelow: true, overflow: false });
       expect({ name: r.name, sameLine: r.sameLine }).toEqual({ name: r.name, sameLine: true });

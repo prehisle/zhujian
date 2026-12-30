@@ -60,14 +60,17 @@ function tPreamble(messages, dictEntry) {
   );
 }
 
-async function loadEnd({ entry, fns, consts, dict, keys }) {
+async function loadEnd({ entry, fns, consts, dict, keys, paint }) {
   const cut = async (file) => (await build({ entryPoints: [file], bundle: false, write: false, format: "esm" })).outputFiles[0].text;
   const text = await cut(entry);
   const keysText = keys && (await cut(keys));
+  const paintText = paint && (await cut("shared/tag-paint.ts"));
   const pieces = [
     ...(dict ? [tPreamble(await loadDict(dict), dict)] : []),
     // 「按住 Ctrl 多选」问的是 src/keys.ts 的真函数,这里只替它答一句「不是 mac」。
     ...(keys ? ["const IS_MAC = false;", cutConst(keysText, keys, "MOD"), cutFn(keysText, keys, "modDown")] : []),
+    // 标签颜色画出来时换成令牌(#163),两端同一份 shared/tag-paint.ts,它没有 import,整份拼进来。
+    ...(paint ? [paintText.replace(/export \{[\s\S]*?\};?/, "")] : []),
     ...consts.map((n) => cutConst(text, entry, n)),
     ...fns.map((n) => cutFn(text, entry, n)),
   ];
@@ -80,6 +83,7 @@ const DESKTOP = {
   entry: "src/filter-bar.ts",
   dict: "src/locales/index.ts",
   keys: "src/keys.ts",
+  paint: true,
   consts: ["expandedParents"],
   fns: [
     "filterActive", "soleTopicFilter", "autoTagTopicIds", "selectedTopicLabels", "idsOfKind", "groupPills",
@@ -92,6 +96,7 @@ const ANDROID = {
   label: "安卓",
   entry: "android/src/filter.ts",
   dict: "android/src/locales/index.ts",
+  paint: true,
   consts: ["expandedParents"],
   fns: [
     "filterActive", "soleTopicFilter", "autoTagTopicIds", "selectedTopicLabels", "idsOfKind", "pill", "groupPills",

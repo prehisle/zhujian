@@ -50,17 +50,21 @@ import {
   type SpaceInfo,
   type TopicItem,
 } from "./api";
+import { toBase64 } from "../../shared/base64";
 import { renderMarkdown } from "../../shared/markdown-dom";
 import { continueListOnNewline, refInsertion, scanImgRefs } from "../../shared/markdown";
 import { renderDiff } from "../../shared/diff-dom";
 import { toggleChecklistLine } from "../../shared/checklist";
+import { lazyCards, lazyMemo } from "../../shared/lazy-cards";
+import { gliding } from "./glide";
 import { HAS_BROWSER, writeClipboard } from "./platform";
 import { commentBadgeHtml, loadCommentCounts } from "./comments";
 import { figureSrc, hydrateThumbs } from "./thumbs";
 import { openViewer } from "./viewer";
 import { skewAsk } from "./skewask";
-import { capturePhoto, PICK_MAX, pickImages, toBase64 } from "./images";
+import { capturePhoto, PICK_MAX, pickImages } from "./images";
 import { t } from "./i18n";
+import { tagPaint } from "../../shared/tag-paint";
 import { $, actionBar, confirmBar, diffPair, fmtWhen, hideConfirmBar, showBar, showUndone } from "./ui";
 import { applyEdit } from "./checklist-input";
 import { errDetail, showErr } from "./err";
@@ -101,20 +105,21 @@ let readerAt: { key: string; caret: number } | null = null;
 
 const root = (): HTMLElement => $("docs-body");
 
-/** 每篇「改于」那一刻(165 / W5 Q15,WM-32:改过一版,列表卡与阅读页仍只写第一次写的时间,像补的那段没存上)
- *  = 历史目录里最新那一版被换下的那一刻(= 现在这版写成的那一刻);没改过 = null。按正文缓存:正文没变不重问
- *  (纯勾方框不落版本,0039 —— 正文变了、目录没变,重问一次答的还是同一个时刻,对)。 */
-const editedMemo = new Map<string, { content: string; at: string | null }>();
-function editedAtOf(sp: string, d: IdeaItem): string | null {
-  const m = editedMemo.get(`${sp}/${d.id}`);
-  return m !== undefined && m.content === d.content ? m.at : null;
-}
-async function fetchEditedAt(sp: string, d: IdeaItem): Promise<void> {
-  const key = `${sp}/${d.id}`;
-  const m = editedMemo.get(key);
-  if (m !== undefined && m.content === d.content) return;
-  const cat = await listRevisions(sp, d.id, null);
-  editedMemo.set(key, { content: d.content, at: cat.entries.length > 0 ? cat.entries[0].archived_at : null });
+// 几百篇时只画眼前那几屏(#158,shared/lazy-cards.ts)。
+const heights = lazyMemo();
+const lazy = lazyCards({ memo: () => heights, card: "article.card[data-doc]", id: (c) => c.dataset.doc!, scroller: () => null, drawn: () => {}, wait: gliding });
+/** 列表读到哪儿了:点进一篇、新建一篇再回来,还停在那儿。每次开面从顶上起。 */
+let listY = 0;
+/** 这一面换一页。 */
+function show(...nodes: Node[]): void {
+  const fromList = root().querySelector(".doc-list") !== null;
+  if (fromList) {
+    listY = window.scrollY;
+    lazy.reset(root());
+  }
+  ($("docs-new") as HTMLButtonElement).hidden = page.kind !== "list"; // ⚠ 排在记位置之后:它一收,整页往上挪一截
+  root().replaceChildren(...nodes);
+  if (fromList && page.kind !== "list") window.scrollTo(0, 0); // 从列表深处点进来的,也从顶上读起
 }
 
 // ---- 小件 ------------------------------------------------------------------------
@@ -280,6 +285,7 @@ export function initDocs(d: Deps): void {
 export function openDocs(): void {
   space = getCurrentSpace();
   page = { kind: "list" };
+  listY = 0;
   readerMode = "main";
   void load();
 }
@@ -347,7 +353,7 @@ export function resetDocsForSpaceChange(): void {
   closeDocs();
   docs = [];
   pendingFocus = null;
-  root().replaceChildren();
+  show();
 }
 
 // ---- 读与页面切换 ------------------------------------------------------------------
@@ -362,18 +368,15 @@ function go(next: Page): void {
 async function load(): Promise<void> {
   const sp = space;
   const seq = ++loadSeq;
-  if (docs.length === 0) root().replaceChildren(el("p", "muted empty", [t("docs.loading")]));
+  if (docs.length === 0) show(el("p", "muted empty", [t("docs.loading")]));
   let list: IdeaItem[];
   try {
     [list] = await Promise.all([listDocs(sp), loadCommentCounts(sp)]);
   } catch (err) {
     if (seq !== loadSeq || sp !== getCurrentSpace()) return;
-    root().replaceChildren(el("p", "empty warn-ink", [t("docs.loadFailed", { error: errDetail(err) })]));
+    show(el("p", "empty warn-ink", [t("docs.loadFailed", { error: errDetail(err) })]));
     return;
   }
-  if (seq !== loadSeq || sp !== getCurrentSpace()) return;
-  // 「改于」(Q15):每篇问一次目录(缓存过的不问)。问不到只是少那一行字,正文照常(同缩略图「装饰不陪葬」)。
-  await Promise.all(list.map((d) => fetchEditedAt(sp, d).catch(() => undefined)));
   if (seq !== loadSeq || sp !== getCurrentSpace()) return;
   docs = list;
   if (pendingFocus !== null) {
@@ -394,7 +397,6 @@ async function load(): Promise<void> {
 }
 
 function render(): void {
-  ($("docs-new") as HTMLButtonElement).hidden = page.kind !== "list";
   if (page.kind === "list") renderList();
   else if (page.kind === "doc") {
     const id = page.id;
@@ -409,8 +411,8 @@ function render(): void {
 function tagChips(d: IdeaItem): HTMLElement {
   const box = el("span", "doc-tags");
   for (const tp of d.topics) {
-    const c = el("span", tp.color ? "chip tinted" : "chip", [tp.title]);
-    if (tp.color) c.style.setProperty("--tc", tp.color);
+    const c = el("span", tp.color ? "chip topic tinted" : "chip topic", [tp.title]);
+    if (tp.color) c.style.setProperty("--tc", tagPaint(tp.color));
     box.append(c);
   }
   return box;
@@ -420,30 +422,42 @@ function tagChips(d: IdeaItem): HTMLElement {
 
 function renderList(): void {
   if (docs.length === 0) {
-    root().replaceChildren(el("p", "muted empty", [t("docs.empty")]));
+    show(el("p", "muted empty", [t("docs.empty")]));
     return;
   }
-  const list = el("div", "timeline doc-list");
-  for (const d of docs) {
+  const card = (d: IdeaItem): HTMLElement => {
     const title = docTitle(d.content);
     const art = el("article", "card doc-card", [
       el("div", "body", [
         el("h3", title === "" ? "doc-title untitled" : docTitleIsHeading(d.content) ? "doc-title" : "doc-title plain", [title === "" ? t("docs.untitled") : title]),
         el("p", "doc-ex", [excerpt(d.content, title)]),
-        el("footer", "", [el("time", "", [fmtWhen(d.created_at)]), editedTime(space, d), tagChips(d)]),
+        el("footer", "", [el("time", "", [fmtWhen(d.created_at)]), editedTime(d), tagChips(d)]),
       ]),
     ]);
     art.dataset.doc = d.id;
     art.addEventListener("click", () => go({ kind: "doc", id: d.id }));
-    list.append(art);
-  }
-  root().replaceChildren(list);
+    return art;
+  };
+  const list = el(
+    "div",
+    "timeline doc-list",
+    docs.map((d, i) => {
+      const far = lazy.far(i, d.id, () => card(d));
+      if (far === null) return card(d);
+      const blank = el("article", "card");
+      blank.dataset.doc = d.id;
+      blank.dataset.lazy = "";
+      blank.style.cssText = far;
+      return blank;
+    }),
+  );
+  show(list);
+  lazy.settle(list, () => window.scrollTo(0, listY));
 }
 
-/** 「改于 …」那一枚(Q15);没改过 = null(不占位)。 */
-function editedTime(sp: string, d: IdeaItem): HTMLElement | null {
-  const at = editedAtOf(sp, d);
-  return at === null ? null : el("time", "doc-edited", [t("docs.editedAt", { time: fmtWhen(at) })]);
+/** 「改于 …」那一枚(165 / W5 Q15,WM-32:改过一版,列表卡与阅读页仍只写第一次写的时间,像补的那段没存上);没改过 = null(不占位)。 */
+function editedTime(d: IdeaItem): HTMLElement | null {
+  return d.revised_at === null ? null : el("time", "doc-edited", [t("docs.editedAt", { time: fmtWhen(d.revised_at) })]);
 }
 
 // ---- 阅读页 ----------------------------------------------------------------------
@@ -642,7 +656,7 @@ function renderDoc(d: IdeaItem): void {
       : null;
   if (draft !== null && draft.text === d.content) clearDraft(sp, d.id, draft.gen); // 已经存进去了的草稿,静默收掉
 
-  const meta = el("div", "doc-meta", [el("time", "", [t("docs.writtenAt", { time: fmtWhen(d.created_at) })]), editedTime(sp, d)]);
+  const meta = el("div", "doc-meta", [el("time", "", [t("docs.writtenAt", { time: fmtWhen(d.created_at) })]), editedTime(d)]);
   // 留言徽章:comments.ts 出的是转义过的固定形 HTML(数字 + 固定文案),不含正文
   const badge = commentBadgeHtml(sp, d.id);
   if (badge !== "") {
@@ -653,7 +667,7 @@ function renderDoc(d: IdeaItem): void {
   }
 
   const art = el("article", "doc-page", [draftBar, bodyHost, thumbs, tagChips(d), meta]);
-  root().replaceChildren(
+  show(
     el("div", "doc-head", [
       bar(
         [btn(t("docs.back"), () => go({ kind: "list" }), "ghost")],
@@ -688,7 +702,7 @@ function readerActions(d: IdeaItem): HTMLElement {
         btn(t("cardpanel.moveAck"), () => {
           movePartialClear(d.id, sp);
           render();
-        }, "p"),
+        }, "p act"),
       ]),
     );
   }
@@ -783,7 +797,7 @@ function renderMove(panel: HTMLElement, d: IdeaItem): void {
             void runMove(d.id, s.id, label);
           });
         }),
-      "p");
+      "p act");
     });
   // 159 / W3 Q4(WM-34):三处(随记卡 / 任务卡 / 长文)的移动界面同一套话 —— 都说「编辑历史」(此前这里说「历史版本」)、
   // 都说「这边不留」(此前「这边删除」读着像进了回收站)。键就用卡片操作面那一份,⛔ 别再在这儿另起一套。
@@ -917,7 +931,7 @@ async function renderTags(panel: HTMLElement, d: IdeaItem): Promise<void> {
       void write(() => (on ? removeNoteTopic(sp, d.id, tp.id) : fileNoteToTopic(sp, d.id, tp.id, null)), () => {}),
       `p${on ? " on" : ""}${tp.color ? " tinted" : ""}`,
     );
-    if (tp.color) p.style.setProperty("--tc", tp.color);
+    if (tp.color) p.style.setProperty("--tc", tagPaint(tp.color));
     pills.append(p);
   }
   if (all.length === 0) pills.append(el("span", "lab", [t("docs.noTags")]));
@@ -949,7 +963,7 @@ async function renderTags(panel: HTMLElement, d: IdeaItem): Promise<void> {
         showBar(had !== undefined ? t("topics.addedExisting", { name: had }) : t("topics.createdAdded", { name: title }), true);
       },
     );
-  }, "p");
+  }, "p act");
   // 回车 / 键盘右下那颗键 = 新建并打上(A20 / Q9);组字期的回车是上屏(§3.3)
   input.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
@@ -978,7 +992,6 @@ function openEditor(d: IdeaItem | null, seed: string | null, carried: File[], at
   const sp = space;
   const id = d?.id ?? null;
   page = { kind: "edit", id };
-  ($("docs-new") as HTMLButtonElement).hidden = true;
   let saved = d?.content ?? ""; // 最近一次落库的正文
   const area = el("textarea", "doc-area") as HTMLTextAreaElement;
   area.value = seed ?? saved;
@@ -1535,7 +1548,7 @@ function openEditor(d: IdeaItem | null, seed: string | null, carried: File[], at
     preview.hidden = false;
     edBox.hidden = true;
   }, "");
-  root().replaceChildren(
+  show(
     // 页头两排吸在顶栏底下(153 走查 A-M06:长文写到中段,保存 / 预览 / 加图都滚出屏外);键盘起着时不吸(index.html .doc-head)
     el("div", "doc-head", [
       bar(
@@ -1588,7 +1601,7 @@ function renderHistory(d: IdeaItem): void {
   const note = el("p", "doc-note");
   note.hidden = true;
   const out = el("div", "hv-out", [el("p", "muted", [t("docs.loading")])]);
-  root().replaceChildren(
+  show(
     bar([btn(t("docs.backToDoc"), () => go({ kind: "doc", id: d.id }), "ghost")], [el("span", "hv-title", [docTitle(d.content) || t("docs.untitled")])]),
     el("div", "hv-side", [listEl, more]),
     head,

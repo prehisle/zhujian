@@ -26,6 +26,7 @@ fn bridge<R: Runtime>() -> TauriPlugin<R> {
         .js_init_script(
             r#"(() => { const call = (cmd, args) => void window.__TAURI_INTERNALS__.invoke(cmd, args);
 window.__zhujianLaunchTheme = { remember: (mode) => call("ios_look", { mode }) };
+window.__zhujianSystemBars = { setDark: (_dark, top) => call("ios_bar", { top }) };
 window.__zhujianHaptic = { longPress: () => call("ios_haptic", {}) };
 const root = document.documentElement, ruler = document.createElement("span");
 root.style.webkitTextSizeAdjust = "100%";
@@ -74,6 +75,15 @@ fn ios_look(app: AppHandle, mode: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn ios_bar(app: AppHandle, top: bool) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    app.run_on_main_thread(move || native::bar(top)).map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "ios"))]
+    let _ = (app, top);
+    Ok(())
+}
+
+#[tauri::command]
 fn ios_haptic(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "ios")]
     app.run_on_main_thread(native::haptic).map_err(|e| e.to_string())?;
@@ -102,7 +112,7 @@ pub fn run() {
                 // ⛔ 先标上再开库,标不上就不开:换手机从 iCloud 恢复之后,两台会长着同一个设备身份。
                 std::fs::create_dir_all(&data_dir).expect("create app data dir");
                 native::keep_out_of_backup(&data_dir).expect("数据目录没能排除出 iCloud 备份");
-                app.get_webview_window("main").expect("main 窗").with_webview(|w| native::attach(w.inner()))?;
+                app.get_webview_window("main").expect("main 窗").with_webview(|w| native::attach(w.inner(), w.view_controller()))?;
             }
             zhujian_mobile::setup_shell(app.handle(), data_dir, config_dir);
             #[cfg(feature = "probe")]
@@ -111,11 +121,11 @@ pub fn run() {
         });
     #[cfg(not(feature = "probe"))]
     let builder = builder.invoke_handler(zhujian_mobile::shared_handler![
-        ios_look, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list
+        ios_look, ios_bar, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list
     ]);
     #[cfg(feature = "probe")]
     let builder = builder.invoke_handler(zhujian_mobile::shared_handler![
-        ios_look, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list, probe::probe_out
+        ios_look, ios_bar, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list, probe::probe_out
     ]);
     builder
         .run(tauri::generate_context!())

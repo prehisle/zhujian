@@ -143,7 +143,7 @@ export async function exportMarkdown(): Promise<string> {
     invokeInSpace<TaskItem[]>(space, "list_sealed_tasks"),
     invokeInSpace<BoardColumn[]>(space, "list_board_columns"),
     invokeInSpace<Board[]>(space, "list_boards"),
-    invokeInSpace<Record<string, ImageMeta[]>>(space, "list_all_item_images"),
+    invokeInSpace<Record<string, (ImageMeta & { mime: string })[]>>(space, "list_all_item_images"),
     invokeInSpace<Record<string, { n: number }>>(space, "item_comment_counts"),
     listSpaces(),
   ]);

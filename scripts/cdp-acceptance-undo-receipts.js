@@ -28,6 +28,14 @@
   const err = document.getElementById("error");
   const cb = document.getElementById("confirmbar");
   const cardOf = (id) => document.querySelector(`#timeline [data-id="${id}"]`);
+  // #158:第 40 张以后、离屏幕远的只放着一张空占位 ⇒ 要碰卡里头的东西,先滚过去、等它画出来。
+  const drawn = (id) =>
+    until(() => {
+      const c = cardOf(id);
+      if (c?.dataset.lazy === undefined) return c;
+      c.scrollIntoView({ block: "center" });
+      return null;
+    }, 3000);
 
   // 906:卡左边那枚勾完成的圆圈撤了,「完成」在操作面第一层最前面 ⇒ 开这张卡的操作面、点那一枚(同一条写口,回执照旧)。
   const completeCard = async (id) => {
@@ -37,7 +45,13 @@
     click(b);
     return true;
   };
-  const isDone = (id) => !!cardOf(id)?.classList.contains("done");
+  // 只放着空占位的那张看不出做没做完(#158)⇒ 先滚过去,画出来了才答;没画 = undefined。
+  const isDone = (id) => {
+    const c = cardOf(id);
+    if (c?.dataset.lazy === undefined) return !!c?.classList.contains("done");
+    c.scrollIntoView({ block: "center" });
+    return undefined;
+  };
   const trashRow = (id) => document.querySelector(`[data-trash="${id}"]`);
   const trashOpen = () => !document.getElementById("trash-pane").hidden;
   // 165 M1 Q6 起点【撤销】不再是「收条」,而是同一根条换成「已撤销」回执(ui.ts::showUndone):回执形、没有动作钮。
@@ -89,7 +103,7 @@
         if (!c) return null;
         const back = inPanel(id, "back");
         if (back) click(back); // 停在某张子面上:先回主面
-        else click(c.querySelector(".content")); // 面板没开:点正文开它
+        else click((await drawn(id)).querySelector(".content")); // 面板没开:点正文开它
         await until(() => inPanel(id, "more"), 1500);
         continue;
       }
@@ -128,7 +142,7 @@
     if (!ok("A 回执 actionBar 形", await until(barShape, 2000))) return JSON.stringify(out);
     ok("A confirmbar 不被挪用", cb.hidden);
     click(err.querySelector(".bar-act"));
-    ok("A 撤销:卡回非 done", (await until(() => cardOf(id) && !isDone(id))) !== null);
+    ok("A 撤销:卡回非 done", (await until(() => cardOf(id) && isDone(id) === false)) !== null);
     ok("A 点撤销后条换成「已撤销」回执(Q6)", await until(undoneShown, 1500));
 
     // ---- A2:再勾完成 → 点条身 = 只收不撤销 ----
@@ -138,7 +152,7 @@
     click(err.querySelector("span")); // 条身文本,不是钮
     ok("A2 点条身即收", await until(() => err.hidden, 1500));
     await new Promise((r) => setTimeout(r, 300));
-    ok("A2 条身不执行撤销:卡仍 done", isDone(id));
+    ok("A2 条身不执行撤销:卡仍 done", (await until(() => isDone(id), 1500)) !== null);
 
     // ---- B:删除卡片(902 用户拍 R3 起一点即删、不再先问,同删随记)→ 回执带撤销 → 点撤销捞回 ----
     const del = await openAct(id, "del");

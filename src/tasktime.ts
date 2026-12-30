@@ -186,6 +186,14 @@ export function dueSummaryFullLabel(late: number, now: number, soon: number): st
   return soon === 0 ? head : `${head} · ${t("board.dueSoonNext", { n: soon, days: DUE_SOON_DAYS })}`;
 }
 
+/** 同一句拆成两截:第一截 = 「逾期 N」(没有逾期就是空串),页头那枚钮只给它上颜色。
+ *  两种语言里它都打头、后面跟「 · 」(字典 board.dueSoonLate)。 */
+export function dueSummaryParts(late: number, now: number, soon: number): [string, string] {
+  const full = dueSummaryFullLabel(late, now, soon);
+  const cut = late > 0 ? full.indexOf(" · ") : 0;
+  return [full.slice(0, cut), full.slice(cut)];
+}
+
 /** Calendar days between two `YYYY-MM-DD` days (due - today), via UTC midnights
  *  so DST never adds/drops a day. */
 function dayDiff(due: string, today: string): number {

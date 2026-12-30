@@ -12,7 +12,9 @@ import { listen } from "@tauri-apps/api/event";
 // 两枚按钮整个不渲染 —— 那条摘 UI 的路还留着给将来没有扫码器的端)。判据见 `platform.ts`。
 import { cancelScan, HAS_SCANNER, scanQrContent, writeClipboard } from "./platform";
 // 渠道接缝(651):加入 / 建账户的地址框从没连上过时预填哪台(161 / W4 Q3)。
-import { ASK_OTHER_SERVER, SITE_URL, SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
+import { ASK_OTHER_SERVER, PAY_ON_SITE, SITE_URL, SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { type AccountFace, dayText, expiryOf, overQuota, payable, payMatters, payPage, sizeText } from "../../shared/plan";
 import {
   getCurrentSpace,
   sinvoke,
@@ -30,9 +32,9 @@ import {
   resetDevices,
   rosterDeparted,
 } from "./devices";
-import { t } from "./i18n";
-import { $, actionBar, confirmBar, esc, fmtTimeOfDay, showBar, showError } from "./ui";
-import { errDetail, errHtml, isRevoked, showErr } from "./err";
+import { currentLang, t } from "./i18n";
+import { $, actionBar, confirmBar, confirmDanger, esc, fmtTimeOfDay, showBar, showError } from "./ui";
+import { errDetail, errHtml, isClosed, isRevoked, showErr } from "./err";
 
 /** 后端 `err_code::SEAT_LIMIT` 那句人话的判别片段(core `transport.rs` 的诊断串,
  *  Rust 诊断不翻)。**匹配字面量,不是显示文案** —— 翻它会破坏判据。 */
@@ -64,6 +66,8 @@ export type SyncStatus = {
   /** 服务器权威名册;**`null` = 不知道**(未连上 / attach 那枚推送丢了 / 服务器版本旧)。
    *  ⛔ 消费方不许把它折成空数组(§5.16.2-7):拿不到就不给操作面。会话结束即回 `null`。 */
   roster: RosterEntry[] | null;
+  /** 账户的台数上限、本月用量、有效期(#140);**`null` = 不知道**,与 `roster` 同一套规矩。 */
+  account: AccountFace | null;
 };
 
 type Deps = {
@@ -109,13 +113,14 @@ const STATE_LABEL: Record<string, string> = {
 // 被移出账户 / 账户被停用 / 自己退出之后,此前同步页照旧写「掉线,重连中…」、通栏「添加设备」照旧、设备名单说「尚未确认服务器支持」——
 // 看着和断网一模一样,人会一直以为「等等就好」接着记,然后为了连回去点「重置」把这几条删掉。⇒ 换成明说的状态。
 // ⛔ **只改说法与入口,不碰同步客户端**:后台照旧重试(封禁解了还能自己回来,回来那一刻这面自己收),不退回「未开启」。
-// 两种来路分开说,分不出的不猜:
+// 三种来路分开说,分不出的不猜:
 //  · `left`    = 本机自己点了「退出账户」、服务器回执成了(devices.ts commit 那一下记的,客户端知道);
 //  · `revoked` = 服务器拒了这台(core `AUTH_FAILED`「账户被封禁,或本设备未注册/已吊销」那一句 —— 分不出是被移除还是被封禁,
-//               两样一起写)。
+//               两样一起写);
+//  · `closed`  = 服务器明说这个账户已经注销了(#140;多半是在另一台上注销的)。它盖过前两形:账户没了,重新加入那条路也就没了。
 // 记在本机(localStorage,按空间,连同当时的设备身份):重开 app 时第一次鉴权被拒之前就认得出;空间页那一行(那几个空间此刻没在跑)
 // 也靠它标「已不再同步」。收掉的三条路:服务器又收了这台(在线 / 初始同步)、这一本换了身份(重置后重新加入)、这一本不再配同步。
-type GoneWhy = "left" | "revoked";
+type GoneWhy = "left" | "revoked" | "closed";
 type GoneBook = Record<string, { device: string; why: GoneWhy }>;
 const GONE_KEY = "zhujian.sync-gone";
 
@@ -173,6 +178,11 @@ export function currentGone(): GoneWhy | null {
   return goneNow;
 }
 
+/** 「已不在账户里」那一档的一句话(同步面、随记页顶那一条)。 */
+export function goneWord(gone: GoneWhy): string {
+  return gone === "left" ? t("sync.goneLeft") : gone === "closed" ? t("sync.goneClosed") : t("sync.goneRevoked");
+}
+
 /** 照这一份状态对一遍账,交回这一本现在算不算「已不在账户里」。 */
 function settleGone(space: string, s: SyncStatus): GoneWhy | null {
   const o = readGone();
@@ -183,9 +193,11 @@ function settleGone(space: string, s: SyncStatus): GoneWhy | null {
   // 服务器又收了这台(在线 / 初始同步)⇒ 被拒那一形收掉(封禁解了)。⚠ 自己退出的那一形**不**因此收:服务器回执「已退出」
   // 之后那条会话还要在线一小会儿才收场(真机量过:回执后约 1 秒才断),这一拍要是把账清了,接着鉴权被拒就会记成「被移出」。
   // 退出的这台回不来(服务器上那个身份已删),回来只有重置后换一个身份 —— 上一行那条路。
-  else if (cur?.why === "revoked" && (s.state === "online" || s.state === "booting")) cur = undefined;
-  if (!cur && s.configured && s.device_id !== null && s.error !== null && isRevoked(s.error)) {
-    cur = { device: s.device_id, why: "revoked" };
+  else if (cur && cur.why !== "left" && (s.state === "online" || s.state === "booting")) cur = undefined;
+  if (s.configured && s.device_id !== null && s.error !== null) {
+    if (isClosed(s.error)) {
+      if (cur?.why !== "closed") cur = { device: s.device_id, why: "closed" };
+    } else if (!cur && isRevoked(s.error)) cur = { device: s.device_id, why: "revoked" };
   }
   if (cur !== had) {
     if (cur) o[space] = cur;
@@ -328,13 +340,17 @@ export function renderSync(s: SyncStatus) {
       : "");
   if (gone !== null) {
     // Q12:说明这一档是什么(不写「重连中」,也不挂「连不上」那句原话 —— 那是网络话);两件事写在下面那块里。
-    $("sync-state").innerHTML = `<b>${esc(gone === "left" ? t("sync.goneLeft") : t("sync.goneRevoked"))}</b>${warns}`;
+    $("sync-state").innerHTML = `<b>${esc(goneWord(gone))}</b>${warns}`;
   } else {
     const err = s.error ? `<div class="err">${errHtml(s.error)}</div>` : "";
     const peers = s.state === "online" ? esc(t("sync.peersOnline", { n: s.peers_online })) : "";
-    $("sync-state").innerHTML = `<b>${esc(STATE_LABEL[s.state] ?? s.state)}</b>${peers}${err}${warns}`;
+    const plan = s.account ? planNotices(s.account).map((x) => `<p class="fine">${esc(x)}</p>`).join("") : "";
+    $("sync-state").innerHTML = `<b>${esc(STATE_LABEL[s.state] ?? s.state)}</b>${peers}${err}${warns}${plan}`;
   }
   $("sync-gone").hidden = gone === null;
+  // 账户已注销(#140)是另一条路:没有账户可回了,不用重置 —— 给一枚「关掉同步」。⛔ 被移出 / 被停用那两形不给:它们还可能回得来。
+  $("sync-gone-rejoin").hidden = gone === "closed";
+  $("sync-gone-closed").hidden = gone !== "closed";
   // Q14:离线时把本来就会做的那次重连提前(壳里 `sync_reconnect_now`,只在离线时才发)。已不在账户里时不给:连上也是被拒。
   // ⚠ 断开之后状态在「离线 ↔ 连接中」之间来回(每次重拨都过一下「连接中」)⇒ 这一行在断开期间一直在、只在「连接中」那几拍
   // 置灰 —— 跟着状态显隐的话整面每隔几秒跳一下(真机量过)。
@@ -370,8 +386,8 @@ export function renderSync(s: SyncStatus) {
     $("sync-boot-text").textContent = t("sync.bootWaiting");
   }
   // 引导为什么停着(用户面 121):core 写在 boot_hint,独占一格 —— 与上面 err 那格可以同屏。
-  // 壳里挂 `.fine`(soft 12,本面说明句那档):它是「为什么停着」的说明不是错;⛔ 别换成朱 12 去对齐桌面
-  // `.sync-warn` —— 朱砂压手机纸底只有 4.93:1,过不了 §2.2 小字 5.0(用户面 131)。
+  // 壳里挂 `.fine`(soft 12,本面说明句那档):它是「为什么停着」的说明不是错;⛔ 别换成危险色去对齐桌面
+  // `.sync-warn`(用户面 131)。
   const hint = $("sync-boot-hint");
   hint.hidden = !s.boot_hint;
   hint.textContent = s.boot_hint ? errDetail(s.boot_hint) : "";
@@ -387,17 +403,101 @@ export function renderSync(s: SyncStatus) {
   }
   // 名册的唯一出处是状态面(§5.7-6):每份新快照都喂给设备面,开着就当场重画。
   feedDevices(s);
-  if (s.configured) {
-    const rows: [string, string][] = [
-      [t("sync.infoAccount"), s.account_id ?? ""],
-      [t("sync.infoServer"), s.server_url ?? ""],
-      [t("sync.infoPeers"), String(s.peers_online)],
-    ];
-    // 账户号那一格等宽:要人照着念 / 抄,比例字体下 0 与 O 挤在一起认不准(与设备 ID 同形)。
-    $("sync-info-kv").innerHTML = rows
-      .map(([k, v], i) => `<span class="k">${esc(k)}</span><span class="v${i === 0 ? " mono" : ""}">${esc(v)}</span>`)
-      .join("");
-    $("sync-account-copy").dataset.copy = s.account_id ?? "";
+  if (s.configured) renderAccount(s, gone);
+}
+
+/** 首页上关于账户的几句,平时一句没有:有效期快到 / 刚过、这个月用超了。 */
+function planNotices(a: AccountFace): string[] {
+  const lang = currentLang();
+  const due = expiryOf(a);
+  const lines: string[] = [];
+  if (due?.notice) {
+    const date = dayText(a.expires_at!, lang, true);
+    lines.push(due.past ? t("plan.homePast", { date }) : t("plan.homeSoon", { date }));
+  }
+  if (overQuota(a)) lines.push(t("plan.homeOver", { used: sizeText(a.used), date: dayText(a.period_end, lang, false) }));
+  return lines;
+}
+
+/** 「账户」折叠里的内容:几台、用了多少、到哪天、账户号、服务器、付款、注销。 */
+function renderAccount(s: SyncStatus, gone: GoneWhy | null): void {
+  const rows: [string, string][] = [];
+  const a = s.account;
+  if (a) {
+    const lang = currentLang();
+    rows.push([
+      t("plan.devices"),
+      s.roster ? t("plan.devicesOf", { n: s.roster.length, max: a.seat_quota }) : t("plan.devicesMax", { max: a.seat_quota }),
+    ]);
+    const use = { used: sizeText(a.used), quota: sizeText(a.quota), date: dayText(a.period_end, lang, false) };
+    rows.push([t("plan.usage"), overQuota(a) ? t("plan.usageOver", use) : t("plan.usageUnder", use)]);
+    const due = expiryOf(a);
+    if (due) {
+      const date = dayText(a.expires_at!, lang, true);
+      rows.push([t("plan.until"), due.past ? t("plan.untilPast", { date }) : t("plan.untilDate", { date })]);
+    }
+  }
+  rows.push([t("sync.infoAccount"), s.account_id ?? ""], [t("sync.infoServer"), serverText(s.server_url ?? "")]);
+  // 账户号那一格等宽:要人照着念 / 抄,比例字体下 0 与 O 挤在一起认不准(与设备 ID 同形)。
+  $("sync-info-kv").innerHTML = rows
+    .map(([k, v]) => `<span class="k">${esc(k)}</span><span class="v${v === s.account_id ? " mono" : ""}">${esc(v)}</span>`)
+    .join("");
+  $("sync-account-copy").dataset.copy = s.account_id ?? "";
+  // 已不在账户里:台数用量看不到是当然的,付款与注销也轮不到这台(账户已注销的那一形,上面有「关掉同步」)。
+  $("sync-plan-unknown").hidden = a !== null || gone !== null;
+  $("sync-plan-unknown").textContent = s.state === "online" ? t("plan.unknownOld") : t("plan.unknown");
+  const url = a && gone === null ? payUrl(s, a) : null;
+  $("sync-pay").hidden = url === null;
+  if (a && url) {
+    const due = expiryOf(a);
+    $("sync-pay-note").textContent = !due ? t("plan.payNew") : due.past ? t("plan.payAgain") : t("plan.payMore");
+    $("sync-pay-btn").textContent = due ? t("plan.goPayMore") : t("plan.goPay");
+    $("sync-pay-btn").classList.toggle("ghost", !payMatters(a));
+    $("sync-pay-btn").dataset.url = url;
+  }
+  // 注销只有管理设备能做(服务器照样把关)。做不了时不给钮、说为什么(同设备名单 A7 那一行)。
+  const why =
+    s.roster === null
+      ? t("plan.closeOffline")
+      : s.roster.some((r) => r.device === s.device_id && r.admin)
+        ? null
+        : t("plan.closeNotAdmin");
+  $("sync-close-btn").hidden = gone !== null || why !== null;
+  $("sync-close-note").hidden = gone !== null || why === null;
+  $("sync-close-note").textContent = why ?? "";
+  closePaid = a?.tier === "plus" && expiryOf(a)?.past === false;
+}
+
+/** 这个账户去哪付款;`null` = 不给付款钮。只有官方那两台服务器上的账户、官网下载的那一份才给。 */
+function payUrl(s: SyncStatus, a: AccountFace): string | null {
+  const official = findServer(s.server_url ?? "");
+  if (!PAY_ON_SITE || !official || !payable(a) || s.account_id === null) return null;
+  return payPage(SITE_URL, currentLang(), s.account_id, official.kind === "site" ? "app" : "cool");
+}
+
+/** 注销时有没有付过、还没用完的时间(确认那句要不要多说一句)。 */
+let closePaid = false;
+
+/** 跟服务器要一份现在的台数、用量、有效期(点开「账户」时、从付款的网页切回来时)。它跟着名册那一问一起来;没连着、几秒内刚问过
+ *  都会报错,不用说 —— 屏上还是上一份,没连着时本来就写着要连上才看得到。 */
+function askAccount(): void {
+  void sinvoke("sync_roster_refresh").catch(() => {});
+}
+
+/** 注销本空间的账户 / 账户早就注销了、把本机的同步关掉 —— 同一条命令(服务器说「早就没这个账户了」也算办成)。 */
+async function closeAccount(btn: HTMLButtonElement, done: string): Promise<void> {
+  btn.disabled = true;
+  try {
+    // ⚠ 不走 sinvoke:切走了空间它的回话「永不决议」,这枚钮就一直灰着(同 doCreateAccount)。
+    await invoke<void>("sync_delete_account", { spaceId: getCurrentSpace() });
+    showBar(done, true);
+    $("sync-info").hidden = true;
+    void deps.refreshSpaces();
+    void sinvoke<SyncStatus>("sync_status").then(renderSync).catch(() => {});
+  } catch (err) {
+    showErr(err);
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -446,7 +546,7 @@ function clearFormErr(): void {
   box.textContent = "";
 }
 
-/** 同步面的一次性展示态全体复位:出码页/连接信息/辅路折叠与输了一半的码。
+/** 同步面的一次性展示态全体复位:出码页/「账户」折叠/辅路折叠与输了一半的码。
  *  切空间必调——旧空间的配对码挂在新空间的同步页上=把错误材料当新空间的交付
  *  (codex 实现审必修 1);空间重置后同理。调用点在 main.ts(onSpaceChanged / 空间重置)。 */
 export function resetSyncTransient() {
@@ -764,7 +864,12 @@ async function doInviteDevice() {
     // 「席位已满:请先移除一台不用的设备」那句话得点得到能移除设备的地方(§5.8 末)。
     // 桌面在失败页上多给一枚入口按钮;手机这一格是折叠区,直接把它展开——同一件事,
     // 形态随端(端间差异见 devices.ts 头注)。
-    if (String(err).includes(SEAT_LIMIT_MARK)) openDevicesPanel();
+    // 最多几台、怎么多连几台写在「账户」里(#140),一并展开。
+    if (String(err).includes(SEAT_LIMIT_MARK)) {
+      openDevicesPanel();
+      $("sync-info").hidden = false;
+      askAccount();
+    }
   }
 }
 
@@ -836,11 +941,28 @@ export function initSync(d: Deps): void {
   $("join-cancel").addEventListener("click", () => {
     void invoke("join_space_cancel").catch(() => {});
   });
-  // 连接信息(账户/服务器/同伴)折叠:唯一出处,点开才见。
+  // 「账户」折叠(#140;此前叫「连接信息」,只有账户号与服务器):点开才见。
   $("sync-conninfo-btn").addEventListener("click", () => {
     const info = $("sync-info");
     info.hidden = !info.hidden;
+    if (!info.hidden) askAccount();
   });
+  // 从付款的网页切回来:折叠开着就重问一次,付好了当场就看得见。
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !$("sync-info").hidden) askAccount();
+  });
+  $("sync-pay-btn").addEventListener("click", () => {
+    void openUrl($("sync-pay-btn").dataset.url!).catch((err) => showErr(err));
+  });
+  // 注销:确认的话六秒读不完 ⇒ 不自己收的那一形(同「这个账户在另一台服务器上」);执行钮躲开这枚钮的落点。
+  $("sync-close-btn").addEventListener("click", () => {
+    const btn = $("sync-close-btn") as HTMLButtonElement;
+    confirmDanger(t("plan.closeQ"), t("plan.closeYes"), () => void closeAccount(btn, t("plan.closed")), undefined, { from: btn }, {
+      sticky: true,
+      body: [t("plan.closeL1"), t("plan.closeL2"), ...(closePaid ? [t("plan.closePaid")] : [])].join(" "),
+    });
+  });
+  $("sync-off-btn").addEventListener("click", () => void closeAccount($("sync-off-btn") as HTMLButtonElement, t("sync.turnedOff")));
   $("sync-account-copy").addEventListener("click", () => {
     // 走平台接缝 —— 安卓 WebView 的 `navigator.clipboard` 恒拒(判据在 platform.ts)。
     writeClipboard($("sync-account-copy").dataset.copy ?? "").then(

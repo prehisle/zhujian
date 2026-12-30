@@ -95,6 +95,7 @@ Said plainly, so you do not find out after installing:
 - No ads, no splash screen, no push notifications, no memberships and no in-app purchases.
 - It does not look at your location, contacts, messages or call log, and it does not read your photo library: picking an image on the phone goes through the system picker, and only the ones you tap are taken.
 - No third-party analytics, no user profiling, no personalised recommendations.
+- Moving in from another app: on the desktop, paste text or choose an exported spreadsheet file, see the list before anything is added, and undo it if it went wrong ([how to, in Chinese](docs/user-guide.md#从别的软件搬过来)). You can also export a whole space to Markdown.
 - Encrypted backups: the desktop has all three — manual, scheduled, and restore-from-backup. On the phone you can create backups but **cannot restore from them there**; take the file to a computer to restore. The HarmonyOS build has no backup yet.
 - On the desktop, updates are checked for and offered automatically; on the phone, installing the update takes a tap from you. Update packages are signed by the developer and verified before installing.
 - **The desktop packages are not code-signed**, so the system will stop you. Windows: when you download with Edge, hover over the file and choose “… → Keep”, then the small arrow next to “Delete” → “Keep anyway”; when you install, choose “More info → Run anyway” (if it says “Smart App Control” there is no such button; you'll need the Microsoft Store version, which is on its way). macOS: the first launch says the app could not be verified — click “Done”, then go to System Settings → Privacy & Security, scroll to the bottom, click “Open Anyway” (it asks once more) and enter your Mac password.
@@ -146,7 +147,7 @@ index.html / src/main.ts          the quick note (its own window)
 notebook.html / src/notebook.ts   main window shell (sidebar + view registry + single-window navigation)
 src/{inbox,board,topics,search}.ts  the four views: Notes / board / tags / global search
 src/{item-images,checklist,hotkey-menu,clipboard,tasktime}.ts  shared cross-view controllers
-src/theme.css                     the single source of truth for design tokens (paper and cinnabar)
+src/theme.css                     type, radius and font tokens; colors live in shared/palettes.css
 core/                             zhujian-core: data layer + sync client, zero Tauri coupling, a path
                                   dependency of both shells; migrations/ holds the numbered SQL
 src-tauri/ · android/ · ohos/     the three platform shells (hotkeys, tray, windows, command surface)
@@ -182,7 +183,7 @@ e2e/ · site/                      real GUI e2e (WebdriverIO) · the zhujian.app
 - **Strictly manual**: every step a note takes (tagging / making a task / sending back / deleting) is a transaction the user starts by hand. Nothing decides anything on your behalf.
 - **Fail fast**: production code never writes silent fallbacks or default values; an illegal operation rolls the whole transaction back and reports.
 - **Only "your data is not lost" guarantees are kept**: history archiving and the ban on directly deleting filed items stay. The "lock down the flow" triggers written to stop the system from silently changing data are gone, in exchange for flexibility and lower maintenance.
-- **Style**: light, minimal, paper and cinnabar (warm paper, dark ink, cinnabar accents; body text in a serif, interface text in a sans).
+- **Style**: light, minimal, quiet (white cards on soft paper, sparing color, five color schemes to pick from; body text in a serif, interface text in a sans).
 
 ## Contact
 

@@ -141,6 +141,9 @@ pub struct OrganizedRow {
     /// 改过没有(157 G4 / P5):`item_revisions` 里有没有这条的旧版。卡上据它标一枚「改过」,
     /// 菜单里的「历史」也据它显隐。纯读派生、不进任何写路径;勾选方框不留版(0039)⇒ 只勾过的不算改过。
     pub revised: bool,
+    /// 现在这一版写成的那一刻(长文「改于 …」)= 最新那份旧版被换下的那一刻;没改过 = None。此前两端逐篇各问一次
+    /// 历史目录,几百篇就是几百次来回(#158)。
+    pub revised_at: Option<String>,
     /// 进回收站的时刻(`items.archived_at` 原样,W3 159 / WD-37:回收站卡写「删于 …」)。
     /// 纯读:[`idea_trash`] 的行恒 Some(同一句 SELECT 的 WHERE 要求非空);活跃随记 / 长文恒 None
     /// ([`item_kind_sql`] 先判 sealed、再判 archived ⇒ 回收站行落不进 idea / doc)。⛔ 前端别拿它判归属
@@ -411,7 +414,7 @@ fn escape_like(query: &str) -> String {
 /// 调用方转述。`trg_item_born_device_required` 把值域钉死成「恰等于本机 device_id」——
 /// 只有一个合法值,多一个参数就只是多一条传错的路。身份未初始化(`Clock::load` 没跑过)
 /// → 子查询得 NULL → 触发器 ABORT,fail-closed 而非落一个永不可改的错署名。
-/// 本地三条 insert 路径(本函数 / `insert_task` / `insert_moved_item`)写法一致。
+/// 本地三条 insert 路径(本函数 / `insert_task` / `insert_item_row`)写法一致。
 pub(crate) fn add_item(conn: &Connection, content: &str) -> rusqlite::Result<String> {
     let id = Ulid::new().to_string();
     let now = now_iso();
@@ -467,10 +470,12 @@ fn organized_rows(
         }
     }
 
+    // 最新那份旧版的时刻同时答「改过没有」;同 [`revised_sql`],一条一次索引探测。
     let sql = format!(
-        "SELECT i.id, i.content, i.created_at, i.stage, i.born_device, i.doc_at, {}, i.archived_at FROM items i \
-         WHERE {where_sql} ORDER BY {order_sql}",
-        revised_sql("i")
+        "SELECT i.id, i.content, i.created_at, i.stage, i.born_device, i.doc_at, \
+                (SELECT r.archived_at FROM item_revisions r WHERE r.item_id = i.id ORDER BY r.revision_id DESC LIMIT 1), \
+                i.archived_at FROM items i \
+         WHERE {where_sql} ORDER BY {order_sql}"
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt.query_map([], |r| {
@@ -481,15 +486,27 @@ fn organized_rows(
             r.get::<_, String>(3)?,
             r.get::<_, Option<String>>(4)?,
             r.get::<_, Option<String>>(5)?,
-            r.get::<_, bool>(6)?,
+            r.get::<_, Option<String>>(6)?,
             r.get::<_, Option<String>>(7)?,
         ))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (id, content, created_at, stage, born_device, doc_at, revised, archived_at) = row?;
+        let (id, content, created_at, stage, born_device, doc_at, revised_at, archived_at) = row?;
         let topics = topics_by_item.remove(&id).unwrap_or_default();
-        out.push(OrganizedRow { id, content, created_at, stage, born_device, doc_at, revised, archived_at, topics });
+        let revised = revised_at.is_some();
+        out.push(OrganizedRow {
+            id,
+            content,
+            created_at,
+            stage,
+            born_device,
+            doc_at,
+            revised,
+            revised_at,
+            archived_at,
+            topics,
+        });
     }
     Ok(out)
 }
@@ -1445,13 +1462,27 @@ pub(crate) fn insert_moved_item(
     } else {
         None
     };
+    insert_item_row(conn, id, content, stage, created_at, due_on, priority, position.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+/// 带着原来的创建时刻落一行(跨空间移动、导入共用);落哪列、什么键都由调用方定。返回插入行数。
+pub(crate) fn insert_item_row(
+    conn: &Connection,
+    id: &str,
+    content: &str,
+    stage: &str,
+    created_at: &str,
+    due_on: Option<&str>,
+    priority: Option<i64>,
+    position: Option<&str>,
+) -> rusqlite::Result<usize> {
     conn.execute(
         "INSERT INTO items (id, content, stage, created_at, updated_at, due_on, priority, position, born_stage, born_device) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?3, \
                  (SELECT value FROM sync_meta WHERE key = 'device_id'))",
         (id, content, stage, created_at, now_iso(), due_on, priority, position),
     )
-    .map_err(|e| e.to_string())
 }
 
 /// Shared board read: task-stage items matching `where_sql` (alias `i`), ordered by
@@ -1905,6 +1936,19 @@ pub(crate) fn seal_task_in(conn: &Connection, id: &str, done_column: &str) -> ru
     )
 }
 
+/// 导入的「做完的」那条:完成时刻(原来没写就空着)与归档时刻一句盖上。只给刚落进完成列的新行用。
+pub(crate) fn seal_imported(
+    conn: &Connection,
+    id: &str,
+    done_at: Option<&str>,
+    sealed_at: &str,
+) -> rusqlite::Result<usize> {
+    conn.execute(
+        "UPDATE items SET done_at = ?2, sealed_at = ?3, updated_at = ?3 WHERE id = ?1 AND sealed_at IS NULL",
+        (id, done_at, sealed_at),
+    )
+}
+
 /// 测试便捷包装:种子看板语义(只认 `done`)。
 #[cfg(test)]
 pub(crate) fn seal_task(conn: &Connection, id: &str) -> rusqlite::Result<usize> {
@@ -1970,9 +2014,21 @@ pub fn sealed_tasks(conn: &Connection) -> rusqlite::Result<Vec<TaskRow>> {
 // (real DELETE) cascades them — and their 编号 counter — away. Orchestration (allocate 编号 +
 // insert, one transaction) is in images.rs; these are the single-statement primitives.
 
-/// An image attached to an item: its id, 「图N」编号 (`seq`), and MIME — NOT the bytes, so
-/// listing a card's images stays light. Fetch bytes on demand with `item_image_data`.
+/// An image attached to an item: its id and 「图N」编号 (`seq`) — NOT the bytes, so listing a
+/// card's images stays light. Fetch bytes on demand with `item_image_data`. 两壳命令直接返回它。
+///
+/// ⛔ 别往里加 `mime`:表里它排在整张图(`data`)**后面**,取它就得把每张图从头翻到尾 —— 300 张
+/// 1 MB 的图,0.3 毫秒变 130 毫秒,而手机每刷新一次随记就问一趟(#158)。要扩展名的只有导出,
+/// 走 [`ImageFile`]。`removed_at IS NULL` 不受累:引擎看行头就答得出「是不是空」。
+#[derive(serde::Serialize, Debug, Clone, PartialEq, Eq)]
 pub struct ImageRef {
+    pub id: String,
+    pub seq: i64,
+}
+
+/// 带图片类型的 [`ImageRef`],只给导出用(按它定文件扩展名);慢在哪见上面。
+#[derive(serde::Serialize, Debug)]
+pub struct ImageFile {
     pub id: String,
     pub seq: i64,
     pub mime: String,
@@ -2015,37 +2071,42 @@ pub(crate) fn insert_item_image(
     )
 }
 
-/// Every **in-use** image attached to `item_id`, by 编号 ascending — id + seq + MIME only (no
+/// Every **in-use** image attached to `item_id`, by 编号 ascending — id + seq only (no
 /// bytes). Deleted 编号 leave gaps (图1、图3), never renumbered. 0041 起已删(`removed_at` 非空、
 /// 在回收站里)的图不列 —— 图条与正文「见图N」都按洞处理(image-trash-plan §5.1)。
 pub fn list_item_images(conn: &Connection, item_id: &str) -> rusqlite::Result<Vec<ImageRef>> {
     let mut stmt = conn.prepare(
-        "SELECT id, seq, mime FROM item_image WHERE item_id = ?1 AND removed_at IS NULL ORDER BY seq",
+        "SELECT id, seq FROM item_image WHERE item_id = ?1 AND removed_at IS NULL ORDER BY seq",
     )?;
-    let rows = stmt.query_map([item_id], |r| {
-        Ok(ImageRef { id: r.get(0)?, seq: r.get(1)?, mime: r.get(2)? })
-    })?;
+    let rows = stmt.query_map([item_id], |r| Ok(ImageRef { id: r.get(0)?, seq: r.get(1)? }))?;
     rows.collect()
 }
 
-/// 时间轴全量配图元数据,单条 JOIN 按 item_id 分组(id + 编号 + MIME,不带字节)。
+/// 时间轴全量配图清单,单条 JOIN 按 item_id 分组(id + 编号,不带字节)。
 /// 与 `live_timeline` 同一活性滤轴(排回收站与成就册),同一把连接锁下两条查询即同
 /// 一快照——逐行 `list_item_images` 的 N+1 批量替代;组内仍按 seq 升序,留洞不重排。
 pub fn live_timeline_images(
     conn: &Connection,
 ) -> rusqlite::Result<HashMap<String, Vec<ImageRef>>> {
-    let mut stmt = conn.prepare(
-        "SELECT im.item_id, im.id, im.seq, im.mime \
+    images_of(conn, "i.archived_at IS NULL AND i.sealed_at IS NULL")
+}
+
+/// 回收站那一批条目([`trash_items`])各自的配图,同 [`live_timeline_images`] 的形(#158:此前壳里逐条问,一千条就问一千趟)。
+/// 宿主进回收站时它的图不算删 ⇒ 还在用的那些(`removed_at` 空)。
+pub fn trash_images(conn: &Connection) -> rusqlite::Result<HashMap<String, Vec<ImageRef>>> {
+    images_of(conn, TRASH_WHERE)
+}
+
+/// `which` = 要哪些条目(`i` = items 别名)的在用配图,按条目分组、组内按 seq 升序。
+fn images_of(conn: &Connection, which: &str) -> rusqlite::Result<HashMap<String, Vec<ImageRef>>> {
+    let mut stmt = conn.prepare(&format!(
+        "SELECT im.item_id, im.id, im.seq \
          FROM item_image im JOIN items i ON i.id = im.item_id \
-         WHERE i.archived_at IS NULL AND i.sealed_at IS NULL AND im.removed_at IS NULL \
+         WHERE {which} AND im.removed_at IS NULL \
          ORDER BY im.item_id, im.seq",
-    )?;
-    let rows = stmt.query_map([], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            ImageRef { id: r.get(1)?, seq: r.get(2)?, mime: r.get(3)? },
-        ))
-    })?;
+    ))?;
+    let rows =
+        stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, ImageRef { id: r.get(1)?, seq: r.get(2)? })))?;
     let mut out: HashMap<String, Vec<ImageRef>> = HashMap::new();
     for row in rows {
         let (item_id, img) = row?;
@@ -2058,17 +2119,17 @@ pub fn live_timeline_images(
 /// 用户面 136)。⛔ 不滤活性 —— 调用方只按自己要导出的那批 item 取,回收站的自然用不上;
 /// 与 `live_timeline_images` 的差别只在这一条(导出要带成就册里的图)。已删的图(0041
 /// `removed_at`)不导出 —— 它们在回收站里,不是条目的内容(image-trash-plan §5.1)。
-pub fn all_item_images(conn: &Connection) -> rusqlite::Result<HashMap<String, Vec<ImageRef>>> {
+pub fn all_item_images(conn: &Connection) -> rusqlite::Result<HashMap<String, Vec<ImageFile>>> {
     let mut stmt = conn.prepare(
         "SELECT item_id, id, seq, mime FROM item_image WHERE removed_at IS NULL ORDER BY item_id, seq",
     )?;
     let rows = stmt.query_map([], |r| {
         Ok((
             r.get::<_, String>(0)?,
-            ImageRef { id: r.get(1)?, seq: r.get(2)?, mime: r.get(3)? },
+            ImageFile { id: r.get(1)?, seq: r.get(2)?, mime: r.get(3)? },
         ))
     })?;
-    let mut out: HashMap<String, Vec<ImageRef>> = HashMap::new();
+    let mut out: HashMap<String, Vec<ImageFile>> = HashMap::new();
     for row in rows {
         let (item_id, img) = row?;
         out.entry(item_id).or_default().push(img);
@@ -2158,11 +2219,11 @@ impl TrashScope {
 }
 
 /// 回收站里的一张已删配图。两壳命令直接返回它(契约同源,同 `comments::Comment`)。
+/// ⛔ 同 [`ImageRef`]:别加 `mime`(`removed_at` 有索引,从那儿就拿到了,不翻图)。
 #[derive(serde::Serialize, Debug)]
 pub struct RemovedImage {
     pub id: String,
     pub seq: i64,
-    pub mime: String,
     pub removed_at: String,
 }
 
@@ -2191,7 +2252,7 @@ pub fn removed_image_groups(
     scope: TrashScope,
 ) -> rusqlite::Result<Vec<RemovedImageGroup>> {
     let mut stmt = conn.prepare(&format!(
-        "SELECT i.id, i.stage, i.content, im.id, im.seq, im.mime, im.removed_at \
+        "SELECT i.id, i.stage, i.content, im.id, im.seq, im.removed_at \
          FROM item_image im JOIN items i ON i.id = im.item_id \
          WHERE {} ORDER BY i.id, im.seq",
         removed_in_scope_where(scope)
@@ -2201,7 +2262,7 @@ pub fn removed_image_groups(
             r.get::<_, String>(0)?,
             r.get::<_, String>(1)?,
             r.get::<_, String>(2)?,
-            RemovedImage { id: r.get(3)?, seq: r.get(4)?, mime: r.get(5)?, removed_at: r.get(6)? },
+            RemovedImage { id: r.get(3)?, seq: r.get(4)?, removed_at: r.get(5)? },
         ))
     })?;
     let mut groups: Vec<RemovedImageGroup> = Vec::new();
@@ -2714,6 +2775,34 @@ mod tests {
         assert!(!idea_rev(&fresh));
         assert!(idea_rev(&edited));
         assert!(!idea_rev(&ticked));
+    }
+
+    #[test]
+    fn revised_at_is_the_newest_superseded_moment_in_the_doc_list() {
+        // 长文「改于 …」随列表一次带出(#158;此前两端逐篇各问一次目录):与历史目录第一条同一个时刻;
+        // 改过两回取后一回(两版的时刻人为错开,顺序反了当场看得出);没改过的 None;别篇的不串。
+        let conn = fresh_db();
+        let mk = |text: &str| {
+            let id = add_item(&conn, text).unwrap();
+            conn.execute("UPDATE items SET doc_at = '2026-01-01T00:00:00Z' WHERE id = ?1", [&id]).unwrap();
+            id
+        };
+        let fresh = mk("没动过的一篇");
+        let twice = mk("第一稿");
+        for (old, at) in [("第一稿", "2026-02-02T00:00:00Z"), ("第二稿", "2026-03-03T00:00:00Z")] {
+            conn.execute(
+                "INSERT INTO item_revisions (item_id, content, archived_at) VALUES (?1, ?2, ?3)",
+                [twice.as_str(), old, at],
+            )
+            .unwrap();
+        }
+        let docs = doc_items(&conn).unwrap();
+        let at = |id: &str| docs.iter().find(|r| r.id == id).unwrap().revised_at.clone();
+        assert_eq!(at(&fresh), None);
+        assert_eq!(at(&twice).as_deref(), Some("2026-03-03T00:00:00Z"));
+        let newest = crate::history::catalog(&conn, &twice, None).unwrap().entries[0].archived_at.clone();
+        assert_eq!(at(&twice), Some(newest));
+        assert!(docs.iter().all(|r| r.revised == r.revised_at.is_some()));
     }
 
     #[test]
@@ -4044,17 +4133,19 @@ mod tests {
         seal_task(&conn, &sealed).unwrap();
 
         let map = live_timeline_images(&conn).unwrap();
-        let flat = |v: &[ImageRef]| -> Vec<(String, i64, String)> {
-            v.iter().map(|r| (r.id.clone(), r.seq, r.mime.clone())).collect()
-        };
-        assert_eq!(
-            flat(map.get(&a).expect("活条目的图成组带出")),
-            flat(&list_item_images(&conn, &a).unwrap()),
-            "批量与逐条同值同序(seq 升序)"
-        );
+        assert_eq!(map[&a].len(), 2, "活条目的图成组带出");
+        assert_eq!(map[&a], list_item_images(&conn, &a).unwrap(), "批量与逐条同值同序(seq 升序)");
         assert!(!map.contains_key(&b), "无图条目不出行(壳侧取空即空列表)");
         assert!(!map.contains_key(&trashed), "回收站条目的图不进时间轴批量");
         assert!(!map.contains_key(&sealed), "成就册条目的图不进时间轴批量");
+
+        // 回收站那一批:只有回收站条目的,单独删掉的那张不算。
+        let (gone, _) = crate::images::attach(&mut conn, &mut clock, &a, PNG, "image/png").unwrap();
+        crate::images::remove(&mut conn, &mut clock, &gone).unwrap();
+        let trash = trash_images(&conn).unwrap();
+        assert_eq!(trash.len(), 1, "活条目、成就册条目的图都不在里头");
+        assert_eq!(trash[&trashed].len(), 1);
+        assert_eq!(trash[&trashed], list_item_images(&conn, &trashed).unwrap());
     }
 
     #[test]

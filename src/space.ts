@@ -7,6 +7,7 @@
 // 是权威(capture 与 notebook 是两个 WebView,模块态不跨窗)——notebook 的
 // setCurrentSpace 同步喂壳;capture 浮窗听 "space-foreground" 显示目标名、保存
 // 那刻 mirrorSpace 对齐注入目标,由后端复核(目标已变 = 响亮拒,草稿保留)。
+import type { AccountFace } from "../shared/plan";
 import { invoke as tauriInvoke } from "./ipc";
 import { t } from "./i18n";
 
@@ -39,6 +40,8 @@ export type SyncStatus = {
    *  ⛔ 消费方**不许**把它折成空数组(identity-plan §5.16.2-7):拿不到就不给操作面,
    *  绝不拿一份可能过期的名单充数。会话结束即回 `null`。 */
   roster: RosterEntry[] | null;
+  /** 账户的台数上限、本月用量、有效期(#140);**`null` = 不知道**,与 `roster` 同一套规矩。 */
+  account: AccountFace | null;
 };
 
 export type SpaceInfo = {
