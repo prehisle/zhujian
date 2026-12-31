@@ -1450,6 +1450,21 @@ function paintFilterNow(shown: TimelineItem[] | null): void {
   }).observe(bar);
   syncBarHeight();
 }
+// 整页一层滚、顶条和底栏浮在上面,而滚动条是系统画的:它从屏顶画到屏底,滚到头就压在状态栏、底栏上。
+// 把这两条的高报给壳,让它只走中间露出来的那段。三个数都写在根的 style 上 ⇒ 盯它;读从 body 读:宽屏在 body 上改写了 --nav-h。
+{
+  let told = "";
+  const syncRail = (): void => {
+    const cs = getComputedStyle(document.body);
+    const px = (name: string): number => parseFloat(cs.getPropertyValue(name)) || 0; // --nav-h 晚一步才量,没量到先当 0
+    const top = px("--head-h") + px("--fbar-h");
+    const bottom = px("--nav-h");
+    if (told === (told = `${top},${bottom}`)) return;
+    window.__zhujianSystemBars?.rail?.(top, bottom); // 鸿蒙的壳还没接这一格
+  };
+  new MutationObserver(syncRail).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  syncRail();
+}
 // 随记栏数跟着时间轴的宽走(tablet-plan 格 1):转屏、分屏拖宽窄、关掉面板(时间轴从 0 宽回来)都会改它。
 // 栏数真变了才重投影;⛔ 有卡片草稿时不动(同 onFilterPick 的闸:重投影会拆掉草稿)—— 下一次投影照当时的宽重算,
 // 自然排对。不自激:重投影只改高,栏数只看宽。

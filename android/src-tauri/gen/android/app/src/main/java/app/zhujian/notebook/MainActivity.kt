@@ -109,6 +109,13 @@ class MainActivity : TauriActivity() {
     @android.webkit.JavascriptInterface
     fun topInset(): Int = statusBarTopPx
 
+    /** 滚动条只走顶条与底栏之间那段,传进来的是 CSS px。WebView 的内边距不动网页,只收它自己画的那根滚动条。 */
+    @android.webkit.JavascriptInterface
+    fun rail(top: Double, bottom: Double) {
+      val d = resources.displayMetrics.density
+      runOnUiThread { webView?.setPadding(0, (top * d).toInt(), 0, (bottom * d).toInt()) }
+    }
+
     /** 屏幕底部系统那三个键的高,设备 px,写进 `--keys`。 */
     @android.webkit.JavascriptInterface
     fun keysInset(): Int = keysBottomPx

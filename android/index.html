@@ -501,6 +501,7 @@
         width: 56px; height: 56px; border: none; border-radius: var(--radius-circle);
         background: var(--seal); color: var(--on-seal);
         font-size: var(--fs-30); line-height: 1; font-weight: 300;
+        font-family: "PingFang SC", system-ui; /* 只写 system-ui,iOS 26 的模拟器上全角 ＋ 画成方框问号;别家没有苹方,照旧走系统字体 */
         display: grid; place-items: center;
         box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45);
       }

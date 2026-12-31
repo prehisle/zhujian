@@ -16,7 +16,7 @@ use objc2_foundation::{NSNotification, NSNotificationCenter, NSNumber, NSObject,
 use objc2_ui_kit::{
     UIGestureRecognizerState, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardDidChangeFrameNotification,
     UIKeyboardFrameEndUserInfoKey, UIKeyboardWillChangeFrameNotification, UIKeyboardWillHideNotification,
-    UIColor, UIKeyboardWillShowNotification, UIRectEdge, UIScreenEdgePanGestureRecognizer, UIScrollView, UIScrollViewContentInsetAdjustmentBehavior,
+    UIColor, UIEdgeInsets, UIKeyboardWillShowNotification, UIRectEdge, UIScreenEdgePanGestureRecognizer, UIScrollView, UIScrollViewContentInsetAdjustmentBehavior,
     UIStatusBarStyle, UIUserInterfaceStyle, UIView, UIViewController,
 };
 
@@ -24,6 +24,7 @@ thread_local! {
     static WEB: RefCell<Option<Retained<UIView>>> = const { RefCell::new(None) };
     static LOOK: Cell<Option<UIUserInterfaceStyle>> = const { Cell::new(None) }; // 页面开得比壳接线早时,先记着
     static HOST: RefCell<Option<Retained<UIViewController>>> = const { RefCell::new(None) };
+    static RAIL: Cell<(f64, f64)> = const { Cell::new((0.0, 0.0)) };
     static BAR: Cell<UIStatusBarStyle> = const { Cell::new(UIStatusBarStyle::Default) }; // 页面说话之前跟系统
 }
 
@@ -127,6 +128,7 @@ pub fn attach(web: *mut c_void, host: *mut c_void) {
         // 安全区由页面自己让(env(safe-area-inset-*)),别让滚动那层再扣一遍:iPad 上不关它,页面一开头矮 52 点,弹过一次键盘才对。
         let scroll: Retained<UIScrollView> = msg_send![&*web, scrollView];
         scroll.setContentInsetAdjustmentBehavior(UIScrollViewContentInsetAdjustmentBehavior::Never);
+        scroll.setAutomaticallyAdjustsScrollIndicatorInsets(false); // 交给系统算,它会记住窗口刚建出来的 320×568:真机上滚动条离右边 55 点,压在字上
 
         let back: Retained<BackTarget> = msg_send![BackTarget::alloc(mtm), init];
         let g = UIScreenEdgePanGestureRecognizer::initWithTarget_action(UIScreenEdgePanGestureRecognizer::alloc(mtm), Some(&back), Some(sel!(edge:)));
@@ -137,6 +139,7 @@ pub fn attach(web: *mut c_void, host: *mut c_void) {
     WEB.with_borrow_mut(|w| *w = Some(web));
     apply_look();
     apply_bar();
+    apply_rail();
 }
 
 /// 应用里选的那一档:自动 / 亮 / 暗。⛔ 自动那档必须交回系统(Unspecified),别照「此刻是暗的」钉成暗 ——
@@ -156,6 +159,20 @@ fn apply_look() {
         if let Some(win) = w.window() {
             win.setOverrideUserInterfaceStyle(style);
         }
+    });
+}
+
+/// 整页一层滚、顶条和底栏浮在上面 ⇒ 系统的滚动条默认从屏顶画到屏底,头尾压在两条栏上。让它只走中间露出来的那段。
+pub fn rail(top: f64, bottom: f64) {
+    RAIL.set((top, bottom));
+    apply_rail();
+}
+
+fn apply_rail() {
+    let (top, bottom) = RAIL.get();
+    with_web(|w| {
+        let scroll: Retained<UIScrollView> = unsafe { msg_send![w, scrollView] };
+        scroll.setVerticalScrollIndicatorInsets(UIEdgeInsets { top, left: 0.0, bottom, right: 0.0 });
     });
 }
 

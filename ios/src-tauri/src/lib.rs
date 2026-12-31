@@ -26,7 +26,7 @@ fn bridge<R: Runtime>() -> TauriPlugin<R> {
         .js_init_script(
             r#"(() => { const call = (cmd, args) => void window.__TAURI_INTERNALS__.invoke(cmd, args);
 window.__zhujianLaunchTheme = { remember: (mode) => call("ios_look", { mode }) };
-window.__zhujianSystemBars = { setDark: (_dark, top) => call("ios_bar", { top }) };
+window.__zhujianSystemBars = { setDark: (_dark, top) => call("ios_bar", { top }), rail: (top, bottom) => call("ios_scroll_rail", { top, bottom }) };
 window.__zhujianHaptic = { longPress: () => call("ios_haptic", {}) };
 const root = document.documentElement, ruler = document.createElement("span");
 root.style.webkitTextSizeAdjust = "100%";
@@ -83,6 +83,16 @@ fn ios_bar(app: AppHandle, top: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// 滚动条走哪一段:页面量好的顶条(连筛选条)高和底栏高,单位是点。
+#[tauri::command]
+fn ios_scroll_rail(app: AppHandle, top: f64, bottom: f64) -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    app.run_on_main_thread(move || native::rail(top, bottom)).map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "ios"))]
+    let _ = (app, top, bottom);
+    Ok(())
+}
+
 #[tauri::command]
 fn ios_haptic(app: AppHandle) -> Result<(), String> {
     #[cfg(target_os = "ios")]
@@ -121,11 +131,11 @@ pub fn run() {
         });
     #[cfg(not(feature = "probe"))]
     let builder = builder.invoke_handler(zhujian_mobile::shared_handler![
-        ios_look, ios_bar, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list
+        ios_look, ios_bar, ios_scroll_rail, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list
     ]);
     #[cfg(feature = "probe")]
     let builder = builder.invoke_handler(zhujian_mobile::shared_handler![
-        ios_look, ios_bar, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list, probe::probe_out
+        ios_look, ios_bar, ios_scroll_rail, ios_haptic, take_deep_link, files::ios_backup_put, files::ios_backup_fetch, files::ios_backup_list, probe::probe_out
     ]);
     builder
         .run(tauri::generate_context!())
