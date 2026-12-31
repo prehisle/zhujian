@@ -295,7 +295,7 @@
          780 的栏、折成三行,把产品图挤出首屏(progress-log 899)⇒ 字号降一档、字距归零,桌面宽两行排完。 */
       :root:lang(en) .hero h1 { font-size: clamp(36px, 5.6vw, 64px); letter-spacing: 0; }
       /* 同一个因:给汉字配的标题字距落在拉丁字上显得散 ⇒ 英文档的标题字距一律归零。 */
-      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3, .promise-grid h3, .post-title) { letter-spacing: 0; }
+      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3, .post-title) { letter-spacing: 0; }
       .hero-lead {
         margin: 22px auto 0;
         max-width: 36em;
@@ -304,6 +304,8 @@
         color: var(--ink-soft);
         text-wrap: balance;
       }
+      /* 中文这句刚好两短句,宽屏上各占一行 */
+      @media (min-width: 721px) { :root:lang(zh) .hero-lead { max-width: 20em; text-wrap: wrap; } }
       .cta-row {
         margin-top: 32px;
         display: flex;
@@ -717,10 +719,9 @@
       /* ── 承诺:全页唯一一块深色(改版 2b)────────────────────── */
       /* 深色不随明暗翻面(--band 一族两档都是深的,暗色档再深一级),故前景也走同族令牌,不借 --ink。 */
       .promise { background: var(--band); color: var(--band-ink); padding: clamp(64px, 9vw, 120px) 0; }
-      .promise-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-      .promise-grid > div { border-top: 1px solid var(--band-line); padding-top: 22px; }
-      .promise h3 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-20); margin: 0; }
-      .promise-grid p { color: var(--band-soft); font-size: var(--fs-15); margin: 12px 0 0; }
+      .promise-text { margin-top: 32px; max-width: 40em; }
+      .promise-text p { color: var(--band-soft); font-size: var(--fs-16); line-height: 1.9; margin: 0; }
+      .promise-text p + p { margin-top: 16px; }
       .promise-links { margin: 40px 0 0; display: flex; flex-wrap: wrap; gap: 12px 32px; font-size: var(--fs-15); }
       .promise-links a { color: var(--band-ink); text-decoration: none; border-bottom: 1px solid var(--band-line); padding-bottom: 2px; }
       .promise-links a:hover { border-bottom-color: currentColor; }
@@ -1164,7 +1165,6 @@
            ⚠ `width:100%` 少不得:grid 的 `justify-items:center` 会把子项收成 `max-content`,
            不写的话 h1 那三行会各自按自己的宽度排、参差不齐。 */
         .bento { grid-template-columns: 1fr 1fr; }
-        .promise-grid { grid-template-columns: 1fr; gap: 28px; }
         .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
         /* 平台一行折成两行时,行首会挂一个孤零零的点 ⇒ 窄屏干脆不要点,只靠间距分开 */
         .platforms li + li::before { content: none; }

@@ -19,7 +19,7 @@
  *   site/fonts/OFL.txt                   SIL Open Font License 1.1 原文(上游仓根那份)
  *
  * 跑法(重裁):
- *   pip install fonttools brotli        # 一次性;pyftsubset 来自 fonttools
+ *   pip install fonttools brotli        # 一次性;跑的是 python -m fontTools.subset
  *   下载上游 LXGW WenKai **Medium**(v1.522,github.com/lxgw/LxgwWenKai releases,约 25 MB,不进仓)
  *   node scripts/site-font.mjs --src <LXGWWenKai-Medium.ttf 的路径>
  * 只核不写:
@@ -27,6 +27,7 @@
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -86,16 +87,19 @@ if (isMain) {
     }
     const chars = neededChars().join("");
     mkdirSync(OUT_DIR, { recursive: true });
-    writeFileSync(CHARS, chars);
-    execFileSync("pyftsubset", [
+    // 字表最后写:它是 --check 唯一读的东西,裁到一半失败时先写了它,缺字的字体会被核成「够用」。
+    const want = join(tmpdir(), `site-font-${process.pid}.txt`);
+    writeFileSync(want, chars);
+    execFileSync("python", ["-m", "fontTools.subset",
       process.argv[i + 1],
-      `--text-file=${CHARS}`,
+      `--text-file=${want}`,
       "--flavor=woff2",
       `--output-file=${WOFF2}`,
       "--layout-features=kern,liga,locl",
       "--no-hinting",
       "--desubroutinize",
     ], { stdio: ["ignore", "ignore", "inherit"] });
+    writeFileSync(CHARS, chars);
     const kb = (readFileSync(WOFF2).length / 1024).toFixed(1);
     console.log(`✓ ${chars.length} 个字符 → site/fonts/zhujian-wenkai.woff2(${kb} KB)`);
   }

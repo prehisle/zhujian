@@ -301,7 +301,7 @@
          780 的栏、折成三行,把产品图挤出首屏(progress-log 899)⇒ 字号降一档、字距归零,桌面宽两行排完。 */
       :root:lang(en) .hero h1 { font-size: clamp(36px, 5.6vw, 64px); letter-spacing: 0; }
       /* 同一个因:给汉字配的标题字距落在拉丁字上显得散 ⇒ 英文档的标题字距一律归零。 */
-      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3, .promise-grid h3, .post-title) { letter-spacing: 0; }
+      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3, .post-title) { letter-spacing: 0; }
       .hero-lead {
         margin: 22px auto 0;
         max-width: 36em;
@@ -310,6 +310,8 @@
         color: var(--ink-soft);
         text-wrap: balance;
       }
+      /* 中文这句刚好两短句,宽屏上各占一行 */
+      @media (min-width: 721px) { :root:lang(zh) .hero-lead { max-width: 20em; text-wrap: wrap; } }
       .cta-row {
         margin-top: 32px;
         display: flex;
@@ -723,10 +725,9 @@
       /* ── 承诺:全页唯一一块深色(改版 2b)────────────────────── */
       /* 深色不随明暗翻面(--band 一族两档都是深的,暗色档再深一级),故前景也走同族令牌,不借 --ink。 */
       .promise { background: var(--band); color: var(--band-ink); padding: clamp(64px, 9vw, 120px) 0; }
-      .promise-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-      .promise-grid > div { border-top: 1px solid var(--band-line); padding-top: 22px; }
-      .promise h3 { font-family: var(--font-display); font-weight: 700; font-size: var(--fs-20); margin: 0; }
-      .promise-grid p { color: var(--band-soft); font-size: var(--fs-15); margin: 12px 0 0; }
+      .promise-text { margin-top: 32px; max-width: 40em; }
+      .promise-text p { color: var(--band-soft); font-size: var(--fs-16); line-height: 1.9; margin: 0; }
+      .promise-text p + p { margin-top: 16px; }
       .promise-links { margin: 40px 0 0; display: flex; flex-wrap: wrap; gap: 12px 32px; font-size: var(--fs-15); }
       .promise-links a { color: var(--band-ink); text-decoration: none; border-bottom: 1px solid var(--band-line); padding-bottom: 2px; }
       .promise-links a:hover { border-bottom-color: currentColor; }
@@ -1170,7 +1171,6 @@
            ⚠ `width:100%` 少不得:grid 的 `justify-items:center` 会把子项收成 `max-content`,
            不写的话 h1 那三行会各自按自己的宽度排、参差不齐。 */
         .bento { grid-template-columns: 1fr 1fr; }
-        .promise-grid { grid-template-columns: 1fr; gap: 28px; }
         .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
         /* 平台一行折成两行时,行首会挂一个孤零零的点 ⇒ 窄屏干脆不要点,只靠间距分开 */
         .platforms li + li::before { content: none; }
@@ -1254,7 +1254,7 @@
           <div class="hero-copy">
             <!-- 主标题的换行是版式的一部分,故每一段各自成键(data-i18n 只覆写 textContent、带子元素会被吞掉)。 -->
             <h1><span data-i18n="hero.line1">Jot it down now,</span><br /><span data-i18n="hero.line2">think it through later.</span></h1>
-            <p class="hero-lead" data-i18n="hero.lead">Notes and tasks, on your computer and your phone. Your data stays on your own devices, and the app works offline.</p>
+            <p class="hero-lead" data-i18n="hero.lead">Zhujian is for notes and to-dos, on your computer and your phone. What you write is stored on your own devices, and it works without a connection.</p>
             <div class="cta-row">
               <a class="btn btn-primary" href="#download" data-i18n="hero.ctaDownload">Download for free</a>
               <a class="btn btn-ghost" href="#flow" data-i18n="hero.ctaSee">See how it works</a>
@@ -1269,7 +1269,6 @@
             <ul class="platforms pf-trust">
               <li data-i18n="hero.pfNoSignup">No sign-up</li>
               <li data-i18n="hero.pfOss">Open source (MIT)</li>
-              <li data-i18n="hero.pfE2ee">End-to-end encrypted sync</li>
             </ul>
             <!-- 版本号留在 markup 里、不进字典:bump-version 按 `v<版本>` 一起改它(桌面那一侧)。 -->
             <p class="hero-news"><a href="/changelog.html"><span data-i18n="hero.newsDesktop">Desktop</span> v0.2.51 · <span data-i18n="hero.newsSee">what changed (in Chinese)</span> →</a></p>
@@ -1292,13 +1291,13 @@
       <!-- ───────── 三步主线 ───────── -->
       <section class="flow" id="flow">
         <div class="wrap">
-          <h2 class="section-title" data-i18n="flow.title">From noted to done, in three steps</h2>
+          <h2 class="section-title" data-i18n="flow.title">How it works</h2>
 
           <div class="row">
             <div class="row-copy">
               <h3 data-i18n="flow.card1Title">Note it</h3>
               <p>
-                <span data-i18n="flow.card1a">The global hotkey</span> <span class="kbd-inline">Ctrl+Alt+N</span> <span data-i18n="flow.card1b">brings up a quick note. Press Enter and it's saved to Notes; the window goes away on its own. Screenshots paste straight in. On your phone, tap the round button at the bottom right to write.</span>
+                <span data-i18n="flow.card1a">Press</span> <span class="kbd-inline">Ctrl+Alt+N</span> <span data-i18n="flow.card1b">and a small window opens. Write, press Enter, and it's saved to Notes. You can paste screenshots. On your phone, tap the round button at the bottom right.</span>
               </p>
             </div>
             <!-- 演示:纸条里逐字打出「新的那条」的原文 → 回车键亮一下 → 纸条收起、那条落进随记。
@@ -1324,8 +1323,8 @@
 
           <div class="row flip">
             <div class="row-copy">
-              <h3 data-i18n="flow.card2Title">Sort it</h3>
-              <p data-i18n="flow.card2">In Notes, tag it. When it becomes something to do, turn it into a task: it stays the same item, with no second copy.</p>
+              <h3 data-i18n="flow.card2Title">Sort</h3>
+              <p data-i18n="flow.card2">Everything you save is in Notes, where you can tag it. When one needs doing, choose Make a task and it becomes a card on the board.</p>
             </div>
             <button class="shot-zoom crop crop-inbox" type="button" aria-label="Open a larger view" data-i18n-aria-label="shot.zoom">
               <img src="/shots/en/desktop-inbox.webp" data-i18n-src="shot.inboxSrc" width="1890" height="1050" loading="lazy" decoding="async"
@@ -1336,8 +1335,8 @@
 
           <div class="row">
             <div class="row-copy">
-              <h3 data-i18n="flow.card3Title">Get it done</h3>
-              <p data-i18n="flow.card3">To do, In progress, To confirm, Done. Drag tasks along; finished ones go to Archive, where you can look them up later.</p>
+              <h3 data-i18n="flow.card3Title">Use the board</h3>
+              <p data-i18n="flow.card3">It starts with four columns: To do, In progress, To confirm, Done. Drag a card to wherever it stands. Finished ones can be archived and looked up later.</p>
             </div>
             <button class="shot-zoom crop crop-board" type="button" aria-label="Open a larger view" data-i18n-aria-label="shot.zoom">
               <img src="/shots/en/desktop-board.webp" data-i18n-src="shot.boardSrc" width="1890" height="1050" loading="lazy" decoding="async"
@@ -1347,19 +1346,17 @@
         </div>
       </section>
 
-      <!-- ───────── 小处 ───────── -->
-      <!-- 改版 2b:大小不一的格子,一格一件事。⛔ 每一格都要能指到产品里真有的东西(与事实表同一条规矩):
-           编辑留历史 / 回收站 / 归档不可删 = design-rules 三条铁律;列只能在电脑上改 = 「还做不好的」那条;
-           /space、单键、导出 Markdown 与帮助页「数据、键盘和源码」那节同源;同步那格 = 事实表「同步」行。
-           ⛔ 格数别随手加:三栏下现在刚好排满三行(两枚宽格 + 五枚单格),多一格会落单。 -->
+      <!-- ───────── 还有这些 ───────── -->
+      <!-- 只留四格(2026-12-31):一宽一窄、一窄一宽,三栏下刚好两排,多一格会落单。归档 / 自定列 / 空间住使用指南。
+           每一格都要能指到产品里真有的东西;语气照 docs/ui-guidelines.md 开头那一页。 -->
       <section class="features" id="features">
         <div class="wrap">
-          <h2 class="section-title" data-i18n="feat.title">Details you use every day</h2>
+          <h2 class="section-title" data-i18n="feat.title">Also</h2>
           <div class="bento">
             <article class="tile t-wide">
               <div>
-                <h3 data-i18n="feat.histTitle">Edited or deleted, you can get it back</h3>
-                <p data-i18n="feat.hist">Each edit keeps the version before it. Deleting goes to Trash first, and you can restore it any time; deleting for good only happens inside Trash.</p>
+                <h3 data-i18n="feat.histTitle">Get back what you changed or deleted</h3>
+                <p data-i18n="feat.hist">Every edit keeps the version before it. Deleted items go to Trash, where you can restore them or delete them for good.</p>
               </div>
               <div class="versions" aria-hidden="true">
                 <div class="ver now"><b data-i18n="feat.verNow">Now</b><span data-i18n="feat.ver3">Call Mum, ask about the check-up and the next appointment</span></div>
@@ -1369,28 +1366,19 @@
             </article>
             <article class="tile">
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="13" height="9" rx="1" /><path d="M5 18h7M8.5 14v4" /><rect x="17" y="8" width="5" height="11" rx="1" /></svg>
-              <h3 data-i18n="feat.syncTitle">Noted on your computer, there on your phone</h3>
-              <p data-i18n="feat.sync">Turn on sync and your computer and phone hold the same notebook. Everything is encrypted on your device before it leaves, so the server can't read it. On the same Wi-Fi, devices sync directly.</p>
+              <h3 data-i18n="feat.syncTitle">Sync your computer and phone</h3>
+              <p data-i18n="feat.sync">Off by default. Once it's on, both show the same notes. On the same Wi-Fi, devices sync directly.</p>
             </article>
             <article class="tile">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1" /><path d="M5 9v10h14V9M10 13h4" /></svg>
-              <h3 data-i18n="feat.archiveTitle">Archive is a record</h3>
-              <p data-i18n="feat.archive">Finished tasks go to Archive, where you can look them up but not delete them. Look back and see what you got done.</p>
-            </article>
-            <article class="tile">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1" /><rect x="10" y="4" width="5" height="11" rx="1" /><rect x="17" y="4" width="4" height="7" rx="1" /></svg>
-              <h3 data-i18n="feat.colsTitle">Your own board columns</h3>
-              <p data-i18n="feat.cols">Add, rename or remove them on the desktop. As many columns as your process has steps.</p>
-            </article>
-            <article class="tile">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
-              <h3 data-i18n="feat.spaceTitle">Keep work and life apart</h3>
-              <p><span data-i18n="feat.spaceA">Each space is its own notebook, kept apart. Type</span> <code>/space</code> <span data-i18n="feat.spaceB">in the quick note to switch.</span></p>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 15V9l3 3 3-3v6M17 9v6m-2-2 2 2 2-2" /></svg>
+              <h3 data-i18n="feat.exportTitle">Import and export</h3>
+              <p data-i18n="feat.export">Paste text or choose a spreadsheet file to import. A whole space exports to Markdown, with images and comments. Both are in Settings on desktop.</p>
+              <p><a href="/en/mstodo.html" data-i18n="feat.fromTodo">Moving from Microsoft To Do</a></p>
             </article>
             <article class="tile t-wide">
               <div>
-                <h3 data-i18n="feat.keysTitle">Hands on the keyboard</h3>
-                <p data-i18n="feat.keys">Every action on a card has a single key: press ] to move it one column right, [ to move it back left.</p>
+                <h3 data-i18n="feat.keysTitle">Shortcuts</h3>
+                <p data-i18n="feat.keys">Point at a card and press one key.</p>
               </div>
               <div class="keys" aria-hidden="true">
                 <span><kbd>E</kbd><span data-i18n="feat.kEdit">Edit</span></span>
@@ -1402,37 +1390,21 @@
                 <span><kbd>[</kbd><kbd>]</kbd><span data-i18n="feat.kMove">Move</span></span>
               </div>
             </article>
-            <article class="tile">
-              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 15V9l3 3 3-3v6M17 9v6m-2-2 2 2 2-2" /></svg>
-              <h3 data-i18n="feat.exportTitle">Easy in, easy out</h3>
-              <p data-i18n="feat.export">Moving in: paste text or choose a spreadsheet file, and see the list before anything is added. Moving out: export a whole space to Markdown in one go, images and comments included. Both are in Settings on desktop.</p>
-              <p><a href="/en/mstodo.html" data-i18n="feat.fromTodo">Moving from Microsoft To Do</a></p>
-            </article>
           </div>
         </div>
       </section>
 
-      <!-- ───────── 承诺 ───────── -->
-      <!-- 全页唯一一块深色(改版 2b)。三句都是事实表里已有的事实,细节在隐私与安全页;首页上「AI」只在这一处出现。 -->
+      <!-- ───────── 数据和隐私 ───────── -->
+      <!-- 全页唯一一块深色。加密、统计、AI 首页上只在这一处说,别处不再重复;细节在隐私与安全页。 -->
       <section class="promise">
         <div class="wrap">
-          <h2 class="section-title" data-i18n="promise.title">What you write stays with you</h2>
-          <div class="promise-grid">
-            <div>
-              <h3 data-i18n="promise.dataTitle">Data on your own devices</h3>
-              <p data-i18n="promise.data">It lives in a SQLite database on your own device and works offline. Sync is optional: text and images are encrypted on your device before they leave, so the server only ever handles ciphertext.</p>
-            </div>
-            <div>
-              <h3 data-i18n="promise.statsTitle">No analytics</h3>
-              <p data-i18n="promise.stats">The app has no analytics and no tracking. With sync off, builds downloaded from zhujian.app only check it for updates; store builds contact nothing at all. Feedback goes to the author only when you write it and tap Send.</p>
-            </div>
-            <div>
-              <h3 data-i18n="promise.aiTitle">No AI touching your words</h3>
-              <p data-i18n="promise.ai">No polishing, no summaries, no auto-sorting. What you write is what stays.</p>
-            </div>
+          <h2 class="section-title" data-i18n="promise.title">Data and privacy</h2>
+          <div class="promise-text">
+            <p data-i18n="promise.data">What you write is kept in a file on your own device. Sync is optional. With it on, text and images are encrypted on your device before they are sent, and the server can't read them.</p>
+            <p data-i18n="promise.stats">The app has no analytics and no AI features. With sync off, builds downloaded from zhujian.app only contact it to check for updates, and store builds contact nothing. I receive feedback only if you write it and tap Send.</p>
           </div>
           <p class="promise-links">
-            <a href="/en/security.html" data-i18n="promise.linkSecurity">What the sync server can and can't see →</a>
+            <a href="/en/security.html" data-i18n="promise.linkSecurity">What the server can and can't see →</a>
             <a href="https://github.com/prehisle/zhujian" data-i18n="promise.linkSource">Source on GitHub →</a>
           </p>
         </div>
@@ -1441,8 +1413,8 @@
       <!-- ───────── 下载 ───────── -->
       <section class="download" id="download">
         <div class="wrap">
-          <h2 class="section-title" data-i18n="dl.title">Give it a try</h2>
-          <p class="section-lead" data-i18n="dl.lead">Windows and Android are the supported builds; once installed they check for new versions and prompt you. The HarmonyOS build is on Huawei AppGallery, which handles its updates. macOS and Linux are early builds. There is no iPhone version.</p>
+          <h2 class="section-title" data-i18n="dl.title">Download</h2>
+          <p class="section-lead" data-i18n="dl.lead">Windows and Android are full releases and tell you when there's a new version. The HarmonyOS version updates through Huawei AppGallery. macOS and Linux are early builds. There is no iPhone version.</p>
 
           <!-- 版本号刻意留在 markup 里、不进字典;字典只装那半句需要翻的机型说明。
                ⚠ 这一页的版本号有**两种写法**:显示用的 `· v<版本>` 与下载 href 里的包名
@@ -1454,7 +1426,7 @@
               <div class="os">Windows</div>
               <div class="meta"><span data-i18n="dl.winMeta">10 / 11 · 64-bit</span> · v0.2.51</div>
               <span class="btn btn-primary" data-i18n="dl.winBtn">Download .exe</span>
-              <div class="dl-hint" data-i18n="dl.winHint">Not code-signed, so you'll be stopped once on download and once on install. It then lives in the tray; bring it up with the hotkey.</div>
+              <div class="dl-hint" data-i18n="dl.winHint">The installer isn't code-signed, so Windows will warn you once when downloading and once when installing. After that, look for it in the system tray.</div>
             </a>
             <a class="dl-card" href="https://zhujian.app/updates/zhujian_0.3.47_aarch64.apk">
               <div class="os">Android</div>
@@ -1490,7 +1462,7 @@
             <a href="https://zhujian.app/updates/SHA256SUMS-android.txt" data-i18n="dl.sumsAndroid">Android</a>
             <a href="/docs/verify.html" data-i18n="dl.verifyHow">How (in Chinese)</a>
           </p>
-          <p class="dl-foot" data-i18n="dl.foot">Desktop updates are signed by the developer and checked before installing; the Windows installer is not code-signed.</p>
+          <p class="dl-foot" data-i18n="dl.foot">Desktop updates are checked against my signature before they install.</p>
           <p class="dl-mail" data-i18n="dl.mail">Questions? Email support@zhujian.app</p>
         </div>
       </section>
