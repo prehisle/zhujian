@@ -66,6 +66,7 @@ export function createKbSheet(o: KbSheetOpts): KbSheet {
   let opened = false;
   let suppressScrimUntil = 0;
   let holdsLock = false;
+  let slide: Animation | null = null;
 
   /** 本层对背景滚动锁的持有态。幂等:close() 允许在没开的时候被调,不许因此扣别人的锁。 */
   function setLock(on: boolean): void {
@@ -89,9 +90,24 @@ export function createKbSheet(o: KbSheetOpts): KbSheet {
     suppressScrimUntil = Date.now() + SCRIM_GRACE_MS;
     setLock(true);
     scrim.hidden = false;
-    sheet.classList.add("open");
+    slideIn();
     fit();
     o.onOpen?.();
+  }
+
+  // 开层先当场就位,下一帧画之前再从收着的位置滑进来;收层仍走 CSS 的过场。
+  // ⛔ 别改回「只加 .open、让 CSS 自己滑」:调用方开完层紧接着 focus 输入框,那一刻框还在屏外,iOS 27 就不弹键盘、
+  // 打字也不进框(真机;26.3 的模拟器上没有这一格)。
+  function slideIn(): void {
+    const { transform, opacity } = getComputedStyle(sheet);
+    const from = { transform, opacity };
+    sheet.style.transition = "none";
+    sheet.classList.add("open");
+    void sheet.offsetHeight; // 逼它按 none 算一次,不然下面把过场还回去的时候 CSS 会再滑一遍
+    requestAnimationFrame(() => {
+      sheet.style.transition = "";
+      if (opened) slide = sheet.animate([from, { transform: "none", opacity: "1" }], { duration: 220, easing: "ease" });
+    });
   }
 
   // 幂等且**不设 opened 闸**:收层就是把类与 inline 几何摘掉,重复调无副作用;调用方
@@ -100,6 +116,7 @@ export function createKbSheet(o: KbSheetOpts): KbSheet {
     opened = false;
     setLock(false);
     scrim.hidden = true;
+    slide?.cancel(); // 滑到一半就收:它压着 CSS,不撤掉收不动
     sheet.classList.remove("open");
     if (o.reserveTop !== undefined) sheet.style.maxHeight = "";
     input.blur();
