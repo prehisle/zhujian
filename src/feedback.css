@@ -90,6 +90,10 @@
 .fb-item + .fb-item { border-top: 1px solid var(--line); }
 .fb-item .fb-when { margin-right: 8px; font-size: var(--fs-12); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .fb-item .fb-wait { font-size: var(--fs-12); color: var(--ink-soft); white-space: nowrap; }
-.fb-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 18px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); font-size: var(--fs-12); color: var(--ink-soft); }
+.fb-mail, .fb-wechat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 18px 0 0; font-size: var(--fs-12); color: var(--ink-soft); }
+.fb-mail { padding: 12px 0 0; border-top: 1px solid var(--line); }
+.fb-wechat { margin-top: 6px; }
+.fb-wechat[hidden] { display: none; }
+.fb-wechat b { font-weight: 500; color: var(--ink); user-select: text; }
 .fb-reply { margin: 6px 0 0; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper); border-radius: var(--radius-sm); user-select: text; scroll-margin: 20px 0; }
 .fb-reply b { margin-right: 6px; font-weight: 600; }

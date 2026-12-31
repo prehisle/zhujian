@@ -42,7 +42,7 @@ export function toastAction(text: string, ms = toastSuccessMs(text)): void {
 }
 
 /** 错误型回执(§3.1):后端原话要读懂,给满 `TOAST_ERROR_MS`。文案由调用方带「…失败:」
- *  这类前缀 —— 错误不得只靠颜色区分(§2.1)。认不出的那种挂一枚「告诉作者」(#154);
+ *  这类前缀 —— 错误不得只靠颜色区分(§2.1)。认不出的那种挂一枚「去反馈」(#154);
  *  ⚠ 撤销那条还在场时不挂:带钮的条全屏只有一条,挂了就把那枚【撤销】顶掉了。 */
 export function toastError(text: string): void {
   const tell = tellFor(text);

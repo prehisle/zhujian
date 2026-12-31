@@ -561,9 +561,9 @@ async function mbopt() {
   const sealedAll = await inv("list_sealed_tasks", { spaceId: space });
   const colsS = await inv("list_board_columns", { spaceId: space });
   const onE = sealedAll.filter((r) => colsS.find((c) => c.id === r.status)?.board_id === E.id).length;
-  ok(eE !== null && eE.includes(`归档了 ${onE} 张`) && onE < sealedAll.length, "⑬ (M3)空流程板:归档数只数这块看板的成就(默认看板那条不算)", { eE, onE, all: sealedAll.length });
+  ok(eE !== null && eE.includes(`有 ${onE} 张已经归档`) && onE < sealedAll.length, "⑬ (M3)空流程板:归档数只数这块看板的成就(默认看板那条不算)", { eE, onE, all: sealedAll.length });
   const nE = sealedByBoard(await inv("sealed_counts_by_board", { spaceId: space }), E.id);
-  ok(eE !== null && nE === onE && eE.includes(`归档了 ${nE} 张`), "㉓ (N3)那句的数 = core sealed_counts_by_board 给这块看板那一组(= 成就册里按列归它的条数)", { eE, nE, onE });
+  ok(eE !== null && nE === onE && eE.includes(`有 ${nE} 张已经归档`), "㉓ (N3)那句的数 = core sealed_counts_by_board 给这块看板那一组(= 成就册里按列归它的条数)", { eE, nE, onE });
   const n1 = await calls("sealed_counts_by_board");
   for (const b of [S, E, S, E]) await pickBoard(b.id);
   await sleep(400);

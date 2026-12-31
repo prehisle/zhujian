@@ -237,7 +237,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
       const e = document.querySelector("#nt-err").getBoundingClientRect();
       return { text: document.querySelector("#nt-err").textContent, value: document.querySelector("#nt-title").value, below: e.top >= i.bottom - 1 };
     });
-    expect(c).toEqual({ text: `标签「${T}」已存在`, value: T, below: true });
+    expect(c).toEqual({ text: `已经有「${T}」这个标签了`, value: T, below: true });
     // 大小写不同也算撞(core 213e3c7a):报的是已有那枚的原写法,打的小写留在框里
     const lower = T.toLowerCase();
     await browser.execute(() => {
@@ -250,7 +250,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
       { timeout: 5000 },
     );
     expect(await browser.execute(() => [document.querySelector("#nt-err").textContent, document.querySelector("#nt-title").value])).toEqual([
-      `标签「${T}」已存在`,
+      `已经有「${T}」这个标签了`,
       lower,
     ]);
     expect((await invoke("list_topics")).filter((x) => x.title.toLowerCase() === lower)).toHaveLength(1);
@@ -266,7 +266,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
       const e = document.querySelector(".te-err").getBoundingClientRect();
       return { text: document.querySelector(".te-err").textContent, value: document.querySelector(".te-title").value, below: e.top >= i.bottom - 1 };
     });
-    expect(r).toEqual({ text: `标签「${T}」已存在`, value: T, below: true });
+    expect(r).toEqual({ text: `已经有「${T}」这个标签了`, value: T, below: true });
     await keyOn(".te-title", "Escape");
   });
 
@@ -298,7 +298,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
       under?.click();
       return { q, underText };
     }, T);
-    expect(r.q).toBe(`删除标签「${T}」?2 项只摘掉这枚标签,内容不动`);
+    expect(r.q).toBe(`删除标签「${T}」?有 2 条会去掉这个标签,内容不动`);
     expect(r.underText).toBe("取消");
     expect((await invoke("list_topics")).some((x) => x.title === T)).toBe(true); // 第二下没删掉它
 
@@ -342,7 +342,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
     expect(r.disabled).toBe(true);
     expect(r.confirm).toBe(true);
     expect(r.apart).toBe(true);
-    expect(r.q).toBe(`把「${GONE}」并入「${KEEP}」?1 项转挂「${KEEP}」,「${GONE}」删除`);
+    expect(r.q).toBe(`把「${GONE}」并进「${KEEP}」?1 条会改挂「${KEEP}」,「${GONE}」会删掉`);
     expect((await invoke("list_topics")).some((x) => x.title === GONE)).toBe(true);
 
     await browser.execute(() => document.querySelector("#mb-yes").click());

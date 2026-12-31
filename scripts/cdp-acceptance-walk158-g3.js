@@ -165,7 +165,7 @@
     // ---- Q8:返回键先清筛选 ----
     ok("Q8 筛着标签时返回 = 被消费", window.__zhujianHandleBack() === true);
     ok("Q8 …筛选清掉了", !tagPill()?.classList.contains("active") && chipN("todo") === todoAll);
-    ok("Q8 …说了一声", !$("error").hidden && $("error").textContent.includes("再按一次返回离开"), $("error").textContent);
+    ok("Q8 …说了一声", !$("error").hidden && $("error").textContent.includes("再按一次返回就离开"), $("error").textContent);
     ok("Q8 没筛选时返回不消费(交给系统离开)", window.__zhujianHandleBack() === false);
     clearBar();
 
@@ -357,7 +357,7 @@
     const yc = await still(() => card(`${M}-昨天`));
     const y = ctr(yc);
     pe("pointerdown", yc.querySelector(".content"), y.x, y.y);
-    const why = await until(() => $("error").textContent.includes("不能拖"), 3000);
+    const why = await until(() => $("error").textContent.includes("拖不了"), 3000);
     ok("Q7 只看到期时长按不拿起、说一句为什么", !!why && !yc.classList.contains("lifted"), $("error").textContent);
     pe("pointerup", document.body, y.x, y.y);
     clearBar();

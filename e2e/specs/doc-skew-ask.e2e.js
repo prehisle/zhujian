@@ -2,7 +2,7 @@ import { $, expect, browser } from "@wdio/globals";
 import { invoke, goNotebook, clearInbox, inboxShow, inboxAction, docAction } from "./support.js";
 
 // 878 混版提醒(src/doc-skew-ask.ts;发版全案 release-train-plan 第 1 条,用户 2026-11-11 拍板 A):
-// 本机第一次要往**已配同步的空间**发 `doc_at` 那一刻弹一次「其他设备都升级了吗?」——
+// 本机第一次要往**已配同步的空间**发 `doc_at` 那一刻弹一次「其他设备都更新了吗?」——
 //   ① 弹,文案逐字;焦点停「先不用」
 //   ② 「先不用」/ Esc = 这次操作取消、⛔ 一枚写命令都不发、不记
 //   ③ 「仍然使用」= 照做 + 按空间记住(`zhujian.skew-ask-ack` = 空间 id 数组,与安卓同形),之后同一空间不再问
@@ -18,9 +18,9 @@ import { invoke, goNotebook, clearInbox, inboxShow, inboxAction, docAction } fro
 const FAKE = "01JW878DSKFAKESPACE0000000";
 const FAKE_NAME = "演示:混版";
 const ACK_KEY = "zhujian.skew-ask-ack";
-const TITLE = "其他设备都升级了吗?";
+const TITLE = "其他设备都更新了吗?";
 const BODY =
-  "这个空间里如果还有设备低于 电脑 0.2.50 / 安卓 0.3.46 / 鸿蒙 0.3.39,它会暂停接收这台设备之后的所有改动(不只是长文),升级后自动补齐。";
+  "这个空间里要是还有设备的朱简低于 电脑 0.2.50 / 安卓 0.3.46 / 鸿蒙 0.3.39,那台会先停下,收不到这台之后的任何改动(不只是长文)。把它更新一下,就会自动补齐。";
 const STATUS = {
   configured: true,
   state: "online",

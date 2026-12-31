@@ -460,7 +460,7 @@ describe("标签合并(手动把碎标签并成一个)", () => {
     expect(words.badges).toEqual(["留下"]);
     expect(words.keepChip).toContain(KEEP);
     expect(words.tips).toEqual(["设为留下的那枚"]);
-    expect(words.bar).toContain("(点下面的标签可改留下哪一枚)");
+    expect(words.bar).toContain("(想留下另一个,就点下面的标签改)");
 
     // Type a fresh title (CJK via execute + input event), then merge.
     const RENAMED = "E2E-改名-合并后庚";

@@ -138,10 +138,10 @@ describe("灵感 · 标签筛选与文本过滤", () => {
     );
   });
 
-  it("筛空 → 显示「没有匹配」空态(compose 常驻),不冒充没有灵感", async () => {
+  it("筛空 → 显示「没有找到」空态(compose 常驻),不冒充没有灵感", async () => {
     await setFilter("绝无此词xyzq");
     await browser.waitUntil(
-      async () => (await $(".v-inbox .center .big").getText()).includes("没有匹配"),
+      async () => (await $(".v-inbox .center .big").getText()).includes("没有找到"),
       { timeout: 8000 },
     );
     // 记灵感的输入框还在——筛空只清列表,不收走录入入口。
@@ -155,17 +155,17 @@ describe("灵感 · 标签筛选与文本过滤", () => {
     await pickPill(T1);
     await setFilter("绝无此词xyzq");
     await waitScene(
-      async () => (await $(".v-inbox .center .big").getText()).includes("没有匹配"),
-      "等「没有匹配」空态",
+      async () => (await $(".v-inbox .center .big").getText()).includes("没有找到"),
+      "等「没有找到」空态",
     );
     const hint = await browser.execute(
       () => document.querySelector(".v-inbox .center .big")?.nextElementSibling?.textContent ?? "",
     );
-    expect(hint).toContain(`还同时筛着:标签「${T1}」`);
-    // 只剩词这一层时不说「还同时筛着」。
+    expect(hint).toContain(`另外还筛着:标签「${T1}」`);
+    // 只剩词这一层时不说「另外还筛着」。
     await pickPill("所有");
     await waitScene(
-      async () => !(await browser.execute(() => document.querySelector(".v-inbox .center")?.textContent ?? "")).includes("还同时筛着"),
+      async () => !(await browser.execute(() => document.querySelector(".v-inbox .center")?.textContent ?? "")).includes("另外还筛着"),
       "清掉标签后提示不再点名标签",
     );
     await setFilter("");
@@ -237,7 +237,7 @@ describe("灵感 · 标签筛选与文本过滤", () => {
 
   it("筛着标签删掉其最后一条灵感 → 离场后重渲出「筛空」空态,不留白", async () => {
     // ⛔ 别省这一句:上一例若红在「过滤词自动清空」那格,词就还留在框里,而空态三档里
-    // **文本过滤优先**(src/inbox.ts:1276)⇒ 屏上是「没有匹配「…」的随记」,本例末尾那句
+    // **文本过滤优先**(src/inbox.ts:1276)⇒ 屏上是「没有找到「…」的随记」,本例末尾那句
     // 便**永远等不到**、跟着一起超时。CI 上那趟(gate/win-desk/88fa43c)两例一起红正是
     // 这个连带,不是两处各自在抖 —— 清一次让本例只对自己负责(backlog 测试与工装 66)。
     // ⚠⚠ **条件清,别无条件清**(574 实撞,⛔ 这一句是被 CI 教出来的):`setFilter()` 走的是

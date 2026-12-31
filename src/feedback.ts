@@ -1,10 +1,10 @@
-// 反馈(#154):侧栏那枚「反馈」与认不出的出错提示后面那枚「告诉作者」,开的都是这一只浮层。
+// 反馈(#154):侧栏那枚「反馈」与认不出的出错提示后面那枚「去反馈」,开的都是这一只浮层。
 // 发什么、怎么发、问回信在 shared/feedback.ts;「刚才做过什么」在 shared/trail.ts。
 //
 // 写到一半关掉:字、图、勾都留着,再打开接着写;发成了才清。
 import { getVersion } from "@tauri-apps/api/app";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { askReplies, gatherScene, markSeen, MAX_PICS, MAX_TEXT, newId, NotSent, sendFeedback, sentList, shrink, unread, watchReplies } from "../shared/feedback";
+import { askReplies, gatherScene, markSeen, MAX_PICS, MAX_TEXT, newId, NotSent, sendFeedback, sentList, shrink, unread, watchReplies, WECHAT } from "../shared/feedback";
 import { storedPalette } from "../shared/palettes";
 import { copyButton } from "./clipboard";
 import { btn, elText as el, holdKeyboard, type KeyboardHold } from "./dom";
@@ -119,7 +119,7 @@ function send(scene: Promise<string>): void {
 
 export function openFeedback(): void {
   if (overlay) return;
-  // 一次只开一层(W4 A9):「告诉作者」「反馈」会从同步浮层、设置、改动历史里点出来。先收掉它们,焦点回到打开它们的那枚,关掉反馈框就落在那儿。
+  // 一次只开一层(W4 A9):「去反馈」「反馈」会从同步浮层、设置、改动历史里点出来。先收掉它们,焦点回到打开它们的那枚,关掉反馈框就落在那儿。
   // 写着字的那几层(留言、管理列、正在改的卡)不收:收了,没存上的字就没了。
   closeSyncPanel();
   closeSettingsPanel();
@@ -239,6 +239,9 @@ export function openFeedback(): void {
   });
   const byMail = el("p", "fb-mail", t("feedback.mail"));
   byMail.append(mail, copyButton(MAIL, "hbtn"));
+  const byWechat = el("p", "fb-wechat", t("feedback.wechat"));
+  byWechat.append(el("b", "", WECHAT), copyButton(WECHAT, "hbtn"));
+  byWechat.hidden = currentLang() !== "zh";
 
   const x = btn("✕", "fb-close", close);
   x.setAttribute("aria-label", t("feedback.close"));
@@ -248,7 +251,7 @@ export function openFeedback(): void {
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-modal", "true");
   panel.setAttribute("aria-label", t("feedback.title"));
-  panel.append(head, el("p", "fb-sub", t("feedback.sub")), text, pics, file, sceneBox, foot, list, byMail);
+  panel.append(head, el("p", "fb-sub", t("feedback.sub")), text, pics, file, sceneBox, foot, list, byMail, byWechat);
   overlay = el("div", "fb-overlay");
   overlay.append(panel);
   overlay.addEventListener("mousedown", (e) => {

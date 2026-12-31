@@ -27,12 +27,12 @@ export const settings = defineMessages({
   "settings.palCilan": { zh: "瓷蓝", en: "Porcelain" },
   "settings.langTitle": { zh: "语言", en: "Language" },
   // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 settings.langMore(节下那只「说明」折叠)。
-  "settings.langSub": { zh: "界面语言。「自动」跟随系统;改档后本页会重新载入。", en: "Interface language. Auto follows the system; the page reloads after switching." },
-  "settings.langMore": { zh: "只影响这台设备,不同步到别的设备。", en: "This device only; it does not sync." },
+  "settings.langSub": { zh: "界面用哪种语言。「自动」会跟着系统变。换了以后,这一页会重新加载。", en: "Interface language. Auto follows the system; the page reloads after switching." },
+  "settings.langMore": { zh: "只影响这台设备,不会同步。", en: "This device only; it does not sync." },
   "settings.compressTitle": { zh: "压缩大图", en: "Compress large images" },
   // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 settings.compressMore(节下那只「说明」折叠)。
-  "settings.compressSub": { zh: "默认关:按原图保存,截图里的字清清楚楚。", en: "Off by default: images are saved as-is, so text in screenshots stays sharp." },
-  "settings.compressMore": { zh: "打开后,加图前会把大照片缩小并转成 JPEG,省同步流量和空间,但画质有损、原图找不回来;长截图不会被压成窄条。已存的图不受影响。只影响这台设备。", en: "When on, large photos are shrunk and re-saved as JPEG when added—less sync traffic and storage, but lossy, and the original can’t be recovered; long screenshots are never squeezed into a thin strip. Images already saved aren’t affected. This device only." },
+  "settings.compressSub": { zh: "平时会保存原图,截图里的小字也看得清。", en: "Off by default: images are saved as-is, so text in screenshots stays sharp." },
+  "settings.compressMore": { zh: "打开以后,加图前会把大照片缩小、转成 JPEG,省流量也省空间。但画质会差一些,原图找不回来。长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。", en: "When on, large photos are shrunk and re-saved as JPEG when added—less sync traffic and storage, but lossy, and the original can’t be recovered; long screenshots are never squeezed into a thin strip. Images already saved aren’t affected. This device only." },
   "settings.compressOn": { zh: "开", en: "On" },
   "settings.compressOff": { zh: "关", en: "Off" },
   "settings.langAuto": { zh: "自动", en: "Auto" },

@@ -2,9 +2,9 @@ import { $, expect, browser } from "@wdio/globals";
 import { invoke, goNotebook, inboxShow, inboxAction, boardAction, docAction } from "./support.js";
 
 // W3 走查修复(backlog 用户面 159)桌面第二波 · 空间与跨空间移动那几条:
-//   Q4   移动面板三处一个样:先说后果(编辑历史永久删除、这边不留),选了空间再「确认移动」一拍;回执走通用
+//   Q4   移动面板三处一个样:先说后果(编辑历史永久删除、这边就没有了),选了空间再「确认移动」一拍;回执走通用
 //        提示条、带「去看看」(切到目标空间并定位)(WD-16 / WD-38)
-//   A2   挪不动(正文写着「图N」而那张图已彻底删掉)的话原样写出来、说清怎么办,⛔ 不再被认成「那一条已经不在了」(WD-01)
+//   A2   移不了(正文写着「图N」而那张图已彻底删掉)的话原样写出来、说清怎么办,⛔ 不再被认成「那一条已经不在了」(WD-01)
 //   A10  看板卡按 M:面板滚进列的可视区、焦点进面板、Tab 不跑出去(WD-12)
 //   A12  任务的列不随迁:问句与回执说「会落在那边「待办」最上,原来在「进行中」」(WD-09)
 //   Q6   切空间说一声;多个空间时「随手记一笔」写上空间名;每个空间各记自己的筛选与滚动位(WD-17 / WD-18)
@@ -151,7 +151,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await browser.execute(() => localStorage.removeItem("zhujian.last-server")); // #150 那例喂过一份「连着」的状态
   });
 
-  it("Q4 + A2:随记的移动面板先说后果,选了空间才出「确认移动」;挪不动的话原样说清怎么办;Esc 退", async () => {
+  it("Q4 + A2:随记的移动面板先说后果,选了空间才出「确认移动」;移不了的话原样说清怎么办;Esc 退", async () => {
     await invoke("capture_note", { content: `${TOK}-随记 正文里写着图2` });
     await goNotebook("inbox");
     await installFakeSpace();
@@ -160,8 +160,8 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await inboxAction(`${TOK}-随记`, "移到别的空间");
     await $(".v-inbox .move-panel").waitForExist({ timeout: 5000 });
     let s = await panelState(".v-inbox");
-    expect(s.warn).toContain("这边不留");
-    expect(s.warn).toContain("编辑历史会随移动永久删除");
+    expect(s.warn).toContain("这边就没有了");
+    expect(s.warn).toContain("以前改过的旧版本也会永久删掉");
     expect(s).toMatchObject({ col: null, targets: [FAKE_NAME], pressed: [], q: null, yes: false, err: null, focusInside: true });
     expect(s.focused).toContain("move-target"); // A10 同款:焦点落在第一枚目标上
     // 面板长在卡身下面一行,不把正文挤成窄条(卡是横排 flex;真实例截图逮到过一个字一行)
@@ -184,14 +184,14 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     expect(s.focused).toContain("move-no"); // W5 Q3 ★①(D1 改):选了目标、确认一出来焦点停「取消」(此前停「确认移动」)
     expect(await browser.execute(() => window.__w159.calls.length)).toBe(0);
 
-    // 挪不动(正文引用了已彻底删掉的图2):原样写出来,不带「要改的那一条已经不在了」那句误判
+    // 移不了(正文引用了已彻底删掉的图2):原样写出来,不带「要改的那一条已经不在了」那句误判
     await browser.execute(() => (window.__w159.moveResult = () => ({ outcome: "dangling_refs", seqs: [2] })));
     await clickIn(".v-inbox", ".move-yes");
-    await browser.waitUntil(async () => (await panelState(".v-inbox"))?.err !== null, { timeout: 5000, timeoutMsg: "挪不动那句没写出来" });
+    await browser.waitUntil(async () => (await panelState(".v-inbox"))?.err !== null, { timeout: 5000, timeoutMsg: "移不了那句没写出来" });
     s = await panelState(".v-inbox");
-    expect(s.err).toContain("挪不动");
+    expect(s.err).toContain("移不了");
     expect(s.err).toContain("「图2」");
-    expect(s.err).toContain("改个写法");
+    expect(s.err).toContain("换个写法");
     expect(s.err).not.toContain("已经不在了");
     expect(s.err).not.toContain("出错");
     expect(await browser.execute(() => window.__w159.calls.map((c) => c.args.targetSpaceId))).toEqual([FAKE]);
@@ -256,7 +256,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     expect(geo).toEqual({ inView: true, n: 2 });
     let s = await panelState(".v-board");
     expect(s.focusInside).toBe(true);
-    expect(s.col).toContain("列不随迁");
+    expect(s.col).toContain("放在那边新卡片的那一列");
 
     // Tab 在面板里转圈:最后一枚上 Tab 回第一枚,第一枚上 Shift+Tab 到最后一枚
     const cycle = await browser.execute(() => {
@@ -277,7 +277,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
       timeoutMsg: `问句没说列:${JSON.stringify(await panelState(".v-board"))}`,
     });
     s = await panelState(".v-board");
-    expect(s.q).toBe(`移到「${FAKE_NAME}」?会落在那边「待办」的最上面,原来在「进行中」。`);
+    expect(s.q).toBe(`移到「${FAKE_NAME}」?会放在那边「待办」的最上面,它原来在「进行中」。`);
     // 问句补上列名后长了一截:「确认移动」仍在列的可视区里(真实例复走逮到过被顶出去)
     await browser.waitUntil(
       async () =>
@@ -315,7 +315,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await docAction(`${TOK}-长文`, "移到别的空间");
     await $(".v-docs .move-panel.doc-move").waitForExist({ timeout: 5000 });
     const s = await panelState(".v-docs");
-    expect(s.warn).toContain("编辑历史会随移动永久删除");
+    expect(s.warn).toContain("以前改过的旧版本也会永久删掉");
     expect(s.warn).not.toContain("历史版本");
     expect(s).toMatchObject({ targets: [FAKE_NAME], q: null, yes: false, focusInside: true });
     await clickIn(".v-docs", ".move-no");
@@ -412,7 +412,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await openRow("重命名当前空间");
     await enter(FAKE_NAME);
     await browser.waitUntil(async () => ((await form())?.err ?? "") !== "", { timeout: 5000, timeoutMsg: "撞名没报" });
-    expect(await form()).toMatchObject({ value: FAKE_NAME, focused: true, disabled: false, err: `已有同名空间「${FAKE_NAME}」` });
+    expect(await form()).toMatchObject({ value: FAKE_NAME, focused: true, disabled: false, err: `已经有一个叫「${FAKE_NAME}」的空间了` });
 
     // 新建空间撞名:同一句、同一个样
     await browser.execute(() => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
@@ -420,7 +420,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await openRow("+ 新建空间");
     await enter(FAKE_NAME);
     await browser.waitUntil(async () => ((await form())?.err ?? "") !== "", { timeout: 5000, timeoutMsg: "新建撞名没报" });
-    expect(await form()).toMatchObject({ value: FAKE_NAME, err: `已有同名空间「${FAKE_NAME}」` });
+    expect(await form()).toMatchObject({ value: FAKE_NAME, err: `已经有一个叫「${FAKE_NAME}」的空间了` });
 
     // 改名成功:说一声
     await browser.execute(() => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));

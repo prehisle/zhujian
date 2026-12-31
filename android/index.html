@@ -2735,7 +2735,7 @@
          在文档流里、不悬浮(它一直在,不是一闪而过的回执);面板开着时收(同步面自己写着)。main.ts::paintGoneBar。 -->
     <button id="sync-gone-bar" class="gone-bar" type="button" hidden>
       <b id="sync-gone-bar-head"></b>
-      <span data-i18n="sync.goneKeep">这台上的内容都还在,之后在这台记的只留在这台。</span>
+      <span data-i18n="sync.goneKeep">这台上的内容都还在。以后在这台记的,也只留在这台。</span>
     </button>
 
     <!-- 空间面板(工序 7/8,multispace-plan §9/§16.1):列表可切、新建必填名、
@@ -2748,7 +2748,7 @@
       <h2 data-i18n="shell.spacesTitle">空间</h2>
       <div id="space-list"></div>
       <div class="row" style="margin-top: 8px">
-        <input id="space-new-name" placeholder="新空间的名字(比如「家庭」)" data-i18n-placeholder="shell.newSpacePh" autocapitalize="off" autocomplete="off" />
+        <input id="space-new-name" placeholder="新空间的名字,比如「家庭」" data-i18n-placeholder="shell.newSpacePh" autocapitalize="off" autocomplete="off" />
         <button id="space-create" data-i18n="shell.spaceCreate">新建</button>
       </div>
       <!-- 建不成(重名 / 空名)时框下这一行红字,字留在框里(159 / W3 A11);main.ts paintSpaceNewErr。 -->
@@ -2762,7 +2762,7 @@
         <button id="join-scan-btn" class="ghost grow" data-i18n="shell.joinScan">加入空间(扫电脑二维码)</button>
         <button id="join-alt-btn" class="ghost grow" data-i18n="shell.joinAlt">加入空间(输入配对码)</button>
       </div>
-      <p class="fine join-note" data-i18n="shell.joinNote">加入空间 = 另成一本,这台设备上现在这本不会并进去;想和另一台设备看同一本,去「同步」。</p>
+      <p class="fine join-note" data-i18n="shell.joinNote">加入空间会多出一本,和这台上现在这本分开放。想和另一台设备看同一本,去「同步」。</p>
       <!-- A50(WP-22)/ Q2 / 115:服务器几选一(sync.ts::paintServerPick 画,选「其他」才露地址框),下面一行说这台是谁默认连的;
            每次展开都是一张新表(码清掉、服务器照 Q3 预选「这台最近一次连上的」)。 -->
       <div id="join-form" hidden>
@@ -2775,11 +2775,11 @@
         <p id="join-server-hint" class="fine field-hint"></p>
         <label class="field-label" for="join-code" data-i18n="shell.codeLabel">配对码</label>
         <div class="row">
-          <input id="join-code" placeholder="形如 123456789-XXXX-XXXX" data-i18n-placeholder="shell.codePh" spellcheck="false"
+          <input id="join-code" placeholder="比如 123456789-XXXX-XXXX" data-i18n-placeholder="shell.codePh" spellcheck="false"
                  autocapitalize="off" autocomplete="off" />
           <button id="join-go" data-i18n="sync.join">加入</button>
         </div>
-        <p class="fine field-hint" data-i18n="shell.syncManualNote">在另一台设备朱简的「同步」里点「添加设备」,照它显示的在上面选服务器、填配对码。</p>
+        <p class="fine field-hint" data-i18n="shell.syncManualNote">在另一台设备上打开朱简的「同步」,点「添加设备」,照它显示的在上面选好服务器、填上配对码。</p>
       </div>
       <div id="join-progress" class="fine" hidden></div>
       <!-- 164:加入失败的原话留在这一行,到下一次点「加入」才清(同同步面 #sync-form-err,Q4)。⚠ 放在 #join-form 外面:有扫码那条路的端试完一次就收表单。 -->
@@ -2792,7 +2792,7 @@
         <button id="sync-all-btn" class="ghost grow" data-i18n="shell.syncAll">全部同步(开了同步的每一本各连一次)</button>
       </div>
       <div id="sync-all-result" class="fine"></div>
-      <p class="fine" data-i18n="shell.spacesNote">每个空间是一本独立的本子,记录落在当前空间。要让某一本在几台设备上同步,到那一本的「同步」里创建账户。</p>
+      <p class="fine" data-i18n="shell.spacesNote">每个空间是一本单独的本子,记东西时记进当前这本。想让哪一本在几台设备上同步,就到那一本的「同步」里创建账户。</p>
     </section>
 
     <section id="sync" class="sync" hidden>
@@ -2801,11 +2801,11 @@
       <!-- 161 / W4 Q12 ★①(A37 / A39 / A40):这台已不在这个账户里时(状态那一行写是哪一种),同一处写清两件事 + 去「空间」的入口。
            sync.ts::renderSync 显隐;⛔ 不改同步客户端(后台照旧重试,服务器又收了这台时这一块自己收)。 -->
       <div id="sync-gone" hidden>
-        <p class="fine" data-i18n="sync.goneKeep">这台上的内容都还在,之后在这台记的只留在这台。</p>
-        <p id="sync-gone-rejoin" class="fine" data-i18n="sync.goneRejoin">想重新加入:先把只在这台上的那几条复制出来,再到「空间」里给这一本点「⋯」→「重置」,然后输码加入。</p>
+        <p class="fine" data-i18n="sync.goneKeep">这台上的内容都还在。以后在这台记的,也只留在这台。</p>
+        <p id="sync-gone-rejoin" class="fine" data-i18n="sync.goneRejoin">想重新加入的话,先把只有这台上才有的那几条复制出来,再到「空间」里给这一本点「⋯」→「重置」,然后输入配对码加入。</p>
         <!-- #140:账户在另一台上被注销了 —— 没有账户可回了,不用重置;关掉同步之后可以重新创建。 -->
         <div id="sync-gone-closed" hidden>
-          <p class="fine" data-i18n="sync.goneClosedNext">想再同步:先关掉同步,再重新创建账户。</p>
+          <p class="fine" data-i18n="sync.goneClosedNext">想再同步的话,先关掉同步,再重新创建一个账户。</p>
           <div class="row">
             <button id="sync-off-btn" class="ghost grow" data-i18n="sync.turnOff">关掉同步</button>
           </div>
@@ -2822,7 +2822,7 @@
            点开才见——服务器地址行两条辅路共用,收着时不暴露概念。 -->
       <div id="sync-join" hidden>
         <!-- 161 / W4 Q2 ★①(WM-14 / WM-17):第一屏先说同步是可选的、不开只在这台、卸载就没了、内容先在本机加密(指南原话)。 -->
-        <p id="sync-intro" class="fine sync-intro" data-i18n="sync.introOff">同步是可选的:不开,记的东西只存在这台设备上,卸载就没了(想留一份,去 设置 → 备份)。开了之后,内容先在这台上加密再发出去,服务器读不到。</p>
+        <p id="sync-intro" class="fine sync-intro" data-i18n="sync.introOff">平时你记的东西只存在这台设备上,卸载了就没了;想留一份,去 设置 → 备份。想在别的设备上也看到,就打开同步:内容会先在这台上加密再发出去,服务器看不到你写了什么。</p>
         <div class="row">
           <button id="sync-scan-btn" class="grow" data-i18n="shell.syncScan">扫码连接电脑</button>
         </div>
@@ -2845,17 +2845,17 @@
         <div id="sync-manual" hidden>
           <label class="field-label" for="sync-code" data-i18n="shell.codeLabel">配对码</label>
           <div class="row">
-            <input id="sync-code" placeholder="形如 123456789-XXXX-XXXX" data-i18n-placeholder="shell.codePh" spellcheck="false"
+            <input id="sync-code" placeholder="比如 123456789-XXXX-XXXX" data-i18n-placeholder="shell.codePh" spellcheck="false"
                    autocapitalize="off" autocomplete="off" />
             <button id="sync-join-btn" data-i18n="sync.join">加入</button>
           </div>
-          <p class="fine" data-i18n="shell.syncManualNote">在另一台设备朱简的「同步」里点「添加设备」,照它显示的在上面选服务器、填配对码。</p>
+          <p class="fine" data-i18n="shell.syncManualNote">在另一台设备上打开朱简的「同步」,点「添加设备」,照它显示的在上面选好服务器、填上配对码。</p>
         </div>
         <div id="sync-create" hidden>
           <div class="row">
             <button id="sync-create-btn" class="grow" data-i18n="sync.createAccount">创建新账户</button>
           </div>
-          <p class="fine" data-i18n="shell.syncCreateNote">把本机创建为账户的第一台设备。创建后请尽快让另一台设备加入;加入前唯一副本只在本机。</p>
+          <p class="fine" data-i18n="shell.syncCreateNote">这台会是账户里的第一台设备。建好以后,尽快让另一台也加入;在那之前,内容只有这台上这一份。</p>
         </div>
         <!-- 161 / W4 Q4(WM-12):建账户 / 输码加入失败那句**留在表单里**(连不上的带「网络自检」),顶上红条照旧 6 秒自收;
              下次点创建 / 加入、或改了服务器地址才清(照电脑那张表的做法)。由 sync.ts::showFormErr 写。 -->
@@ -2909,7 +2909,7 @@
           </div>
           <p id="sync-close-note" class="fine" hidden></p>
         </div>
-        <p id="sync-bg-note" class="fine" data-i18n="shell.bgNote">后台不保证实时,回到前台会继续追赶。</p>
+        <p id="sync-bg-note" class="fine" data-i18n="shell.bgNote">放到后台时可能不会马上同步,回到朱简会接着补上。</p>
       </div>
       <!-- 单空间时头部空间徽章隐藏,空间面板从这里兜底可达;161 / W4 Q6 起多空间时也留着(指南「同步页里那个也在」)。
            诊断 143 自底栏挪来此处,250 再挪进设置面——同步面只管同步。 -->
@@ -2952,14 +2952,14 @@
       <div id="trash-list" class="timeline"></div>
       <!-- 158 G2(W2 走查 A19 / WM-21):整面最重的那一下不再全宽常驻在列表最上面、紧挨第一张卡
            (§3.8「重破坏:不常驻列表行」)⇒ 每段末尾一枚、不通栏 —— 翻完那一段要清的人才走到这里。 -->
-      <p class="fine" data-i18n="shell.trashNote">删掉的随记(含长文)、卡片和配图先到这里,随记与卡片分两段、各清各的;还原回到原来的位置(配图回到原编号);彻底删除后无法找回。</p>
+      <p class="fine" data-i18n="shell.trashNote">删掉的随记、长文、卡片和图片都先放在这儿。随记和卡片分成两段,各清各的。还原会放回原来的位置,图片还是原来的编号;彻底删除就找不回来了。</p>
     </section>
 
     <!-- 归档册面(120):已完成入册的任务(史实,可查);取消入册回看板已完成。 -->
     <section id="sealed-pane" class="sync" hidden>
       <h2 data-i18n="shell.navSealed">归档</h2>
       <div id="sealed-list" class="timeline"></div>
-      <p class="fine" data-i18n="shell.sealedNote">归档的卡片在这里,可查、不可删。</p>
+      <p class="fine" data-i18n="shell.sealedNote">归档的卡片都在这里,能看,不能删。</p>
     </section>
 
     <!-- 标签管理面(190,安卓精简版):拖手柄调顺序(1c)+ 点「类型」标自由文本类型(kind)
@@ -2972,7 +2972,7 @@
         <button id="topics-new" data-i18n="topics.newBtn">+ 新建标签</button>
       </div>
       <div id="topics-list"></div>
-      <p class="fine" data-i18n="shell.topicsNote">点名字改名、删除、设类型,点色点改颜色,点条数看标签下有什么;拖 ⠿ 调顺序。这些都会同步到别的设备。</p>
+      <p class="fine" data-i18n="shell.topicsNote">点名字可以改名、删除、设类型;点色点换颜色;点条数看这个标签下有什么;拖 ⠿ 调顺序。改完会同步到你的其他设备。</p>
     </section>
 
     <!-- 146:seg 两态删除——输入落点=当前主视图(灵感面记灵感/任务面记待办),
@@ -3116,7 +3116,7 @@
         <button data-theme-mode="light" data-i18n="shell.themeLight">亮</button>
         <button data-theme-mode="dark" data-i18n="shell.themeDark">暗</button>
       </div>
-      <p class="fine" data-i18n="shell.appearanceNote">「自动」跟随系统。只影响这台设备。</p>
+      <p class="fine" data-i18n="shell.appearanceNote">「自动」会跟着系统变。只影响这台设备。</p>
 
       <!-- 配色(#163):那五枚由 main.ts 画(shared/palettes.ts::palettePicks,两端同一份)。 -->
       <h2 data-i18n="settings.palette">配色</h2>
@@ -3132,7 +3132,7 @@
         <button data-textsize="115" data-i18n="shell.size115">大</button>
         <button data-textsize="130" data-i18n="shell.size130">特大</button>
       </div>
-      <p class="fine" data-i18n="shell.textSizeNote">在系统字号的基础上叠加。只影响这台设备。</p>
+      <p class="fine" data-i18n="shell.textSizeNote">在系统字号的基础上再调。只影响这台设备。</p>
 
       <!-- 语言(358 第②笔):与外观 / 字号同族的设备偏好,**不进同步**,也**绝不作
            计费判据**(i18n-plan §0-1:海外华人用中文界面照样是付费目标用户)。改档
@@ -3146,10 +3146,10 @@
       <!-- 901(用户拍板,同桌面 898 B2):说明在两行以上的节只留第一句常显,其余收进「说明」折叠(`details.notes`,
            启动闸「技术详情」那一形的原生 details + `.fine` 的 summary)。⛔ 一句事实都没删,只挪了地方;
            ⚠ 折叠不包住 h2(节间距靠 #settings-pane h2:not(:first-child),见「界面字号」那段)。 -->
-      <p class="fine" data-i18n="settings.langSub">界面语言。「自动」跟随系统;改档后本页会重新载入。</p>
+      <p class="fine" data-i18n="settings.langSub">界面用哪种语言。「自动」会跟着系统变。换了以后,这一页会重新加载。</p>
       <details class="notes">
         <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine" data-i18n="settings.langMore">只影响这台设备,不同步到别的设备。</p>
+        <p class="fine" data-i18n="settings.langMore">只影响这台设备,不会同步。</p>
       </details>
 
       <!-- 906(用户拍「设置页太复杂了 → 首页只留短的,重的进二级页」):此前一整页十节。首页只留「一行就选完」的四样
@@ -3174,14 +3174,14 @@
     <section id="set-feedback" class="sync set-page" hidden>
       <button class="set-back" type="button" data-set-back data-sub-back hidden><span></span></button>
       <h2 data-i18n="feedback.title">反馈</h2>
-      <p class="fine fb-near" data-i18n="feedback.sub">哪里不对、想要什么,写几句。作者会看,也会让境外的 AI 助手帮着看。</p>
-      <textarea id="fb-text" class="fb-text" rows="4" placeholder="比如:点了「记下」没反应" data-i18n-placeholder="feedback.placeholder"></textarea>
+      <p class="fine fb-near" data-i18n="feedback.sub">哪里用着不顺手,或者想要什么功能,都可以跟我说。每一条我都会看,也会请境外的 AI 助手帮我一起分析。</p>
+      <textarea id="fb-text" class="fb-text" rows="4" placeholder="比如:我点了「记下」,但是没反应" data-i18n-placeholder="feedback.placeholder"></textarea>
       <div class="fb-pics">
         <div id="fb-pics" class="cthumbs"></div>
         <button id="fb-add" class="fb-add" type="button" data-i18n="feedback.addPic">加图</button>
       </div>
       <label class="fb-scene"><input id="fb-scene" type="checkbox" checked /><span data-i18n="feedback.scene">带上这台设备的情况</span></label>
-      <p class="fine fb-in" data-i18n="feedback.sceneSub">版本、系统、刚才点过的几步。没有你记的内容。</p>
+      <p class="fine fb-in" data-i18n="feedback.sceneSub">就是版本、系统,还有你刚才点过的几步,方便我找原因。你记的内容不会带上。</p>
       <details class="notes fb-in">
         <summary class="fine" data-i18n="feedback.sceneShow">看看都有什么</summary>
         <pre id="fb-pre" class="fb-pre"></pre>
@@ -3189,14 +3189,22 @@
       <div class="row fb-go">
         <button id="fb-send" class="grow" type="button" data-i18n="feedback.send" disabled>发送</button>
       </div>
-      <p class="fine" data-i18n="feedback.foot">回信会显示在这一页,不用留联系方式。</p>
+      <p class="fine" data-i18n="feedback.foot">我的回信会显示在这一页,你不用留联系方式。</p>
       <div id="fb-list" class="fb-list" hidden></div>
       <div class="fb-mail">
-        <p class="fine fb-near" data-i18n="feedback.mail">也可以发邮件。想注销同步账户,也发到这里。</p>
+        <p class="fine fb-near" data-i18n="feedback.mail">想写邮件也行。要注销同步账户,也发到这个地址。</p>
         <div class="row">
           <input id="feedback-mail" value="3069848@qq.com" readonly spellcheck="false"
                  autocapitalize="off" autocomplete="off" />
           <button id="feedback-copy" class="ghost" data-i18n="feedback.copy">复制</button>
+        </div>
+        <!-- 只在中文界面上摆;号住 shared/feedback.ts 的 WECHAT。 -->
+        <div id="fb-wechat" hidden>
+          <p class="fine fb-near" data-i18n="feedback.wechat">想直接聊,可以加我的客服微信,看到就回你。</p>
+          <div class="row">
+            <input id="wechat-id" readonly spellcheck="false" autocapitalize="off" autocomplete="off" />
+            <button id="wechat-copy" class="ghost" data-i18n="feedback.copy">复制</button>
+          </div>
         </div>
       </div>
     </section>
@@ -3211,10 +3219,10 @@
         <button data-compress="on" data-i18n="settings.compressOn">开</button>
         <button data-compress="off" data-i18n="settings.compressOff">关</button>
       </div>
-      <p class="fine" data-i18n="settings.compressSub">默认关:按原图保存,截图里的字清清楚楚。</p>
+      <p class="fine" data-i18n="settings.compressSub">平时会保存原图,截图里的小字也看得清。</p>
       <details class="notes">
         <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine" data-i18n="settings.compressMore">打开后,加图前会把大照片缩小并转成 JPEG,省同步流量和空间,但画质有损、原图找不回来;长截图不会被压成窄条。已存的图不受影响。只影响这台设备。</p>
+        <p class="fine" data-i18n="settings.compressMore">打开以后,加图前会把大照片缩小、转成 JPEG,省流量也省空间。但画质会差一些,原图找不回来。长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。</p>
       </details>
     </section>
 
@@ -3250,11 +3258,11 @@
         <button id="alias-save" data-i18n="shell.save" disabled>保存</button>
       </div>
       <!-- 与上面两样刻意不同:别名**进同步**(和空间名同族),外观/字号是设备环境属性。 -->
-      <p class="fine" data-i18n="shell.aliasSub">给这台设备起个名字(如「娟娟的手机」)。</p>
+      <p class="fine" data-i18n="shell.aliasSub">给这台设备起个名字,比如「娟娟的手机」。</p>
       <p id="alias-msg" class="fine" hidden></p>
       <details class="notes">
         <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine"><span data-i18n="shell.aliasNotePre">它会</span><b data-i18n="shell.aliasNoteBold">同步</b><span data-i18n="shell.aliasNotePost">给这个空间里的其他设备,让他们看到条目是谁记的。每个空间分别起;留空 = 不起名。</span></p>
+        <p class="fine"><span data-i18n="shell.aliasNotePre">它会</span><b data-i18n="shell.aliasNoteBold">同步</b><span data-i18n="shell.aliasNotePost">到这个空间里的其他设备,大家就能看出哪条是谁记的。每个空间分开起,不想起就空着。</span></p>
       </details>
     </section>
 
@@ -3273,13 +3281,13 @@
            ⇒ 由 main.ts 按 HAS_SAF_BRIDGE 一起摘掉;h2 与 body 那句留着,那才是这一端的事实。
            ⚠ 别把它读成「诚实边界可以省」(§17.12 的义务):有备份的那一端一个字都不少。 -->
       <!-- 901:第一段(能备份、不能在这台还原)常显,另四段收进「说明」折叠 —— data-needs="saf" 挂在折叠上,一摘一起摘。 -->
-      <p class="fine" data-i18n="backup.footRestore" data-needs="saf">这台设备上能做备份,但不能从备份还原。真出事时把 .zjbak 文件拿到电脑上的朱简里恢复。</p>
+      <p class="fine" data-i18n="backup.footRestore" data-needs="saf">在这台设备上可以备份,但不能恢复。真要恢复时,把 .zjbak 文件拿到电脑上的朱简里。</p>
       <details class="notes" data-needs="saf">
         <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine" data-i18n="backup.footCode">备份码保存在这台设备上(明文),卸载或清除数据会把它抹掉,抄下来的那份就是唯一的了;已经放进文件夹的备份文件不会跟着没。</p>
-        <p class="fine" data-i18n="backup.footValid">「有效」只有验过才算。文件名和扩展名证明不了任何事。</p>
-        <p class="fine" data-i18n="backup.footScope">点「备份」会把这台设备上的每个空间各备一份。这台设备上没有自动备份:想备份就回这里点一次。</p>
-        <p class="fine" data-i18n="backup.footSecret">备份文件加上备份码,就能打开里面的全部内容;开过同步的空间,还能拿它读写这个账户。两样都当秘密保管。</p>
+        <p class="fine" data-i18n="backup.footCode">备份码就存在这台设备上,没有加密。卸载或清除数据以后它就没了,只剩你抄下来的那份。已经放进文件夹的备份文件还在。</p>
+        <p class="fine" data-i18n="backup.footValid">验证过的才算「有效」。光看文件名和扩展名,说明不了什么。</p>
+        <p class="fine" data-i18n="backup.footScope">点「备份」,会把这台设备上的每个空间各备一份。这台设备不会自动备份,想备份就回这里点一次。</p>
+        <p class="fine" data-i18n="backup.footSecret">谁同时拿到备份文件和备份码,就能看到里面的全部内容;开过同步的空间,还能看和改这个账户里的内容。两样都要收好。</p>
       </details>
     </section>
 
@@ -3320,7 +3328,7 @@
       <div class="row" style="margin-top: 14px">
         <button id="diag-copy" class="ghost grow" data-i18n="shell.diagCopy">复制诊断信息</button>
       </div>
-      <p class="fine" data-i18n="shell.diagCopyNote">复制的是上面这两段:含这台设备的编号,不含你记的内容和密钥。</p>
+      <p class="fine" data-i18n="shell.diagCopyNote">复制的就是上面这两段。里面有这台设备的编号,没有你记的内容,也没有密钥。</p>
     </section>
 
     <!-- 底部固定确认条(ui-audit P0 #4):两拍确认的第二拍统一在此,布局恒定。 -->
@@ -3353,7 +3361,7 @@
          **「不要清除数据」**(单设备用户照做即真丢数据),只有明确判断(版本低于
          下限/目录残缺/SQLite 亲口损坏)才指向清库重配。 -->
     <div id="gate" class="gate">
-      <p id="gate-checking" class="muted" data-i18n="shell.gateChecking">正在检查本机空间…</p>
+      <p id="gate-checking" class="muted" data-i18n="shell.gateChecking">正在检查这台上的空间…</p>
       <div id="gate-blocked" hidden>
         <!-- ⭐ 那句 Rust 诊断串**收进折叠区、排在人话之后**(434):它是 core 原样吐出来的
              (例:「空间 main 库打不开(升级预检)/data/…/notebook.sqlite3:unable to open
@@ -3362,43 +3370,43 @@
              另外两处(logcat / `startup_gate` 返回值)用户都够不着。⇒ 折叠 + 可选中,
              要排查时用户能自己展开抄给我们。⚠ 四个 kind 都照这一个形,别只改一个。 -->
         <div id="gate-upgrade" hidden>
-          <h2 data-i18n="shell.gateUpgradeTitle">需要更新朱简</h2>
-          <p><span data-i18n="shell.gateUpgradePre">本机数据由更新版本的朱简创建,当前装的是旧版:请到官网</span> <b>zhujian.app</b> <span data-i18n="shell.gateUpgradePost">下载安装最新版,数据即可继续使用。</span></p>
-          <p class="fine" data-i18n="shell.gateUpgradeFine">不要清除数据。清除会把这些较新的记录永久删掉。</p>
+          <h2 data-i18n="shell.gateUpgradeTitle">朱简需要更新</h2>
+          <p><span data-i18n="shell.gateUpgradePre">这台上的内容是用更高版本的朱简存的,现在装的版本低了。请到官网</span> <b>zhujian.app</b> <span data-i18n="shell.gateUpgradePost">下载最新版装上,就能接着用。</span></p>
+          <p class="fine" data-i18n="shell.gateUpgradeFine">别清除数据。一清除,这些新记的内容就永久没了。</p>
           <details>
-            <summary class="fine" data-i18n="shell.gateDetail">技术详情(排查时抄给开发者)</summary>
+            <summary class="fine" data-i18n="shell.gateDetail">技术详情(找我帮忙时,把这段一起发来)</summary>
             <p id="gate-msg-upgrade" class="gate-msg"></p>
           </details>
         </div>
         <div id="gate-retry" hidden>
-          <h2 data-i18n="shell.gateRetryTitle">启动暂时失败</h2>
-          <p data-i18n="shell.gateRetryBody">这是环境问题(例如存储空间不足),记录数据本身无恙:请释放存储空间后,完全关闭朱简再重新打开。</p>
-          <p class="fine" data-i18n="shell.gateRetryFine">不要清除数据。重试即可恢复。</p>
+          <h2 data-i18n="shell.gateRetryTitle">这次没能打开</h2>
+          <p data-i18n="shell.gateRetryBody">你记的内容没事,是手机这边出了点状况,比如存储空间不够。请腾出一些空间,把朱简完全关掉,再重新打开。</p>
+          <p class="fine" data-i18n="shell.gateRetryFine">别清除数据,重新打开就会恢复。</p>
           <details>
-            <summary class="fine" data-i18n="shell.gateDetail">技术详情(排查时抄给开发者)</summary>
+            <summary class="fine" data-i18n="shell.gateDetail">技术详情(找我帮忙时,把这段一起发来)</summary>
             <p id="gate-msg-retry" class="gate-msg"></p>
           </details>
         </div>
         <div id="gate-repair" hidden>
-          <h2 data-i18n="shell.gateRepairTitle">升级遇到问题</h2>
-          <p><span data-i18n="shell.gateRepairPre">记录数据完好,是这一版朱简升级数据时出了问题:请到官网</span> <b>zhujian.app</b> <span data-i18n="shell.gateRepairPost">重新下载安装最新版再试。</span></p>
-          <p class="fine" data-i18n="shell.gateRepairFine">不要清除数据。问题在程序,不在你的记录。</p>
+          <h2 data-i18n="shell.gateRepairTitle">升级时出了问题</h2>
+          <p><span data-i18n="shell.gateRepairPre">你记的内容都还在,是这一版朱简升级数据时出了问题。请到官网</span> <b>zhujian.app</b> <span data-i18n="shell.gateRepairPost">下载最新版,重新装一次。</span></p>
+          <p class="fine" data-i18n="shell.gateRepairFine">别清除数据。毛病出在朱简,不在你记的内容。</p>
           <details>
-            <summary class="fine" data-i18n="shell.gateDetail">技术详情(排查时抄给开发者)</summary>
+            <summary class="fine" data-i18n="shell.gateDetail">技术详情(找我帮忙时,把这段一起发来)</summary>
             <p id="gate-msg-repair" class="gate-msg"></p>
           </details>
         </div>
         <div id="gate-reset" hidden>
-          <h2 data-i18n="shell.gateResetTitle">本机空间数据异常</h2>
-          <p><span data-i18n="shell.gateResetPre">本版本不修复受损数据:请到 系统设置 → 应用 → 朱简 → 存储 →</span> <b data-i18n="shell.gateResetBold">清除数据</b><span data-i18n="shell.gateResetPost">,再重新打开并配对。</span></p>
-          <p class="fine" data-i18n="shell.gateResetFine">清除后,本机尚未被其他设备实际接收的记录将永久丢失;服务器不是完整备份。请先在另一台装有朱简的设备上确认数据完整、并保持它在线,再清除。</p>
+          <h2 data-i18n="shell.gateResetTitle">这台上的数据坏了</h2>
+          <p><span data-i18n="shell.gateResetPre">这一版朱简修不了它。请到 系统设置 → 应用 → 朱简 → 存储 →</span> <b data-i18n="shell.gateResetBold">清除数据</b><span data-i18n="shell.gateResetPost">,再重新打开朱简,配对一次。</span></p>
+          <p class="fine" data-i18n="shell.gateResetFine">清除以后,这台上还没同步到其他设备的内容就永久没了,服务器上也没有完整的一份。所以请先看看另一台装了朱简的设备,确认内容都在,让它一直联着网,再来清除。</p>
           <details>
-            <summary class="fine" data-i18n="shell.gateDetail">技术详情(排查时抄给开发者)</summary>
+            <summary class="fine" data-i18n="shell.gateDetail">技术详情(找我帮忙时,把这段一起发来)</summary>
             <p id="gate-msg-reset" class="gate-msg"></p>
           </details>
         </div>
         <!-- 卡在这一页就点不到「反馈」:邮箱写在这儿,长按能抄走。和反馈页 #feedback-mail 同一个地址。 -->
-        <p class="gate-help"><span data-i18n="shell.gateHelp">还是打不开,就把上面的技术详情发邮件给我:</span> <b class="gate-mail">3069848@qq.com</b></p>
+        <p class="gate-help"><span data-i18n="shell.gateHelp">还是打不开的话,把上面的技术详情发邮件给我:</span> <b class="gate-mail">3069848@qq.com</b></p>
       </div>
     </div>
 
@@ -3415,10 +3423,10 @@
       <h1 class="gate-name" data-i18n="shell.appName">朱简</h1>
       <p class="gate-lead" data-i18n="shell.privacyLead">随手记笔记,待办进看板。</p>
       <h2 data-i18n="shell.privacyTitle">隐私政策</h2>
-      <p data-i18n="shell.privacyIntro">你写下的内容默认只存在这台设备上,不上传任何服务器。只有你自己开启「多设备同步」之后,才会有数据离开这台设备;而且离开之前已在本机加密,我们读不到。</p>
+      <p data-i18n="shell.privacyIntro">你记的内容默认只存在这台设备上,不会传到任何服务器。只有你自己打开「多设备同步」以后,内容才会发出去,而且会先在这台上加密,我们读不到。</p>
       <p data-i18n="shell.privacyNone">应用里没有广告,没有第三方 SDK,也没有任何 AI。</p>
       <p><a id="privacy-link" href="#" data-i18n="shell.privacyLink">阅读完整隐私政策</a></p>
-      <p class="fine" data-i18n="shell.privacyFine">开始使用前请读一遍完整的隐私政策。不同意就无法使用朱简。</p>
+      <p class="fine" data-i18n="shell.privacyFine">开始之前,请先读一遍完整的隐私政策。不同意的话,就没法使用朱简。</p>
       <div class="row" style="margin-top: 12px">
         <button id="privacy-agree" style="flex: 1" data-i18n="shell.privacyAgree">同意并开始使用</button>
         <button id="privacy-decline" class="ghost" data-i18n="shell.privacyDecline">不同意并退出</button>
@@ -3434,7 +3442,7 @@
       <div class="row" style="margin-bottom: 10px">
         <button id="policy-close" style="flex: 1" data-i18n="shell.close">关闭</button>
       </div>
-      <p class="fine" data-i18n="shell.policyThisBuild">下面这份随应用一起装进来,就是适用于你手上这一只朱简的那一份。</p>
+      <p class="fine" data-i18n="shell.policyThisBuild">下面这份是跟着应用一起装进来的,说的就是你手上这一版朱简。</p>
       <p class="fine"><span data-i18n="shell.privacyCanonical">最新版本发布在:</span> <span id="policy-canonical"></span></p>
       <iframe id="policy-frame"></iframe>
     </div>
@@ -3454,7 +3462,7 @@
     <div id="scan" hidden>
       <video id="scan-video" autoplay muted playsinline></video>
       <div class="scan-frame"></div>
-      <p data-i18n="shell.scanHint">对准电脑「添加设备」出示的二维码</p>
+      <p data-i18n="shell.scanHint">对准电脑上「添加设备」显示的二维码</p>
       <button id="scan-cancel" data-i18n="shell.scanCancel">取消扫码</button>
     </div>
 

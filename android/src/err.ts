@@ -277,14 +277,14 @@ export function errHtml(e: unknown, url: string | null = null): string {
     : text;
 }
 
-/** 认不出的错后面那枚「告诉作者」(#154):我们自己都说不清的错,人更不知道该拿它怎么办 —— 点了开「反馈」那一页,刚才做过什么跟着走。 */
+/** 认不出的错后面那枚「去反馈」(#154):我们自己都说不清的错,人更不知道该拿它怎么办 —— 点了开「反馈」那一页,刚才做过什么跟着走。 */
 let openTell: (() => void) | null = null;
 
 /** 打开诊断面并测 `url`;`null` = 测当前空间已配置的那台(main 定)。 */
 type OpenProbe = (url: string | null) => void;
 let openProbe: OpenProbe | null = null;
 
-/** 顶部错误提示条:`errText` 那句;「连不上」一类条上多一枚「网络自检」,认不出的多一枚「告诉作者」。
+/** 顶部错误提示条:`errText` 那句;「连不上」一类条上多一枚「网络自检」,认不出的多一枚「去反馈」。
  *  `url` = 这次连的是哪台(只有地址是用户刚填的那几条路给;见文件头)。 */
 export function showErr(e: unknown, url: string | null = null): void {
   if (!kindOf(String(e)) && openTell) return errorActionBar(errText(e), t("feedback.tell"), openTell);

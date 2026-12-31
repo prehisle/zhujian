@@ -151,7 +151,7 @@ describe("应用评审修复 · 桌面 A 组", () => {
     await browser.waitUntil(async () => (await teachState()).notes === 1, { timeout: 8000, timeoutMsg: "那条随记没画出来" });
     let st = await teachState();
     expect(st.cls).toBe(true);
-    expect(st.hint).toBe("点卡片右上角的 ⋯,可以打标签,或转成待办放进看板。");
+    expect(st.hint).toBe("点卡片右上角的 ⋯,可以给它打标签;要做的事,也从那儿转成待办,放进看板。");
     // 那一行在卡片列表之后
     expect(
       await browser.execute(() => {
@@ -281,7 +281,7 @@ describe("应用评审修复 · 桌面 A 组", () => {
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const want = spaces.length > 1 ? "在当前空间的所有条目里查找" : "在所有内容里查找";
+    const want = spaces.length > 1 ? "在这个空间里找" : "在所有内容里找";
     await browser.waitUntil(async () => (await browser.execute(() => document.querySelector(".v-search .center.idle .big")?.textContent ?? null)) === want, {
       timeout: 8000,
       timeoutMsg: `搜索空态标题不是「${want}」(空间数 ${spaces.length})`,

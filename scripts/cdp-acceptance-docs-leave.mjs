@@ -5,7 +5,7 @@
 //      「- [x] 丙」后续成「- [ ] 」;空的新篇点【保存】⇒ 不建、屏底说一声。
 //   G6 新篇一个字没写就加一张图(当场建篇)→ 把那行「图1」清掉 → 返回 ⇒ 页头里问留不留、还在编辑器;
 //      返回键再按一次 = 收起问句、仍在编辑器;再返回 →「删掉这篇(进回收站)」⇒ 长文里没了、回收站里有、屏底带撤销。
-//   G7 已存过的篇标删一张图 → 返回 ⇒ 问「标了删的 1 张图」;「不删」⇒ 字落库、图还在;再标 → 返回 →「删掉这 1 张」⇒ 删了;
+//   G7 已存过的篇标删一张图 → 返回 ⇒ 问「有 1 张图标了要删」;「不删」⇒ 字落库、图还在;再标 → 返回 →「删掉这 1 张」⇒ 删了;
 //      再标 → 点【保存】⇒ 不问、直接删。
 //   G8「写于」:今天建的篇,阅读页那行带「月日」(此前当天只写时刻)。
 //
@@ -189,7 +189,7 @@ try {
   await setArea(`${BODY}改`);
   await back();
   await waitFor(`!!document.querySelector("#docs-body .doc-ask")`, "标了删图返回时问");
-  ok(/标了删的 1 张图/.test((await askText()) ?? ""), "③ 问「标了删的 1 张图,删掉吗」", await askText());
+  ok(/有 1 张图标了要删/.test((await askText()) ?? ""), "③ 问「有 1 张图标了要删」", await askText());
   await clickText("不删");
   await waitFor(`!!document.querySelector("#docs-body .doc-acts")`, "「不删」后回阅读页");
   ok((await inv("list_docs", { spaceId: sp })).find((d) => d.id === id).content === `${BODY}改`, "③ 「不删」⇒ 字落库");

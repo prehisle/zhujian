@@ -9,6 +9,10 @@ import { cut, scrub, trail } from "./trail";
 /** 本机记着的一条。`id` 是这台自己起的一串随机数,拿它才问得到回信 ⇒ 别印进任何给别人看的地方。 */
 export type Sent = { id: string; at: number; head: string; reply?: { at: number; text: string }; seen?: true };
 
+/** 客服微信(#166)。只在中文界面上摆:国外的人多半不用微信。⛔ 前面必须写「客服微信」、只给文字不给二维码 —— OPPO 不许留没标明用途的私人联系方式,
+ *  二维码只许指到公众号(docs/platform-playbook.md 第五章)。一年只能改一次号;要换,旧版里写的还是老的。 */
+export const WECHAT = "zhujian-app";
+
 export const MAX_TEXT = 4000;
 export const MAX_PICS = 3;
 const KEEP = 20;

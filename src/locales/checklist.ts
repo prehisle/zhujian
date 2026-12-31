@@ -10,5 +10,5 @@ export const checklist = defineMessages({
   "checklist.toggleFailed": { zh: "勾选失败:{err}", en: "Could not update the checkbox: {err}" },
   // 看板卡里那枚拖动把手(悬停才现):说动作。
   "checklist.drag": { zh: "按住拖动换位置", en: "Drag to reorder" },
-  "checklist.moveFailed": { zh: "挪位置失败:{err}", en: "Could not reorder: {err}" },
+  "checklist.moveFailed": { zh: "没能挪动位置:{err}", en: "Could not reorder: {err}" },
 });

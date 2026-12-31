@@ -2,7 +2,7 @@
 //
 // 判两件事:
 //   A. 本机第一次往**已配同步的空间**发 doc_at(展开成长文 / 新建长文 / 收回随记 / 长文移到别的空间 —— 移动判**目标**)之前,
-//      底部确认条问「其他设备都升级了吗?…」〔仍然使用〕/〔先不用〕(android/src/skewask.ts):
+//      底部确认条问「其他设备都更新了吗?…」〔仍然使用〕/〔先不用〕(android/src/skewask.ts):
 //        ① 配了同步的空间第一次展开 → 弹;〔先不用〕→ 没发 set_doc、条目仍是随记、本机账上没记这一本;
 //        ② 再展开 → 再弹;〔仍然使用〕→ 发了 set_doc、成了长文、账上记了这一本;
 //        ③ 之后同一本里收回随记 → 不弹、照发 set_doc;从「记一笔」新建长文 → 不弹、编辑器直接开;
@@ -11,7 +11,7 @@
 //        ⑥ 乙里的长文移到丙(配了、没看过)→ 先两拍「移到…?」,再弹混版提醒;〔先不用〕→ 没发 move_item_to_space;
 //           再来一遍〔仍然使用〕→ 移过去了、账上记了丙。
 //   B. 同步面渲染 `skew`:截下 `sync_status` 的回包把 skew 置 true(页内假造 —— core 那半另有人在接,这里只证前端那一行)
-//      → 同步面出「对端版本较新:请升级朱简后继续同步。」、顶栏圆点不再是实心「已连接」;撤掉假造 → 那一行没了。
+//      → 同步面出「另一台设备装的朱简比这台新。把这台也更新一下,就能接着同步。」、顶栏圆点不再是实心「已连接」;撤掉假造 → 那一行没了。
 //
 // 「已配同步」是**真的**:跑之前起本机 syncd,本资产在两个测试空间上真建账户(`sync_create_account`)。
 //   起法:`server/target/release/zhujian-syncd.exe --listen 127.0.0.1:18901 --data-dir <临时目录>`(目录里放一份空的 banlist.txt);
@@ -45,7 +45,7 @@ if (!SERVER || !/^wss?:\/\/127\.0\.0\.1:\d+$/.test(SERVER)) {
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const PREFIX = "混版验收";
 const ACK_KEY = "zhujian.skew-ask-ack";
-const TITLE = "其他设备都升级了吗?";
+const TITLE = "其他设备都更新了吗?";
 const J = JSON.stringify;
 
 const s = await openSession((await pageTarget(PORT)).webSocketDebuggerUrl, { timeoutMs: 30000 });
@@ -372,18 +372,18 @@ try {
   await ev(`(sessionStorage.setItem("zj878.fakeSkew", "1"), true)`);
   await reloadInto(A);
   await ev(`document.getElementById("sync-toggle").click()`);
-  await waitFor(`document.getElementById("sync-state").textContent.includes("对端版本较新")`, "同步面出 skew 那一行", 20000);
+  await waitFor(`document.getElementById("sync-state").textContent.includes("另一台设备装的朱简比这台新")`, "同步面出 skew 那一行", 20000);
   await sleep(4000); // 连上之后的后台推送也得过一遍(那条来路同样被假造),行不该被冲掉
   const st = await ev(`({ text: document.getElementById("sync-state").textContent, dot: document.getElementById("sync-dot").className })`);
-  ok(st.text.includes("对端版本较新:请升级朱简后继续同步。"), "B 同步面出「对端版本较新:请升级朱简后继续同步。」", st.text);
+  ok(st.text.includes("另一台设备装的朱简比这台新。把这台也更新一下,就能接着同步。"), "B 同步面出「另一台设备装的朱简比这台新。把这台也更新一下,就能接着同步。」", st.text);
   ok(!st.dot.includes("online"), "B skew 时顶栏圆点不是实心「已连接」", st.dot);
   await shot("05-sync-skew");
   await ev(`(sessionStorage.removeItem("zj878.fakeSkew"), true)`);
   await reloadInto(A);
   await ev(`document.getElementById("sync-toggle").click()`);
   await waitFor(`document.getElementById("sync-dot").className.includes("online")`, "撤掉假造后回到实心「已连接」", 20000);
-  await waitFor(`!document.getElementById("sync-state").textContent.includes("对端版本较新") && document.getElementById("sync-state").textContent.length > 0`, "撤掉假造后那一行没了");
-  ok(await ev(`!document.getElementById("sync-state").textContent.includes("对端版本较新")`), "B 撤掉假造 → 那一行没了");
+  await waitFor(`!document.getElementById("sync-state").textContent.includes("另一台设备装的朱简比这台新") && document.getElementById("sync-state").textContent.length > 0`, "撤掉假造后那一行没了");
+  ok(await ev(`!document.getElementById("sync-state").textContent.includes("另一台设备装的朱简比这台新")`), "B 撤掉假造 → 那一行没了");
 } catch (e) {
   ok(false, `跑崩:${e.message}`);
 } finally {

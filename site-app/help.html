@@ -8,7 +8,7 @@
          字典与运行期在页面末尾的那段内联 script 里(⚠ 注释里别写闭合标签的字面量:
          按标签切文件的工具会先命中这里,360 当场栽过一次)。 -->
     <title data-i18n="page.helpMeta">帮助 · 朱简</title>
-    <meta name="description" data-i18n-content="page.helpDesc" content="朱简的常见问题:同步不动、手机丢了、换设备怎么搬、要不要花钱;以及数据文件在哪、键位与源码。" />
+    <meta name="description" data-i18n-content="page.helpDesc" content="朱简的常见问题:同步不动了、手机丢了、换设备怎么搬、要不要花钱,还有数据文件在哪、快捷键和源码。" />
 
     <!-- ───────── 分享卡片、canonical 与语言版本(生成器写的)───────── -->
     <link rel="canonical" href="https://zhujian.app/help.html" />
@@ -18,7 +18,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://zhujian.app/help.html" />
     <meta property="og:title" data-i18n-content="page.helpMeta" content="帮助 · 朱简" />
-    <meta property="og:description" data-i18n-content="page.helpDesc" content="朱简的常见问题:同步不动、手机丢了、换设备怎么搬、要不要花钱;以及数据文件在哪、键位与源码。" />
+    <meta property="og:description" data-i18n-content="page.helpDesc" content="朱简的常见问题:同步不动了、手机丢了、换设备怎么搬、要不要花钱,还有数据文件在哪、快捷键和源码。" />
     <meta property="og:image" content="https://zhujian.app/og/help.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -51,7 +51,6 @@
         --on-seal: #ffffff;
         --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
         --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
-        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
         /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
@@ -126,7 +125,6 @@
           --on-seal: #1c1a18;
           --seal-tint: rgba(225, 223, 221, 0.12);
           --seal-line: rgba(225, 223, 221, 0.28);
-          --logo: #c14538;
           --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
           --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
           --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
@@ -1217,8 +1215,9 @@
     <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="seal" viewBox="0 0 24 24">
-        <rect width="24" height="24" rx="7" style="fill:var(--logo)" />
-        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        <rect width="24" height="24" rx="6" fill="#34312E" />
+        <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+        <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
       </symbol>
     </svg>
 
@@ -1247,7 +1246,7 @@
       <section class="page-head">
         <div class="wrap">
           <h1 class="section-title" data-i18n="page.helpTitle">帮助</h1>
-          <p class="section-lead" data-i18n="page.helpLead">常见问题,以及给爱折腾的人准备的数据文件、键位和源码。</p>
+          <p class="section-lead" data-i18n="page.helpLead">常见的问题都在这里。爱折腾的话,后面还有数据文件、快捷键和源码。</p>
         </div>
       </section>
 
@@ -1261,36 +1260,36 @@
           <div class="faq-list">
             <!-- 按钮名照 2026-12 的 Edge / macOS 26 / Ubuntu 22.04、24.04、26.04 真走一遍抄的(#133、#135)。⛔ id 要挂在 <details> 里面那一段上:浏览器跳到它时才会自己展开。 -->
             <details>
-              <summary data-i18n="faq.blockedQ">装的时候被拦下来,怎么放行?</summary>
-              <p id="blocked" data-i18n="faq.blockedA1">Windows 会拦两次,因为安装包没买签名证书。用 Edge 下载时它说「很少有人下载」:把鼠标移到那个文件上,点「…」→「保留」,再点「删除」旁边的小箭头 →「仍然保留」。安装时它说「Windows 已保护你的电脑」:点「更多信息」→「仍要运行」。</p>
-              <p data-i18n="faq.blockedA5">弹窗里写的要是「智能应用控制」,就没有「仍要运行」可点。有些 Windows 11 开着这道更严的检查,没签名的新软件一律不让运行,也没法单独放行某一个。那就先别装电脑版,等朱简上了微软商店再从那儿装,商店里的由微软签名。</p>
-              <p data-i18n="faq.blockedA2">macOS 版没做苹果公证,第一次打开会说无法验证。点「完成」,别点醒目的「移到废纸篓」。再到「系统设置 → 隐私与安全性」拉到最下面,点「仍要打开」;它会再问一次,还是点「仍要打开」,然后输一次电脑的密码。这枚钮只在你试着打开之后的一小时里有。</p>
-              <p data-i18n="faq.blockedA3">安卓要先允许「未知来源」。有些国产手机还会说没备案或没验证:勾上「已了解」那一行,点「继续安装」,可能还要输一次手机账号的密码。</p>
-              <p data-i18n="faq.blockedA4">Linux 上下载来的 AppImage,直接双击会说没有能打开它的应用,因为系统还没准它运行。右键点它 →「属性」,打开最下面的「作为程序执行」,再双击就好。Ubuntu 22.04 上这一格在「权限」那一页,叫「允许执行文件」。装 .deb 的不用这一步。</p>
+              <summary data-i18n="faq.blockedQ">装的时候被拦下来了,怎么办?</summary>
+              <p id="blocked" data-i18n="faq.blockedA1">Windows 会拦两次,因为我还没买签名证书。用 Edge 下载时,它会说「很少有人下载」:把鼠标移到那个文件上,点「…」→「保留」,再点「删除」旁边的小箭头 →「仍然保留」。安装时,它会说「Windows 已保护你的电脑」:点「更多信息」→「仍要运行」。</p>
+              <p data-i18n="faq.blockedA5">要是弹窗里写的是「智能应用控制」,就没有「仍要运行」可以点了。有些 Windows 11 打开了这道更严的检查,没有签名的新软件都不让运行,也没法只放行某一个。碰到这种情况,先别装电脑版,等朱简上了微软商店,从那里装就没有这个问题。</p>
+              <p data-i18n="faq.blockedA2">macOS 版还没做苹果公证,第一次打开会说无法验证。先点「完成」,别点显眼的「移到废纸篓」。再到「系统设置 → 隐私与安全性」,拉到最下面点「仍要打开」。它会再问一次,还是点「仍要打开」,然后输一次电脑的密码。这个按钮只在你试着打开以后的一小时里有。</p>
+              <p data-i18n="faq.blockedA3">安卓要先允许「未知来源」。有些国产手机还会说没备案或没验证,勾上「已了解」那一行,再点「继续安装」就行,可能还要输一次手机账号的密码。</p>
+              <p data-i18n="faq.blockedA4">在 Linux 上双击下载来的 AppImage,可能会说没有能打开它的应用,这是因为系统还没允许它运行。右键点它 →「属性」,打开最下面的「作为程序执行」,再双击就好了。Ubuntu 22.04 上这一项在「权限」那一页,叫「允许执行文件」。装 .deb 的不用做这一步。</p>
             </details>
             <details>
               <summary data-i18n="faq.syncQ">同步好像不动了?</summary>
-              <p data-i18n="faq.syncA1">先看两头是不是都开着、连着网。手机上的朱简要在前台才会追赶,放到后台不保证实时。新设备刚加入的那一会儿,老设备也要开着,才拉得到全部数据。</p>
-              <p data-i18n="faq.syncA2">都开着还是不动,就跑一遍网络自检:电脑在「设置 → 关于 → 诊断」,手机在「设置 → 诊断」。它会一步步检查,告诉你卡在哪一步。还不行就发邮件给我。电脑上那一页最下面一行能把诊断结果复制成一段文字,贴进邮件就行;手机上截个图也可以。</p>
+              <p data-i18n="faq.syncA1">先看看两台设备是不是都开着、都连着网。手机上要把朱简打开放在屏幕上,放到后台时不一定会马上同步。新设备刚加入的那一会儿,老设备也要开着,新设备才能取到全部内容。</p>
+              <p data-i18n="faq.syncA2">都开着还是不动,就跑一遍网络自检:电脑在「设置 → 关于 → 诊断」,手机在「设置 → 诊断」。它会一步步检查,告诉你卡在哪里。还是不行,就写信给我。电脑上那一页最下面一行能把检查结果复制成一段文字,贴进邮件就好;手机上截个图也行。</p>
             </details>
             <details>
               <summary data-i18n="faq.lostQ">手机丢了怎么办?</summary>
-              <p data-i18n="faq.lostA1">你别的设备上还有一份完整的数据,丢的只是这一台手机。在还在手上的设备里打开「同步」的设备名单,把丢的那台移除,它就不能再通过服务器同步了。</p>
-              <p data-i18n="faq.lostA2">有两件事要知道。第一,移除收不回它本机已经有的内容。朱简没有单独的应用锁,这部分只能靠手机自己的锁屏挡着。第二,只有带「管理」标记的设备能移除别的设备。如果丢的正好是唯一一台管理设备,或者你想彻底隔离、把整个账户的密钥换掉,请发邮件给我。</p>
-              <p data-i18n="faq.lostA3">如果丢的是你唯一的一台设备,又没做过备份,数据就找不回来了。谁也帮不了,包括我。</p>
+              <p data-i18n="faq.lostA1">你别的设备上还有完整的一份,丢的只是这台手机。拿还在手上的设备,打开「同步」里的设备名单,把丢的那台移除,它就不能再通过服务器同步了。</p>
+              <p data-i18n="faq.lostA2">有两件事要知道。一是移除以后,那台手机上已经有的内容还在。朱简没有单独的应用锁,只能靠手机自己的锁屏挡着。二是只有带「管理」标记的设备能移除别的设备。要是丢的正好是唯一一台管理设备,或者你想把整个账户的密钥都换掉,请写信给我。</p>
+              <p data-i18n="faq.lostA3">要是丢的是你唯一的一台设备,又没做过备份,数据就找不回来了。谁也帮不了,我也不行。</p>
             </details>
             <details>
-              <summary data-i18n="faq.moveQ">换了新手机(或新电脑),数据怎么搬过去?</summary>
-              <p data-i18n="faq.moveA1">旧设备还在的话,不用手动搬。在旧设备的「同步」里点「添加设备」,新设备装好朱简后,在「同步」里扫码或者输入配对码加入,全部数据会自动拉过来。拉数据的时候,旧设备要开着,手机的话要亮屏、停在朱简里。</p>
+              <summary data-i18n="faq.moveQ">换了新手机或新电脑,数据怎么搬过去?</summary>
+              <p data-i18n="faq.moveA1">旧设备还在的话,不用自己搬。在旧设备的「同步」里点「添加设备」,新设备装好朱简以后,在「同步」里扫码或者输入配对码加入,全部内容会自动传过来。传的时候旧设备要开着;要是手机,得亮着屏、停在朱简里。</p>
               <p data-i18n="faq.moveA2">以前没开过同步也一样:先在旧设备的「同步」里创建账户(不要邮箱和手机号),然后照上面的步骤加新设备。</p>
-              <p data-i18n="faq.moveA3">在新设备上确认内容都齐了,再去设备名单里把旧的那台移除。手机上卸载朱简会把数据一起删掉,所以旧手机先别急着卸。</p>
+              <p data-i18n="faq.moveA3">先在新设备上看看内容是不是都齐了,再到设备名单里把旧的那台移除。在手机上卸载朱简会把内容一起删掉,所以旧手机先别急着卸。</p>
             </details>
             <!-- 115:「应用商店版」= 选服务器那一组里的那枚钮(src/locales/sync.ts 的 sync.serverStore),⛔ 改钮名要连这里一起改。 -->
             <details>
-              <summary data-i18n="faq.pairQ">鸿蒙手机和电脑,怎么配到一起?</summary>
-              <p data-i18n="faq.pairA1">电脑上先开的同步:在电脑的「同步」里点「添加设备」,再用手机朱简的「同步」扫一下电脑上的二维码,就进来了。</p>
-              <p data-i18n="faq.pairA2">手机上先开的同步:在手机的「同步」里点「添加设备」,会显示服务器和一串配对码。回到电脑,在「同步」里点「已有账户?用配对码加入」,服务器选「应用商店版」,再把配对码填进去。</p>
-              <p data-i18n="faq.pairA3">官网下载的朱简和国内手机应用商店装的朱简,默认连的是两台服务器,账户不通用。加入的时候选对是哪一台,两边看到的就是同一份。</p>
+              <summary data-i18n="faq.pairQ">鸿蒙手机和电脑,怎么连到一起?</summary>
+              <p data-i18n="faq.pairA1">电脑上先打开过同步的:在电脑的「同步」里点「添加设备」,再用手机上朱简的「同步」扫一下电脑屏幕上的二维码,就加进来了。</p>
+              <p data-i18n="faq.pairA2">手机上先打开过同步的:在手机的「同步」里点「添加设备」,会显示服务器和一串配对码。回到电脑,在「同步」里点「已有账户?用配对码加入」,服务器选「应用商店版」,再填上配对码。</p>
+              <p data-i18n="faq.pairA3">从官网下载的朱简,和从国内手机应用商店装的朱简,默认连的是两台服务器,账户不通用。加入时选对是哪一台,两边看到的就是同一份。</p>
             </details>
             <details>
               <summary data-i18n="faq.costQ">要花钱吗?</summary>
@@ -1311,31 +1310,31 @@
           <div class="tinker-grid">
             <div>
               <h3 data-i18n="tinker.dataTitle">数据就是一个 SQLite 文件</h3>
-              <p data-i18n="tinker.dataP1">电脑上的主空间在这儿,别的空间是同一目录下以一串编号命名的文件:</p>
+              <p data-i18n="tinker.dataP1">电脑上,主空间的文件在这里。别的空间也在同一个文件夹里,文件名是一串编号:</p>
               <pre class="code">Windows  %APPDATA%&#92;app.zhujian.notebook&#92;notebook.sqlite3
 macOS    ~/Library/Application Support/app.zhujian.notebook/notebook.sqlite3
 Linux    ~/.local/share/app.zhujian.notebook/notebook.sqlite3</pre>
-              <p data-i18n="tinker.dataP2">随记和待办在同一张 items 表里,靠它落在哪一列来区分。看最近五条随记:</p>
+              <p data-i18n="tinker.dataP2">随记和待办都在 items 这张表里,看它在哪一列就能分清。想看最近五条随记:</p>
               <pre class="code">sqlite3 notebook.sqlite3 "select i.created_at, i.content
   from items i join board_column c on c.id = i.stage
   where c.kind = 'idea' and i.archived_at is null
   order by i.created_at desc limit 5;"</pre>
-              <p data-i18n="tinker.dataP3">建议只读着看。直接改它不在应用照顾的范围里,改坏了我也不好帮你救。手机上的库在应用私有目录里,拿不到。</p>
-              <p data-i18n="tinker.dataP4">不想碰数据库也行:电脑版设置 →「备份与恢复」→「导出为 Markdown」,把整个空间连图带留言导成几份 .md,任何编辑器都能打开。</p>
+              <p data-i18n="tinker.dataP3">建议只读不改。直接改文件,改坏了我也不好帮你救。手机上的文件在应用自己的私有目录里,拿不出来。</p>
+              <p data-i18n="tinker.dataP4">不想碰数据库也行。在电脑版的设置 →「备份与恢复」→「导出为 Markdown」,能把整个空间连图片带留言导成几份 .md,什么编辑器都能打开。</p>
             </div>
             <div>
-              <h3 data-i18n="tinker.keysTitle">手不离键盘</h3>
+              <h3 data-i18n="tinker.keysTitle">快捷键</h3>
               <ul class="marks">
-                <li data-i18n="tinker.k1">Ctrl+Alt+N 唤出纸条,Ctrl+Alt+M 打开主窗;两个都能改。Mac 上是 Cmd+Alt。</li>
-                <li data-i18n="tinker.k2">纸条里行首打 /:/task 直接存成任务,/tag 名字 挂上标签,/space 换个空间。</li>
-                <li data-i18n="tinker.k3">卡片右上角 ⋯ 里每项都标着单键:E 编辑、C 复制、L 标签、S 截止、P 优先级、B 撤回、D 删除,] 和 [ 前后挪一列。</li>
-                <li data-i18n="tinker.k4">正文行首写 - [ ] 就是一个能勾的方框。</li>
+                <li data-i18n="tinker.k1">Ctrl+Alt+N 打开小窗口随手记,Ctrl+Alt+M 打开主窗口,两个都能改。Mac 上是 Cmd+Alt。</li>
+                <li data-i18n="tinker.k2">在小窗口里,一行开头打 / 就有几个命令:/task 直接记成待办,/tag 加名字打标签,/space 换一个空间。</li>
+                <li data-i18n="tinker.k3">卡片右上角的 ⋯ 里,每一项都标着按哪个键:E 编辑、C 复制、L 标签、S 截止、P 优先级、B 撤回、D 删除,] 和 [ 往后、往前挪一列。</li>
+                <li data-i18n="tinker.k4">一行开头写 - [ ],就变成一个能打勾的方框。</li>
               </ul>
               <h3 class="tinker-sub" data-i18n="tinker.srcTitle">源码与设计</h3>
               <ul class="marks">
                 <li><a href="https://github.com/prehisle/zhujian" data-i18n="tinker.srcRepo">源码(MIT),Rust + TypeScript + Tauri</a></li>
                 <li><a href="https://github.com/prehisle/zhujian/blob/main/docs/why-no-framework.md" data-i18n="tinker.srcNoFw">为什么前端不用框架</a></li>
-                <li><a href="/devlog.html" data-i18n="tinker.srcDevlog">开发手记:做它时栽过的跟头</a></li>
+                <li><a href="/devlog.html" data-i18n="tinker.srcDevlog">开发手记:做它的时候踩过的坑</a></li>
                 <li><a href="/docs/self-host.html" data-i18n="tinker.srcSelfHost">自己搭一台同步服务器</a></li>
               </ul>
             </div>

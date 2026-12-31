@@ -43,7 +43,7 @@
   if (list.length === 0) {
     // 拿不到名册 = 不给操作面。这一格照样要断言**话说对了**(§5.8 M4:不许断言
     // 「服务器版本较旧」—— 新服务器的 attach 推送同样可能丢)。
-    check("名册拿不到时的话术", panelText.includes("尚未确认服务器支持"), panelText.slice(0, 80));
+    check("名册拿不到时的话术", panelText.includes("现在还看不了设备名单"), panelText.slice(0, 80));
     check("名册拿不到时不列任何一行", list.length === 0);
     check("⚠ 本次未覆盖名单渲染与两拍确认(名册没到)", false, "要在连上服务器时重跑");
     $("sync-devices-btn").click();
@@ -83,13 +83,13 @@
   const anyAdmin = adminRows.length > 0;
   if (!anyAdmin) {
     // 存量账户未回填:整条用户面 fail-closed,**含自助退出**。
-    check("admins 为空 → 那句说明在", panelText.includes("本空间还没有设置管理设备"));
+    check("admins 为空 → 那句说明在", panelText.includes("这个空间还没有管理设备"));
     check("admins 为空 → 一个操作按钮都不给",
       btns.filter((b) => b !== "复制完整编号").length === 0, btns.join("/"));
   } else if (isThis && badgeOf(opened).includes("管理") && adminRows.length === 1) {
     // 161 / W4 A7 = Q7 ★①:账户里唯一的管理设备 —— 不给「退出账户」,换成那一行灰字(服务器那条「至少留一台」照旧兜底)。
     check("唯一管理设备的本机行不给「退出账户」", !btns.includes("退出账户"), btns.join("/"));
-    check("换成那行灰字", txt(opened).includes("这是账户里唯一的管理设备,不能退出"), txt(opened).slice(-60));
+    check("换成那行灰字", txt(opened).includes("账户里只有这一台管理设备,还不能退出"), txt(opened).slice(-60));
   } else if (isThis) {
     check("本机行给「退出账户」", btns.includes("退出账户"), btns.join("/"));
     check("本机行不给「设为管理 / 取消管理」",
@@ -97,8 +97,8 @@
     // §5.9 的自助退出话术三句。
     const facts = [...opened.querySelectorAll(".dev-facts li")].map(txt);
     check("退出话术三句全在", facts.length === 3, facts.join(" | "));
-    check("话术讲了「本机数据不会被删除」",
-      facts.some((f) => f.includes("不会被删除")), facts.join(" | "));
+    check("话术讲了「本机数据不会被删掉」",
+      facts.some((f) => f.includes("不会被删掉")), facts.join(" | "));
   }
 
   // ---- 两拍确认:只走到确认条出现,第二拍按「取消」 ----

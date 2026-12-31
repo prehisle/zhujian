@@ -434,7 +434,7 @@ const main = async () => {
       const p = await centerOf(done);
       await clearBar();
       await touch(p.x - p.w * 0.3, p.y, p.x + p.w * 0.35, p.y);
-      step("A49「已完成」往右划:卡不动、说「已是最后一列」", (await barIs(/^「已完成」已是最后一列$/.toString(), 3000)) && (await colOf(done)) === "done", await barText());
+      step("A49「已完成」往右划:卡不动、说「已是最后一列」", (await barIs(/^「已完成」已经是最后一列了$/.toString(), 3000)) && (await colOf(done)) === "done", await barText());
       await snap("A49-end-hint");
     }
     // A37 长按拿卡(按住 700ms)从「待办」拖进「进行中」,再拖回原位

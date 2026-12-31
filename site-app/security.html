@@ -8,7 +8,7 @@
          字典与运行期在页面末尾的那段内联 script 里(⚠ 注释里别写闭合标签的字面量:
          按标签切文件的工具会先命中这里,360 当场栽过一次)。 -->
     <title data-i18n="page.securityMeta">隐私与安全 · 朱简</title>
-    <meta name="description" data-i18n-content="page.securityDesc" content="朱简的数据存在你自己的设备上;开了同步,服务器只经手密文。这一页列出几件先说清的事,和服务器看得到什么、看不到什么。" />
+    <meta name="description" data-i18n-content="page.securityDesc" content="朱简的数据存在你自己的设备上。开了同步,服务器也看不到你写了什么。这一页写清楚数据在哪、服务器看得到什么、看不到什么。" />
 
     <!-- ───────── 分享卡片、canonical 与语言版本(生成器写的)───────── -->
     <link rel="canonical" href="https://zhujian.app/security.html" />
@@ -18,7 +18,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://zhujian.app/security.html" />
     <meta property="og:title" data-i18n-content="page.securityMeta" content="隐私与安全 · 朱简" />
-    <meta property="og:description" data-i18n-content="page.securityDesc" content="朱简的数据存在你自己的设备上;开了同步,服务器只经手密文。这一页列出几件先说清的事,和服务器看得到什么、看不到什么。" />
+    <meta property="og:description" data-i18n-content="page.securityDesc" content="朱简的数据存在你自己的设备上。开了同步,服务器也看不到你写了什么。这一页写清楚数据在哪、服务器看得到什么、看不到什么。" />
     <meta property="og:image" content="https://zhujian.app/og/security.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -51,7 +51,6 @@
         --on-seal: #ffffff;
         --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
         --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
-        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
         /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
@@ -126,7 +125,6 @@
           --on-seal: #1c1a18;
           --seal-tint: rgba(225, 223, 221, 0.12);
           --seal-line: rgba(225, 223, 221, 0.28);
-          --logo: #c14538;
           --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
           --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
           --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
@@ -1217,8 +1215,9 @@
     <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="seal" viewBox="0 0 24 24">
-        <rect width="24" height="24" rx="7" style="fill:var(--logo)" />
-        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        <rect width="24" height="24" rx="6" fill="#34312E" />
+        <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+        <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
       </symbol>
     </svg>
 
@@ -1247,7 +1246,7 @@
       <section class="page-head">
         <div class="wrap">
           <h1 class="section-title" data-i18n="page.securityTitle">你的数据在哪,谁看得到</h1>
-          <p class="section-lead" data-i18n="page.securityLead">朱简把数据存在你自己的设备上。下面是几件先说清的事,和开了同步之后服务器看得到什么。</p>
+          <p class="section-lead" data-i18n="page.securityLead">朱简把数据存在你自己的设备上。先说几件你可能关心的事,再列清楚开了同步以后,服务器看得到什么。</p>
         </div>
       </section>
 
@@ -1259,15 +1258,15 @@
                不是卖点(点名对比与极限词见 copy-plan §8)。 -->
           <dl class="facts">
             <dt data-i18n="facts.dataLabel">数据在哪</dt>
-            <dd data-i18n="facts.data">在你自己设备上的 SQLite 数据库里。不联网也照常用;开了同步的设备,回到网上再互补。</dd>
+            <dd data-i18n="facts.data">就在你自己的设备上,是一个 SQLite 数据库文件。没有网也照常用;开了同步的话,等连上网再把两边补齐。</dd>
             <dt data-i18n="facts.accountLabel">账号</dt>
-            <dd data-i18n="facts.account">不用注册。要多设备同步时,点「创建账户」就行,不要邮箱和手机号,也不用抄任何码。账户密钥只在你自己的设备上,服务器没有。</dd>
+            <dd data-i18n="facts.account">不用注册。想在几台设备上同步时,点「创建账户」就行,不要邮箱和手机号,也不用抄任何码。账户的钥匙只在你自己的设备上,服务器那边没有。</dd>
             <dt data-i18n="facts.syncLabel">同步</dt>
-            <dd data-i18n="facts.sync">可选,端到端加密。文字和图片在你的设备上加密后才发出;服务器经手的只有密文,读不到内容;它不做备份,找回数据靠你自己的设备。同一个 Wi-Fi 下的两台设备直接互传,不经服务器;同网的人看不到内容,但能看出它们在同步。</dd>
+            <dd data-i18n="facts.sync">开不开由你,端到端加密。文字和图片在你的设备上加密以后才发出去,服务器读不到内容,也不替你做备份,所以想找回数据,要靠你自己的设备。连着同一个 Wi-Fi 时,两台设备直接互传,不经过服务器;同一个网里的人看不到内容,但能看出它们在同步。</dd>
             <dt data-i18n="facts.trackLabel">统计</dt>
-            <dd data-i18n="facts.track">没有统计代码。不开同步时,官网下载的版本只会连 zhujian.app 查有没有新版本;应用商店装的版本更新由商店管,一处都不连。只有你自己写的反馈会发给作者。</dd>
+            <dd data-i18n="facts.track">没有统计代码。不开同步时,从官网下载的朱简只会连 zhujian.app,看看有没有新版本;从应用商店装的由商店更新,哪儿都不连。你写了反馈、点了发送,我才会收到。</dd>
             <dt data-i18n="facts.aiLabel">AI</dt>
-            <dd data-i18n="facts.ai">没有。不替你归类,不改你写的字;早期做过,已经删掉。</dd>
+            <dd data-i18n="facts.ai">没有。不会替你归类,也不会改你写的字。早期做过一点,后来删掉了。</dd>
             <dt data-i18n="facts.freeLabel">免费与开源</dt>
             <dd data-i18n="facts.free">免费使用,含多设备同步。开源(MIT),源码在 GitHub。</dd>
           </dl>
@@ -1282,7 +1281,7 @@
                落盘清单)写,协议变了这里跟着改。「看不到」那栏只许写在密文里的东西:HLC / op 类型 /
                图字节 / 设备别名都在内层;⛔ 别写「看不到你什么时候写的」—— 在线时存一下就发一帧,
                帧的时刻服务器看得到。 -->
-          <p class="seen-lead" data-i18n="seen.lead">开了同步,数据要经服务器转一手。下面照协议原样列出来。</p>
+          <p class="seen-lead" data-i18n="seen.lead">开了同步,数据会经过服务器转一次。下面照同步协议,把它看得到和看不到的都列出来。</p>
           <div class="two-cols">
             <div>
               <h3 data-i18n="seen.noTitle">看不到</h3>
@@ -1297,15 +1296,15 @@
             <div>
               <h3 data-i18n="seen.yesTitle">看得到</h3>
               <ul class="marks">
-                <li data-i18n="seen.yes1">账户编号和设备编号(随机生成的一串字符)与各设备的公钥</li>
+                <li data-i18n="seen.yes1">账户编号、设备编号(随机生成的一串字符),还有每台设备的公钥</li>
                 <li data-i18n="seen.yes2">哪台设备什么时候在线</li>
-                <li data-i18n="seen.yes3">什么时候发了数据、发了多少。由此能推出你大概什么时候在用</li>
-                <li data-i18n="seen.yes4">连接从哪个 IP 地址来</li>
+                <li data-i18n="seen.yes3">什么时候发了数据、发了多少,从这里能猜出你大概什么时候在用</li>
+                <li data-i18n="seen.yes4">你是从哪个 IP 地址连上来的</li>
               </ul>
             </div>
           </div>
           <p class="seen-note" data-i18n="seen.stored">服务器硬盘上只存这几样:账户和设备的编号与公钥、哪台设备有管理权限、账户的设备额度、封禁名单、流量计量、不含内容的连接日志,还有你自己写来的反馈(办完就删,最多留 180 天)。设备离线时,发给它的密文在服务器内存里等它,72 小时没取走就丢掉,服务器重启也会清空;数据本身在你的设备上,回到网上会重新补齐。</p>
-          <p class="seen-note" data-i18n="seen.trust">有一件事协议管不了:你得相信装到手上的安装包,就是 GitHub 上那份开源代码编出来的。不放心的话,可以自己编译。</p>
+          <p class="seen-note" data-i18n="seen.trust">有一件事协议管不了:你得相信,手上装的这个安装包,就是用 GitHub 上那份开源代码编出来的。不放心的话,可以自己编译。</p>
           <p class="seen-note"><a href="https://github.com/prehisle/zhujian/blob/main/docs/sync-protocol.md" data-i18n="seen.protocol">同步协议全文(写给开发者看的)</a></p>
         </div>
       </section>

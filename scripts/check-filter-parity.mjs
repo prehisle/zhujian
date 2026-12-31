@@ -265,7 +265,7 @@ const AUTOTAG_CASES = [
   ["空选集→没什么可挂", [], ""],
 ];
 const LABEL_CASES = [
-  ["none→「无标签」,活 id→标题,死 id→「该标签」占位", ["none", "t_work", "ghost"], "无标签|工作|该标签"],
+  ["none→「无标签」,活 id→标题,死 id→「这个标签」占位", ["none", "t_work", "ghost"], "无标签|工作|这个标签"],
 ];
 // 前缀分组(三份同压):[描述, domain, 期望 "父[子标签…] · 平铺…"]
 const GROUP_CASES = [

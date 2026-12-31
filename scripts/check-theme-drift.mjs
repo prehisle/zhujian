@@ -59,7 +59,7 @@ const APPS = ["桌面", "安卓"]; // 两个客户端(官网除外)
 const TOKENS = [
   // ---- 颜色:官网抄「朱墨」的那几枚,逐字相同 ----
   ...["--paper", "--raised", "--sunken", "--ink", "--ink-soft", "--ink-faint", "--line", "--line-strong",
-    "--seal", "--on-seal", "--seal-tint", "--seal-line", "--logo"].map((name) => ({ name, in: COLOR, dark: true })),
+    "--seal", "--on-seal", "--seal-tint", "--seal-line"].map((name) => ({ name, in: COLOR, dark: true })),
 
   // ---- 颜色:只有应用用得着的(官网没有这几种东西) ----
   ...[

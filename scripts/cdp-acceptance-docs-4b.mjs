@@ -13,13 +13,13 @@
 //   edge   原文精确还原:CRLF / LF、末尾换行、重复行、删加等长与不等长、生僻字 / emoji / 组合音标 / ZWJ / 旗帜
 //          在真调用链上选两版比对,从差异 DOM 拼回两侧,逐码元等于写进去的原文;差异里不渲染 Markdown、HTML 字样是字。
 //   budget 三种降级在真调用链上:十万空行夹两处改动**不降级**(合块、pre-wrap、能滚到底、选中复制保留换行);
-//          全异长文 ⇒ 「没算出逐行差异」+ 两份原文;贵配对 ⇒ 「细化受限」且之前那对已细化;许多小改动段 ⇒ 节点预算降级。
+//          全异长文 ⇒ 「没法一行行对比」+ 两份原文;贵配对 ⇒ 「后面几处只标到整行」且之前那对已细化;许多小改动段 ⇒ 节点预算降级。
 //   stale  过期回包:比对请求在页内被拖慢,其间①换一对版本 ②当前正文被改 ③条目被彻底删除 ④离开历史页 ——
 //          屏上只许出现「最后一次选择」对应的、来自同一次读取的两份原文,或明确的错误;旧回包不覆盖新状态。
 //   res    资源上界(墙钟,判据见各行):200 KiB 合法高密度 Markdown 阅读页首画 / 预览,两份 200 KiB 最贵比对族。
 //   draftA 草稿与保存的前半:编辑器里敲字、停笔落本机草稿 —— 跑完由人(或调用方)**真杀进程**再起;
 //          ⚠ 安卓上跑完先等 ≥ 2 s 再杀:WebView 的 localStorage 批量落盘,紧跟着杀会丢那一代草稿(4b 实测,读数在 progress-log);
-//   draftB 后半:重开后阅读页明说「有一份没保存的草稿」,点「接着改」恢复原字、保存落一版、草稿键清掉。
+//   draftB 后半:重开后阅读页明说「上次有一份草稿没保存」,点「接着改」恢复原字、保存落一版、草稿键清掉。
 //
 // ⛔ **会写库**。只动自己种的条目(题目带「4b验收」),每组收尾 archive + purge;`draftA` 留一条给 `draftB`。
 //    跑在会同步的空间里,种的条目与墓碑会同步出去 ⇒ 真机上先确认当前空间是测试空间(`--allow-synced` 才放行)。
@@ -695,13 +695,13 @@ if (ONLY.includes("budget")) {
       const sel = await ev(`(() => { const d = document.querySelector("${R} .hv-out .diff"); const r = document.createRange(); r.selectNodeContents(d); const s = getSelection(); s.removeAllRanges(); s.addRange(r); const t = s.toString(); s.removeAllRanges(); return { nl: (t.match(/\\n/g) || []).length, len: t.length }; })()`);
       ok(sel.nl >= 100000, `${c.name}:整块选中复制,换行一个不少(≥ 10 万)`, sel);
     } else if (c.want === "degraded") {
-      ok(d.cls === "diff diff-raw" && d.note && d.note.includes("没算出逐行差异"), `${c.name}:降级成两份原文,文案是「没算出逐行差异」(不是「全部不同」)`, { cls: d.cls, note: d.note });
+      ok(d.cls === "diff diff-raw" && d.note && d.note.includes("没法一行行对比"), `${c.name}:降级成两份原文,文案是「没法一行行对比」(不是「全部不同」)`, { cls: d.cls, note: d.note });
       ok(exact, `${c.name}:两份原文逐码元`);
       ok(d.ws === "pre-wrap", `${c.name}:降级那条路径也 pre-wrap`, d.ws);
       const lbl = await ev(`document.querySelectorAll("${R} .hv-rawlbl").length`);
       ok(lbl === 2, `${c.name}:两份原文各有本端小标`, lbl);
     } else {
-      ok(d.cls === "diff" && d.note && d.note.includes("细化受限"), `${c.name}:标「细化受限」`, { cls: d.cls, note: d.note });
+      ok(d.cls === "diff" && d.note && d.note.includes("后面几处只标到整行"), `${c.name}:标「后面几处只标到整行」`, { cls: d.cls, note: d.note });
       ok(exact, `${c.name}:拼回两侧逐码元`);
       const first = await ev(`(() => { const k = document.querySelector("${R} .hv-out .diff").children; return [...k].slice(0, 3).map((x) => [x.className, x.querySelectorAll(".diff-hl").length]); })()`);
       ok(first[0][0] === "diff-eq" || first.some(([c, n]) => c === "diff-del" && n > 0), `${c.name}:贵那对之前的配对行已细化到字`, first);
@@ -863,7 +863,7 @@ if (ONLY.includes("draftB")) {
   ok((await inv("list_docs")).find((x) => x.id === id).content === DRAFT_DOC, "重启后正文仍是上次保存那一版(杀进程没让草稿偷偷落库)");
   await openDoc(id, `${TAG}·草稿`);
   const bar = await ev(`(() => { const b = document.querySelector("${R} .doc-draft"); return b ? { text: b.textContent, btns: [...b.querySelectorAll("button")].map((x) => x.textContent.trim()) } : null; })()`);
-  ok(bar && bar.text.includes("有一份没保存的草稿") && bar.btns.join("|") === "接着改|丢掉", "阅读页明说「有一份没保存的草稿」,给「接着改 / 丢掉」", bar);
+  ok(bar && bar.text.includes("上次有一份草稿没保存") && bar.btns.join("|") === "接着改|丢掉", "阅读页明说「上次有一份草稿没保存」,给「接着改 / 丢掉」", bar);
   ok(await anyBtn("接着改"), "点「接着改」");
   await waitFor(`!!document.querySelector("${R} textarea.doc-area")`, "编辑器");
   ok((await ev(`document.querySelector("${R} textarea.doc-area").value`)) === DRAFT_TEXT, "编辑器里恰是杀进程前敲的字(含 emoji)");

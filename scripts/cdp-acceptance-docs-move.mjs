@@ -4,7 +4,7 @@
 // 分两半,判据都读 DOM / localStorage / 命令回包:
 //   真移动(真后端,不拦截):单空间时「更多…」里没有「移动」→ 建一个测试空间、重载后出现 → 选择器先亮
 //     「编辑历史会永久删除」(159 / W3 Q4 起三处同一套话,此前长文这里说「历史版本」)→ 点目标出两拍确认 → 确认后回列表、
-//     回执「已移到「…」」带「去看看」(159 Q4)、**没有**多报「已不在长文里」、
+//     回执「已移到「…」」带「去看看」(159 Q4)、**没有**多报「已经不在长文里」、
 //     源空间 list_docs 里没了 → 切到目标空间,那篇**还是长文**(list_docs 里有、正文逐字相同)→ 切回。
 //   结果分道(页内假造回包):部分成功两态与预检拒在真后端上造不出来 ⇒ 截下 `move_item_to_space`、按要的 outcome
 //     直接回包:安卓的 IPC 走 `window.ipc.postMessage`、鸿蒙走全局 fetch,两条都包。⭐ 先自证拦截真生效了:假造 moved
@@ -150,7 +150,7 @@ try {
   await clickText("移动");
   await waitFor(`!!document.querySelector("#docs-body .movewarn")`, "选择器");
   const warn = await ev(`document.querySelector("#docs-body .movewarn").textContent`);
-  ok(/编辑历史会随移动永久删除/.test(warn) && /这边不留/.test(warn), "③ 选择器先说编辑历史随移动永久删除、这边不留(159 Q4:与随记卡同一套话)", warn);
+  ok(/以前改过的旧版本也会永久删掉/.test(warn) && /这边就没有了/.test(warn), "③ 选择器先说编辑历史随移动永久删除、这边不留(159 Q4:与随记卡同一套话)", warn);
   ok(await hasBtn(SPACE_NAME), "③ 目标列出测试空间");
   await shot("move-picker");
   await ev(`window.__zhujianHandleBack()`);
@@ -164,7 +164,7 @@ try {
     ok(await clickText(SPACE_NAME), "点目标");
     await waitFor(`!document.getElementById("confirmbar").hidden`, "两拍确认条");
     const q = await ev(`document.getElementById("confirmbar-q").textContent + " / " + document.getElementById("confirmbar-yes").textContent`);
-    ok(q === `移到「${SPACE_NAME}」?编辑历史会永久删除 / 确认移动`, "两拍确认条的问句与钮", q);
+    ok(q === `移到「${SPACE_NAME}」?以前改过的旧版本会永久删掉 / 确认移动`, "两拍确认条的问句与钮", q);
     await ev(`document.getElementById("confirmbar-yes").click()`);
   };
 
@@ -178,7 +178,7 @@ try {
   const still = (await inv("list_docs", { spaceId: sp })).some((d) => d.id === id);
   ok(still, "④a 自证:真库里那篇还在(回执来自假回包)");
   await sleep(600);
-  ok(!/已不在长文里/.test((await bar()) ?? ""), "④a 没有多报「已不在长文里」");
+  ok(!/已经不在长文里/.test((await bar()) ?? ""), "④a 没有多报「已经不在长文里」");
 
   // ④b kept:先落登记、回主行显提示、「更多…」没有「移动」;我已处理 → 回来
   await ev(`document.querySelector('#docs-body [data-doc="${id}"]').click()`);
@@ -189,9 +189,9 @@ try {
   await pick();
   await waitFor(`!!document.querySelector("#docs-body .movenote")`, "常驻提示");
   const reg = await ev(`JSON.parse(localStorage.getItem("zhujian.move-partial") || "{}")[${JSON.stringify(`${sp}/${id}`)}] ?? null`);
-  ok(reg !== null && reg.includes("原条目已保留"), "④b kept → 登记落在 <空间>/<id>", reg);
+  ok(reg !== null && reg.includes("原来那条没有删"), "④b kept → 登记落在 <空间>/<id>", reg);
   ok((await ev(`document.querySelector("#docs-body .movenote span").textContent`)) === reg, "④b 阅读页显登记原话");
-  ok((await bar()) === `已复制到「${SPACE_NAME}」,原条目保留`, "④b 回执", await bar());
+  ok((await bar()) === `已经复制到「${SPACE_NAME}」了,这边的原来那条还留着`, "④b 回执", await bar());
   await shot("move-partial");
   await openMore();
   ok(!(await hasBtn("移动")), "④b 登记在场时「更多…」里没有「移动」");
@@ -208,7 +208,7 @@ try {
   await pick();
   await waitFor(`!!document.querySelector("#docs-body .movenote")`, "常驻提示");
   const n2 = await ev(`document.querySelector("#docs-body .movenote span").textContent`);
-  ok(/删除未确认/.test(n2) && !/已保留/.test(n2), "④c unconfirmed → 提示说未确认、不说保留", n2);
+  ok(/不确定这边原来那条删掉没有/.test(n2) && !/没有删:/.test(n2), "④c unconfirmed → 提示说未确认、不说保留", n2);
   await clickText("我已处理");
   await waitFor(`!document.querySelector("#docs-body .movenote")`, "提示消失");
 
@@ -216,8 +216,8 @@ try {
   await openMore();
   await clickText("移动");
   for (const [fake, want] of [
-    [{ outcome: "images_pending", count: 2 }, "有 2 张配图还没同步到齐,等完成再移"],
-    [{ outcome: "dangling_refs", seqs: [3] }, "正文引用了已删除的配图,暂不支持跨空间移动"],
+    [{ outcome: "images_pending", count: 2 }, "还有 2 张图没同步过来,等一会儿再移"],
+    [{ outcome: "dangling_refs", seqs: [3] }, "正文里提到的图已经删掉了,这条暂时不能移到别的空间"],
   ]) {
     await armFake(fake);
     await pick();
@@ -237,7 +237,7 @@ try {
   ok(!(await inv("list_docs", { spaceId: sp })).some((d) => d.id === id), "⑤ 源空间 list_docs 里没了");
   ok(!(await ev(`!!document.querySelector('#docs-body [data-doc="${id}"]')`)), "⑤ 列表里没了");
   await sleep(600);
-  ok(!/已不在长文里/.test((await bar()) ?? ""), "⑤ 没有多报「已不在长文里」");
+  ok(!/已经不在长文里/.test((await bar()) ?? ""), "⑤ 没有多报「已经不在长文里」");
   seeded.length = 0; // 源那份已删(墓碑),不再 purge
 
   // ⑥ 目标空间里还是长文

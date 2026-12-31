@@ -142,7 +142,7 @@ describe("长文编辑器离开前问的两句 + 续列表(154 G6–G8)", () => 
     await typeText("改");
     await browser.keys("Escape");
     await browser.waitUntil(async () => (await askText()) !== null, { timeout: 5000, timeoutMsg: "标了删图 Esc 离开一直没问" });
-    expect(await askText()).toContain("标了删的 1 张图");
+    expect(await askText()).toContain("有 1 张图标了要删");
     await clickAsk("不删");
     await browser.waitUntil(async () => (await invoke("list_docs")).find((d) => d.id === id)?.content === "# 删图问E2E\n\n见图1。改", {
       timeout: 8000,

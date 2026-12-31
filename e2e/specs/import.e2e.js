@@ -118,7 +118,7 @@ describe("从别的软件导入", () => {
 
     await press(".im-undo"); // 先问一句,焦点落在「取消」
     expect(await browser.execute(() => document.activeElement.className)).toContain("im-undo-no");
-    expect((await look()).last).toContain("3 条都进回收站");
+    expect((await look()).last).toContain("3 条都会进回收站");
     await press(".im-undo-yes");
     const back = await until((s) => s.cls === "ok" && !s.off, "撤回以后又认出来");
     expect(back.say).toBe("撤回了 3 条,都在回收站里。");
@@ -265,7 +265,7 @@ describe("从别的软件导入", () => {
     expect((await until((s) => !s.off, "换个读法")).notes).not.toEqual(csv.notes);
     await choose("b.xlsx", [0x50, 0x4b, 3, 4, 20, 0]);
     const no = await until((s) => s.cls === "err" && !s.off, "说读不了");
-    expect(no.say).toContain("这是 Excel 自己的文件");
+    expect(no.say).toContain("Excel 自己的文件格式读不了");
     expect([no.file, no.rows]).toEqual(["", [`${P}留着`]]);
     await shut();
     await open();

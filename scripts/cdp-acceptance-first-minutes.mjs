@@ -60,11 +60,11 @@ if ((await count()) !== 0) throw new Error("主空间里已经有东西 —— �
 
 try {
   const empty = await ev(`document.getElementById("timeline").innerText.trim()`);
-  step("① 空页:先说记在这儿,再说之后能转成待办", /先记在这儿/.test(empty) && /转成待办放进看板/.test(empty) && (await ev(HINT)) === null, empty);
+  step("① 空页:先说记在这儿,再说之后能转成待办", /先记在这儿/.test(empty) && /转成待办,放进看板/.test(empty) && (await ev(HINT)) === null, empty);
 
   await jot("周末把阳台那盆薄荷换个大点的盆", 1);
   const hint = await ev(HINT);
-  step("② 记完第一条:列表底下有一句怎么转,看得见、没被盖住", hint && hint.last && hint.seen && /转成待办放进看板/.test(hint.text), hint);
+  step("② 记完第一条:列表底下有一句怎么转,看得见、没被盖住", hint && hint.last && hint.seen && /转成待办,放进看板/.test(hint.text), hint);
 
   await jot("牙刷头该换了", 2);
   await tap(`document.querySelector("#timeline .card .body")`, "一条随记");

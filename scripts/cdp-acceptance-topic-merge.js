@@ -143,7 +143,7 @@
     };
     ok("④ 留下那枚高亮(.mkeep 且 outline 真画出来)", await until(srcLit, 2000),
       (() => { const cs = mrowOf(b) && getComputedStyle(mrowOf(b)); return cs && `${cs.outlineStyle}/${cs.outlineWidth}`; })());
-    ok("④ 提示变(带留下那枚的名)", hintTxt() === `把谁并进「${B0}」?点要并进来的标签`, hintTxt());
+    ok("④ 提示变(带留下那枚的名)", hintTxt() === `把哪个标签并进「${B0}」?点一下它`, hintTxt());
 
     // ---- ⑤ 点自己 = 撤销第一击 ----
     mrowOf(b).click();
@@ -156,7 +156,7 @@
     mrowOf(a).click();
     ok("⑥ 合并态收(零残留)", await until(() => !list().querySelector(".mhint") && !list().querySelector(".mrow"), 2000));
     ok("⑥ 确认条弹出", await until(() => !bar().hidden, 2000));
-    ok("⑥ 话术方向:后点的(甲)并入先点的(乙),n=2", barQ().startsWith(`把「${A0}」并入「${B0}」?`) && /2 项|2 item/.test(barQ()), barQ());
+    ok("⑥ 话术方向:后点的(甲)并入先点的(乙),n=2", barQ().startsWith(`把「${A0}」并进「${B0}」?`) && /2 条|2 item/.test(barQ()), barQ());
     ok("⑥ 第二拍钮是「并入」", /并入|Merge/.test(document.getElementById("confirmbar-yes").textContent));
 
     // ---- ⑦ 取消 → 库里原样 ----

@@ -292,7 +292,7 @@ describe("158 G3 · 看板规矩 Q1–Q13(桌面)+ A7 对齐", () => {
       document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: x + 30, clientY: y + 20 }));
       return [...document.querySelectorAll(".copy-toast")].map((n) => n.textContent);
     }, cardEl(T));
-    expect(said).toEqual(["按创建时间排着时不能拖 —— 点一下标题旁的「最新在前」回到手动,就能拖"]);
+    expect(said).toEqual(["现在按创建时间排,拖不了。点一下标题旁的「最新在前」回到手动,就能拖"]);
     // 手动档下同一手势不说话(那时卡可拖)
     await browser.execute(() => localStorage.setItem("zhujian.board-sort", "manual"));
     await goNotebook("board");

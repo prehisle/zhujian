@@ -201,7 +201,7 @@ describe("158 · 看板 W2 走查修的那批(桌面)", () => {
     await $(`.tcard*=${T}`).waitForExist({ timeout: 8000 });
     await boardAction(T, "撤回为随记");
     const q = await browser.execute((sel) => eval(sel).querySelector(".confirm-q")?.textContent, cardEl(T));
-    expect(q).toBe("撤回为随记?将清除截止和优先级");
+    expect(q).toBe("撤回为随记?截止日期和优先级会清掉");
     expect(await browser.execute(() => document.activeElement?.textContent)).toBe("取消"); // A18 焦点 → W5 Q3:停「取消」
     await browser.execute((sel) => eval(sel).querySelector(".act.primary").click(), cardEl(T));
     await waitToast("已撤回为随记");
@@ -253,7 +253,7 @@ describe("158 · 看板 W2 走查修的那批(桌面)", () => {
     await boardMore("manage-cols");
     await browser.waitUntil(() => browser.execute((s) => !!eval(s)?.querySelector(".bcm-btn.blocked"), rowSel(COL)), { timeout: 8000 });
     await browser.execute((s) => eval(s).querySelector(".bcm-btn.blocked").click(), rowSel(COL));
-    expect(await browser.execute((s) => eval(s).querySelector(".bcm-col-note")?.textContent, rowSel(COL))).toBe("先把这一列的 1 个条目移走");
+    expect(await browser.execute((s) => eval(s).querySelector(".bcm-col-note")?.textContent, rowSel(COL))).toBe("先把这一列的 1 张卡片移走");
     expect(await browser.execute((s) => !!eval(s).querySelector(".bcm-col-q"), rowSel(COL))).toBe(false); // 没进确认
 
     // 卡挪走 → 删除确认的顺序与焦点

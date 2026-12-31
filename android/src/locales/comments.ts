@@ -10,7 +10,7 @@ export const comments = defineMessages({
   "comments.moreAria": { zh: "这条留言的更多操作", en: "More for this comment" },
   "comments.empty": { zh: "还没有留言。", en: "No comments yet." },
   "comments.loadFailed": { zh: "留言读取失败", en: "Could not load comments" },
-  "comments.destroyQ": { zh: "销毁这条留言?不进回收站、无法找回", en: "Destroy this comment? It does not go to Trash and cannot be recovered" },
+  "comments.destroyQ": { zh: "销毁这条留言?它不进回收站,删了就找不回来了", en: "Destroy this comment? It does not go to Trash and cannot be recovered" },
   "comments.destroyYes": { zh: "销毁", en: "Destroy" },
-  "comments.hostGone": { zh: "这条记录已不在,留言面已收起", en: "That item is gone, the comments sheet was closed" },
+  "comments.hostGone": { zh: "这条已经不在了,留言也收起来了", en: "That item is gone, the comments sheet was closed" },
 });

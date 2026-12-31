@@ -552,7 +552,7 @@ const main = async () => {
     step("⑧ 大图上那枚钮真是可点的(不是被 .zoomed 规则压着)", removed.clickable === true, String(removed.clickable));
     // 两个方向都核:**是**「移除」那句 ∧ **不是**入库图那句「删了不可恢复」。只核前半的话,
     // 哪天两句被合并成一句(同一枚钮两种后果却说同一句话)这一格照样绿。
-    const Q_REMOVE = ["把这张图从暂存里移除?它还没记下", "Remove this image from the draft? It hasn't been saved yet"];
+    const Q_REMOVE = ["去掉这张图?它还没记下", "Remove this image from the draft? It hasn't been saved yet"];
     const Q_DELETE = ["删除这张图?删了不可恢复", "Delete this image? It cannot be recovered"];
     step("⑧ 两拍问的是「移除」那句,不是入库图的「删除」那句", Q_REMOVE.includes(removed.q) && !Q_DELETE.includes(removed.q), String(removed.q));
     const after8 = await until(async () => {

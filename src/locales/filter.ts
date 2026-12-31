@@ -7,7 +7,7 @@ import { defineMessages } from "./entry";
 export const filter = defineMessages({
   "filter.all": { zh: "所有", en: "All" },
   "filter.none": { zh: "无标签", en: "Untagged" },
-  "filter.thatTag": { zh: "该标签", en: "that tag" },
+  "filter.thatTag": { zh: "这个标签", en: "that tag" },
   "filter.kindAxis": { zh: "类型", en: "Kind" },
   // 623(用户面 74 / F):标签轴此前是三条轴里唯一没有轴名的一条,pill 左缘比另两行短一个
   // 轴名的宽度。⚠ 635 起**两端都有了**(手机端 M7),已按那条注释说的进 CROSS_END_KEYS
@@ -16,10 +16,10 @@ export const filter = defineMessages({
   "filter.count": { zh: "筛出 {n} 条", en: "{n} {n|match|matches}" },
   "filter.topicAxis": { zh: "标签", en: "Tags" },
   "filter.allKinds": { zh: "全部类型", en: "All kinds" },
-  "filter.pillTitle": { zh: "单击只筛此标签 · 按住 {mod} 多选", en: "Click to filter by this tag only · {mod}-click to multi-select" },
+  "filter.pillTitle": { zh: "点一下只看这个标签 · 按住 {mod} 可以多选", en: "Click to filter by this tag only · {mod}-click to multi-select" },
   // 49:pill 行尾那枚说明位的两态(桌面独有——安卓点按即切换,天然多选、无此手势)。
-  "filter.multiHint": { zh: "按住 {mod} 点另一枚可多选", en: "{mod}-click another tag to add it" },
-  "filter.unionHint": { zh: "{n} 个标签 · 挂任一个都算", en: "{n} tags · any one counts" },
+  "filter.multiHint": { zh: "按住 {mod} 再点另一个,可以多选", en: "{mod}-click another tag to add it" },
+  "filter.unionHint": { zh: "选了 {n} 个标签 · 有其中一个就算", en: "{n} tags · any one counts" },
   // 902 F5:标签行两行折叠的那枚钮(桌面独有;箭头 ▾ / ▴ 由 filter-bar.ts 另挂、不进文案)。
   "filter.more": { zh: "更多 {n}", en: "{n} more" },
   "filter.less": { zh: "收起", en: "Show less" },
@@ -28,7 +28,7 @@ export const filter = defineMessages({
   // 时间轴(461):按创建时间三档互斥分区 + 「所有」重置(复用 filter.all)。仅桌面接线,
   // 未进 CROSS_END_KEYS——安卓这条轴还没做,补齐时再登记。
   // 157 G3(WD-19):筛空空态补的那一句(filter-bar.ts::otherLayersNote)。
-  "filter.alsoActive": { zh: "还同时筛着:{layers}。", en: "Also filtering by {layers}. " },
+  "filter.alsoActive": { zh: "另外还筛着:{layers}。", en: "Also filtering by {layers}. " },
   "filter.layerTags": { zh: "标签「{labels}」", en: "tag “{labels}”" },
   "filter.layerKind": { zh: "类型「{kind}」", en: "kind “{kind}”" },
   "filter.layerTime": { zh: "时间「{time}」", en: "time “{time}”" },

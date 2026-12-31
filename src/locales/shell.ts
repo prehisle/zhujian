@@ -35,6 +35,6 @@ export const shell = defineMessages({
   "shell.capKeyNote": { zh: "记下", en: "Note it" },
   // ⚠ 三段现在各自成一个视觉单元(键帽 + 一句),故 en 各自首字母大写 —— 原先是一句话里的
   // 三个从句(`↵ Save  Esc hide…  / commands`),那时不大写才对。
-  "shell.capKeyHide": { zh: "收起(草稿保留)", en: "Hide (draft kept)" },
+  "shell.capKeyHide": { zh: "收起,草稿会留着", en: "Hide (draft kept)" },
   "shell.capKeyCmd": { zh: "命令", en: "Commands" },
 });

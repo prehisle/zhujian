@@ -29,14 +29,14 @@ export const comments = defineMessages({
   "search.statusTrashKind": { zh: "回收站 · {kind}", en: "Trash · {kind}" },
   // W3 159 / A4(WD-02):只在改过的旧版本里命中 —— 结果卡上一枚、落点卡上一句。
   "search.oldVersionHit": { zh: "命中改过的旧版本", en: "Matched an earlier version" },
-  "search.landedOld": { zh: "搜到的词在这条改过之前的版本里 —— ⋯ 菜单的「历史」里看得到。", en: "The words you searched for are in an earlier version of this one — see “History” in the ⋯ menu." },
-  "search.landedOldTrash": { zh: "搜到的词在这条改过之前的版本里 —— 还原后在 ⋯ 菜单的「历史」里看得到。", en: "The words you searched for are in an earlier version of this one — restore it, then see “History” in the ⋯ menu." },
+  "search.landedOld": { zh: "你搜的词在这条以前的版本里,在 ⋯ 菜单的「历史」里能看到。", en: "The words you searched for are in an earlier version of this one — see “History” in the ⋯ menu." },
+  "search.landedOldTrash": { zh: "你搜的词在这条以前的版本里,还原后在 ⋯ 菜单的「历史」里能看到。", en: "The words you searched for are in an earlier version of this one — restore it, then see “History” in the ⋯ menu." },
   "search.failed": { zh: "搜索失败", en: "Search failed" },
   // 898 W3:只有一个空间时说 idleTitleOne(不提「当前空间」);有多个空间才说下面那句。
-  "search.idleTitleOne": { zh: "在所有内容里查找", en: "Search everything" },
-  "search.idleTitle": { zh: "在当前空间的所有条目里查找", en: "Search everything in this space" },
-  "search.idleHint": { zh: "随记、长文、卡片、归档、回收站和改过的旧版本都一起搜。", en: "Notes, long-form, cards, the archive, the trash and past versions are all searched." },
-  "search.noMatch": { zh: "没有匹配的条目", en: "No matches" },
-  "search.noMatchDetail": { zh: "当前空间里没有内容匹配「{q}」。", en: "Nothing in this space matches “{q}”." },
+  "search.idleTitleOne": { zh: "在所有内容里找", en: "Search everything" },
+  "search.idleTitle": { zh: "在这个空间里找", en: "Search everything in this space" },
+  "search.idleHint": { zh: "随记、长文、卡片、归档、回收站,还有改过的旧版本,都会一起搜。", en: "Notes, long-form, cards, the archive, the trash and past versions are all searched." },
+  "search.noMatch": { zh: "没有找到", en: "No matches" },
+  "search.noMatchDetail": { zh: "这个空间里没有找到「{q}」。", en: "Nothing in this space matches “{q}”." },
   "search.matchCount": { zh: "{n} 条匹配", en: "{n} {n|match|matches}" },
 });

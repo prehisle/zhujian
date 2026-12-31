@@ -11,7 +11,7 @@ import { clearInbox, driveNotebookWindow, goNotebook, invoke } from "./support.j
 //        侧栏写「已不再同步」;本机账 `zhujian.sync-gone` 同手机;服务器又收了这台(被拒那形)就自己收
 //   A7   唯一一台管理设备:没有「退出账户」、换成一行灰字;取消后红字不留
 //   A48  常驻「移除 / 退出账户」不是红的,只有「确认移除」是
-//   A38  移除确认补上「账户密钥和完整副本拿不回来」与「想彻底隔离」→「反馈」直接开反馈框(#154)
+//   A38  移除确认补上「账户密钥和完整副本拿不回来」与「有人要彻底离开」→「反馈」直接开反馈框(#154)
 //   A30 / Q16  没起名的设备编号只写一遍,下面一句去哪儿起名
 //   A19  展开退出确认浮层上沿不动;浮层不比窗口高
 //   A43 / Q16  出码页写「到 HH:MM 失效」;对方注册完写出是哪台、不叫人等「初始同步中…」;它一连上这页就收
@@ -19,7 +19,7 @@ import { clearInbox, driveNotebookWindow, goNotebook, invoke } from "./support.j
 //   A46  往下翻着时远端来一条:光标在记一笔框里也不跳回顶、人正看着的那张卡不挪
 //   A47  卡上来源标注同时间那一档颜色、「·」两边留空、「改过」排在来源后面
 //   A44  主空间没起过名 → 空间菜单标「(未起名)」
-//   Q11  本机别名说明写「每个空间分别起」;存好后框下那行跟着换成新名
+//   Q11  本机别名说明写「每个空间分开起」;存好后框下那行跟着换成新名
 //   WD-20 恢复表单有「选文件…」(点下去会弹系统框,e2e 不点)
 // e2e 库从不配置同步账户:同步那几格照 devices / sync-ui 两支的形**经真事件总线喂状态**;出码那条路要壳回一枚码,
 // 拦全局 fetch 假造 `sync_pair_start` 的回包(space-walk159-s2 的手法,头注里写着为什么只能拦这一层、为什么包装里别抛)。
@@ -145,8 +145,8 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     // Q3:这台最近一次连上的那台(本该由 online 状态写;这里直接给,测的是读那一半)。
     await browser.execute(() => localStorage.setItem("zhujian.last-server", "ws://127.0.0.1:1"));
     await openSync();
-    // Q2:第一屏先说同步是可选的。
-    expect(await panelText()).toContain("同步是可选的");
+    // Q2:第一屏先说平时你记的东西只存在这台电脑上。
+    expect(await panelText()).toContain("平时你记的东西只存在这台电脑上");
     await clickIn(".sync-panel button", "创建账户(第一台设备)");
     await $(".sync-panel .sync-field").waitForExist({ timeout: 5000 });
     // 预选的是最近连上的那台,不是官方 ⇒ 那一组一来就摊着、落在「其他」(F 组 F6),不出「服务器:官方」那一行
@@ -155,13 +155,13 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       on: "其他",
       value: "ws://127.0.0.1:1",
       boxShown: true,
-      hint: "自己搭的服务器,或老设备上显示的是别的地址,填在这里。每台服务器上的账户各是一套,互不相通。",
+      hint: "你自己搭了服务器,或者老设备上显示的是别的地址,就填在这里。每台服务器上的账户是分开的,互相不通。",
     });
     expect(await $(".sync-panel .sync-server-line").isExisting()).toBe(false);
-    expect(await panelText()).toContain("账户就回不来");
+    expect(await panelText()).toContain("账户就找不回来了");
     // 换成官网版 / 应用商店版 ⇒ 地址就定了、框收起,下面那行跟着说是哪台。
     await clickIn(".sync-panel .sync-field .seg-btn", "官网版");
-    expect(await serverPick()).toEqual({ label: "服务器", on: "官网版", value: "wss://sync.zhujian.app", boxShown: false, hint: "从官网或微软商店装的朱简默认连这台:sync.zhujian.app" });
+    expect(await serverPick()).toEqual({ label: "服务器", on: "官网版", value: "wss://sync.zhujian.app", boxShown: false, hint: "从官网或微软商店装的朱简,默认用这台:sync.zhujian.app" });
     // 切回「其他」:刚才那格里的地址还在(本机 1 号口没人听 ⇒ 当场被拒)。点「创建」两次:钮的位置不随报错挪动。
     await clickIn(".sync-panel .sync-field .seg-btn", "其他");
     expect((await serverPick()).value).toBe("ws://127.0.0.1:1");
@@ -179,7 +179,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
         probe: !!m.querySelector(".err-next"),
       };
     });
-    expect(e.text.startsWith("连不上服务器:服务器可能没开,或者地址、端口不对。")).toBe(true); // A8:拒绝那一句,不是「或者中途断了」
+    expect(e.text.startsWith("连不上服务器。可能是服务器没开,也可能是地址或端口不对。")).toBe(true); // A8:拒绝那一句,不是「或者中途断了」
     expect(e.text).not.toContain("出错:");
     expect(e.raw).toContain("原文"); // 原文降一档,单独一格
     expect(e.icon).toBe('"!"'); // 错误条带图标,不只靠红色
@@ -199,7 +199,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     const labels = await browser.execute(() => [...document.querySelectorAll(".sync-panel .sync-label")].map((n) => n.textContent));
     expect(labels).toEqual(["服务器", "配对码"]);
     const inputs = await $$(".sync-panel .sync-input");
-    expect(await inputs[1].getAttribute("placeholder")).toBe("形如 123456789-XXXX-XXXX");
+    expect(await inputs[1].getAttribute("placeholder")).toBe("比如 123456789-XXXX-XXXX");
     // ⛔ 别连官方:地址先换成本机没人听的口(码的样子在拨号之前就验,这里也不会真拨)。
     await browser.execute(() => {
       const [s, c] = document.querySelectorAll(".sync-panel .sync-input");
@@ -209,7 +209,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await clickIn(".sync-panel .sync-actions button", "加入");
     await $(".sync-panel .sync-form-err .err-msg").waitForExist({ timeout: 10000 });
     const t = await browser.execute(() => document.querySelector(".sync-panel .sync-form-err").textContent);
-    expect(t).toContain("配对码的样子不对:应是 9 位数字、4 位、4 位");
+    expect(t).toContain("配对码的格式不对。它长这样");
     expect(t).not.toContain("槽号");
     expect(t).not.toContain("原文");
     expect(t).not.toContain("出错:");
@@ -222,20 +222,20 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await clickIn(".sync-panel button", "已有账户?用配对码加入");
     await $(".sync-panel .sync-field").waitForExist({ timeout: 5000 });
     expect((await serverPick()).on).toBe("官网版"); // 从没连上过 = 官网版那台(restore 清了 last-server)
-    expect(await panelText()).toContain("照它显示的选服务器、填配对码");
+    expect(await panelText()).toContain("照它显示的选好服务器、填上配对码");
     await clickIn(".sync-panel .sync-field .seg-btn", "应用商店版");
     expect(await serverPick()).toEqual({
       label: "服务器",
       on: "应用商店版",
       value: "wss://sync.zhujian.cool",
       boxShown: false,
-      hint: "从国内手机应用商店装的朱简(如鸿蒙版)默认连这台:sync.zhujian.cool",
+      hint: "从国内手机应用商店装的朱简(比如鸿蒙版),默认用这台:sync.zhujian.cool",
     });
     await browser.execute(() => (document.querySelectorAll(".sync-panel .sync-input")[1].value = "123456789-ABCD-EFGH"));
     await clickIn(".sync-panel .sync-actions button", "加入");
     await $(".sync-panel .sync-form-err .err-msg").waitForExist({ timeout: 5000 });
     expect(await browser.execute(() => window.__d3Joins)).toEqual([{ spaceId: "main", serverUrl: "wss://sync.zhujian.cool", code: "123456789-ABCD-EFGH" }]);
-    expect(await browser.execute(() => document.querySelector(".sync-panel .sync-form-err").textContent)).toMatch(/^没找到这个配对码。先看服务器选的是不是出码那台上显示的;/);
+    expect(await browser.execute(() => document.querySelector(".sync-panel .sync-form-err").textContent)).toMatch(/^没找到这个配对码。先看看这里选的服务器,和显示配对码的那台是不是同一个;/);
     expect(await browser.execute(() => document.body.textContent.includes("不是官方服务器"))).toBe(false);
   });
 
@@ -281,14 +281,14 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await goNotebook("inbox");
     await openSync();
     await feed({ state: "offline", error: REVOKED_RAW });
-    await browser.waitUntil(async () => (await panelText()).includes("这台已不在这个账户里(被移出,或账户被停用)"), {
+    await browser.waitUntil(async () => (await panelText()).includes("这台已经不在这个账户里了(被移出去了,或者账户被停用了)"), {
       timeout: 5000,
       timeoutMsg: "被拒后浮层该明说",
     });
     const txt = await panelText();
     expect(txt).not.toContain("重连中");
-    expect(txt).toContain("这台上的内容都还在,之后在这台记的只留在这台。");
-    expect(txt).toContain("想重新加入:先把只在这台上的那几条复制出来");
+    expect(txt).toContain("这台上的内容都还在。以后在这台记的,也只留在这台。");
+    expect(txt).toContain("想重新加入的话,先把只有这台上才有的那几条复制出来");
     const btns = await panelButtons();
     expect(btns).not.toContain("添加设备");
     expect(btns).not.toContain("设备名单");
@@ -304,8 +304,8 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       return { hidden: b.hidden, text: b.textContent };
     });
     expect(banner.hidden).toBe(false);
-    expect(banner.text).toContain("这台已不在这个账户里(被移出,或账户被停用)");
-    expect(banner.text).toContain("之后在这台记的只留在这台");
+    expect(banner.text).toContain("这台已经不在这个账户里了(被移出去了,或者账户被停用了)");
+    expect(banner.text).toContain("以后在这台记的,也只留在这台");
     await browser.execute(() => document.querySelector(".v-inbox #gone-banner").click());
     await $(".sync-panel").waitForExist({ timeout: 5000 });
     // 服务器又收了这台(封禁解了):这一档自己收,页顶那条跟着收。
@@ -350,7 +350,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     );
     // A7:本机是唯一一台管理设备 ⇒ 没有「退出账户」,一行灰字说为什么、怎么办。
     expect(rows[0].buttons.map((b) => b.t)).toEqual(["01JQ8F…"]);
-    expect(rows[0].text).toContain("这是账户里唯一的管理设备,不能退出;要退,先把另一台设成管理设备。");
+    expect(rows[0].text).toContain("账户里只有这一台管理设备,还不能退出。先把另一台设成管理设备,再来退。");
     // A30:编号只写一遍(此前名字一遍、编号钮一遍)。
     expect(rows[0].text.split("01JQ8F").length - 1).toBe(1);
     expect(rows[1].text.split("01JQZZ").length - 1).toBe(1);
@@ -386,8 +386,8 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await browser.execute(() => [...document.querySelectorAll(".sync-panel .dev-row")[1].querySelectorAll("button")].find((b) => b.textContent === "移除").click());
     await $(".dev-confirm").waitForExist({ timeout: 5000 });
     const box = await browser.execute(() => document.querySelector(".dev-confirm").textContent);
-    expect(box).toContain("配对时交给它的账户密钥和那份完整副本也拿不回来。");
-    expect(box).toContain("想彻底隔离");
+    expect(box).toContain("配对时给它的账户密钥,还有它手里那份完整的内容,都收不回来。");
+    expect(box).toContain("有人要彻底离开");
     expect(box).toContain("移除不够");
     // A19:展开确认后浮层上沿不动(此前居中,长高一截上沿往上跳);浮层不比窗口高(长了自己滚)。
     expect(Math.abs((await top()) - before)).toBeLessThan(1);
@@ -441,8 +441,8 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await $(".sync-panel .sync-code").waitForExist({ timeout: 5000 });
     const note = await panelText();
     expect(note).toContain("服务器 应用商店版(wss://sync.zhujian.cool)"); // 115:带上对面那张表单里的叫法,那边照着点
-    expect(note).toMatch(/配对码到 \d{2}:\d{2} 失效,只能用一次/);
-    expect(note).not.toContain("10 分钟内有效");
+    expect(note).toMatch(/配对码 \d{2}:\d{2} 前有效,只能用一次/);
+    expect(note).not.toContain("10 分钟");
     expect(note).toContain("「用配对码加入」"); // Q15:手机上真有这枚钮
     expect(note).toContain("「空间」→「加入空间」"); // 已有自己账户的那台走这条;124 起只指到这一页,不分扫码 / 手输
     expect(note).toContain("安卓去 zhujian.app,鸿蒙去应用市场"); // 124:先说去哪装
@@ -450,9 +450,9 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await pair("joined", "对方已连上,正在校验配对码");
     await pair("registering", `设备 ${B} 已注册`);
     await pair("done", "新设备已加入账户");
-    await browser.waitUntil(async () => (await panelText()).includes("已加入账户"), { timeout: 5000 });
+    await browser.waitUntil(async () => (await panelText()).includes("」加入了"), { timeout: 5000 });
     const done = await panelText();
-    expect(done).toContain("「01JQZZ」已加入账户"); // 写出是哪台(没起名 = 名单那一档的编号)
+    expect(done).toContain("「01JQZZ」加入了"); // 写出是哪台(没起名 = 名单那一档的编号)
     expect(done).toContain("「初始同步完成」或「已加入空间…」");
     expect(done).not.toContain("不再是「初始同步中…」");
     // 它用自己的身份连上来(另有在线设备 +1)⇒ 这一页收起回首页,说一声。
@@ -461,13 +461,13 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       timeout: 5000,
     });
     await browser.waitUntil(async () => (await panelButtons()).includes("添加设备"), { timeout: 5000, timeoutMsg: "对面连上来该回首页" });
-    expect(await browser.execute(() => document.getElementById("sync-toast").textContent)).toContain("「01JQZZ」已连上");
+    expect(await browser.execute(() => document.getElementById("sync-toast").textContent)).toContain("「01JQZZ」连上了");
     // 出码那台的四种没配成:各一句人话,下一步都是「重新出码」,不挂内部原话。
     for (const [raw, want] of [
-      ["配对码校验不过(对端输入的配对码不对?)", "对方输的配对码不对,这串码已作废。"],
-      ["对方离开(配对码不对,或对方取消)", "对方没加入就离开了"],
-      ["配对超时(配对码 10 分钟内有效)", "这串配对码已过期"],
-      ["和服务器的连接断了,这串配对码已作废", "这台和服务器的连接断过,这串码已作废。"], // #146
+      ["配对码校验不过(对端输入的配对码不对?)", "对方输的配对码不对,这串码不能再用了。"],
+      ["对方离开(配对码不对,或对方取消)", "对方还没加入就断开了"],
+      ["配对超时(配对码 10 分钟内有效)", "这串配对码过期了"],
+      ["和服务器的连接断了,这串配对码已作废", "这台刚才和服务器断开过,这串码不能再用了。"], // #146
     ]) {
       await clickIn(".sync-panel button", "添加设备");
       await $(".sync-panel .sync-code").waitForExist({ timeout: 5000 });
@@ -475,7 +475,7 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
       await browser.waitUntil(async () => (await panelButtons()).includes("重新出码"), { timeout: 5000 });
       const t = await browser.execute(() => document.querySelector(".sync-panel .sync-err").textContent);
       expect(t).toContain(want);
-      expect(t).toContain("点「重新出码」,让对方输新码");
+      expect(t).toContain("点「重新出码」,让对方输新的");
       expect(t).not.toContain("原文");
       expect(t).not.toContain("出错:");
       expect(await browser.execute(() => !!document.querySelector(".sync-panel .sync-code, .sync-panel .sync-qr"))).toBe(false); // 死码不再挂着引人去扫
@@ -580,13 +580,13 @@ describe("W4 161 · D3 同步 / 设备 / 配对 / 被移除 / 断网", () => {
     await clearInbox();
   });
 
-  it("A44 / Q11 / A14 / WD-20:空间菜单标「(未起名)」;别名说明写每个空间分别起、存好后那行跟着换;恢复表单有「选文件…」", async () => {
+  it("A44 / Q11 / A14 / WD-20:空间菜单标「(未起名)」;别名说明写每个空间分开起、存好后那行跟着换;恢复表单有「选文件…」", async () => {
     await goNotebook("inbox");
     await browser.execute(() => document.getElementById("settings-entry").click());
     await $(".settings-panel").waitForExist({ timeout: 5000 });
     await browser.execute(() => document.querySelector(".settings-cat[data-cat='general']").click());
     const gen = await browser.execute(() => document.querySelector(".settings-pane[data-cat='general']").textContent);
-    expect(gen).toContain("每个空间分别起");
+    expect(gen).toContain("每个空间分开起");
     // 起个名 ⇒ 框下那行换成「本机 · 名字 · 编号」;清掉 ⇒ 回到只写编号。
     await $(".alias-input:not([disabled])").waitForExist({ timeout: 5000 });
     // 898 B2:这一行现在有两格 .hkset-desc —— 前一格是这一节的说明,后一格才是「本机 · 编号」那行。

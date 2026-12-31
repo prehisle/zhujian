@@ -68,13 +68,13 @@ describe("W4 161 · D2 备份与设置其余", () => {
       await showCat("backup");
       const st = await invoke("backup_auto_status");
       await browser.waitUntil(
-        async () => (await browser.execute(() => document.querySelector(".bkup-auto-state")?.textContent ?? "")).startsWith("已开启"),
+        async () => (await browser.execute(() => document.querySelector(".bkup-auto-state")?.textContent ?? "")).startsWith("已打开"),
         { timeout: 5000, timeoutMsg: "自动备份那一行没渲染出来" },
       );
       // 开着时那一行照实写两个数(从状态读,⛔ 不写死)。
       expect(await browser.execute(() => document.querySelector(".bkup-auto-state").textContent)).toContain(`留最近 ${st.keep} 份`);
       if (!st.last_success_at && !st.last_result) {
-        expect(await browser.execute(() => document.querySelector(".bkup-auto-last").textContent)).toContain("还没自动备过");
+        expect(await browser.execute(() => document.querySelector(".bkup-auto-last").textContent)).toContain("还没有自动备过");
       }
 
       // 先验一份(拿到「现在打得开」),再往文件夹里放一个文件、模拟壳发一枚「跑完了」。
@@ -135,7 +135,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
     );
     // ⛔ 原话照旧在第一行(后端在解码之前的拒,码坏不坏说明不了它这次拒的是什么)。
     expect(lines[0]).toContain("测试模式");
-    expect(lines[1]).toBe("第 3 组是 3 位,每组应为 4 位,核对那一组再试。");
+    expect(lines[1]).toBe("第 3 组你输了 3 位,应该是 4 位。看看这一组再试。");
     // 码框与设置时抄码那只同形(等宽、宽到放得下整串码)。
     expect(await browser.execute(() => document.querySelectorAll(".bkup-restore .bkup-code-input").length)).toBe(1);
     await closeSettings();
@@ -287,8 +287,8 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await click("更改…");
     await $(".sync-panel .sync-warn").waitForExist({ timeout: 5000 });
     const warn = await browser.execute(() => document.querySelector(".sync-panel .sync-warn").textContent);
-    expect(warn).toContain("只换地址、账户原样不动");
-    expect(warn).toContain("不是在这里改");
+    expect(warn).toContain("只换地址,账户还是原来那个");
+    expect(warn).toContain("不能在这里改");
     // 应用评审取舍 E6(Esc 只退一层;此前这里一下就整个关掉):改服务器 → 账户 → 首页 → 关。
     const esc = () => browser.execute(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     const has = (l) => browser.execute((x) => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === x), l);
@@ -354,8 +354,8 @@ describe("W4 161 · D2 备份与设置其余", () => {
         Object.fromEntries(hs.map((h) => [h.textContent, h.closest(".settings-item").textContent])),
       ];
     });
-    expect(subs["截止提醒"]).toBe("应用没开着时不会响。");
-    expect(whole["截止提醒"]).toContain("看板页头显示到期数的那枚按钮");
+    expect(subs["截止提醒"]).toBe("朱简没开着的时候,不会提醒。");
+    expect(whole["截止提醒"]).toContain("看板顶上那枚到期按钮");
     for (const k of ["外观", "配色", "语言", "界面字号"]) expect(whole[k]).toContain("只影响这台电脑,不会同步");
     expect(await browser.execute(() => document.querySelector(".settings-pane[data-cat='hotkeys'] .hkset-name").textContent)).toBe("随手记小窗");
     await showCat("about");

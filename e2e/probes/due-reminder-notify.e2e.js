@@ -1,7 +1,7 @@
 // 按需探针(默认套件扫不到,要 `--spec` 点名)—— 截止提醒(用户面 39)的**真通知管道**。
 //
 // 主 spec `due-reminder.e2e.js` 断的是判定缝与水位,**刻意不碰 sendNotification**;
-// 这支把设置面「试一条」真点一遍:msg 行落「已发送,请看系统通知」= 整条管道
+// 这支把设置面「试一条」真点一遍:msg 行落「发出去了,看看系统通知里有没有」= 整条管道
 // (Rust 插件注册 + capability `notification:default` + winrt 发送)一路成功。
 // **真副作用 = 桌面上真的会弹一条系统通知**(所以不进默认套件);toast 的像素这里
 // 断不了,只有人眼能收 —— 屏上没弹而 msg 说已发送 = 勿扰/专注模式吞了,那不是缺陷。
@@ -60,6 +60,6 @@ describe("探针 · 截止提醒的真通知管道(试一条)", () => {
         `8s 内 msg 未就绪:最后一眼 state=${last.state} text=「${last.text}」 overlay=${last.overlay} 记号还在=${last.mark}`,
       );
     });
-    expect(last.text).toBe("已发送,请看系统通知");
+    expect(last.text).toBe("发出去了,看看系统通知里有没有");
   });
 });

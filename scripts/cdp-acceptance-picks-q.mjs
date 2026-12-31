@@ -302,7 +302,7 @@ const main = async () => {
             bg:cs.backgroundColor,refBg:rs.backgroundColor,edge:cs.borderTopStyle==="none"||cs.borderTopColor==="rgba(0, 0, 0, 0)",
             fs:cs.fontSize,refFs:rs.fontSize,color:cs.color,refColor:rs.color,radius:cs.borderTopLeftRadius,refRadius:rs.borderTopLeftRadius,
             subBorder:parseFloat(ss.borderTopWidth),gapPrev:r.top-prev.bottom,gapNext:next?next.top-r.bottom:null,hits}})()`);
-        step("Q3 文案逐字没动", q.text === "重置(删除本机此空间数据)…", q.text);
+        step("Q3 文案逐字没动", q.text === "重置(删掉这个空间在这台上的内容)…", q.text);
         step("Q3 高 ≥ 44、整行宽(与「全部同步…」同宽)", q.h >= 44 && Math.abs(q.w - q.refW) < 2, { h: q.h, w: q.w, refW: q.refW });
         step("Q3 与同页白钮同一形:有底、同底色、不描边、同字号、同字色、同圆角", q.bg !== "rgba(0, 0, 0, 0)" && q.bg === q.refBg && q.edge && q.fs === q.refFs && q.color === q.refColor && q.radius === q.refRadius, q);
         step("Q3 子行自己不再画框(不框套框)", q.subBorder === 0, q.subBorder);

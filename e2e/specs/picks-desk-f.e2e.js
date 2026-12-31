@@ -4,12 +4,12 @@ import { boardAction, boardGo, clearInbox, goNotebook, inboxAction, inboxShow, i
 // 应用评审取舍题 · 桌面 F 组(第二波,用户 2026-11-13 拍的那几条里能自动化的):
 //  F1 随记编辑态与看板卡片就地编辑态,框下常驻一行「回车或点别处保存 · Esc 不要了」;红字那句出来时让位;
 //     放大面板里不显(那里是它自己那句 Ctrl+Enter)。
-//  F3 复制失败带原因:钮上 / 菜单行里闪短的「复制失败」,同时屏底一条全句(原话不认识 ⇒ 后面跟「告诉作者」,#154);
+//  F3 复制失败带原因:钮上 / 菜单行里闪短的「复制失败」,同时屏底一条全句(原话不认识 ⇒ 后面跟「去反馈」,#154);
 //     单键触发的直接出全句;【撤销】还在屏上时照出全句、不挂那枚钮(挂了就把【撤销】顶掉)。
 //     ⛔ 默认套件不碰真剪贴板:劫持 `navigator.clipboard.writeText` 让它拒(同 inbox-copy / deeplink 的形)。
 //  F5 随记页标签行两行折叠:「更多 N ▾」/「收起 ▴」、选中的不藏、记得住、拖卡片时自动展开、窗口变窄重算;
 //     不满两行时不出这枚钮。(看板的标签住在「筛选」弹层里,不折,#116。)
-//  F6 同步浮层:第一屏「创建账户」是唯一主钮、加入是一行淡字链接;创建屏两句常显、「同步是可选的…」进「说明」折叠、
+//  F6 同步浮层:第一屏「创建账户」是唯一主钮、加入是一行淡字链接;创建屏两句常显、「平时你记的东西…」进「说明」折叠、
 //     服务器地址收成一行 +「更改…」。⛔ 这支绝不在地址框收着(= 官方地址)时点「创建」。
 //  F7 从备份恢复:三步(① 备份文件 ② 备份码 ③ 开始前要知道)、两只框有真 <label>、第 2 / 3 句在折叠「恢复之后会怎样」里。
 //  F8 归档册:库里 ≥ 2 块看板时筛选排恒出现、进册恒选当前看板(没有归档就是那句空态)、切「全部看板」挂来处名;
@@ -149,7 +149,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     await inboxShow("ideas");
     await $(`.note*=${P}复制失败`).waitForExist({ timeout: 8000 });
     const FULL = "复制失败:Error: 这次不让写";
-    // 这句原话朱简不认识 ⇒ 全句那条后面跟着一枚「告诉作者」(#154),所以是带钮的那种条
+    // 这句原话朱简不认识 ⇒ 全句那条后面跟着一枚「去反馈」(#154),所以是带钮的那种条
     const toasts = () => browser.execute(() => [...document.querySelectorAll(".undo-toast .undo-text, .copy-toast")].map((n) => n.textContent));
     const buttons = () => browser.execute(() => [...document.querySelectorAll(".undo-toast .undo-btn")].map((n) => n.textContent));
     const waitFull = async (why) => {
@@ -183,7 +183,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       timeoutMsg: "钮上没闪「复制失败」",
     });
     await waitFull("点钮");
-    expect(await buttons()).toEqual(["告诉作者"]);
+    expect(await buttons()).toEqual(["去反馈"]);
     await clearToasts();
     // ② ⋯ 菜单里点「复制」:那一行闪短的,全句在屏底
     await inboxAction(`${P}复制失败`, "复制");
@@ -381,7 +381,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     await browser.waitUntil(async () => (await $$(".sync-panel .sync-input")).length === 0, { timeout: 5000 });
   });
 
-  it("F6:创建屏 —— 两句常显、「同步是可选的…」在「说明」折叠里、服务器收成一行 +「更改…」,点了才摊开几选一;「创建」是主钮", async () => {
+  it("F6:创建屏 —— 两句常显、「平时你记的东西…」在「说明」折叠里、服务器收成一行 +「更改…」,点了才摊开几选一;「创建」是主钮", async () => {
     // 接着上一例:浮层开着、在首页;预填 = 官方地址(上一例清过 last-server)
     await browser.execute(() => [...document.querySelectorAll(".sync-panel .hbtn.primary")].find((b) => b.textContent.startsWith("创建账户")).click());
     await $(".sync-panel .sync-server-line").waitForExist({ timeout: 5000 });
@@ -401,12 +401,12 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       };
     });
     expect(g.notes).toEqual([
-      "把本机创建为账户的第一台设备,其他设备之后配对加入。",
-      "账户的钥匙只在你的设备上,服务器没有:这台丢了又没有别的设备和备份,账户就回不来。",
+      "这台会是账户里的第一台设备,别的设备之后用配对码加入。",
+      "账户的钥匙只在你自己的设备上,服务器那边没有。要是这台丢了,又没有别的设备和备份,账户就找不回来了。",
     ]);
     expect(g.fold.open).toBe(false);
     expect(g.fold.summary).toBe("说明");
-    expect(g.fold.text).toMatch(/^同步是可选的:不开,记的东西只存在这台电脑上。/); // 一句没删,只是收着
+    expect(g.fold.text).toMatch(/^平时你记的东西只存在这台电脑上。/); // 一句没删,只是收着
     expect(g.line).toBe("服务器:官方(sync.zhujian.app)");
     expect(g.change).toEqual({ tag: "BUTTON", text: "更改…" });
     expect(g.inputs).toBe(0);
@@ -434,7 +434,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       on: "官网版",
       value: "wss://sync.zhujian.app",
       boxShown: false,
-      hint: "从官网或微软商店装的朱简默认连这台:sync.zhujian.app",
+      hint: "从官网或微软商店装的朱简,默认用这台:sync.zhujian.app",
       focused: true,
       line: false,
     });
@@ -478,10 +478,10 @@ describe("应用评审取舍 · 桌面 F 组", () => {
         codeLabel: [...code.labels].map((l) => l.textContent),
         afterOpen: after.open,
         afterText: [...after.querySelectorAll("p")].map((p) => p.textContent.slice(0, 10)),
-        lead4: shown("跑起来之后不能取消"),
-        lead1: shown("恢复绝不覆盖任何现有数据"),
-        lead2: shown("恢复出来的空间不同步"),
-        lead3: shown("恢复回来的是备份那一刻的数据"),
+        lead4: shown("开始以后不能取消"),
+        lead1: shown("恢复不会覆盖你现有的任何内容"),
+        lead2: shown("恢复出来的空间先不同步"),
+        lead3: shown("恢复回来的是备份那一刻的内容"),
       };
     });
     expect(g.kids).toEqual([
@@ -490,10 +490,10 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       "P.sub:上面「已有备份」",
       "LABEL:② 备份码",
       "CODE",
-      "P.sub:每台设备各一串;",
+      "P.sub:每台设备的码都不",
       "P:③ 开始前要知道",
-      "P.err:跑起来之后不能取",
-      "P.sub:恢复绝不覆盖任何",
+      "P.err:开始以后不能取消",
+      "P.sub:恢复不会覆盖你现",
       "DETAILS:恢复之后会怎样",
       "ACTS:开始恢复",
       "OUT",
@@ -501,7 +501,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     expect(g.fileLabel).toEqual(["① 备份文件"]);
     expect(g.codeLabel).toEqual(["② 备份码"]);
     expect(g.afterOpen).toBe(false);
-    expect(g.afterText).toEqual(["恢复出来的空间不同步", "恢复回来的是备份那一"]);
+    expect(g.afterText).toEqual(["恢复出来的空间先不同", "恢复回来的是备份那一"]);
     expect({ lead4: g.lead4, lead1: g.lead1, lead2: g.lead2, lead3: g.lead3 }).toEqual({ lead4: true, lead1: true, lead2: false, lead3: false });
     // 点开折叠:那两句读得到
     await browser.execute(() => document.querySelector(".bkup-restore details.bkup-after summary").click());

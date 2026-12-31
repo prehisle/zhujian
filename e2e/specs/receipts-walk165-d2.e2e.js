@@ -162,7 +162,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     // 点别处 = 收起,底部说一句没设上
     await browser.execute(() => document.querySelector(".v-board header h1").dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
     await browser.execute(() => document.querySelector(".v-board header h1").click());
-    await waitToast("截止没设上", "点别处收起了却没说没设上");
+    await waitToast("截止没有设上", "点别处收起了却没说没设上");
     expect((await task(t)).due_on).toBe(null);
   });
 
@@ -236,7 +236,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
       await goNotebook("board");
       await $(".v-board .col-empty").waitForExist({ timeout: 8000 });
       const said = await browser.execute(() => document.querySelector(".col-empty-sealed")?.textContent ?? null);
-      expect(said).toMatch(/^归档了 \d+ 张,在右上角「⋯」里的「归档」。/);
+      expect(said).toMatch(/^有 \d+ 张已经归档,在右上角「⋯」的「归档」里。/);
     } finally {
       for (const t of live) await invoke("restore_task", { id: t.id });
     }
@@ -279,7 +279,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     await inboxShow("archived");
     await waitCard(".note.archived", `${P}要彻底删`);
     await browser.execute(() => document.querySelector(".purge-open").click());
-    expect(await browser.execute(() => document.querySelector(".purge-q").textContent)).toContain("只清这只(随记与长文);看板的回收站不动。");
+    expect(await browser.execute(() => document.querySelector(".purge-q").textContent)).toContain("只清空这里的随记和长文,看板的回收站不动。");
     await browser.keys("Escape");
     await focusDots(".note.archived", `${P}要彻底删`);
     await browser.keys("d");
@@ -296,7 +296,7 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     await $(".v-docs .doc-area").waitForExist({ timeout: 8000 });
     expect(await browser.execute(() => document.querySelector(".v-docs .doc-bar .hbtn").textContent)).toBe("‹ 正文");
     await typeText(`${P}新篇`);
-    await until(async () => browser.execute(() => document.querySelector(".doc-status").textContent === "草稿已存在本机 · 离开就存成一版"), "顶上那行没说离开就存");
+    await until(async () => browser.execute(() => document.querySelector(".doc-status").textContent === "草稿存在这台上了,离开时会存成一版"), "顶上那行没说离开就存");
     await browser.keys("Escape");
     await waitToast("已存成一篇,在「长文」页", "新篇离开没说存成一篇");
     await $(".v-docs .doc-page").waitForExist({ timeout: 8000 });

@@ -11,7 +11,7 @@
 //   - `errText(e)`   —— 调用方的文案里**没有**上下文前缀时用(裸 `String(e)` 那种);
 //   - `errDetail(e)` —— 文案已经带了「重命名失败:{err}」这类前缀时用,认不出就原样,
 //                       免得出现「重命名失败:出错:…」。
-//   - `putErr(node, text)` / `errBox(cls, text)` —— 把一句已成文的错写进 node / 一个新块;里面有认不出的原话就挂「告诉作者」(#154)。
+//   - `putErr(node, text)` / `errBox(cls, text)` —— 把一句已成文的错写进 node / 一个新块;里面有认不出的原话就挂「去反馈」(#154)。
 //                       ⇒ **凡是往界面上写错误文字的都走它俩**,⛔ 别再写 `node.textContent = errText(e)`(捕获小窗例外:那边没有反馈框)。
 //   - `errNode(e)`   —— `errText` 的 DOM 形:前面一枚「!」圆(CSS,`.err-msg::before`)、人话在前、原文降一档
 //                       (`.err-raw`);认得出且有下一步可走的那几类后面挂一枚可点的钮(今天只有「连不上」
@@ -265,7 +265,7 @@ export function errDetail(e: unknown): string {
   return k ? k.k.text(k.m) + rawTail(k.k, s) : s;
 }
 
-// ---- 认不出的错后面那枚「告诉作者」(#154):我们自己都说不清的错,人更不知道该拿它怎么办 —— 点了开反馈框,刚才做过什么跟着走。
+// ---- 认不出的错后面那枚「去反馈」(#154):我们自己都说不清的错,人更不知道该拿它怎么办 —— 点了开反馈框,刚才做过什么跟着走。
 /** 最近认不出的那几句原话。横幅与提示条拿到的只有拼好的一句字,靠它认出「这句里有一段没人认得的错」;
  *  不只记最后一句:有的地方隔一会儿才画,中间可能又出了别的错。 */
 const strangers: string[] = [];
@@ -280,7 +280,7 @@ export function onTell(open: () => void): void {
   openFeedback = open;
 }
 
-/** 这句话要不要挂「告诉作者」:要 = 点了做什么,不要 = null。 */
+/** 这句话要不要挂「去反馈」:要 = 点了做什么,不要 = null。 */
 export function tellFor(text: string): (() => void) | null {
   return strangers.some((s) => text.includes(s)) ? openFeedback : null;
 }

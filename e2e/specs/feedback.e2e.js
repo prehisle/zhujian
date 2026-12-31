@@ -3,7 +3,7 @@ import { boardAction, driveNotebookWindow, goNotebook, invoke, tryInvoke } from 
 
 // 反馈(#154,docs/feedback-plan.md)的电脑这一半。守的是对用户许下的那几句:
 //   没点「发送」一个字都不出去、没发过的一处都不连 / 现场里没有人写的字 / 没送到时字和图都还在,再发不会变成两条 /
-//   摆出来的图才发、发的就是摆出来的 / 有回信会说一声,今天问成过不再问 / 认不出的错后面有「告诉作者」。
+//   摆出来的图才发、发的就是摆出来的 / 有回信会说一声,今天问成过不再问 / 认不出的错后面有「去反馈」。
 // ⛔⛔ **绝不往外发**:收信那两个口在页面里顶掉(`stub`)。页面一载入就可能去问回信(那时还没顶上)⇒ 每次换页**之前**先把
 //   「发过的」清掉,要在等回信的那条顶好了再种。只留一张随记页活着(driveNotebookWindow),另一张页没人顶它的 fetch。
 // 现场抹字用合成的 `unhandledrejection` 喂:走的是同一只监听、同一只 `scrub`,两个引擎都稳。
@@ -12,7 +12,7 @@ import { boardAction, driveNotebookWindow, goNotebook, invoke, tryInvoke } from 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const ID = "0123456789abcdef0123456789abcdef";
 
-/** 顶掉收信的两个口。`mode`:"" 都成 / "off" 连不上 / "busy" 收不下 / "hold" 先扣着,`window.__fbGo()` 才放行。 */
+/** 顶掉收信的两个口。`mode`:"" 都成 / "off" 连不上 / "busy" 有点忙 / "hold" 先扣着,`window.__fbGo()` 才放行。 */
 const stub = (mode, replies = {}) =>
   browser.execute(
     (m, r) => {
@@ -153,7 +153,7 @@ describe("反馈(#154)", () => {
     await shut();
   });
 
-  it("没送到:字还在、再发编号不变;收不下说的是另一句;送到了才清、列进「发过的」", async () => {
+  it("没送到:字还在、再发编号不变;有点忙说的是另一句;送到了才清、列进「发过的」", async () => {
     await open();
     await write("把卡片往右拖,松手又弹回来了。\n试了两次。");
     await stub("off");
@@ -167,13 +167,13 @@ describe("反馈(#154)", () => {
 
     await stub("busy");
     await press();
-    await browser.waitUntil(async () => (await said("err")).includes("收不下"), { timeout: 5000, timeoutMsg: "收不下时说的不是那一句" });
+    await browser.waitUntil(async () => (await said("err")).includes("有点忙"), { timeout: 5000, timeoutMsg: "有点忙时说的不是那一句" });
 
     await stub("");
     await write("把卡片往右拖,松手又弹回来了。\n重开就好了。");
     await browser.execute(() => document.querySelector(".fb-scene input").click()); // 不带这台电脑的情况
     await press();
-    expect(await said("ok")).toBe("收到了,谢谢。");
+    expect(await said("ok")).toBe("收到了,谢谢你。");
     const [again] = await sent();
     expect(again.body).toEqual({ id: first.body.id, text: "把卡片往右拖,松手又弹回来了。\n重开就好了。", scene: "", pics: [] });
     expect(
@@ -207,7 +207,7 @@ describe("反馈(#154)", () => {
       return [document.querySelectorAll(".fb-pic").length, document.querySelector(".fb-foot .primary").textContent, document.querySelector(".fb-pics").inert];
     }, PNG);
     expect(at).toEqual([0, "正在发…", true]);
-    expect(await said("ok")).toBe("收到了,谢谢。");
+    expect(await said("ok")).toBe("收到了,谢谢你。");
     const pics = (await sent())[0].body.pics;
     expect(pics.map((p) => p.slice(0, 4))).toEqual(["/9j/", "/9j/"]); // JPEG
     expect(await shots()).toBe(0);
@@ -223,7 +223,7 @@ describe("反馈(#154)", () => {
     await browser.waitUntil(async () => (await sent()).length === 1, { timeout: 8000, timeoutMsg: "一直没发出去" });
     await paste();
     await browser.execute(() => window.__fbGo());
-    expect(await said("ok")).toBe("收到了,谢谢。");
+    expect(await said("ok")).toBe("收到了,谢谢你。");
     expect((await sent())[0].body.pics.length).toBe(1);
     await waitShots(1, "发着时贴的那张没摆出来");
     await browser.execute(() => document.querySelector(".fb-pic button").click());
@@ -258,7 +258,7 @@ describe("反馈(#154)", () => {
     await back();
     await $(".undo-toast").waitForExist({ timeout: 5000 });
     expect(await asked()).toBe(true);
-    expect(await browser.execute(() => document.querySelector(".undo-toast .undo-text").textContent)).toBe("作者回了你的反馈");
+    expect(await browser.execute(() => document.querySelector(".undo-toast .undo-text").textContent)).toBe("你发的反馈,我回了");
     expect(await browser.execute(() => document.getElementById("feedback-word").hidden)).toBe(false);
     expect((await sent()).map((s) => s.body)).toEqual([{ ids: [ID] }]);
 
@@ -304,7 +304,7 @@ describe("反馈(#154)", () => {
       why,
     );
 
-  it("认不出的错后面有「告诉作者」,点了开反馈框;认得出的没有", async () => {
+  it("认不出的错后面有「去反馈」,点了开反馈框;认得出的没有", async () => {
     const fail = async (why) => {
       await failing("capture_note", why);
       await browser.execute(() => {
@@ -323,7 +323,7 @@ describe("反馈(#154)", () => {
 
     await fail("没见过的错「秘密」");
     await browser.waitUntil(async () => (await line()).length === 1, { timeout: 5000, timeoutMsg: "认不出的错后面没有那枚钮" });
-    expect(await line()).toEqual(["告诉作者"]);
+    expect(await line()).toEqual(["去反馈"]);
     await browser.execute(() => document.querySelector(".v-inbox .err-next").click());
     await $(".fb-overlay").waitForExist({ timeout: 5000 });
     let scene = "";
@@ -355,7 +355,7 @@ describe("反馈(#154)", () => {
     await $(".fb-overlay").waitForExist({ timeout: 5000, reverse: true });
     expect(
       await browser.execute(() => ({ text: document.querySelector(".cm-overlay .cm-input")?.value, on: document.activeElement.textContent })),
-    ).toEqual({ text: "写了一半", on: "告诉作者" });
+    ).toEqual({ text: "写了一半", on: "去反馈" });
     await browser.keys("Escape");
     await $(".cm-overlay").waitForExist({ timeout: 5000, reverse: true });
     for (const c of await invoke("list_tasks")) {

@@ -15,7 +15,7 @@
 //  A12  「关于」里能再看隐私政策 / 隐私权利 / 用户协议(应用内那一页);A34 上方那行跟着页签换、告知页链接不是默认蓝、
 //       「这一份就是适用于你这一只的」那句在;Q11 WM-30「不同意并退出」。
 //  A13  改语言重载后落在设置、语言那一行在屏上(切英文再切回自动,两次);A35 英文档的弯撇号不是全角宽。
-//  A19  设置里「复制」的回执走顶上提示条、不推走下面那一节;Q9 截止提醒说明第一句是「开在屏幕上才响」、含「3 天内」。
+//  A19  设置里「复制」的回执走顶上提示条、不推走下面那一节;Q9 截止提醒说明第一句说要开在屏幕上、含「3 天内」。
 //  A18 / WM-35  (备份还没设置时)备份码框:只读文本框、组与组之间才折、复制出来不夹零宽空格,一组都不拆在两行。
 //  A19 / A31 的几何半截:验证结论长了「验证」钮不被挤到下一行(拿一行假行量 CSS)。
 //  A35  同步页「没有其他设备?创建新账户」不在钮里折两行(标准字号)。(过滤框给清除钮留位那半随 #161 撤了:那只框现在满宽)
@@ -217,7 +217,7 @@ const main = async () => {
   if (await evalJs(`(()=>{const r=document.querySelector('#settings-pane [data-set-page="set-remind"]');return !!r&&!r.hidden})()`)) {
     await toSetPage("set-remind"); // 906:截止提醒那一节在它的二级页里(进页才画那两句)
     const sub = await evalJs(`document.getElementById("remind-sub").textContent`);
-    step("Q9 截止提醒说明第一句是「开在屏幕上才响」", sub.startsWith("只有朱简开在屏幕上时才会响"), sub.slice(0, 40));
+    step("Q9 截止提醒说明第一句说要开在屏幕上", sub.startsWith("朱简要开在屏幕上才会提醒"), sub.slice(0, 40));
     // 应用评审取舍题 N4 起:常显的只有第一句,带天数的那几句住进节下的「说明」折叠(#remind-more;收着也读得到 textContent)。
     const more = await evalJs(`document.getElementById("remind-more").textContent`);
     step("Q9 说明里的范围含「3 天内」(与任务面到期钮同一个数;在「说明」折叠里)", /逾期、今天到期与 3 天内到期/.test(more), more);
@@ -268,14 +268,14 @@ const main = async () => {
   const verdict = await evalJs(`document.querySelector("#probe .probe-verdict")?.textContent ?? ""`);
   step(
     "Q5 自检最上面一句人话结论(连不上那句,逐字)",
-    verdictOk && verdict === `连不上 ${PROBE_URL}:看看地址对不对、服务器开没开、网络通不通。`,
+    verdictOk && verdict === `连不上 ${PROBE_URL}。看看地址对不对、服务器开着没有、网络通不通。`,
     verdict,
   );
   step("Q5 结论排在术语那几行上面", await evalJs(`document.querySelector("#probe").firstElementChild?.classList.contains("probe-verdict")&&!!document.querySelector("#probe .step")`));
   step("Q15 诊断页那一节叫「网络自检」", await evalJs(`[...document.querySelectorAll("#diag h2")].some(h=>h.textContent==="网络自检")`));
   step(
     "Q5 复制前那句说清带走什么",
-    await evalJs(`(()=>{const p=document.getElementById("diag-copy").closest(".row").nextElementSibling;return !!p&&/设备的编号/.test(p.textContent)&&/不含你记的内容和密钥/.test(p.textContent)})()`),
+    await evalJs(`(()=>{const p=document.getElementById("diag-copy").closest(".row").nextElementSibling;return !!p&&/设备的编号/.test(p.textContent)&&/没有你记的内容,也没有密钥/.test(p.textContent)})()`),
   );
   await clearBar();
   await tapSel("#diag-copy");
@@ -315,7 +315,7 @@ const main = async () => {
   await tapSel(`#set-about [data-policy="terms.html"]`);
   step("A12 点「用户协议」开的是应用内那一页", await until(shown("policy-view"), 3000));
   step("A34 上方那行是用户协议的地址", await until(`/\\/terms\\.html$/.test(document.getElementById("policy-canonical").textContent)`, 3000), await evalJs(`document.getElementById("policy-canonical").textContent`));
-  step("A34 「这一份就是适用于你这一只的」那句在", await evalJs(`[...document.querySelectorAll("#policy-view .fine")].some(p=>/适用于你手上这一只朱简/.test(p.textContent))`));
+  step("A34 「这一份就是适用于你这一只的」那句在", await evalJs(`[...document.querySelectorAll("#policy-view .fine")].some(p=>/说的就是你手上这一版朱简/.test(p.textContent))`));
   // 框从不导航(main.ts::showPolicyPage:取回来写进框里)⇒ 框里是哪一份读 data-page,框的地址读不出
   const loaded = await until(`(()=>{const f=document.getElementById("policy-frame");const d=f.contentDocument;return f.dataset.page==="terms.html"&&!!d&&!!d.querySelector('a[href="privacy.html"]')})()`, 6000);
   if (loaded) {
@@ -462,7 +462,7 @@ const main = async () => {
     const formErr = await until(shown("sync-form-err"), 8000);
     const fe = await evalJs(`document.getElementById("sync-form-err").textContent`);
     // 161 / W4 A8(M2):「连不上」按原话分开说了 —— 打到没人听的端口是「连不上服务器:服务器可能没开,或者地址、端口不对」。
-    step("Q4 连不上那句留在表单里", formErr && /^连不上服务器:服务器可能没开/.test(fe), fe);
+    step("Q4 连不上那句留在表单里", formErr && /^连不上服务器。可能是服务器没开/.test(fe), fe);
     step(
       "Q4 …带「网络自检」,测的是刚填的那个地址",
       await evalJs(`document.querySelector("#sync-form-err .err-next")?.getAttribute("data-err-url")===${JSON.stringify(PROBE_URL)}&&document.querySelector("#sync-form-err .err-next").textContent==="网络自检"`),
@@ -500,7 +500,7 @@ const main = async () => {
     // 判到视觉本体(条的底色),别只判 class:中性那档 = 墨底(--ink),绿条 = --ok
     const barBg = await evalJs(`(()=>{const e=document.getElementById("error");const p=document.createElement("i");p.style.cssText="color:var(--ok);display:none";document.body.appendChild(p);const ok=getComputedStyle(p).color;p.style.color="var(--ink)";const ink=getComputedStyle(p).color;p.remove();return JSON.stringify({bg:getComputedStyle(e).backgroundColor,ok,ink})})()`);
     const bb = JSON.parse(barBg);
-    step("A36 「一个字没写,这篇没有建」是中性那档(墨底)、不是绿条", said && bb.bg === bb.ink && bb.bg !== bb.ok, `${await barText()} ${barBg}`);
+    step("A36 「一个字也没写,就没有建这篇」是中性那档(墨底)、不是绿条", said && bb.bg === bb.ink && bb.bg !== bb.ok, `${await barText()} ${barBg}`);
     step("A36 退出后底栏也没有「长文」格", await evalJs(`document.querySelector('#bottombar [data-pane="docs"]').hidden`));
     await clearBar();
     await closePanes();

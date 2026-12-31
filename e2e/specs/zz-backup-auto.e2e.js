@@ -83,12 +83,12 @@ describe("自动备份(笔①-b):开关真落盘 + 失败提示条与去抖", ()
         await browser.execute(() =>
           [...document.querySelectorAll(".settings-panel button")]
             .map((b) => b.textContent.trim())
-            .some((t) => t === "开启自动备份" || t === "停用自动备份"),
+            .some((t) => t === "打开自动备份" || t === "关掉自动备份"),
         ),
       { timeout: 5000, timeoutMsg: "「自动备份」那一节该渲染出来" },
     );
 
-    await clickByText("开启自动备份");
+    await clickByText("打开自动备份");
     await browser.waitUntil(async () => (await invoke("backup_auto_status")).enabled === true, {
       timeout: 5000,
       timeoutMsg: "开关要真的落进 .backup-auto.json",
@@ -99,13 +99,13 @@ describe("自动备份(笔①-b):开关真落盘 + 失败提示条与去抖", ()
     const texts = await browser.execute(() =>
       [...document.querySelectorAll(".bkup-body .settings-sub")].map((n) => n.textContent),
     );
-    expect(texts.join(" ")).toContain(`保留最近 ${st.keep} 份`);
+    expect(texts.join(" ")).toContain(`留最近 ${st.keep} 份`);
     // ⛔ 那句承诺的措辞不许写成绝对形(残余 TOCTOU 就是它的反例,设计审三弹 M2)。
-    expect(texts.join(" ")).toContain("不再管这个文件");
+    expect(texts.join(" ")).toContain("不会再去动它");
     expect(texts.join(" ")).not.toContain("永远不会被自动删除");
 
     // 再关回去:同样落盘。
-    await clickByText("停用自动备份");
+    await clickByText("关掉自动备份");
     await browser.waitUntil(async () => (await invoke("backup_auto_status")).enabled === false, {
       timeout: 5000,
       timeoutMsg: "关也要落盘",

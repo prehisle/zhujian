@@ -18,7 +18,7 @@
 //       再次编辑(停在篇首)光标在末尾;长文列表第一行没写 # 时不加粗。
 //  A44  归档卡画标签。
 //  A50  「全部归档」不是主色的字(规范:颜色不用于常驻入口)。
-//  Q1   长文编辑:新篇左上那枚也叫「← 回到正文」;顶上那行「草稿已存在本机 · 离开就存成一版」;离开说「已存成一篇,在「长文」页」/「已存成一版」。
+//  Q1   长文编辑:新篇左上那枚也叫「← 回到正文」;顶上那行「草稿存在这台上了,离开时会存成一版」;离开说「已存成一篇,在「长文」页」/「已存成一版」。
 //  Q4   删长文不问、给【撤销】。
 //  A32  上一版末行没带换行、补一段之后比对:那一行不再先红一遍再绿一遍。
 //  A46  从回收站进搜索 → 点结果 → 返回两下 = 回到回收站(真返回键)。
@@ -459,7 +459,7 @@ const main = async () => {
       step("Q1 新篇左上那枚叫「‹ 正文」", await evalJs(`document.querySelector("#docs-body .doc-bar button").textContent==="‹ 正文"`));
       const v1 = `${M} 长文\n第一段`; // 末行不带换行(A32 的前提)
       await evalJs(`(()=>{const a=document.querySelector("#docs-body textarea.doc-area");a.value=${J(v1)};a.dispatchEvent(new Event("input",{bubbles:true}));return 1})()`);
-      step("Q1 顶上那行「草稿已存在本机 · 离开就存成一版」", await until(`document.querySelector("#docs-body .doc-status")?.textContent==="草稿已存在本机 · 离开就存成一版"`, 3000));
+      step("Q1 顶上那行「草稿存在这台上了,离开时会存成一版」", await until(`document.querySelector("#docs-body .doc-status")?.textContent==="草稿存在这台上了,离开时会存成一版"`, 3000));
       await snap("Q1-draft-line");
       await dropIme();
       await clearBar();
@@ -523,8 +523,8 @@ const main = async () => {
       step("Q4 删长文不弹确认条", await evalJs(`document.getElementById("confirmbar").hidden`));
       const docsLeft = (await inv("list_docs")).length;
       step(
-        docsLeft === 0 ? "Q4 / Q13 删的是最后一篇:回执补半句「「长文」格会收起…」带撤销" : "Q4 回执「已移入回收站」带撤销",
-        (await barIs((docsLeft === 0 ? /^已移入回收站。「长文」格会收起,再写一篇点 ＋ → 长文/ : /^已移入回收站/).toString(), 5000)) && (await barActs()).includes("撤销"),
+        docsLeft === 0 ? "Q4 / Q13 删的是最后一篇:回执补半句「「长文」这一格会收起来…」带撤销" : "Q4 回执「已移入回收站」带撤销",
+        (await barIs((docsLeft === 0 ? /^已移入回收站。「长文」这一格会收起来,想再写一篇,点 ＋ → 长文/ : /^已移入回收站/).toString(), 5000)) && (await barActs()).includes("撤销"),
         await barText(),
       );
       await snap("Q4-doc-deleted");

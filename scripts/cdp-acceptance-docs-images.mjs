@@ -355,7 +355,7 @@ try {
   await back();
   await sleep(300);
   ok(await inEditor(), "⑫ 取图在飞时返回 ⇒ 留在编辑器");
-  ok(/图还在加/.test((await bar()) ?? ""), "⑫ 明说「图还在加」", await bar());
+  ok(/图还没加完/.test((await bar()) ?? ""), "⑫ 明说「图还没加完」", await bar());
   await ev(`window.__pickGo()`);
   await waitFor(`document.querySelectorAll("#docs-body .doc-imgs .thumbs .thumb").length === 3`, "放行后 3 张");
   await back();

@@ -340,7 +340,7 @@
     // 907 T12(用户拍):行上只写总数,分开的说法挪进读屏名(aria-label);两样都与库对得上。
     const tc = trow(ids.tFold).querySelector(".tcount");
     ok("Q12 计数:行上写总数、读屏名写「N 条随记 · M 张卡片」,都与库对得上", tc.textContent.trim() === String(fold.notes.length + fold.docs.length + nTasksFold) && (tc.getAttribute("aria-label") ?? "").replace(/\s/g, "") === `${fold.notes.length}条随记·${nTasksFold}张卡片`, { text: tc.textContent, aria: tc.getAttribute("aria-label") });
-    ok("Q12 页尾说明:点名字改名删除、点色点改颜色", $("topics-pane").querySelector("p.fine").textContent.includes("点名字改名、删除") && $("topics-pane").querySelector("p.fine").textContent.includes("点色点改颜色"));
+    ok("Q12 页尾说明:点名字改名删除、点色点换颜色", $("topics-pane").querySelector("p.fine").textContent.includes("点名字可以改名、删除") && $("topics-pane").querySelector("p.fine").textContent.includes("点色点换颜色"));
     // A16 标签页展开
     click(trow(ids.tFold).querySelector(".tcount"));
     const tb = await until(() => $("topics-list").querySelector(`.tbody[data-body="${ids.tFold}"]`), 2000);
@@ -361,7 +361,7 @@
     click(trow(ids.tKeep).querySelector(".tname"));
     const kindAdd = await until(() => trow(ids.tKeep)?.querySelector(".tk-add"), 2000);
     click(kindAdd);
-    ok("Q12 类型框下一行说明", !!(await until(() => $("topics-list").querySelector(".tk-hint")?.textContent.includes("类型是给标签归一类"), 2000)));
+    ok("Q12 类型框下一行说明", !!(await until(() => $("topics-list").querySelector(".tk-hint")?.textContent.includes("类型是给标签归归类"), 2000)));
     $("topics-list").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await until(() => !$("topics-list").querySelector(".tk-input"), 2000);
 
@@ -420,7 +420,7 @@
     click(trow(ids.tKeep));
     await until(() => trow(ids.tKeep)?.classList.contains("mkeep"), 2000);
     ok("Q5 第一击:那枚高亮(要留下的)", trow(ids.tKeep).classList.contains("mkeep") && getComputedStyle(trow(ids.tKeep)).outlineStyle === "solid");
-    ok("Q5 提示换成「把谁并进「X」?」", $("topics-list").querySelector(".mhint-txt").textContent === `把谁并进「${M}留」?点要并进来的标签`);
+    ok("Q5 提示换成「把谁并进「X」?」", $("topics-list").querySelector(".mhint-txt").textContent === `把哪个标签并进「${M}留」?点一下它`);
     click(trow(ids.tFold));
     await until(() => !bar.hidden, 2000);
     ok("Q5 确认句:把后点的并入先点的", $("confirmbar-q").textContent.startsWith(`把「${M}并」并入「${M}留」?`), $("confirmbar-q").textContent);

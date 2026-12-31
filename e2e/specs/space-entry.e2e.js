@@ -83,7 +83,7 @@ describe("411/D2 空间入口分层(单空间藏徽章,同步面兜底)", () => 
     await hint.waitForExist({ timeout: 3000 });
     const text = await hint.getText();
     // 两半都要有:这条路加的是**新空间**;并进主空间走的是同步面板那条「用配对码加入」。
-    expect(text).toContain("作为一个新空间加到这台电脑");
+    expect(text).toContain("加到这台电脑上,变成一个新空间");
     expect(text).toContain("用配对码加入");
     // 收摊:表单里的「取消」在没有在途加入时就是关菜单。
     await clickByText(".space-menu .space-form button", "取消");

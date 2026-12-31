@@ -13,16 +13,16 @@ export const reminder = defineMessages({
   //   ②范围照指南与电脑统一成「逾期、今天到期与 {days} 天内到期」——通知那句 158 起本来就带「{days} 天内 K」(main.ts::dueDigest),
   //   是这段说明落下了;响不响仍只看逾期 + 今天。{days} 由 main.ts 的 DUE_SOON_DAYS 注入(⛔ 别写死)。
   // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 reminder.more({days} 跟着搬了过去)(节下那只「说明」折叠)。
-  "reminder.sub": { zh: "只有朱简开在屏幕上时才会响:切到别的应用、锁了屏、或者被关掉,到点都不会响(回到朱简时今天还没报过,就补报一次)。", en: "It only fires while Zhujian is on screen: if you switch to another app, lock the screen, or close Zhujian, nothing fires at that time (when you come back and today's has not gone out yet, it reports once)." },
-  "reminder.more": { zh: "每天到点用一条系统通知报逾期、今天到期与 {days} 天内到期的卡片数,和看板页上那枚到期钮说的一样;只在有逾期或今天到期时才响,每天至多一条。只数当前空间。开关与时刻只属于这台设备,不同步到别的设备。", en: "At the set time each day, one system notification reports cards overdue, due today, and due within {days}d, the same line as the due button on the Boards page. It only fires when something is overdue or due today, at most once a day. Counts the current space only. The switch and time are per-device and never synced." },
+  "reminder.sub": { zh: "朱简要开在屏幕上才会提醒。切到别的应用、锁了屏,或者关掉了,到时间都不会响;等你回到朱简,今天还没提醒过的话,会补一次。", en: "It only fires while Zhujian is on screen: if you switch to another app, lock the screen, or close Zhujian, nothing fires at that time (when you come back and today's has not gone out yet, it reports once)." },
+  "reminder.more": { zh: "每天到了你定的时间会发一条系统通知,告诉你有几张卡片逾期了、几张今天到期、几张 {days} 天内到期,数字和看板上那枚到期按钮一样。没有逾期、也没有今天到期的,那天就不响。只算现在这个空间的。开关和时间每台设备各设各的,不会同步。", en: "At the set time each day, one system notification reports cards overdue, due today, and due within {days}d, the same line as the due button on the Boards page. It only fires when something is overdue or due today, at most once a day. Counts the current space only. The switch and time are per-device and never synced." },
   "reminder.on": { zh: "开", en: "On" },
   "reminder.off": { zh: "关", en: "Off" },
   "reminder.everyDay": { zh: "每天", en: "Daily at" },
   "reminder.test": { zh: "试一条", en: "Send test" },
-  "reminder.testSent": { zh: "已发送,请下拉看通知栏", en: "Sent, pull down to check your notifications" },
-  "reminder.testEmpty": { zh: "目前没有今天到期或已逾期的卡片", en: "No cards due today or overdue right now" },
+  "reminder.testSent": { zh: "发出去了,下拉看看通知栏里有没有", en: "Sent, pull down to check your notifications" },
+  "reminder.testEmpty": { zh: "现在没有逾期或今天到期的卡片", en: "No cards due today or overdue right now" },
   "reminder.saved": { zh: "已保存,每天 {time} 报一次", en: "Saved, daily at {time}" },
   "reminder.notifTitle": { zh: "截止提醒", en: "Due reminder" },
   "reminder.spaceLine": { zh: "「{name}」{sum}", en: "{name}: {sum}" },
-  "reminder.permDenied": { zh: "系统没允许朱简发通知:去系统「设置 → 应用 → 朱简 → 通知」里打开", en: "Notifications are not allowed. Turn them on in Settings › Apps › Zhujian › Notifications" },
+  "reminder.permDenied": { zh: "系统没让朱简发通知。去系统「设置 → 应用 → 朱简 → 通知」里打开就行", en: "Notifications are not allowed. Turn them on in Settings › Apps › Zhujian › Notifications" },
 });

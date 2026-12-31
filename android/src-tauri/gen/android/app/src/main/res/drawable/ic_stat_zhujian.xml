@@ -1,20 +1,25 @@
 <!--
-  通知栏小图标:应用图标里那滴墨(路径抄自母版 shared/icon.svg,改形时一起改)。
+  通知栏小图标:应用图标里那个「朱」字(路径抄自母版 shared/icon.svg,改形时一起改)。
 
-  ⛔ 只画墨滴,不画印的底板:系统只取这张图的透明度、整块染色;Android 12 起还把它画进一枚
+  ⛔ 只画字,不画底板:系统只取这张图的透明度、整块染色;Android 12 起还把它画进一枚
   `iconColor` 填色的圆里 —— 带底板进去就是一团白。底色那半交给系统:`platform.ts` 给的
-  `iconColor` 就是印的朱红(与 `values/ic_launcher_background.xml` 同值)。
+  `iconColor` 就是图标的墨色(与 `values/ic_launcher_background.xml` 同值)。
 
-  视口取 18 格、墨滴移到正中:在 24dp 里高约 19dp,四边至少留 2dp;18dp 的状态栏上看得清。
+  视口取 20 格、字移到正中:在 24dp 里高约 21dp,四边至少留 1.5dp。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="18"
-    android:viewportHeight="18">
-  <group android:translateX="-3" android:translateY="-2.4">
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+  <group android:translateX="-2" android:translateY="-2">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        android:pathData="M4.3 7.2a2.4 2.4 0 1 1 4.8 0a2.4 2.4 0 1 1-4.8 0Z" />
   </group>
 </vector>

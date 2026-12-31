@@ -51,7 +51,6 @@
         --on-seal: #ffffff;
         --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
         --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
-        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
         /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
@@ -126,7 +125,6 @@
           --on-seal: #1c1a18;
           --seal-tint: rgba(225, 223, 221, 0.12);
           --seal-line: rgba(225, 223, 221, 0.28);
-          --logo: #c14538;
           --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
           --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
           --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
@@ -1217,8 +1215,9 @@
     <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="seal" viewBox="0 0 24 24">
-        <rect width="24" height="24" rx="7" style="fill:var(--logo)" />
-        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        <rect width="24" height="24" rx="6" fill="#34312E" />
+        <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+        <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
       </symbol>
     </svg>
 

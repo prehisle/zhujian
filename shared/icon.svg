@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- 应用图标的母版:朱砂方印,中间一滴墨。改形、改色只改这里,再跑 node scripts/icons.mjs(各平台、各商店的图都由它出)。
-       另有三处要手抄同一条墨滴路径:notebook.html 侧栏左上角、site/index.html 的 #seal、安卓通知小图标 ic_stat_zhujian.xml。 -->
-  <rect width="24" height="24" rx="7" fill="#B3402B"/>
-  <path fill="#F3EEE3" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z"/>
+  <!-- 应用图标的母版:墨底一个「朱」字,头一撇换成一点红。底色取墨,和五套配色都不抢,所以到处都用这一枚、不跟着配色变。
+       改形、改色只改这里,再跑 node scripts/icons.mjs(各平台、各商店的图都由它出)。
+       另有三处要手抄:notebook.html 侧栏左上角、site/index.html 的 #seal、安卓通知小图标 ic_stat_zhujian.xml。 -->
+  <rect width="24" height="24" rx="6" fill="#34312E"/>
+  <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+  <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
 </svg>

@@ -140,7 +140,7 @@
     ft.dispatchEvent(new Event("input", { bubbles: true }));
     const emp = await until(() => document.querySelector("#timeline p.empty"));
     const et = emp?.textContent ?? "";
-    ok("空态点名标签那层", et.includes(`「${LONG}」下没有匹配「zzq绝无此词」的随记`), { et });
+    ok("空态点名标签那层", et.includes(`「${LONG}」下没有找到带「zzq绝无此词」的随记`), { et });
     ft.value = "";
     ft.dispatchEvent(new Event("input", { bubbles: true }));
     const allPill = [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.startsWith("所有"));

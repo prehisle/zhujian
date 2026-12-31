@@ -159,19 +159,19 @@ try {
   await scan(DENY("NotAllowedError", "Permission denied"));
   await until(`!document.getElementById("error").hidden`);
   st = await ev(STATE);
-  step("⑥ 没给相机权限 ⇒ 说清怎么办、层收", closed(st) && /没有相机权限.*系统设置/.test(st.error), st);
+  step("⑥ 没给相机权限 ⇒ 说清怎么办、层收", closed(st) && /还不能用相机.*系统设置/.test(st.error), st);
 
   await scan(DENY("NotReadableError", "Could not start video source"));
   await until(`!document.getElementById("error").hidden`);
   st = await ev(STATE);
-  step("⑦ 相机打不开 ⇒ 带系统原话、指到手动输入", closed(st) && /相机用不了\(Could not start video source\).*手动输入/.test(st.error), st);
+  step("⑦ 相机打不开 ⇒ 带系统原话、指到手动输入", closed(st) && /相机打不开\(Could not start video source\).*手动输入/.test(st.error), st);
 
   await scan(BLANK);
   await until(`document.getElementById("scan-video").videoWidth > 0`);
   await ev(`__cam.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event("ended"))`);
   await sleep(100);
   st = await ev(STATE);
-  step("⑧ 扫到一半相机断了 ⇒ 说出来、层收", closed(st) && /相机用不了/.test(st.error), st);
+  step("⑧ 扫到一半相机断了 ⇒ 说出来、层收", closed(st) && /相机打不开/.test(st.error), st);
 
   await scan(SHOW("https://example.com/not-ours"));
   await until(`!document.getElementById("error").hidden`);

@@ -195,7 +195,7 @@ describe("加密备份(笔①-a):仪式 → 备份 → 产物在列", () => {
       timeout: 5000,
       timeoutMsg: "核对通过后「立即备份」那一行该照实说「码已核对,但还没有备份」",
     });
-    expect(await runDesc()).toContain("备份码已核对");
+    expect(await runDesc()).toContain("备份码核对好了");
     expect(await browser.execute(() => document.querySelector(".bkup-body").textContent)).not.toContain("备份已设置好");
     void body;
   });
@@ -435,10 +435,10 @@ describe("加密备份(笔①-a):仪式 → 备份 → 产物在列", () => {
         (n) => n.textContent.trim(),
       ),
     );
-    expect(leads.some((l) => l.includes("绝不覆盖任何现有数据"))).toBe(true);
+    expect(leads.some((l) => l.includes("不会覆盖你现有的任何内容"))).toBe(true);
     expect(leads.some((l) => l.includes("不同步"))).toBe(true);
     expect(leads.some((l) => l.includes("多出一个空间"))).toBe(true);
-    for (const grain of ["不能取消", "没有进度", "3 倍"]) {
+    for (const grain of ["不能取消", "看不到进度", "3 倍"]) {
       expect(leads.some((l) => l.includes(grain))).toBe(true);
     }
     // ⭐ **提示必须在按钮之前**,否则用户是在等待时才读到「不能取消」(同 L2):
@@ -450,7 +450,7 @@ describe("加密备份(笔①-a):仪式 → 备份 → 产物在列", () => {
     );
     const goAt = order.findIndex((x) => x === "BTN:开始恢复");
     expect(goAt).toBeGreaterThan(0);
-    for (const grain of ["绝不覆盖任何现有数据", "不同步", "多出一个空间", "不能取消"]) {
+    for (const grain of ["不会覆盖你现有的任何内容", "不同步", "多出一个空间", "不能取消"]) {
       const at = order.findIndex((x) => x.startsWith("P:") && x.includes(grain));
       expect(at).toBeGreaterThanOrEqual(0);
       expect(at).toBeLessThan(goAt);

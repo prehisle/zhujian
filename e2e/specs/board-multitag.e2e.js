@@ -221,17 +221,17 @@ describe("任务看板 · 多标签筛选(OR/并集)", () => {
       browser.execute(() => document.querySelector("#topic-filter .tf-hint")?.textContent.trim() ?? null);
 
     await clickPill(idA); // 单击 = 只筛甲
-    await browser.waitUntil(async () => (await hintText()) === "按住 Ctrl 点另一枚可多选", {
+    await browser.waitUntil(async () => (await hintText()) === "按住 Ctrl 再点另一个,可以多选", {
       timeout: 8000,
       timeoutMsg: "选 1 枚具体标签时,行尾说明位没在教 Ctrl 多选那个手势",
     });
     // ⚠ 别退回 toHaveText,见 support.js:这句连「确实显示」一起断(#116:它住在「筛选」那一块里,开着才看得见)。
     await boardFilter(true);
-    expect(await shownText($("#topic-filter .tf-hint"))).toBe("按住 Ctrl 点另一枚可多选");
+    expect(await shownText($("#topic-filter .tf-hint"))).toBe("按住 Ctrl 再点另一个,可以多选");
     await boardFilter(false);
 
     await ctrlPill(idB); // Ctrl+单击 = 把乙加进选集
-    await browser.waitUntil(async () => (await hintText()) === "2 个标签 · 挂任一个都算", {
+    await browser.waitUntil(async () => (await hintText()) === "选了 2 个标签 · 有其中一个就算", {
       timeout: 8000,
       timeoutMsg: "选 2 枚时,行尾说明位没说清这是并集",
     });

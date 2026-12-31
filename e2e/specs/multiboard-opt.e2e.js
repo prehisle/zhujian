@@ -153,7 +153,7 @@ describe("多看板优化 · 桌面", () => {
     });
     await browser.waitUntil(async () => (await st()).empty !== null, { timeout: 8000, timeoutMsg: "周报看板没出空态" });
     let x = await st();
-    expect(x.empty).toContain("归档了 1 张"); // 只数这块(种子看板那张不算)
+    expect(x.empty).toContain("有 1 张已经归档"); // 只数这块(种子看板那张不算)
     expect(x.empty).toContain("放进看板"); // 非默认看板不说「转待办」
     expect(x.empty).not.toContain("转待办");
     expect(x.sealN).toBe("1");
@@ -335,7 +335,7 @@ describe("多看板优化 · 桌面", () => {
     await browser.waitUntil(() => cardShown(T), { timeout: 8000 });
     await boardAction(T, "还原");
     await browser.waitUntil(
-      async () => (await browser.execute(() => document.querySelector(".undo-toast .undo-text")?.textContent ?? "")).startsWith("已还原:它原来那一列已经删了"),
+      async () => (await browser.execute(() => document.querySelector(".undo-toast .undo-text")?.textContent ?? "")).startsWith("已还原。它原来那一列已经删了"),
       { timeout: 8000, timeoutMsg: "还原回已删的空列,回执没说进了收容区" },
     );
     await browser.waitUntil(async () => browser.execute(() => !!document.querySelector("#board-nav .bn-holding")), {
@@ -525,12 +525,12 @@ describe("多看板优化 · 桌面", () => {
       }
       expect(row.blocked).toBe(true);
       expect(row.aria).toBe("true");
-      expect(row.title).toContain(`默认看板「${SEED}」现在没有能放新卡片的列`);
+      expect(row.title).toContain(`默认看板「${SEED}」里没有能放新卡片的列`);
       expect(row.into).toBe(true); // 出路:放进别的看板
       await browser.execute(() =>
         [...document.querySelectorAll(".hk-menu .hk-item")].find((x) => x.querySelector(".hk-label")?.textContent === "转待办").click(),
       );
-      await browser.waitUntil(async () => (await flashText()).includes("现在没有能放新卡片的列"), {
+      await browser.waitUntil(async () => (await flashText()).includes("里没有能放新卡片的列"), {
         timeout: 5000,
         timeoutMsg: "点了淡着的「转待办」没说原因",
       });
@@ -600,7 +600,7 @@ describe("多看板优化 · 桌面", () => {
     await browser.waitUntil(async () => (await tasks()).some((t) => t.title === `${P}周报上的卡`), { timeout: 5000 });
     await menuOf(FLOW);
     await pick("删除这块看板");
-    await browser.waitUntil(async () => (await flashText()).includes("先把这块看板上的 1 张卡挪走"), { timeout: 5000, timeoutMsg: "不空的看板删除没响亮拒" });
+    await browser.waitUntil(async () => (await flashText()).includes("先把这块看板上的 1 张卡片挪走"), { timeout: 5000, timeoutMsg: "不空的看板删除没响亮拒" });
     expect((await boards()).find((b) => b.id === flow).deleted).toBe(false);
 
     // 空的那块:问一次,确认就删

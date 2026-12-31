@@ -55,7 +55,6 @@
         --on-seal: #ffffff;
         --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
         --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
-        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
         /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
@@ -130,7 +129,6 @@
           --on-seal: #1c1a18;
           --seal-tint: rgba(225, 223, 221, 0.12);
           --seal-line: rgba(225, 223, 221, 0.28);
-          --logo: #c14538;
           --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
           --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
           --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
@@ -1221,8 +1219,9 @@
     <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="seal" viewBox="0 0 24 24">
-        <rect width="24" height="24" rx="7" style="fill:var(--logo)" />
-        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        <rect width="24" height="24" rx="6" fill="#34312E" />
+        <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+        <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
       </symbol>
     </svg>
 
@@ -1414,7 +1413,7 @@
       <section class="download" id="download">
         <div class="wrap">
           <h2 class="section-title" data-i18n="dl.title">下载</h2>
-          <p class="section-lead" data-i18n="dl.lead">Windows 和安卓是正式版,有新版本会提示你。鸿蒙版在华为应用市场里更新。macOS 和 Linux 还是尝鲜版。没有 iPhone 版。</p>
+          <p class="section-lead" data-i18n="dl.lead">Windows 和安卓是正式版,有新版本会告诉你。鸿蒙版在华为应用市场里更新。macOS 和 Linux 还是尝鲜版。iPhone 版还没有。</p>
 
           <!-- 版本号刻意留在 markup 里、不进字典;字典只装那半句需要翻的机型说明。
                ⚠ 这一页的版本号有**两种写法**:显示用的 `· v<版本>` 与下载 href 里的包名
@@ -1426,13 +1425,13 @@
               <div class="os">Windows</div>
               <div class="meta"><span data-i18n="dl.winMeta">10 / 11 · 64 位</span> · v0.2.51</div>
               <span class="btn btn-primary" data-i18n="dl.winBtn">下载安装包</span>
-              <div class="dl-hint" data-i18n="dl.winHint">安装包没买签名证书,下载和安装时 Windows 会各拦一次。装好后,它在系统托盘里。</div>
+              <div class="dl-hint" data-i18n="dl.winHint">我还没买 Windows 的签名证书,所以下载和安装时系统会各拦一次。装好以后,朱简会待在系统托盘里。</div>
             </a>
             <a class="dl-card" href="https://zhujian.app/updates/zhujian_0.3.47_aarch64.apk">
               <div class="os">Android</div>
               <div class="meta"><span data-i18n="dl.androidMeta">11+ · 64 位</span> · v0.3.47</div>
               <span class="btn btn-primary" data-i18n="dl.apkBtn">下载 APK</span>
-              <div class="dl-hint" data-i18n="dl.apkHint">首次安装要允许「未知来源」,更新也要你点一下装。</div>
+              <div class="dl-hint" data-i18n="dl.apkHint">第一次装要允许「未知来源」,以后更新也要你点一下安装。</div>
             </a>
             <!-- 鸿蒙:商店链接,⛔ 刻意不印版本号 —— 它自成一条版本线(与安卓解绑),
                  bump-version.mjs 只认桌面 / 安卓两侧,印了就是没人核的第五处;商店页自己会显版本。
@@ -1447,7 +1446,7 @@
                卡降成一行,链接一个没少,发版全文替换那一步该数到的处数不变。 -->
           <p class="dl-trial">
             <span class="trial-tag" data-i18n="dl.trialTag">尝鲜版</span>
-            <span data-i18n="dl.trialLine">macOS(Apple 芯片)没做苹果公证,第一次打开要到系统设置里放行;Linux(x86_64)的 Wayland 桌面不许软件自己登记全局快捷键,要在系统里绑一次,设置里写着怎么绑。</span>
+            <span data-i18n="dl.trialLine">macOS 版(Apple 芯片)还没做苹果公证,第一次打开要到系统设置里允许一下。Linux 版(x86_64)如果用的是 Wayland 桌面,全局快捷键要自己到系统里加一次,朱简的设置里写了怎么加。</span>
             <a href="https://zhujian.app/updates/zhujian_0.2.51_aarch64.dmg" data-i18n="dl.macBtn">下载 dmg</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.51_amd64.AppImage">AppImage</a>
             <a href="https://zhujian.app/updates/zhujian_0.2.51_amd64.deb">.deb</a>
@@ -1462,8 +1461,8 @@
             <a href="https://zhujian.app/updates/SHA256SUMS-android.txt" data-i18n="dl.sumsAndroid">安卓版</a>
             <a href="/docs/verify.html" data-i18n="dl.verifyHow">怎么核</a>
           </p>
-          <p class="dl-foot" data-i18n="dl.foot">电脑版自己更新时,会先核对更新包上的签名再装。</p>
-          <p class="dl-mail" data-i18n="dl.mail">有问题发邮件到 support@zhujian.app</p>
+          <p class="dl-foot" data-i18n="dl.foot">电脑版更新自己之前,会先核对更新包的签名,对得上才装。</p>
+          <p class="dl-mail" data-i18n="dl.mail">有问题就写信给我:support@zhujian.app</p>
         </div>
       </section>
       <!-- ───────── /下载 ───────── -->

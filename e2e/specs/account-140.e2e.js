@@ -189,7 +189,7 @@ describe("「账户」页(#140)", () => {
   it("账户在另一台上被注销了:说明白、给「关掉同步」,不叫人去重置;服务器又认这台时自己收", async () => {
     const closed = await see(CLOSED, (g) => g.buttons.includes("关掉同步"), "账户已注销");
     expect(await $(".sync-panel .sync-stateline b").getText()).toBe("这个账户已注销");
-    expect(closed.notes).toEqual(["这台上的内容都还在,之后在这台记的只留在这台。", "想再同步:先关掉同步,再重新创建账户。"]);
+    expect(closed.notes).toEqual(["这台上的内容都还在。以后在这台记的,也只留在这台。", "想再同步的话,先关掉同步,再重新创建一个账户。"]);
     expect(closed.buttons).toEqual(["关掉同步", "空间…", "账户…"]);
     expect(closed.side).toBe("已不再同步");
     // 被移出 / 被停用那一形不给「关掉同步」:它们还可能回得来。
@@ -212,7 +212,7 @@ describe("「账户」页(#140)", () => {
       await see({ account: FREE }, (g) => g.buttons.includes("注销账户…"), "账户页");
       if (deep) await click("注销账户…");
       const home = await see(CLOSED, (g) => g.buttons.includes("关掉同步"), deep ? "从注销确认页回来" : "从账户页回来");
-      expect(home.notes[0]).toBe("这台上的内容都还在,之后在这台记的只留在这台。");
+      expect(home.notes[0]).toBe("这台上的内容都还在。以后在这台记的,也只留在这台。");
     }
   });
 });

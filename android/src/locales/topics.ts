@@ -3,14 +3,14 @@ import { defineMessages } from "./entry";
 
 export const topics = defineMessages({
   "topics.loading": { zh: "读取中…", en: "Loading…" },
-  "topics.loadFailed": { zh: "标签读取失败:{error}", en: "Could not load tags: {error}" },
-  "topics.empty": { zh: "还没有标签。点上方「+ 新建标签」直接建一个,或在卡片上打标签。", en: "No tags yet. Tap “+ New tag” above to create one, or tag an item on its card." },
+  "topics.loadFailed": { zh: "没能读出标签:{error}", en: "Could not load tags: {error}" },
+  "topics.empty": { zh: "还没有标签。点上面的「+ 新建标签」建一个,或者直接在卡片上打。", en: "No tags yet. Tap “+ New tag” above to create one, or tag an item on its card." },
   "topics.kindPh": { zh: "类型(如 人名)", en: "Kind (e.g. Person)" },
   "topics.kindSave": { zh: "存", en: "Save" },
   "topics.kindClear": { zh: "清", en: "Clear" },
   "topics.kindAdd": { zh: "+ 类型", en: "+ Kind" },
   // 159(W3 Q12,WM-30):类型框下一行小字说它是干什么的。
-  "topics.kindHint": { zh: "类型是给标签归一类(比如「人名」),随记页和看板的【筛选】里就能按类型筛;不填就是没有类型。", en: "A kind groups tags (e.g. Person); Filter on Notes and the board can then narrow by kind. Leave it empty for none." },
+  "topics.kindHint": { zh: "类型是给标签归归类,比如「人名」。填了以后,随记和看板的【筛选】里就能按类型筛;不填也行。", en: "A kind groups tags (e.g. Person); Filter on Notes and the board can then narrow by kind. Leave it empty for none." },
   "topics.dragHint": { zh: "拖动排序", en: "Drag to reorder" },
   // 行上的计数(159 / W3 Q12,WM-27 / X-11):照桌面分开写,可见中文与桌面那两句同(键空间各自独立)。
   "topics.counts": { zh: "{ideas} 条随记 · {tasks} 张卡片", en: "{ideas} {ideas|note|notes} · {tasks} {tasks|card|cards}" },
@@ -34,7 +34,7 @@ export const topics = defineMessages({
   // 删除(user-44 第三刀):改名态里的第三枚钮 → 底部两拍确认条。话术要说清
   // core 的真语义 —— 只摘标签、条目内容不动(0 挂载用简版,「0 项」是句空话)。
   "topics.deleteBtn": { zh: "删除", en: "Delete" },
-  "topics.deleteQ": { zh: "删除标签「{name}」?{n} 项只摘掉这枚标签,内容不动", en: "Delete tag “{name}”? It comes off {n} {n|item|items}; their content stays." },
+  "topics.deleteQ": { zh: "删除标签「{name}」?有 {n} 条会去掉这个标签,内容不动", en: "Delete tag “{name}”? It comes off {n} {n|item|items}; their content stays." },
   "topics.deleteQEmpty": { zh: "删除标签「{name}」?", en: "Delete tag “{name}”?" },
   "topics.deleteYes": { zh: "删除", en: "Delete" },
   "topics.deleted": { zh: "已删除标签", en: "Tag deleted" },
@@ -42,10 +42,10 @@ export const topics = defineMessages({
   // **先点的留下、后点的并进来**(此前手机先点的是被并掉的,与桌面正好相反)。
   "topics.mergeBtn": { zh: "合并", en: "Merge" },
   "topics.mergePickKeep": { zh: "先点要留下的标签", en: "First tap the tag to keep" },
-  "topics.mergePickInto": { zh: "把谁并进「{name}」?点要并进来的标签", en: "Fold which tag into “{name}”? Tap it" },
+  "topics.mergePickInto": { zh: "把哪个标签并进「{name}」?点一下它", en: "Fold which tag into “{name}”? Tap it" },
   "topics.mergeCancel": { zh: "取消", en: "Cancel" },
-  "topics.mergeQ": { zh: "把「{source}」并入「{target}」?{n} 项转挂「{target}」,「{source}」删除", en: "Fold “{source}” into “{target}”? {n} {n|item|items} will re-tag to “{target}”; “{source}” is deleted." },
-  "topics.mergeQEmpty": { zh: "把「{source}」并入「{target}」?「{source}」删除", en: "Fold “{source}” into “{target}”? “{source}” is deleted." },
+  "topics.mergeQ": { zh: "把「{source}」并进「{target}」?{n} 条会改挂「{target}」,「{source}」会删掉", en: "Fold “{source}” into “{target}”? {n} {n|item|items} will re-tag to “{target}”; “{source}” is deleted." },
+  "topics.mergeQEmpty": { zh: "把「{source}」并进「{target}」?「{source}」会删掉", en: "Fold “{source}” into “{target}”? “{source}” is deleted." },
   "topics.mergeYes": { zh: "并入", en: "Merge" },
   "topics.merged": { zh: "已合并", en: "Merged" },
   // 新建标签(user-44 第二刀):面头按钮开一行输入框,与改名行同形。

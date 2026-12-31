@@ -88,7 +88,7 @@ describe("搜索(按内容跨状态查找想法)", () => {
     await goNotebook("search");
     await typeQuery("E2E绝不存在的词xyz");
 
-    const big = await $(".big*=没有匹配");
+    const big = await $(".big*=没有找到");
     await big.waitForExist({ timeout: 10000 });
 
     // Clearing the box returns to the idle prompt.
@@ -99,9 +99,9 @@ describe("搜索(按内容跨状态查找想法)", () => {
     // ⚠ 别紧接着 `getText()`:空态带入场动画(`rise`,从透明起),WebDriver 对「还没显形」的元素回空串 ——
     //    898 / 900 两趟全量各红过一次、单跑恒绿,就是读在了淡入的头几十毫秒里。⇒ 等它读得到字。
     let seen = "";
-    await browser.waitUntil(async () => (seen = await idle.getText()).includes("里查找"), {
+    await browser.waitUntil(async () => (seen = await idle.getText()).includes("里找"), {
       timeout: 5000,
-      timeoutMsg: "空着的那一态没出现「…里查找」",
+      timeoutMsg: "空着的那一态没出现「…里找」",
     }).catch((e) => { throw new Error(`${e.message};最后读到 ${JSON.stringify(seen)}`); });
     await expect(await $(".hit")).not.toExist();
   });

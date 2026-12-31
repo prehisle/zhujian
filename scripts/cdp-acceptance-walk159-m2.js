@@ -174,7 +174,7 @@
       db: db.length,
     });
     ok("Q8 …N = 画出来的卡数", hitCards().length === db.length);
-    ok("A4 有结果时也写「改过的旧版本也一起搜」", $("search-results").querySelector(".hit-head")?.textContent.includes("改过的旧版本都一起搜"));
+    ok("A4 有结果时也写「改过的旧版本也一起搜」", $("search-results").querySelector(".hit-head")?.textContent.includes("改过的旧版本,都会一起搜"));
     const fc = hitCard(ids.flow[0]);
     const marks = [...(fc?.querySelectorAll(".content mark.hit") ?? [])].map((m) => m.textContent);
     ok("Q8 命中词标红(每个词都标)", marks.includes("发票") && marks.includes(M), marks);
@@ -342,7 +342,7 @@
     const qImg = await askPurge(ids.trImg);
     ok("彻底删除带图那条:确认写连带几张配图、无法恢复", qImg === "彻底删除这条和它的 2 张配图?无法恢复", qImg);
     const qOne = await askPurge(ids.trOne);
-    ok("彻底删除没图那条:确认写无法恢复、不提配图", qOne === "彻底删除这条?无法恢复", qOne);
+    ok("彻底删除没图那条:确认写无法恢复、不提配图", qOne === "彻底删除这条?删了就找不回来了", qOne);
     await closePanes();
 
     // ================= Q8 / A5:随记页筛选 =================
@@ -357,7 +357,7 @@
     ok("Q8 筛一枚标签:写「筛出 3 条 · 标签「…」」", !now.hidden && sum.textContent === `筛出 3 条 · 标签「${M}甲」`, sum.textContent);
     click(pillOf(ids.tB));
     await sleep(200);
-    ok("Q8 多选:写出选了哪几枚", sum.textContent === `筛出 5 条 · 标签「${M}甲、${M}乙」挂任一个都算`, sum.textContent);
+    ok("Q8 多选:写出选了哪几枚", sum.textContent === `筛出 5 条 · 标签「${M}甲、${M}乙」有其中一个就算`, sum.textContent);
     ok("Q8 …条数 = 屏上卡数", document.querySelectorAll("#timeline .card[data-id]").length === 5);
     const ft = $("filter-text");
     type(ft, "流水4");
@@ -404,7 +404,7 @@
     type(sn, `${M}空间`);
     click($("space-create"));
     const ne = await until(() => !$("space-new-err").hidden && $("space-new-err"), 4000);
-    ok("A11 新建撞名:框下红字「已有同名空间「…」」", ne?.textContent === `已有同名空间「${M}空间」`, ne?.textContent);
+    ok("A11 新建撞名:框下红字「已有同名空间「…」」", ne?.textContent === `已经有一个叫「${M}空间」的空间了`, ne?.textContent);
     ok("A11 …不带「出错:」、顶部不弹错", !!ne && !ne.textContent.includes("出错") && $("error").hidden);
     ok("A11 …字留在框里", sn.value === `${M}空间`);
     ok("A11 …红字是报错那枚颜色(视觉本体)", (() => { if (!ne) return false; const p = document.createElement("i"); p.style.color = "var(--bad-ink)"; document.body.append(p); const bad = getComputedStyle(p).color; p.remove(); return getComputedStyle(ne).color === bad; })());
@@ -412,7 +412,7 @@
     ok("A11 一动笔红字就收", $("space-new-err").hidden);
     type(sn, "");
     click($("space-create"));
-    ok("A11 空名:框下说要起名字", !$("space-new-err").hidden && $("space-new-err").textContent === "给空间起个名字(比如「家庭」)", $("space-new-err").textContent);
+    ok("A11 空名:框下说要起名字", !$("space-new-err").hidden && $("space-new-err").textContent === "给空间起个名字,比如「家庭」", $("space-new-err").textContent);
     ok("A11 …顶部不弹错", $("error").hidden);
     type(sn, "");
     click($("space-list").querySelector("[data-rename]"));
@@ -420,7 +420,7 @@
     type(ri, `${M}空间`);
     click($("space-list").querySelector("[data-rename-ok]"));
     const re = await until(() => $("space-list").querySelector(".space-err"), 4000);
-    ok("A11 改名撞名:框下红字、留在改名态", re?.textContent === `已有同名空间「${M}空间」`, re?.textContent);
+    ok("A11 改名撞名:框下红字、留在改名态", re?.textContent === `已经有一个叫「${M}空间」的空间了`, re?.textContent);
     ok("A11 …框里是刚打的字", $("space-rename-input")?.value === `${M}空间`);
     ok("A11 …顶部不弹错", $("error").hidden);
     click($("space-list").querySelector("[data-rename-cancel]"));
@@ -482,10 +482,10 @@
     await until(() => document.querySelector('#more-list [data-more-act="move"]'), 2000);
     click(document.querySelector('#more-list [data-more-act="move"]'));
     const warn = await until(() => tlCard(ids.flow[7])?.querySelector(".movewarn")?.textContent, 2000);
-    ok("Q4 随记卡的移动说明:「这边不留」+「编辑历史」", warn === "移到别的空间 = 那边新生一条、这边不留;编辑历史会随移动永久删除,不迁入目标空间。", warn);
+    ok("Q4 随记卡的移动说明:「这边不留」+「编辑历史」", warn === "移过去以后,这边就没有了;以前改过的旧版本也会永久删掉,不会带过去。", warn);
     click(tlCard(ids.flow[7]).querySelector(`[data-move-to="${ids.space}"]`));
     await until(() => !$("confirmbar").hidden, 2000);
-    ok("Q4 两拍确认的问句", $("confirmbar-q").textContent === `移到「${M}空间」?编辑历史会永久删除`, $("confirmbar-q").textContent);
+    ok("Q4 两拍确认的问句", $("confirmbar-q").textContent === `移到「${M}空间」?以前改过的旧版本会永久删掉`, $("confirmbar-q").textContent);
     clearBar();
     click($("confirmbar-yes"));
     const mbar = await until(() => !$("error").hidden && $("error").textContent.startsWith("已移到") && $("error"), 6000);
@@ -524,7 +524,7 @@
     const dt = [...$("docs-body").querySelectorAll(".movewarn ~ .lane button")].find((b) => b.textContent.includes(`${M}空间`));
     click(dt);
     await until(() => !$("confirmbar").hidden, 2000);
-    ok("Q4 长文的确认问句与随记卡相同", $("confirmbar-q").textContent === `移到「${M}空间」?编辑历史会永久删除`, $("confirmbar-q").textContent);
+    ok("Q4 长文的确认问句与随记卡相同", $("confirmbar-q").textContent === `移到「${M}空间」?以前改过的旧版本会永久删掉`, $("confirmbar-q").textContent);
     click($("confirmbar-no"));
     await closePanes();
   } catch (e) {

@@ -6,7 +6,7 @@
 //   圆角、四周留边  系统不替你切圆角的地方:Windows / macOS / Linux、鸿蒙启动页、微软商店。
 //                   留边取 1/16,16 / 32 / 64…… 像素下边线都正好落在整像素上。
 //   满幅、直角      系统自己切的地方:iPhone、鸿蒙桌面、国内外安卓商店。⛔ 苹果与华为不收带透明通道的,一律写成 RGB。
-//   只有墨滴        安卓的前景层(底色在 values/ic_launcher_background.xml;桌面只露中间 2/3)。
+//   只有字          安卓的前景层(底色在 values/ic_launcher_background.xml;桌面只露中间 2/3)。
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,21 +16,20 @@ import { deflateSync, inflateSync } from "node:zlib";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const master = readFileSync(join(ROOT, "shared/icon.svg"), "utf8");
-const [, radius, SEAL] = master.match(/<rect width="24" height="24" rx="([\d.]+)" fill="(#\w{6})"/);
-const [, PAPER, drop] = master.match(/<path fill="(#\w{6})" d="([^"]+)"/);
+const [tile, SEAL] = master.match(/<rect [^>]*fill="(#\w{6})"\/>/);
+const [, ink, PAPER, RED] = master.match(/(<path [^>]*stroke="(#\w{6})"[^>]*>\s*<circle [^>]*fill="(#\w{6})"\/>)/);
 
 const work = mkdtempSync(join(tmpdir(), "zj-icons-"));
 const svg = (name, viewBox, body) => writeFileSync(join(work, name), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`);
-const ink = `<path fill="${PAPER}" d="${drop}"/>`;
-const seal = `<rect width="24" height="24" rx="${radius}" fill="${SEAL}"/>${ink}`;
+const seal = tile + ink;
 /** 把 24 格的印摆进更大的方格,四周各留整张的 `edge`。 */
 const framed = (edge) => { const side = 24 / (1 - 2 * edge); const m = side * edge; return `${-m} ${-m} ${side} ${side}`; };
 svg("seal.svg", framed(1 / 16), seal);
 svg("store.svg", framed(1 / 32), seal);
 svg("full.svg", "0 0 24 24", `<rect width="24" height="24" fill="${SEAL}"/>${ink}`);
-svg("drop.svg", "-6 -6 36 36", ink);
+svg("zi.svg", "-6 -6 36 36", ink);
 svg("side.svg", "0 0 604 604", `<rect width="604" height="604" fill="${PAPER}"/><g transform="translate(239 135) scale(5.25)">${seal}</g>`);
-writeFileSync(join(work, "all.json"), JSON.stringify({ default: "seal.svg", bg_color: SEAL, android_fg: "drop.svg", android_fg_scale: 100 }));
+writeFileSync(join(work, "all.json"), JSON.stringify({ default: "seal.svg", bg_color: SEAL, android_fg: "zi.svg", android_fg_scale: 100 }));
 
 /** 跑一次 `tauri icon`;不给 `sizes` = 出它自带的整套。返回产物目录。 */
 function draw(input, out, ...sizes) {
@@ -73,14 +72,16 @@ function opaque(from, to) {
   writeFileSync(to, Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), chunk("IHDR", head), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]));
 }
 
-/** 安装程序侧边图:NSIS 只认 BMP。整张只有纸色到朱红一条线上的颜色 ⇒ 256 色正好放得下。`cut` = 从方图正中裁出的宽。 */
+/** 安装程序侧边图:NSIS 只认 BMP。颜色都在「纸 — 墨」「墨 — 红点」两条线上 ⇒ 256 色各分一半,逐点取最近的。`cut` = 从方图正中裁出的宽。 */
 function sidebar(from, to, cut) {
-  const { w, h, px } = pixels(from), rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), [a, z] = [rgb(PAPER), rgb(SEAL)];
+  const { w, h, px } = pixels(from), rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), [paper, dark, red] = [PAPER, SEAL, RED].map(rgb);
+  const pal = Array.from({ length: 256 }, (_, i) => { const [a, z] = i < 128 ? [paper, dark] : [dark, red], t = (i % 128) / 127; return a.map((v, k) => Math.round(v + (z[k] - v) * t)); });
+  const near = (o) => { let best = 0, d = Infinity; pal.forEach((c, i) => { const e = c.reduce((s, v, k) => s + (v - px[o + k]) ** 2, 0); if (e < d) { d = e; best = i; } }); return best; };
   const row = (cut + 3) & ~3, head = Buffer.alloc(54 + 1024), body = Buffer.alloc(row * h);
   head.write("BM"); head.writeUInt32LE(head.length + body.length, 2); head.writeUInt32LE(head.length, 10);
   head.writeUInt32LE(40, 14); head.writeInt32LE(cut, 18); head.writeInt32LE(h, 22); head.writeUInt16LE(1, 26); head.writeUInt16LE(8, 28); head.writeUInt32LE(body.length, 34); head.writeUInt32LE(256, 46);
-  for (let i = 0; i < 256; i++) for (let k = 0; k < 3; k++) head[54 + i * 4 + k] = Math.round(a[2 - k] + ((z[2 - k] - a[2 - k]) * i) / 255);
-  for (let y = 0; y < h; y++) for (let x = 0; x < cut; x++) body[(h - 1 - y) * row + x] = Math.round((255 * (a[1] - px[(y * w + (w - cut) / 2 + x) * 4 + 1])) / (a[1] - z[1]));
+  pal.forEach((c, i) => head.set([c[2], c[1], c[0]], 54 + i * 4));
+  for (let y = 0; y < h; y++) for (let x = 0; x < cut; x++) body[(h - 1 - y) * row + x] = near((y * w + (w - cut) / 2 + x) * 4);
   writeFileSync(to, Buffer.concat([head, body]));
 }
 

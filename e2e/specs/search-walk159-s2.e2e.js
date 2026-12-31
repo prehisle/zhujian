@@ -71,7 +71,7 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
       { timeout: 10000, timeoutMsg: "落点卡上没有「去历史里看」那句旁注" },
     );
     const note = await browser.execute(() => document.querySelector(".v-inbox .note.just-located .locate-note").textContent);
-    expect(note).toContain("改过之前的版本");
+    expect(note).toContain("这条以前的版本");
     expect(note).toContain("历史");
 
     // 当前就命中的那条点进去:没有旁注(旁注只活一次跳转,别串到下一条)

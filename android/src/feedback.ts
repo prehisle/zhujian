@@ -1,10 +1,10 @@
-// 反馈(#154):设置首页最上面那一行开的二级页 #set-feedback;认不出的出错提示后面那枚「告诉作者」、「关于」与
+// 反馈(#154):设置首页最上面那一行开的二级页 #set-feedback;认不出的出错提示后面那枚「去反馈」、「关于」与
 // 移除设备那两句里的「反馈」,开的也是它。发什么、怎么发、问回信在 shared/feedback.ts,「刚才做过什么」在 shared/trail.ts。
 // 桌面同一件事是 src/feedback.ts 那只浮层。
 //
 // 写到一半走开:字、图、勾都留着,回来接着写;发成了才清。
 import { getVersion } from "@tauri-apps/api/app";
-import { askReplies, gatherScene, markSeen, MAX_PICS, MAX_TEXT, newId, NotSent, sendFeedback, sentList, shrink, unread, watchReplies } from "../../shared/feedback";
+import { askReplies, gatherScene, markSeen, MAX_PICS, MAX_TEXT, newId, NotSent, sendFeedback, sentList, shrink, unread, watchReplies, WECHAT } from "../../shared/feedback";
 import { storedPalette } from "../../shared/palettes";
 import { getCurrentSpace } from "./api";
 import { SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
@@ -12,6 +12,7 @@ import { errDetail, errText } from "./err";
 import { currentLang, t } from "./i18n";
 import { openPicker } from "./images";
 import { invoke } from "./ipc";
+import { writeClipboard } from "./platform";
 import { currentTextSize } from "./textsize";
 import { $, actionBar, esc, showBar, showError } from "./ui";
 
@@ -154,5 +155,13 @@ export function initFeedback(open: () => void): void {
     paintPics();
   });
   $("fb-send").addEventListener("click", send);
+  ($("wechat-id") as HTMLInputElement).value = WECHAT;
+  $("fb-wechat").hidden = currentLang() !== "zh";
+  $("wechat-copy").addEventListener("click", () => {
+    writeClipboard(WECHAT).then(
+      () => showBar(t("feedback.wechatCopied"), true),
+      () => showError(t("feedback.copyFailed")),
+    );
+  });
   watchReplies(BASE, gotReply);
 }

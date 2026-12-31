@@ -220,12 +220,12 @@ describe("应用评审 B · 设置", () => {
     // 有折叠的正是那四节(「删卡片前确认」那一节随删卡不再先问退场,F 组 F4),默认收着;常显的那一句自己读得通,其余几句一字不少地在折叠里。
     expect(rows.filter((r) => r.fold).map((r) => r.name)).toEqual(["语言", "压缩大图", "本机别名", "截止提醒"]);
     for (const r of rows.filter((x) => x.fold)) expect({ name: r.name, open: r.fold.open }).toEqual({ name: r.name, open: false });
-    expect(by["截止提醒"].desc).toBe("应用没开着时不会响。");
-    expect(by["截止提醒"].fold.text).toMatch(/^开着时,每天到点用一条系统通知报逾期、今天到期与 \d+ 天内到期的卡片数/);
-    expect(by["截止提醒"].fold.text).toContain("开关与时刻只属于这台设备,不同步。");
+    expect(by["截止提醒"].desc).toBe("朱简没开着的时候,不会提醒。");
+    expect(by["截止提醒"].fold.text).toMatch(/^朱简开着的时候,每天到了你定的时间会发一条系统通知,告诉你有几张卡片逾期了、几张今天到期、几张 \d+ 天内到期/);
+    expect(by["截止提醒"].fold.text).toContain("开关和时间每台设备各设各的,不会同步。");
     expect(by["本机别名"].desc).toBe("给这台设备起个名字,比如「书房台式机」,别的设备上就能看出每条是哪台记的。");
-    expect(by["本机别名"].fold.text).toBe("名字会同步给这个空间里的其他设备;每个空间分别起。");
-    expect(by["压缩大图"].fold.text).toContain("长截图不会被压成窄条。已存的图不受影响。只影响这台设备。");
+    expect(by["本机别名"].fold.text).toBe("这个名字会同步给空间里的其他设备。每个空间分开起。");
+    expect(by["压缩大图"].fold.text).toContain("长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。");
     expect(by["语言"].fold.text).toBe("只影响这台电脑,不会同步。");
     // 折叠点得开
     await browser.execute(() => document.querySelector(".settings-pane[data-cat='general'] details.settings-notes summary").click());

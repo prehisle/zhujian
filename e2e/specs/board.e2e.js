@@ -708,10 +708,10 @@ describe("任务看板 · 文本过滤", () => {
     await expect(await cardInColumn("doing", MATCH)).toExist();
   });
 
-  it("筛空 → 显示「没有匹配」空态,不冒充空看板", async () => {
+  it("筛空 → 显示「没有找到」空态,不冒充空看板", async () => {
     await setFilter("绝无此词xyzq");
     await browser.waitUntil(
-      async () => (await $(".center .big").getText()).includes("没有匹配"),
+      async () => (await $(".center .big").getText()).includes("没有找到"),
       { timeout: 8000 },
     );
   });

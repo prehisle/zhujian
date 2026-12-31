@@ -6,7 +6,7 @@ import { clearInbox, goNotebook, invoke, openSyncServerField } from "./support.j
 //   A24  同步浮层有 ✕
 //   A9   错误条「网络自检」:同步浮层收掉、设置开在「关于」、自检那节在视口里、焦点在「开始」上
 //   Q5   自检最上面一句人话结论(连不上那句);复制钮旁写明带设备编号和路径
-//   A23  导出说明写全「随记、看板与长文」并事先说会打开文件夹
+//   A23  导出说明写全「随记、看板和长文」并事先说会打开文件夹
 //   A6 / Q8 ①  快捷键被占时:设置页那枚标「没生效」、随记页顶那条提示、空态不提那枚键 —— 三处与壳回的
 //        `*_taken` 一致(本机日常那只开着就是撞键形,CI 上是不撞形;两形都判得了)
 //   WD-34 快捷键页列了搜索页的键;搜索结果上按 Esc 回搜索框
@@ -139,25 +139,25 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
         inView: r.top >= c.top - 1 && r.bottom <= c.bottom + 1, // 跑完那一节挪进视口,结论不在下沿之外
       };
     });
-    expect(v).toEqual({ fail: true, text: "连不上 ws://127.0.0.1:1:看看地址对不对、服务器开没开、网络通不通。", first: true, inView: true });
+    expect(v).toEqual({ fail: true, text: "连不上 ws://127.0.0.1:1。看看地址对不对、服务器开着没有、网络通不通。", first: true, inView: true });
     expect(await browser.execute(() => document.querySelectorAll(".about-step").length)).toBe(6); // 术语那几行照旧在下面
     const copyDesc = await browser.execute(
       () => [...document.querySelectorAll(".settings-pane[data-cat='about'] .hkset-desc")].map((n) => n.textContent).pop(),
     );
-    expect(copyDesc).toContain("含设备编号和本机文件路径(带电脑用户名),不含内容和密钥");
+    expect(copyDesc).toContain("里面有设备编号和文件在这台电脑上的位置(带电脑用户名),没有你记的内容,也没有密钥");
     await browser.keys(["Escape"]);
     await $(".settings-overlay").waitForExist({ timeout: 5000, reverse: true });
     expect(await activeId()).toBe("sync-entry"); // 打开它的那一层已收,焦点回那一层的入口
   });
 
-  it("A23:导出说明写全「随记、看板与长文」,事先说会打开文件夹", async () => {
+  it("A23:导出说明写全「随记、看板和长文」,事先说会打开文件夹", async () => {
     await goNotebook("inbox");
     await $("#settings-entry").click();
     await $(".settings-panel").waitForExist({ timeout: 5000 });
     await browser.execute(() => document.querySelector('.settings-cat[data-cat="backup"]').click());
     const desc = await browser.execute(() => document.getElementById("export-msg").previousElementSibling.querySelector(".hkset-desc").textContent);
-    expect(desc).toContain("随记、看板与长文");
-    expect(desc).toContain("导完会打开那个文件夹");
+    expect(desc).toContain("随记、看板和长文");
+    expect(desc).toContain("导完会自动打开");
     await browser.keys(["Escape"]);
     await $(".settings-overlay").waitForExist({ timeout: 5000, reverse: true });
   });
@@ -219,8 +219,8 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
     await hint.waitForExist({ timeout: 8000 });
     const text = await browser.execute(() => document.querySelector(".empty-ideas-hint").textContent);
     // 第一句恒有;第二句(在别的程序里按那枚键)只在键生效时出(Wayland 桌面上两枚都不灵,#136)。
-    const first = "要做的事,之后转成待办放进看板。";
-    expect(text).toBe(hk.capture_taken || hk.summon_command ? first : `${first}在别的程序里按 ${hk.capture} 也能随手记,不用切回来。`);
+    const first = "想到要做的事也先记着,回头再转成待办,放进看板。";
+    expect(text).toBe(hk.capture_taken || hk.summon_command ? first : `${first}在别的程序里按 ${hk.capture} 也能记,不用切回来。`);
   });
 
   it("WD-34:搜索结果上按 Esc 回到搜索框", async () => {

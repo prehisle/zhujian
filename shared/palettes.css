@@ -31,7 +31,6 @@
   --tick: #73716e; /* 勾过的方框的底;压在上面的 ✓ 用 --on-seal。当字画的 ✓ 用 --ink-soft(这枚夜里当字用太暗) */
   --due: #a8271e; /* 过期。只上字,不铺底 */
   --due-on-tint: #a8271e; /* 同上,压在有色卡上 */
-  --logo: #af2b23; /* 左上角那枚小标 */
   /* 侧栏 */
   --side: #eaeae8;
   --side-on: #dcdcda; /* 当前页那一行的底 */
@@ -90,7 +89,6 @@
   --tick: #918f8d;
   --due: #e67b6b;
   --due-on-tint: #e59488;
-  --logo: #c14538;
   --side: #12110f;
   --side-on: #292826;
   --side-on-ico: #e1dfdd;
@@ -136,7 +134,6 @@
   --tick: #4b778d;
   --due: #a34e14;
   --due-on-tint: #944916;
-  --logo: #225773;
   --side: #dde8ec;
   --side-on: #c7d7de;
   --side-on-ico: #225773;
@@ -164,7 +161,6 @@
   --tick: #2d627b;
   --due: #e9a364;
   --due-on-tint: #e9a364;
-  --logo: #2f6a86;
   --side: #0e1213;
   --side-on: #25292a;
   --side-on-ico: #799dae;
@@ -186,7 +182,6 @@
   --side-on-ico: #ffffff;
   --side-ok: #8fd0b8;
   --side-bad: #fcc8ce;
-  --logo: #f3f6f8;
   --bar: #223944;
 }
 
@@ -202,7 +197,6 @@
   --side-on-ico: #ffffff;
   --side-ok: #8fd0b8;
   --side-bad: #fcc8ce;
-  --logo: #f3f6f8;
   --bar: #15242b;
 }
 
@@ -226,7 +220,6 @@
   --tick: #547a69;
   --due: #a34e14;
   --due-on-tint: #944916;
-  --logo: #2c5b46;
   --side: #dee9e4;
   --side-on: #cad9d2;
   --side-on-ico: #2c5b46;
@@ -254,7 +247,6 @@
   --tick: #376350;
   --due: #e9a364;
   --due-on-tint: #e9a364;
-  --logo: #3a6c56;
   --side: #0f1210;
   --side-on: #262927;
   --side-on-ico: #809e90;
@@ -283,7 +275,6 @@
   --tick: #546da3;
   --due: #a34e14;
   --due-on-tint: #944916;
-  --logo: #2e4c8e;
   --side: #ffffff;
   --side-on: #e6ecf6;
   --side-on-ico: #2e4c8e;
@@ -311,7 +302,6 @@
   --tick: #405c99;
   --due: #e9a364;
   --due-on-tint: #e9a364;
-  --logo: #4463a8;
   --side: #0f1114;
   --side-on: #26282b;
   --side-on-ico: #8498c1;

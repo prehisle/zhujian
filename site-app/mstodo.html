@@ -51,7 +51,6 @@
         --on-seal: #ffffff;
         --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
         --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
-        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
         /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
@@ -126,7 +125,6 @@
           --on-seal: #1c1a18;
           --seal-tint: rgba(225, 223, 221, 0.12);
           --seal-line: rgba(225, 223, 221, 0.28);
-          --logo: #c14538;
           --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
           --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
           --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
@@ -1217,8 +1215,9 @@
     <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="seal" viewBox="0 0 24 24">
-        <rect width="24" height="24" rx="7" style="fill:var(--logo)" />
-        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        <rect width="24" height="24" rx="6" fill="#34312E" />
+        <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+        <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
       </symbol>
     </svg>
 
@@ -1247,7 +1246,7 @@
       <section class="page-head">
         <div class="wrap">
           <h1 class="section-title" data-i18n="page.mstodoTitle">微软 To Do 停用以后</h1>
-          <p class="section-lead" data-i18n="page.mstodoLead">它到 2027 年 6 月 30 日停用。这一页写清楚会发生什么、清单怎么搬出来,还有朱简适不适合你接着用。</p>
+          <p class="section-lead" data-i18n="page.mstodoLead">微软 To Do 到 2027 年 6 月 30 日就不能用了。这一页写了到时会怎样、清单怎么搬出来,还有朱简适不适合你接着用。</p>
         </div>
       </section>
 
@@ -1256,8 +1255,8 @@
           <h2 class="section-title" data-i18n="mstodo.whatTitle">会发生什么</h2>
           <ul class="marks marks-one">
             <li data-i18n="mstodo.what1">2027 年 6 月 30 日,微软 To Do 的网页、Windows、Mac、iPhone 和安卓版一起停用。</li>
-            <li data-i18n="mstodo.what2">微软给的去处是 Planner,但个人账号用不了它。</li>
-            <li data-i18n="mstodo.what3">微软说停用之前会给一个导出的办法。什么时候给、是什么格式,还没公布。</li>
+            <li data-i18n="mstodo.what2">微软建议换到 Planner,但个人账号用不了它。</li>
+            <li data-i18n="mstodo.what3">微软说停用之前会给一个导出的办法,不过什么时候给、是什么格式,还没有说。</li>
           </ul>
           <p class="seen-note"><a href="https://support.microsoft.com/en-us/planner/to-do-to-planner" data-i18n="mstodo.whatFrom">微软的说明(英文)</a></p>
         </div>
@@ -1265,17 +1264,17 @@
 
       <section class="seen" id="out">
         <div class="wrap">
-          <h2 class="section-title" data-i18n="mstodo.outTitle">搬出来,眼下有三条路</h2>
+          <h2 class="section-title" data-i18n="mstodo.outTitle">现在想搬出来,有三种办法</h2>
           <dl class="facts">
             <dt data-i18n="mstodo.printLabel">打印列表</dt>
-            <dd data-i18n="mstodo.print">在哪儿用 To Do 都行,只有字。打开一个列表,点标题旁边的「…」→「打印列表」,打印机选「另存为 PDF」。再打开那份 PDF,全选、复制。</dd>
+            <dd data-i18n="mstodo.print">在哪儿用 To Do 都可以,但只能带出文字。打开一个列表,点标题旁边的「…」→「打印列表」,打印机选「另存为 PDF」。再打开那份 PDF,全选、复制。</dd>
             <dt data-i18n="mstodo.outlookLabel">老版 Outlook</dt>
-            <dd data-i18n="mstodo.outlook">Windows 上,左上角有「文件」的那种。文件 → 打开和导出 → 导入/导出 → 导出到文件 → 逗号分隔值 → 选任务文件夹。截止、备注、优先级、做没做完都在,只是没有哪天记的。</dd>
+            <dd data-i18n="mstodo.outlook">就是 Windows 上左上角有「文件」的那种。点文件 → 打开和导出 → 导入/导出 → 导出到文件 → 逗号分隔值 → 选任务文件夹。截止、备注、优先级、做没做完都会带上,只是看不出每条是哪天记的。</dd>
             <dt><a href="https://developer.microsoft.com/graph/graph-explorer">Graph Explorer</a></dt>
-            <dd><span data-i18n="mstodo.graph">微软自己的网页工具,带出来的比前两种多,哪天记的也在。登录后把下面这一行填进地址格,同意 Tasks.Read(只能读),运行,把回应整段复制。条数多的时候可能只给一部分,搬之前对一下数。这一条是照微软的接口文档写的,我没有账号可以试。</span>
+            <dd><span data-i18n="mstodo.graph">这是微软自己的网页工具,带出来的比前两种多,每条是哪天记的也有。登录以后,把下面这一行填进地址栏,同意 Tasks.Read(只能读),点运行,再把结果整段复制下来。条数多的时候可能只给一部分,搬之前先对一下数。这个办法是照微软的文档写的,我没有账号,没能亲自试过。</span>
               <pre class="code">https://graph.microsoft.com/v1.0/me/todo/lists?$expand=tasks</pre></dd>
           </dl>
-          <p class="seen-note"><span data-i18n="mstodo.outNote">前两种都是一个列表做一次。</span> <a href="/docs/import.html" data-i18n="mstodo.outGuide">用户指南里写得更细</a></p>
+          <p class="seen-note"><span data-i18n="mstodo.outNote">前两种办法,一次只能搬一个列表。</span> <a href="/docs/import.html" data-i18n="mstodo.outGuide">用户指南里有更细的步骤</a></p>
         </div>
       </section>
 
@@ -1283,11 +1282,11 @@
         <div class="wrap">
           <h2 class="section-title" data-i18n="mstodo.inTitle">放进朱简</h2>
           <ul class="marks marks-one">
-            <li data-i18n="mstodo.in1">在电脑上做:设置 → 备份与恢复 → 导入。把字贴进去,一行一条;或者选刚才存好的那个文件。</li>
-            <li data-i18n="mstodo.in2">先看清单再写进来:一共几条、几条已经有了、几条是做完的。点了才写。</li>
-            <li data-i18n="mstodo.in3">放进随记还是看板,你来选。做完的默认不搬。</li>
-            <li data-i18n="mstodo.in4">导错了,一次撤回整批。</li>
-            <li data-i18n="mstodo.in5">手机上不用再导一次,开了同步,自己会收到。</li>
+            <li data-i18n="mstodo.in1">要在电脑上做:打开设置 → 备份与恢复 → 导入。把文字贴进去,一行算一条;或者选刚才存好的那个文件。</li>
+            <li data-i18n="mstodo.in2">朱简会先给你看清单:一共几条、哪些已经有了、哪些是做完的。你点了导入才会写进来。</li>
+            <li data-i18n="mstodo.in3">放进随记还是看板,由你选。做完的默认不导入。</li>
+            <li data-i18n="mstodo.in4">导错了也没关系,可以一次全部撤回。</li>
+            <li data-i18n="mstodo.in5">手机上不用再导一次。开了同步,手机会自己收到。</li>
           </ul>
         </div>
       </section>
@@ -1297,11 +1296,11 @@
           <h2 class="section-title" data-i18n="mstodo.fitTitle">朱简适不适合你</h2>
           <div class="two-cols">
             <div>
-              <h3 data-i18n="mstodo.yesTitle">你要是这样用,合适</h3>
+              <h3 data-i18n="mstodo.yesTitle">你要是这样用 To Do,换过来会合适</h3>
               <ul class="marks">
-                <li data-i18n="mstodo.yes1">把 To Do 当成电脑和手机同步的记事本</li>
-                <li data-i18n="mstodo.yes2">想到什么先记下来,有些后来才变成要做的事</li>
-                <li data-i18n="mstodo.yes3">不想把这些放在别人的服务器上</li>
+                <li data-i18n="mstodo.yes1">把它当成记事本,电脑和手机上都能看</li>
+                <li data-i18n="mstodo.yes2">想到什么先记下来,有的后来才变成要做的事</li>
+                <li data-i18n="mstodo.yes3">不想把这些存在别人的服务器上</li>
                 <li data-i18n="mstodo.yes4">不想再注册一个账号</li>
               </ul>
             </div>
@@ -1311,12 +1310,12 @@
                 <li data-i18n="mstodo.no1">重复任务</li>
                 <li data-i18n="mstodo.no2">桌面小组件</li>
                 <li data-i18n="mstodo.no3">和家人、同事共用的清单</li>
-                <li data-i18n="mstodo.no4">应用关着的时候也响的提醒</li>
+                <li data-i18n="mstodo.no4">应用没打开时也会响的提醒</li>
                 <li data-i18n="mstodo.no5">iPhone 版</li>
               </ul>
             </div>
           </div>
-          <p class="seen-note" data-i18n="mstodo.fitNote">离不开这几样的话,看看滴答清单或 Todoist,它们都能直接从微软 To Do 导入。</p>
+          <p class="seen-note" data-i18n="mstodo.fitNote">要是离不开这几样,可以看看滴答清单或 Todoist,它们都能直接从微软 To Do 导入。</p>
           <p class="page-go"><a class="btn btn-primary" href="/#download" data-i18n="nav.download">下载</a></p>
         </div>
       </section>

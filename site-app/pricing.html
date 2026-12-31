@@ -51,7 +51,6 @@
         --on-seal: #ffffff;
         --seal-tint: rgba(37, 34, 32, 0.09); /* 一层淡墨:小签、键帽、白卡里的次要按钮 */
         --seal-line: rgba(37, 34, 32, 0.22); /* 悬停那圈细线 */
-        --logo: #af2b23; /* 那枚小标。全站只有它是红的 */
 
         /* ── 两层「纱」= 令牌色 + alpha(与上面 --line / --seal-tint 同一种写法)──
            ⛔ **别改回 `color-mix(… var(--X) …)`**:含 var() 的值解析期就合法、能盖掉前一条,
@@ -126,7 +125,6 @@
           --on-seal: #1c1a18;
           --seal-tint: rgba(225, 223, 221, 0.12);
           --seal-line: rgba(225, 223, 221, 0.28);
-          --logo: #c14538;
           --topbar-veil: rgba(24, 23, 21, 0.82); /* = --paper 82% */
           --seal-select: rgba(196, 192, 184, 0.26); /* = --seal 26% */
           --bezel: #3a3835; /* 比暗档纸面亮一级的深灰:机身看得见,仍读作黑色手机 */
@@ -1217,8 +1215,9 @@
     <!-- 与应用图标同一枚(母版 shared/icon.svg)。SVG symbol,多处 <use> -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="seal" viewBox="0 0 24 24">
-        <rect width="24" height="24" rx="7" style="fill:var(--logo)" />
-        <path style="fill:var(--raised)" d="M12 4.2c2.9 4.1 4.7 6.8 4.7 9.7a4.7 4.7 0 1 1-9.4 0c0-2.9 1.8-5.6 4.7-9.7Z" />
+        <rect width="24" height="24" rx="6" fill="#34312E" />
+        <path fill="none" stroke="#F7F7F5" stroke-width="2.4" stroke-linecap="round" d="M12.6 4.6V19.4M11.2 8.4H17.8M5 12.9H19M11.7 13.6Q9.6 16.9 5.7 18.5M13.5 13.6Q15.5 16.9 18.7 18.5"/>
+        <circle cx="6.7" cy="7.2" r="2.4" fill="#E2583F"/>
       </symbol>
     </svg>
 
@@ -1256,8 +1255,8 @@
           <div class="pay-status" id="pay-status" role="status" hidden>
             <p data-pay="checking" data-i18n="pay.checking" hidden>正在确认付款,一般几秒钟就好。</p>
             <p data-pay="done" hidden><span data-i18n="pay.done">付好了。这个账户现在能连 8 台设备,用到</span> <b id="pay-until"></b><span data-i18n="pay.doneNext">。回到朱简就能接着添加设备。</span></p>
-            <p data-pay="late" data-i18n="pay.late" hidden>还没确认到这一单。付过的不用再付,过几分钟刷新这一页再看;还不行就写信到 support@zhujian.app,把这一页的网址一起发来。</p>
-            <p data-pay="refunded" data-i18n="pay.refunded" hidden>这一单已经退款,它带来的那一年也收回了。</p>
+            <p data-pay="late" data-i18n="pay.late" hidden>还没查到这一单。付过了就不用再付,过几分钟刷新这一页看看。还是不行,就写信到 support@zhujian.app,把这一页的网址一起发来。</p>
+            <p data-pay="refunded" data-i18n="pay.refunded" hidden>这一单已经退款,多出来的那一年也一起收回了。</p>
             <p data-pay="closed" data-i18n="pay.closed" hidden>这个账户已经注销了。注销前 14 天内付的钱会原路退回。</p>
           </div>
 
@@ -1309,7 +1308,7 @@
             <details id="how" open>
               <summary data-i18n="pay.buyQ">怎么买?</summary>
               <p data-i18n="pay.buyA1">在朱简的「同步」里找到「账户」,点「去付款」。它会带着你的账户号打开这一页,付完几秒钟就开通,什么码都不用抄。</p>
-              <p data-i18n="pay.buyA2">没看到「账户」,先把朱简更新到新版。从应用商店装的朱简里没有「去付款」,在连着同一个账户的电脑上点就行。</p>
+              <p data-i18n="pay.buyA2">没看到「账户」的话,先把朱简更新到最新版。从应用商店装的朱简里没有「去付款」,到连着同一个账户的电脑上点就行。</p>
             </details>
             <details>
               <summary data-i18n="pay.wayQ">能用什么付?</summary>
@@ -1329,7 +1328,7 @@
             <details>
               <summary data-i18n="pay.endQ">到期了会怎样?</summary>
               <p data-i18n="pay.endA1">不会自动扣钱。到期前朱简会提醒你,想接着用就再付一年。</p>
-              <p data-i18n="pay.endA2">不续的话,笔记一条不少,都还在你的设备上。经过服务器的同步回到免费的台数,超出的设备会停下来;在设备名单里移除用不着的,就能腾出位置。同一个 Wi-Fi 下照旧直接传。</p>
+              <p data-i18n="pay.endA2">不续也没关系,笔记一条不少,都还在你的设备上。经过服务器的同步会回到免费的台数,多出来的设备会停下来;在设备名单里移除用不着的,就能腾出位置。同一个 Wi-Fi 下照旧直接传。</p>
             </details>
             <details>
               <summary data-i18n="pay.refundQ">能退款吗?</summary>

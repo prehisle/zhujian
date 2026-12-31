@@ -2,12 +2,12 @@
 import { defineMessages } from "./entry";
 
 export const images = defineMessages({
-  "itemImages.repasteHint": { zh: "(可在卡片编辑态重新粘贴)", en: " (you can paste again in the card's edit mode)" },
+  "itemImages.repasteHint": { zh: "(编辑这张卡片时可以再贴一次)", en: " (you can paste again in the card's edit mode)" },
   // 挂图失败时**说得准的那几句**(538,用户面 56)。⛔ 它们**替掉** repasteHint,不是并列:
   // 这三种拒法都是确定性的,同样的字节再贴一次还是同样被拒 ⇒ 叫用户「重新粘贴」是错的。
   "itemImages.failEmpty": { zh: "(图片是空的)", en: " (the image is empty)" },
-  "itemImages.failTooBig": { zh: "({mb} MB 超过 {max} MB 上限)", en: " ({mb} MB is over the {max} MB limit)" },
-  "itemImages.failBadType": { zh: "(不支持 {mime} 这种格式,只收 png / jpeg / webp / gif)", en: " ({mime} isn’t a supported format; only png / jpeg / webp / gif)" },
+  "itemImages.failTooBig": { zh: "(有 {mb} MB,最大只能 {max} MB)", en: " ({mb} MB is over the {max} MB limit)" },
+  "itemImages.failBadType": { zh: "(不能加 {mime} 格式的,可以用 png / jpeg / webp / gif)", en: " ({mime} isn’t a supported format; only png / jpeg / webp / gif)" },
   "itemImages.copiedImage": { zh: "已复制图片", en: "Image copied" },
   "itemImages.pasteFail": { zh: "粘贴图片失败", en: "Failed to paste image" },
   "itemImages.badge": { zh: "图{n}", en: "Image {n}" },
@@ -20,9 +20,9 @@ export const images = defineMessages({
   "itemImages.next": { zh: "下一张(→)", en: "Next (→)" },
   "itemImages.counter": { zh: "图{n} · {i}/{total}", en: "Image {n} · {i}/{total}" },
   "itemImages.preview": { zh: "预览", en: "Preview" },
-  "itemImages.deleteImage": { zh: "删除这张图(保存时生效,进回收站,可还原到原编号)", en: "Delete this image (takes effect when you save; it goes to the trash and can be restored to the same number)" },
+  "itemImages.deleteImage": { zh: "删掉这张图(保存时才真的删,会进回收站,还原后编号不变)", en: "Delete this image (takes effect when you save; it goes to the trash and can be restored to the same number)" },
   "itemImages.undoDelete": { zh: "保存时会删掉这张 · 点一下撤销", en: "Will be deleted when you save · click to undo" },
-  "itemImages.deleteFailed": { zh: "删图没成功:{err}", en: "Couldn’t delete the image: {err}" },
+  "itemImages.deleteFailed": { zh: "图没删掉:{err}", en: "Couldn’t delete the image: {err}" },
   "itemImages.linkTitle": { zh: "{url}\n点击打开 · 右键复制链接", en: "{url}\nClick to open · right-click to copy the link" },
   "itemImages.copiedLink": { zh: "已复制链接", en: "Link copied" },
   "itemImages.clickZoom": { zh: "点击放大", en: "Click to enlarge" },
@@ -33,7 +33,7 @@ export const images = defineMessages({
   "trashImages.noText": { zh: "(没有文字)", en: "(no text)" },
   "trashImages.restore": { zh: "还原", en: "Restore" },
   "trashImages.deleteForever": { zh: "彻底删除", en: "Delete forever" },
-  "trashImages.deleteForeverQ": { zh: "彻底删除这张图?不可恢复", en: "Delete this image forever? This cannot be undone" },
+  "trashImages.deleteForeverQ": { zh: "彻底删除这张图?删了就找不回来了", en: "Delete this image forever? This cannot be undone" },
   "trashImages.cancel": { zh: "取消", en: "Cancel" },
   "clipboard.copy": { zh: "复制", en: "Copy" },
   "clipboard.copied": { zh: "已复制", en: "Copied" },

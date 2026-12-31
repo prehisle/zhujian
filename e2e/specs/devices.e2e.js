@@ -120,12 +120,12 @@ const rowButtons = (i) =>
   );
 
 describe("367 片⑤ 设备管理面", () => {
-  it("roster = null:不列名单、不给操作面,话术是「尚未确认服务器支持」", async () => {
+  it("roster = null:不列名单、不给操作面,话术是「现在还看不了设备名单」", async () => {
     await openDevices();
     // ⛔ 拿不到名册就什么都不显 —— 绝不折成空数组拿一份可能过期的名单充数(§5.16.2-7)。
     expect((await $$(".sync-panel .dev-row")).length).toBe(0);
     const text = await (await $(".sync-panel")).getText();
-    expect(text).toContain("尚未确认服务器支持");
+    expect(text).toContain("现在还看不了设备名单");
     // M4:不许断言「服务器版本较旧」——新服务器的 attach 推送同样可能丢。
     expect(text).not.toContain("版本较旧");
   });
@@ -193,7 +193,7 @@ describe("367 片⑤ 设备管理面", () => {
     await openDevices();
     await feed([{ device: ME, admin: false }, { device: B, admin: false }]);
     const text = await (await $(".sync-panel")).getText();
-    expect(text).toContain("本空间还没有设置管理设备");
+    expect(text).toContain("这个空间还没有管理设备");
     // ⛔ 不变量只说「不得**变**空」,对已经是空的账户约束为零 —— 放行自助退出就能把账户
     // 逐台退到封存。这一格是首版自检第 6 条挡下来的,别让它悄悄长回来。
     expect(await rowButtons(0)).toEqual([`${SID_ME}…`]);
@@ -203,10 +203,10 @@ describe("367 片⑤ 设备管理面", () => {
   it("只有一台管理设备且设备 ≥2 台:给那句温和提醒", async () => {
     await openDevices();
     await feed([{ device: ME, admin: true }, { device: B, admin: false }]);
-    expect(await (await $(".sync-panel")).getText()).toContain("建议再设一台管理设备");
+    expect(await (await $(".sync-panel")).getText()).toContain("最好再设一台管理设备");
     // 两台都是管理设备时不提醒。
     await feed([{ device: ME, admin: true }, { device: B, admin: true }]);
-    expect(await (await $(".sync-panel")).getText()).not.toContain("建议再设一台管理设备");
+    expect(await (await $(".sync-panel")).getText()).not.toContain("最好再设一台管理设备");
   });
 
   it("两拍确认:第一拍出话术(§5.9 四句全在)+ 完整 ID;取消收回", async () => {
@@ -216,12 +216,12 @@ describe("367 片⑤ 设备管理面", () => {
     await $(".dev-confirm").waitForExist({ timeout: 3000 });
     const box = await (await $(".dev-confirm")).getText();
     // §5.9:不可撤销 + 三层边界,**一句都不能省**。
-    expect(box).toContain("无法再经服务器同步");
-    expect(box).toContain("不会被删除");
+    expect(box).toContain("不能再通过服务器同步");
+    expect(box).toContain("不会被删掉");
     // ⚠ 367 第②笔(名册闸)起这一句**翻面**了:从「可能仍在同步」改成「会断开」,
     // 且判据是「还在册的每台设备各自取没取到名单」(§5.9;文案与代码同轮出)。
-    expect(box).toContain("断开与它的局域网直连");
-    expect(box).toContain("重新加入需要清空它那边的数据");
+    expect(box).toContain("断开和它的直连");
+    expect(box).toContain("得先清空它那边的数据");
     // 破坏性确认面必须给出能唯一定位那台设备的东西(§5.8 ⛔)。
     expect(box).toContain(B);
     await browser.execute(() => {
@@ -242,7 +242,7 @@ describe("367 片⑤ 设备管理面", () => {
     await clickRowBtn(1, "设为管理");
     await $(".dev-confirm").waitForExist({ timeout: 3000 });
     expect(await (await $(".dev-confirm")).getText()).toContain(
-      "该设备将可以移除其他设备,并修改管理设备名单",
+      "它以后可以移除别的设备,也可以改谁是管理设备",
     );
   });
 

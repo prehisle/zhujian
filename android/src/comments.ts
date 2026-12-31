@@ -132,7 +132,7 @@ export function initComments(d: Deps): void {
   // 约定在这里会变成「想换行却发出去了」)。发出只走「写下」。
 }
 
-/** 写了还没发出去的那几句,按条目留着(只在内存里):误碰返回键、发不出去点了「告诉作者」,再开这一条的留言它还在框里。 */
+/** 写了还没发出去的那几句,按条目留着(只在内存里):误碰返回键、发不出去点了「去反馈」,再开这一条的留言它还在框里。 */
 const unsent = new Map<string, string>();
 function keepUnsent(): void {
   if (!sheet) return;

@@ -22,16 +22,16 @@
 //  S4  Q16 / #146:「添加设备」出码 ⇒ 写「到 HH:MM 失效」;码活着时那枚钮收起(再点只会被拒「已有配对在进行中」)。
 //  S5  A41:拿这一本自己的码去「加入空间」⇒ 人话「这台上已经有这个账户的一本了(「<测试空间名>」)…重置…」,不说「空间=账户」;
 //      164:同一句也留在 `#join-err`(提示条几秒就走、换面就收)。
-//      #146:这一撞把那串码用掉了 ⇒ 回到同步面,死码已收起、说一句「配对没成:对方没加入就离开了…」,钮叫「重新出码」。
+//      #146:这一撞把那串码用掉了 ⇒ 回到同步面,死码已收起、说一句「配对没成:对方还没加入就断开了…」,钮叫「重新出码」。
 //  S6  A27 / A42 / Q3:码的样子不对 ⇒ 说长相、不说「槽号」、不挂原文;样子对但不存在 ⇒ 「重新出码」+「核对服务器地址」。
 //  S7  A8 / Q14 / A33:停服务器 ⇒ 点变空心圈、「现在重连」在;那行错误带图标、原文降一档;名单「刷新」留下的那句在断开期间不来回闪;
 //      起回服务器、点「现在重连」⇒ 0.5 秒内就去连(不等退避)、连上后「已重新连上」、名单那句收掉。
 //  S11 164:S5 那条长错误条在换到同步面时已收 ⇒ 不手动收、直接真点「重新出码」就出新码(改前那一下被条吃掉)。
 //      A38(主控收口补的手机半):无界面对端拿这台出的码加入 ⇒ 名单里点开它那一行:移除前的说明照指南一句不省(第三条「账户密钥和
-//      那份完整副本也拿不回来」排在「不删它的」之后)、末尾「想彻底隔离…移除不够」+ 一枚「反馈」;真点它 ⇒ 开反馈那一页(#154);
+//      那份完整副本也拿不回来」排在「不删它的」之后)、末尾「要是设备丢了…光移除不够」+ 一枚「反馈」;真点它 ⇒ 开反馈那一页(#154);
 //      返回键 ⇒ 回同步面。
 //  S10 M1 留下的那条:一篇长文都没有时,记一笔 →「长文」→ 一个字不写退出 ⇒ 回到随记、面收起。
-//  S8  Q12 被拒:账户被停用 ⇒ 同步页「这台已不在这个账户里(被移出,或账户被停用)」、不写「重连中」、收起「添加设备」与名单、
+//  S8  Q12 被拒:账户被停用 ⇒ 同步页「这台已经不在这个账户里了(被移出去了,或者账户被停用了)」、不写「重连中」、收起「添加设备」与名单、
 //      不给「现在重连」;随记页顶挂同一句;空间页那一行标「已不再同步」;「重置」确认点出「之后在这台记的那几条只在这里」;重置后账清掉。
 //  S9  Q12 自己退出 / Q13:无界面对端(`core/target/debug/examples/headless-peer.exe`,没编就 SKIPPED 并印怎么编)建号出码 →
 //      空间页「加入空间(输入配对码)」⇒ 回执「对方那本没起过名,这里先叫…」+「改名」;它不是管理设备 ⇒ 名单里能「退出账户」⇒
@@ -340,7 +340,7 @@ const main = async () => {
       await evalJs(`localStorage.removeItem("zhujian.last-server");1`);
       await openPaneVia("sync", "#sync-toggle");
       const intro = await txt('[data-i18n="sync.introOff"]');
-      step("S0 Q2 第一屏:可选 / 只在这台 / 卸载就没了 / 先在本机加密", !(await hid("sync-join")) && /可选/.test(intro) && /只存在这台/.test(intro) && /卸载就没了/.test(intro) && /加密/.test(intro), intro);
+      step("S0 Q2 第一屏:只在这台 / 卸载就没了 / 先在本机加密", !(await hid("sync-join")) && /只存在这台/.test(intro) && /卸载了就没了/.test(intro) && /加密/.test(intro), intro);
       await tapSel("#sync-alt-create");
       await until(`!document.getElementById("sync-server-row").hidden`, 2000);
       await dropIme();
@@ -352,7 +352,7 @@ const main = async () => {
       const f = await pickNow();
       const known = f.v === "wss://sync.zhujian.app" ? ["官网版", "应用商店版", "其他"] : ["应用商店版", "其他"];
       step("S0 Q2 / 115 服务器那一组有标签、几枚都在、地址框收着", f.label === "服务器" && JSON.stringify(f.choices) === JSON.stringify(known) && f.boxHidden && f.pressed === 1, JSON.stringify(f));
-      step("S0 Q3 从没连上过 ⇒ 预选这条渠道默认那台,下面写明是哪台", f.on === known[0] && f.hint.endsWith(`默认连这台:${new URL(f.v).host}`), JSON.stringify(f));
+      step("S0 Q3 从没连上过 ⇒ 预选这条渠道默认那台,下面写明是哪台", f.on === known[0] && f.hint.endsWith(`默认用这台:${new URL(f.v).host}`), JSON.stringify(f));
       await tapSel('#sync-server-pick [data-server$=".cool"]');
       const c = await pickNow();
       step("S0 115 点「应用商店版」⇒ 地址就是境内那台,不用打字", c.on === "应用商店版" && c.v === "wss://sync.zhujian.cool" && c.boxHidden, JSON.stringify(c));
@@ -360,14 +360,14 @@ const main = async () => {
       await dropIme();
       await setVal("#sync-server", URL_);
       const o = await pickNow();
-      step("S0 115 选「其他」⇒ 露出地址框(弹网址键盘)、下面说账户各是一套", o.on === "其他" && !o.boxHidden && o.mode === "url" && /每台服务器上的账户各是一套,互不相通/.test(o.hint), JSON.stringify(o));
+      step("S0 115 选「其他」⇒ 露出地址框(弹网址键盘)、下面说账户各是一套", o.on === "其他" && !o.boxHidden && o.mode === "url" && /每台服务器上的账户是分开的,互相不通/.test(o.hint), JSON.stringify(o));
       await openSpaces();
       const g = await evalJs(`(()=>{const s=document.getElementById("join-scan-btn"),a=document.getElementById("join-alt-btn"),all=document.getElementById("sync-all-btn");
         return {scan:s.textContent,alt:a.textContent,scanGhost:s.classList.contains("ghost"),altGhost:a.classList.contains("ghost"),allGhost:all.classList.contains("ghost"),allText:all.textContent,
           note:document.querySelector('[data-i18n="shell.joinNote"]').textContent,res:document.getElementById("sync-all-result").textContent}})()`);
       step("S0 Q1 加入那一组是白钮、钮名以「加入空间」开头", g.scanGhost && g.altGhost && /^加入空间/.test(g.scan) && g.alt === "加入空间(输入配对码)", JSON.stringify(g));
       // 165 M1 A34 起「手机」改说「这台设备」(同步第一屏那组同改)。
-      step("S0 Q1 说明第一句「另成一本,这台设备上现在这本不会并进去」", /^加入空间 = 另成一本,这台设备上现在这本不会并进去/.test(g.note), g.note);
+      step("S0 Q1 说明第一句「会多出一本,和现在这本分开放」", /^加入空间会多出一本,和这台上现在这本分开放/.test(g.note), g.note);
       step("S0 A33 「全部同步」白钮、不说「逐空间追赶」;开页时没有上次那行", g.allGhost && !/逐空间|追赶/.test(g.allText) && g.res === "", JSON.stringify(g));
       await tapSel("#join-alt-btn");
       await until(`!document.getElementById("join-form").hidden`, 2000);
@@ -422,7 +422,7 @@ const main = async () => {
       await tapSel("#sync-create-btn");
       const online = await until(`/^已连接 · 另有 0 台设备在线/.test(document.getElementById("sync-state").innerText)`, 15000);
       const b = await bars();
-      step("S2 Q2 回执写明是哪一本的账户", b.includes(`「${NAME}」的账户已创建`), b);
+      step("S2 Q2 回执写明是哪一本的账户", b.includes(`「${NAME}」的账户建好了`), b);
       step("S2 Q15 状态「已连接 · 另有 0 台设备在线」", online, await txt("#sync-state"));
       const dot = await evalJs(`(()=>{const d=getComputedStyle(document.getElementById("sync-dot"));return {bg:d.backgroundColor,bw:d.borderTopWidth}})()`);
       step("S2 Q14 连着时点是实心", dot.bg !== "rgba(0, 0, 0, 0)" && parseFloat(dot.bw) === 0, JSON.stringify(dot));
@@ -436,11 +436,11 @@ const main = async () => {
       const c = await evalJs(`(()=>{const r=document.querySelector("#sync-devices .dev-row[data-dev]");return {txt:r.innerText,chev:!!r.querySelector(".dev-chev"),mono:!!r.querySelector(".dev-name.mono"),sid:!!r.querySelector(".dev-sid"),hint:r.querySelector(".dev-hint")?.textContent,head:document.getElementById("sync-devices").innerText}})()`);
       step("S3 A49 收着的行有箭头", c.chev, JSON.stringify(c));
       step("S3 A30 / Q16 没起名的那行编号只写一遍、下面说去哪儿起名", c.mono && !c.sid && /设置 → 本机别名/.test(c.hint ?? ""), JSON.stringify(c));
-      step("S3 A49 不对唯一一台说「建议再设一台管理设备」(这台不在两台以上的名单里)", !/建议再设一台管理设备/.test(c.head), c.head);
+      step("S3 A49 不对唯一一台说「最好再设一台管理设备」(这台不在两台以上的名单里)", !/最好再设一台管理设备/.test(c.head), c.head);
       await tapSel("#sync-devices .dev-row[data-dev]");
       await until(`!!document.querySelector("#sync-devices .dev-row.open")`, 2000);
       const o = await evalJs(`(()=>{const r=document.querySelector("#sync-devices .dev-row.open");return {leave:!!r.querySelector('[data-act="Remove"]'),txt:r.innerText,copy:r.querySelector("[data-copy]")?.textContent}})()`);
-      step("S3 A7 唯一一台管理设备:没有「退出账户」,换成那行灰字", !o.leave && /这是账户里唯一的管理设备,不能退出;要退,先把另一台设成管理设备/.test(o.txt) && !/本机将无法再经服务器同步/.test(o.txt), o.txt);
+      step("S3 A7 唯一一台管理设备:没有「退出账户」,换成那行灰字", !o.leave && /账户里只有这一台管理设备,还不能退出。先把另一台设成管理设备,再来退/.test(o.txt) && !/以后这台不能再通过服务器同步/.test(o.txt), o.txt);
       step("S3 A30 「复制完整编号」", o.copy === "复制完整编号", o.copy);
       await tapSel("#sync-devices .dev-head");
     }
@@ -453,7 +453,7 @@ const main = async () => {
       const n = await txt("#sync-pair-note");
       const btnGone = await hid("sync-invite-btn");
       ownCode = await evalJs(`(()=>{const v=[...document.querySelectorAll("#sync-pair-kv .v")];return v[1]?v[1].textContent:null})()`);
-      step("S4 Q16 出码页写「到 HH:MM 失效」、不写「10 分钟内有效」", ok && /到 \d{2}:\d{2} 失效/.test(n) && !/10 分钟内有效/.test(n), n);
+      step("S4 Q16 出码页写「HH:MM 前有效」、不写「10 分钟」", ok && /\d{2}:\d{2} 前有效/.test(n) && !/10 分钟/.test(n), n);
       step("S4 N-3 出码页说明不只写电脑", /另一台设备/.test(n) && /用配对码加入/.test(n) && /加入空间\(输入配对码\)/.test(n), n);
       step("S4 #146 码活着时那枚钮收起(只有码,没有会被拒的钮)", ok && btnGone, String(btnGone));
     }
@@ -482,7 +482,7 @@ const main = async () => {
       const dead = await until(`document.getElementById("sync-pair-live").hidden`, 5000);
       const say = await evalJs(`document.getElementById("sync-pair-note").textContent`);
       const again = await evalJs(`(()=>{const b=document.getElementById("sync-invite-btn");return b.hidden?"(收着)":b.textContent})()`);
-      step("S5 #146 码用掉了:死码收起、说一句人话、钮叫「重新出码」", dead && /^配对没成:对方没加入就离开了/.test(say) && again === "重新出码", `${dead} ${say} ${again}`);
+      step("S5 #146 码用掉了:死码收起、说一句人话、钮叫「重新出码」", dead && /^配对没成:对方还没加入就断开了/.test(say) && again === "重新出码", `${dead} ${say} ${again}`);
     }
 
     if (on("S11")) {
@@ -514,9 +514,9 @@ const main = async () => {
         await tapSel(`#sync-devices .dev-row[data-dev="${other}"]`);
         await until(`!!document.querySelector("#sync-devices .dev-row.open .dev-isolate")`, 3000);
         const f = await evalJs(`(()=>{const r=document.querySelector("#sync-devices .dev-row.open");return {li:[...r.querySelectorAll(".dev-facts li")].map(x=>x.textContent),iso:r.querySelector(".dev-isolate")?.innerText,isoShown:(r.querySelector(".dev-isolate")?.getClientRects().length??0)>0,go:r.querySelector("[data-feedback]")?.textContent}})()`);
-        const ki = f.li.indexOf("配对时交给它的账户密钥和那份完整副本也拿不回来。");
-        step("S11 A38 移除前的说明有「密钥与完整副本拿不回来」、排在「不删它的」之后", ki > 0 && /不会被删除/.test(f.li[ki - 1]), JSON.stringify(f.li));
-        step("S11 A38 末尾「想彻底隔离…移除不够」+ 一枚「反馈」", f.isoShown && /^想彻底隔离/.test(f.iso ?? "") && /移除不够/.test(f.iso ?? "") && f.go === "反馈", JSON.stringify(f));
+        const ki = f.li.indexOf("配对时给它的账户密钥,还有它手里那份完整的内容,都收不回来。");
+        step("S11 A38 移除前的说明有「密钥与完整副本拿不回来」、排在「不删它的」之后", ki > 0 && /不会被删掉/.test(f.li[ki - 1]), JSON.stringify(f.li));
+        step("S11 A38 末尾「要是设备丢了…光移除不够」+ 一枚「反馈」", f.isoShown && /^要是设备丢了/.test(f.iso ?? "") && /移除不够/.test(f.iso ?? "") && f.go === "反馈", JSON.stringify(f));
         await tapSel("#sync-devices .dev-row.open [data-feedback]");
         step("S11 A38 点「反馈」⇒ 开反馈那一页、从页顶开始", (await until(paneIs("set-feedback"), 3000)) && (await evalJs(`scrollY===0`)), await evalJs(`document.body.className`));
         await back();
@@ -529,13 +529,13 @@ const main = async () => {
       await joinWith("12345");
       await until(`(window.__m2bars||[]).length>0`, 6000);
       const b1 = await bars();
-      step("S6 A27 码样子不对:说长相、不说「槽号」、不挂原文", /配对码的样子不对:应是 9 位数字、4 位、4 位/.test(b1) && !/槽号/.test(b1) && !/原文/.test(b1), b1);
+      step("S6 A27 码样子不对:说长相、不说「槽号」、不挂原文", /配对码的格式不对。它长这样/.test(b1) && !/槽号/.test(b1) && !/原文/.test(b1), b1);
       const ico = await evalJs(`getComputedStyle(document.getElementById("error"),"::before").content`);
       step("S6 A8 错误条带图标", ico === '"!"', ico);
       await joinWith("123456789-ABCD-EFGH");
       await until(`(window.__m2bars||[]).length>0`, 8000);
       const b2 = await bars();
-      step("S6 A42 / Q3 / 115 码不存在:先核对服务器,再回出码那台「重新出码」", /没找到这个配对码。先看服务器选的是不是出码那台上显示的;.*照那台屏上的码核一遍.*就点它的「重新出码」,再输新码/.test(b2), b2);
+      step("S6 A42 / Q3 / 115 码不存在:先核对服务器,再回出码那台「重新出码」", /没找到这个配对码。先看看这里选的服务器,和显示配对码的那台是不是同一个;.*再对一遍码.*就点它的「重新出码」,再输新的/.test(b2), b2);
     }
 
     if (on("S7")) {
@@ -614,10 +614,10 @@ const main = async () => {
       if (!step("S8 前置-这一本开着同步", st.configured, JSON.stringify({ c: st.configured, s: st.state }))) return;
       await closePanes();
       await suspend(st.device_id);
-      const gone = await until(`/^这台已不在这个账户里\\(被移出,或账户被停用\\)/.test(document.getElementById("sync-state").innerText)`, 15000);
+      const gone = await until(`/^这台已经不在这个账户里了\\(被移出去了,或者账户被停用了\\)/.test(document.getElementById("sync-state").innerText)`, 15000);
       // 随记页顶那一条
       const bar = await evalJs(`(()=>{const b=document.getElementById("sync-gone-bar");return {h:b.hidden,t:b.innerText}})()`);
-      step("S8 Q12 随记页顶挂同一句(连同「内容都还在、之后记的只留在这台」)", gone && !bar.h && /这台已不在这个账户里/.test(bar.t) && /之后在这台记的只留在这台/.test(bar.t), JSON.stringify(bar));
+      step("S8 Q12 随记页顶挂同一句(连同「内容都还在、之后记的只留在这台」)", gone && !bar.h && /这台已经不在这个账户里了/.test(bar.t) && /以后在这台记的,也只留在这台/.test(bar.t), JSON.stringify(bar));
       // ⚠ 顶上那条提示条(回执 / 「已重新连上」)正好落在这一条上面,点下去先收的是提示条 —— 等它自己收完再点(人也是这么点的)。
       await until(`document.getElementById("error").hidden`, 12000);
       await tapSel("#sync-gone-bar");
@@ -625,8 +625,8 @@ const main = async () => {
       const s = await evalJs(`({state:document.getElementById("sync-state").innerText,gone:!document.getElementById("sync-gone").hidden,goneT:document.getElementById("sync-gone").innerText,
         invite:!document.getElementById("sync-invite-row").hidden,devs:!document.getElementById("sync-devices-row").hidden,re:!document.getElementById("sync-reconnect-row").hidden,
         dot:document.getElementById("sync-dot").className})`);
-      step("S8 Q12 点那一条进同步页:明说状态、不写「重连中」、不挂网络话", !/重连中|连不上|没连上|尚未确认/.test(s.state) && s.dot === "dot off", JSON.stringify(s));
-      step("S8 Q12 同一处写清两件事(内容都还在 / 先复制再重置、输码加入)", s.gone && /内容都还在/.test(s.goneT) && /先把只在这台上的那几条复制出来/.test(s.goneT) && /重置/.test(s.goneT), s.goneT);
+      step("S8 Q12 点那一条进同步页:明说状态、不写「重连中」、不挂网络话", !/重连中|连不上|没连上|现在还看不了/.test(s.state) && s.dot === "dot off", JSON.stringify(s));
+      step("S8 Q12 同一处写清两件事(内容都还在 / 先复制再重置、输码加入)", s.gone && /内容都还在/.test(s.goneT) && /先把只有这台上才有的那几条复制出来/.test(s.goneT) && /重置/.test(s.goneT), s.goneT);
       step("S8 Q12 / A40 收起「添加设备」与设备名单、不给「现在重连」", !s.invite && !s.devs && !s.re, JSON.stringify(s));
       await tapSel("#sync-gone-spaces");
       await until(paneIs("spaces"), 3000);
@@ -638,7 +638,7 @@ const main = async () => {
       await tapSel(`#space-list [data-reset="${sid}"]`);
       await sleep(400);
       const w = await txt(`#space-list .space-row[data-space="${sid}"]`);
-      step("S8 Q12 「重置」确认点出「不在账户里之后记的那几条只在这里」、不说「告知运营者」", /不在账户里之后记的那几条只在这里/.test(w ?? "") && !/运营者/.test(w ?? ""), w);
+      step("S8 Q12 「重置」确认点出「不在账户里之后记的那几条只在这里」、不说「告知运营者」", /离开账户以后记的那几条,只有这里有/.test(w ?? "") && !/运营者/.test(w ?? ""), w);
       await tapSel(`#space-list [data-reset-ok="${sid}"]`);
       const gone2 = await until(`(async()=>!(await window.__TAURI__.core.invoke("list_spaces")).some(x=>x.id===${JSON.stringify(sid)}))()`, 8000);
       if (gone2) created.splice(created.indexOf(sid), 1);
@@ -657,7 +657,7 @@ const main = async () => {
         const act = await evalJs(`(()=>{const a=document.querySelector("#error .bar-act");return a?a.textContent:null})()`);
         const sid = await curSpace();
         if (joined && sid !== homeSpace) created.push(sid);
-        step("S9 Q13 回执写明这本在这台叫什么(对方没起过名)+ 一枚「改名」", joined && /对方那本没起过名,这里先叫「未命名空间 · [0-9A-Z]{4}」/.test(b) && act === "改名", `${b} act=${act}`);
+        step("S9 Q13 回执写明这本在这台叫什么(对方没起过名)+ 一枚「改名」", joined && /对方没给它起过名字,这里先叫「未命名空间 · [0-9A-Z]{4}」/.test(b) && act === "改名", `${b} act=${act}`);
         await until(`document.getElementById("sync-dot").classList.contains("online")`, 15000);
         await openPaneVia("sync", "#sync-toggle");
         if (await hid("sync-devices")) await tapSel("#sync-devices-btn");
