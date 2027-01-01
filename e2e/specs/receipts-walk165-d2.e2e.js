@@ -121,13 +121,13 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     await focusDots(".tcard", t);
     await browser.keys("s");
     await $(".due-input").waitForExist({ timeout: 5000 });
-    await browser.execute(() => {
-      const i = document.querySelector(".due-input");
-      i.value = "2026-12-20";
-    });
+    const DUE = `${new Date().getFullYear()}-12-20`; // 今年的才不带年份;写死年份的话一跨年回执就变成「2026年12月20日」
+    await browser.execute((v) => {
+      document.querySelector(".due-input").value = v;
+    }, DUE);
     await browser.keys("Enter");
     await waitToast("已设截止 12月20日", "设了截止没说设成哪天");
-    await until(async () => (await task(t))?.due_on === "2026-12-20", "截止没存进去");
+    await until(async () => (await task(t))?.due_on === DUE, "截止没存进去");
     await clickUndo();
     await waitToast("已撤销", "截止撤成了没说「已撤销」");
     await until(async () => (await task(t))?.due_on === null, "截止撤销没写回旧值(没设)");

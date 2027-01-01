@@ -186,8 +186,9 @@ describe("158 G3 · 看板规矩 Q1–Q13(桌面)+ A7 对齐", () => {
         const c = eval(sel).querySelector(".chip.due");
         return { text: c.textContent, cls: [...c.classList].filter((x) => ["done", "overdue", "today", "future"].includes(x)) };
       }, cardEl(title));
-    const [, m, d] = ymd(-3).split("-").map(Number);
-    expect(await chip(D)).toEqual({ text: `截止 ${m}月${d}日`, cls: ["done"] });
+    const [y, m, d] = ymd(-3).split("-").map(Number);
+    const yr = y === new Date().getFullYear() ? "" : `${y}年`; // 1 月头三天,三天前是去年
+    expect(await chip(D)).toEqual({ text: `截止 ${yr}${m}月${d}日`, cls: ["done"] });
     expect(await chip(L)).toEqual({ text: "逾期 1 天", cls: ["overdue"] });
   });
 
