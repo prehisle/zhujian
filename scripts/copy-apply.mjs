@@ -23,6 +23,7 @@ for(const [e,dir] of Object.entries(ends)){
   if(w) for(const s in sh) fs.writeFileSync(path.join(root,s),sh[s]);
 }
 for(const p of pairs) if(p.e==="A"){const d=pairs.find(q=>q.e==="D"&&q.k===p.k&&q.zh===p.zh&&q.old!==p.old); if(d) console.log("两端原来说得不一样,却换成了同一句(分开写,别丢了哪一端特有的意思)",p.k);}
+for(const [k,[zh]] of Object.entries(map)) if([...zh].length>40) console.log(`偏长 ${[...zh].length} 字`,k,"—— 删得掉就删,后果和隐私除外");
 for(const k in map) if(!hit.has(k)) console.log("没这个键",k);
 console.log("改",n,"句"); if(w) fs.writeFileSync(tab.replace(/\.mjs$/,".pairs.json"),JSON.stringify(pairs,null,1));
 // 旧句子还被谁引用
