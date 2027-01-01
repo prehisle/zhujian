@@ -33,6 +33,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { devNull } from "node:os";
+import { remoteRun } from "./lib/ssh-run.mjs";
 
 // 只给阴性对照用:一段假的 /admin/version 回体。见顶注最后一段。
 const FAKE = process.env.ZJ_DRIFT_FAKE_SYNCD;
@@ -235,7 +236,7 @@ if (!FAKE) {
   // ── ①f 子页(改版 2b):site-app/<名>.html 与线上逐字节比 ─────────────
   // 页名从 site/pages/ 现算(⛔ 别手写清单:新加一页忘了登记 = 那页发没发没人问)。
   // 这几页是生成器用首页的壳做的 ⇒ 首页一改它们也跟着变,只发首页不发它们就会在这儿红。
-  console.log("\n①f 子页、英文页、文档中心、开发手记与两份 RSS");
+  console.log("\n①f 子页、英文页、文档中心与 RSS");
   try {
     const subs = readdirSync("site/pages").filter((f) => f.endsWith(".html")).sort();
     if (!subs.length) bad("site/pages/ 一页都没有 —— 这格的匹配面坏了,不是没东西要核");
@@ -243,7 +244,7 @@ if (!FAKE) {
     // 3a 起还有文档中心(docs/ 下,只有中文)与它的搜索索引;页名跟着 user-guide 走,从产物目录现读
     const docs = readdirSync("site-app/docs").filter((f) => f.endsWith(".html") || f === "search.json").sort();
     if (!docs.includes("index.html")) bad("site-app/docs/ 里没有总览页 —— 这格的匹配面坏了,不是没东西要核");
-    // 3b 起开发手记也套首页的壳(更新日志那页在 ①d 比),两份 RSS 同样是产物
+    // 更新日志那页在 ①d 比;devlog.html 只剩一张跳走的小页
     const names = [...subs, ...["index.html", ...subs].map((f) => `en/${f}`), ...docs.map((f) => `docs/${f}`), "devlog.html", "changelog.xml", "devlog.xml"];
     for (const f of names) {
       const local = readFileSync(`site-app/${f}`);
@@ -293,13 +294,12 @@ console.log("\n④ 同步服务端 zhujian-syncd");
 try {
   const raw =
     FAKE ??
-    execFileSync(
+    remoteRun(
       "ssh",
       [
         HOST,
         'curl -sS --max-time 10 -H "Authorization: Bearer $(cat /var/lib/zhujian-syncd/admin-token)" http://127.0.0.1:8788/admin/version',
       ],
-      { encoding: "utf8" },
     );
   const v = JSON.parse(raw);
   const commit = String(v.commit ?? "");
@@ -356,7 +356,7 @@ if (!FAKE) {
   console.log("\n⑤ 服务器磁盘");
   const FLOOR = 1024 * 1024; // KB
   try {
-    const raw = execFileSync("ssh", [HOST, "df -P -k /"], { encoding: "utf8" });
+    const raw = remoteRun("ssh", [HOST, "df -P -k /"]);
     const row = raw.split("\n")[1]?.trim().split(/\s+/) ?? [];
     const avail = Number(row[3]);
     const cap = row[4];

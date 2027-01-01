@@ -56,11 +56,11 @@
 
   // ④ 空间面板:默认行无常驻「重置」;「⋯」展开才出;确认态钮全宽
   const chip = document.getElementById("space-chip");
-  const spacesBtn = document.getElementById("sync-spaces-btn");
-  // 单空间时 chip 隐藏,走同步面底部「空间…」兜底入口(133);同步入口在头部
-  if (chip.hidden && spacesBtn.hidden) {
-    click(document.getElementById("sync-toggle"));
-    await until(() => !spacesBtn.hidden, 2000);
+  const spacesBtn = document.getElementById("settings-spaces-btn");
+  // 单空间时 chip 隐藏,走「设置 → 空间」(#165 起同步面不再摆这枚)
+  if (chip.hidden) {
+    click(document.getElementById("settings-toggle"));
+    await until(() => !document.getElementById("settings-pane").hidden, 2000);
   }
   click(chip.hidden ? spacesBtn : chip);
   const rowAct = await until(() => document.querySelector("#space-list .space-row [data-more]"));

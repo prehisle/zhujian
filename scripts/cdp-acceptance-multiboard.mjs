@@ -9,8 +9,8 @@
 //   ④ 「撤回为随记」的撤销 = 回**原来那块看板**的原列(走 core `promote_back_to`),⛔ 不落默认看板。
 //   ⑤ (给了 --peer-* 才跑)撤回与撤销之间对端把那块看板的落点改了 ⇒ 撤销被拒、照实报、卡仍是随记(⛔ 不落新落点还说已撤销);
 //      对端改回落点后,随记「更多… → 放进看板」点名流程板 ⇒ 落它的落点。
-//   ⑥ 「更多… → 挪到看板」:候选不含卡自己那块;挪到分类板 ⇒ 落它的落点、回执「去看看」切到那块并定位;再挪回来。
-//   ⑦ 收容区的卡:状态 chip 不画、没有勾;「挪到看板」把它挪出去 ⇒ 收容区那一格的计数少一。⚠ 这一格**消耗**一张收容卡(见前置)。
+//   ⑥ 「更多… → 移到看板」:候选不含卡自己那块;挪到分类板 ⇒ 落它的落点、回执「去看看」切到那块并定位;再挪回来。
+//   ⑦ 收容区的卡:状态 chip 不画、没有勾;「移到看板」把它挪出去 ⇒ 收容区那一格的计数少一。⚠ 这一格**消耗**一张收容卡(见前置)。
 //   ⑧ 在分类板上用「记一笔」记一条 ⇒ 落分类板的落点(不是默认看板);清场删掉。
 //   ⑨ (backlog 170;902 用户拍 R4 改)归档册按看板筛:流程板与默认看板各有一条成就 ⇒ 顶上一排「全部看板 / 当前看板(恒在,
 //      哪怕它没有成就)/ 其他有成就的各块」(core 序);**进面恒选当前看板** —— 从分类板进来 = 选着它、出「这块看板还没有归档的卡片」;
@@ -19,7 +19,7 @@
 //   ⑩ (backlog 170,要前置里那张「回收卡」)回收站「还原」一张原看板已删的卡 ⇒ 回执照实说进了「已删除的看板 / 列」、
 //      「去看看」切到收容区并定位;清场再把它删回回收站(下次还能跑)。
 //   ⑪–⑳(多看板优化 mbopt,手机组 M1–M13;要两块**空着的**看板:对端 `board flow 空板` / `board one 空类`,缺了整段跳过):
-//   ⑪ M1 「挪到看板」「放进看板」的候选不含落点 ⊥ 的看板;⑫ M2 当前看板落点 ⊥ ⇒ ＋ 与「记下」事前灰、灰字 / 点 ＋ 说原因、
+//   ⑪ M1 「移到看板」「放进看板」的候选不含落点 ⊥ 的看板;⑫ M2 当前看板落点 ⊥ ⇒ ＋ 与「记下」事前灰、灰字 / 点 ＋ 说原因、
 //      空态不再指 ＋(落点 ⊥ 造不出来 ⇒ 另开一条 CDP 连接用 Fetch 截 `ipc.localhost/list_boards` 把那块的 landing 读成 null,
 //      见 mbopt() 头注;要 --peer-* 触发刷新,没给就跳过 ⑪ ⑫);⑬ M3 空态只说这块看板(归档数只数它的成就、无完成列不提归档、
 //      「转待办」只在默认看板;来回切空看板一轮刷新只问一次成就册);⑭ M12 横放空看板画各列、空态在第一列,单列看板 ≤ 560 居中;
@@ -286,11 +286,11 @@ try {
     console.log("· ⑤ 跳过(没给 --peer-cmds / --peer-log)");
   }
 
-  // ⑥ 挪到看板
+  // ⑥ 移到看板
   await pickBoard(flow.id);
   await openPanel(Y);
   await clickPact(Y, "more");
-  ok(await clickPact(Y, "board"), "⑥ 任务卡「更多…」有「挪到看板」");
+  ok(await clickPact(Y, "board"), "⑥ 任务卡「更多…」有「移到看板」");
   const cand = await page(`return [...cardOf(${J(Y)}).querySelectorAll("[data-board-to]")].map((b) => b.dataset.boardTo);`);
   ok(!cand.includes(flow.id) && cand.includes(one.id), "⑥ 候选不含卡自己那块", cand);
   await page(`click(cardOf(${J(Y)}).querySelector('[data-board-to=${J(one.id)}]')); return true;`);
@@ -327,7 +327,7 @@ try {
     const hasStatus = await page(`return !!cardOf(${J(held.id)}).querySelector('.panel [data-pact="status"]');`);
     ok(!hasStatus, "⑦ 收容卡没有状态 chip");
     await clickPact(held.id, "more");
-    ok(await clickPact(held.id, "board"), "⑦ 收容卡「更多…」有「挪到看板」");
+    ok(await clickPact(held.id, "board"), "⑦ 收容卡「更多…」有「移到看板」");
     await page(`click(cardOf(${J(held.id)}).querySelector('[data-board-to=${J(flow.id)}]')); return true;`);
     await waitFor(`(async () => (await window.__TAURI__.core.invoke("list_tasks", { spaceId: ${J(space)} })).find((t) => t.id === ${J(held.id)})?.status === ${J(flow.landing)})()`, "收容卡挪出");
     ok((await statusOf(held.id)) === flow.landing, "⑦ 收容卡挪到流程板 = 落它的落点");
@@ -489,14 +489,14 @@ async function mbopt() {
   ipc.nullLanding = [E.id];
   if (await nudge()) {
     await sleep(500);
-    // ⑪ 挪到看板 / 放进看板的候选不含放不进卡的那块
+    // ⑪ 移到看板 / 放进看板的候选不含放不进卡的那块
     await pickBoard(flow.id);
     await waitFor(`!!cardOf(${J(X)})`, "X 在流程板上");
     await openPanel(X);
     await clickPact(X, "more");
     await clickPact(X, "board");
     const candT = await page(`return [...cardOf(${J(X)}).querySelectorAll("[data-board-to]")].map((b) => b.dataset.boardTo);`);
-    ok(!candT.includes(E.id) && candT.includes(one.id), "⑪ (M1)挪到看板:落点 ⊥ 的那块不在候选里", candT);
+    ok(!candT.includes(E.id) && candT.includes(one.id), "⑪ (M1)移到看板:落点 ⊥ 的那块不在候选里", candT);
     const ideaId = await inv("capture_idea", { spaceId: space, content: `mbopt 随记 ${Date.now()}` });
     await nudge(); // 让新随记上屏(同一轮也把 ⊥ 再落一次)
     await page(`const b = document.querySelector('[data-mode="ideas"]'); click(b); return true;`);
@@ -650,7 +650,7 @@ async function mbopt() {
   const r8 = await page(`return { sum: !document.getElementById("filter-now").hidden, cards: document.querySelectorAll("#timeline article.card").length };`);
   await pickBoard(flow.id);
   const r8b = await page(`return { sum: !document.getElementById("filter-now").hidden, active: !!document.querySelector("#filter-topics .fpill.active[data-topic-id]") };`);
-  ok(filtered && !r8.sum && r8.cards > 0 && !r8b.sum && !r8b.active, "⑲ (M8)切看板:标签筛选回「所有」(切回来也不再筛着)", { filtered, r8, r8b });
+  ok(filtered && !r8.sum && r8.cards > 0 && !r8b.sum && !r8b.active, "⑲ (M8)切看板:标签筛选回「全部」(切回来也不再筛着)", { filtered, r8, r8b });
   await inv("delete_topic", { spaceId: space, id: topicId }).catch((e) => console.log("· 删标签失败", String(e)));
 
   // ⑳ M11:横放收起顶栏后屏顶细条写当前看板名(空列上往上推 = 收,892 的手势兜底)

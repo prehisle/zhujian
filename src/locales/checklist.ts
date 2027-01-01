@@ -7,7 +7,7 @@ export const checklist = defineMessages({
   "checklist.uncheck": { zh: "取消完成", en: "Mark as not done" },
   "checklist.checked": { zh: "已完成", en: "Done" },
   "checklist.unchecked": { zh: "未完成", en: "Not done" },
-  "checklist.toggleFailed": { zh: "勾选失败:{err}", en: "Could not update the checkbox: {err}" },
+  "checklist.toggleFailed": { zh: "没勾上:{err}", en: "Couldn't check it: {err}" },
   // 看板卡里那枚拖动把手(悬停才现):说动作。
   "checklist.drag": { zh: "按住拖动换位置", en: "Drag to reorder" },
   "checklist.moveFailed": { zh: "没能挪动位置:{err}", en: "Could not reorder: {err}" },

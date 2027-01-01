@@ -358,17 +358,17 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     await switchTo(mainLabel);
     await browser.waitUntil(async () => Math.abs((await top()) - mainTop) <= 2, { timeout: 5000, timeoutMsg: `切回默认空间没还原滚动位:${await top()}` });
 
-    // 筛选同理:默认空间筛「家务」,另一个空间照旧「所有」,切回来「家务」还在
+    // 筛选同理:默认空间筛「家务」,另一个空间照旧「全部」,切回来「家务」还在
     await pick(`${TOK}-家务`);
     await browser.waitUntil(async () => (await activePill()).some((p) => p.startsWith(`${TOK}-家务`)), { timeout: 5000 });
     await switchTo(FAKE_NAME);
-    expect(await activePill()).toEqual(["所有"]);
+    expect(await activePill()).toEqual(["全部"]);
     await switchTo(mainLabel);
     await browser.waitUntil(async () => (await activePill()).some((p) => p.startsWith(`${TOK}-家务`)), {
       timeout: 5000,
       timeoutMsg: `切回来筛选没了:${JSON.stringify(await activePill())}`,
     });
-    await pick("所有");
+    await pick("全部");
     await invoke("delete_topic", { id: tag });
   });
 
@@ -402,14 +402,14 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
       });
 
     const label = await browser.execute(() => document.getElementById("space-name").textContent);
-    await openRow("重命名当前空间");
+    await openRow("给当前空间改名");
     expect(await form()).toEqual({ value: label, sel: [0, label.length], focused: true, disabled: false, err: "" });
     await enter(null); // 原样回车 = 不改
     await browser.waitUntil(async () => !(await $(".space-menu").isExisting()), { timeout: 5000 });
     expect(await browser.execute(() => window.__w159.calls.length)).toBe(0);
 
     await browser.execute((n) => (window.__w159.renameErr = `已有同名空间「${n}」`), FAKE_NAME);
-    await openRow("重命名当前空间");
+    await openRow("给当前空间改名");
     await enter(FAKE_NAME);
     await browser.waitUntil(async () => ((await form())?.err ?? "") !== "", { timeout: 5000, timeoutMsg: "撞名没报" });
     expect(await form()).toMatchObject({ value: FAKE_NAME, focused: true, disabled: false, err: `已经有一个叫「${FAKE_NAME}」的空间了` });
@@ -425,7 +425,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
     // 改名成功:说一声
     await browser.execute(() => document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
     await browser.execute(() => (window.__w159.renameErr = null));
-    await openRow("重命名当前空间");
+    await openRow("给当前空间改名");
     await enter("演示:新名字");
     await waitToast("空间已改名为「演示:新名字」");
     expect(await browser.execute(() => window.__w159.calls.filter((c) => c.cmd === "rename_space").map((c) => c.args.name))).toEqual([FAKE_NAME, "演示:新名字"]);
@@ -474,6 +474,7 @@ describe("W3 159 · 空间与跨空间移动(桌面第二波,前端半)", () => 
   async function addDevice() {
     await browser.waitUntil(async () => (await panel()).btns.includes("添加设备"), { timeout: 5000, timeoutMsg: `首页上没有「添加设备」:${JSON.stringify(await panel())}` });
     await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].find((b) => b.textContent.trim() === "添加设备").click());
+    await browser.execute(() => document.querySelector('.sync-panel [data-pick="pc"]').click()); // 新设备是电脑:码直接显在页上
   }
   async function waitCode(code) {
     await browser.waitUntil(async () => (await panel())?.code === code, { timeout: 5000, timeoutMsg: `没等到 ${code}:${JSON.stringify(await panel())}` });

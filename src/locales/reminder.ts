@@ -8,9 +8,7 @@ export const reminder = defineMessages({
   "reminder.title": { zh: "截止提醒", en: "Due reminder" },
   // 158 G3 / Q10:通知与看板顶栏那枚到期钮说同一句(带「3 天内」);电脑上点通知不会跳转,照实说。
   // W4 Q9 ★①:「应用没开着不会响」挪到第一句(此前埋在四行说明中间);WD-38:「看板顶栏那枚到期钮」换白话。
-  // 898 B2:这一句常显,其余几句一字不动地住进 reminder.more(行下那只「说明」折叠)。
-  "reminder.sub": { zh: "朱简没开着的时候,不会提醒。", en: "It never fires when the app isn’t running." },
-  "reminder.more": { zh: "朱简开着的时候,每天到了你定的时间会发一条系统通知,告诉你有几张卡片逾期了、几张今天到期、几张 {days} 天内到期,数字和看板顶上那枚到期按钮一样。没有逾期、也没有今天到期的,那天就不响。在电脑上点通知不会跳过去,打开看板点那枚按钮,就能只看这些卡片。开关和时间每台设备各设各的,不会同步。", en: "While it is, one system notification a day reports cards overdue, due today, and due within {days}d — the same as the button showing the due count in the board header. It only fires when something is overdue or due today, at most once a day. On a computer, clicking the notification doesn’t jump anywhere; open the board and click that button to see just those cards. The switch and time are per-device and never synced." },
+  "reminder.sub": { zh: "朱简开着的时候,每天到点发一条系统通知,告诉你有几张卡片逾期、今天到期、{days} 天内到期。", en: "While Zhujian is running, one notification a day tells you how many cards are overdue, due today, or due within {days} {days|day|days}." },
   "reminder.on": { zh: "开", en: "On" },
   "reminder.off": { zh: "关", en: "Off" },
   "reminder.test": { zh: "试一条", en: "Send test" },

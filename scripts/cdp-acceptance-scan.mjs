@@ -66,6 +66,7 @@ const closed = (st) => !st.open && !st.scanning && st.live === 0 && !st.wired;
 /** 起一次扫码,`next` = 这次的相机怎么答(页内表达式)。先把错误条收掉,免得读到上一格的。 */
 const scan = async (next) => {
   await ev(`(__cam.next = ${next}, document.getElementById("error").hidden = true)`);
+  if (await ev(`!document.getElementById("sync-scan-btn").offsetParent`)) await tap("#sync-alt-pair"); // #165:扫码钮在「已经在别的设备上用了」里
   await tap("#sync-scan-btn");
 };
 const BLANK = `() => __cam.stream(null)`;
@@ -104,7 +105,7 @@ try {
     navigator.mediaDevices.getUserMedia = (c) => { __cam.asked.push(c); return __cam.next(); };
   })()`);
   if (await ev(`document.getElementById("sync").hidden`)) await tap("#sync-toggle");
-  if (!(await until(`!!document.getElementById("sync-scan-btn").offsetParent`))) throw new Error("主空间已配过同步(或不在主空间),「扫码连接电脑」不在 —— 换一只干净的实例");
+  if (!(await until(`!!document.getElementById("sync-alt-pair").offsetParent`))) throw new Error("主空间已配过同步(或不在主空间),「已经在别的设备上用了」不在 —— 换一只干净的实例");
   await sleep(400);
 
   await scan(BLANK);
@@ -198,7 +199,7 @@ try {
 
   if (cn) {
     // 输码那条路,而且走的是「加入空间」那一处(与上面不是同一个函数)
-    await ev(`(document.getElementById("error").hidden = true, document.getElementById("sync-spaces-btn").click())`);
+    await ev(`(document.getElementById("error").hidden = true, document.getElementById("settings-spaces-btn").click())`);
     await until(`!!document.getElementById("join-alt-btn").offsetParent`);
     if (await ev(`document.getElementById("join-form").hidden`)) await ev(`document.getElementById("join-alt-btn").click()`);
     await ev(`(() => { document.querySelector('#join-server-pick [data-server=""]').click(); const s = document.getElementById("join-server"); s.value = ${JSON.stringify(PAIR.server)}; s.dispatchEvent(new Event("input")); document.getElementById("join-code").value = ${JSON.stringify(PAIR.code)}; document.getElementById("join-go").click(); })()`);

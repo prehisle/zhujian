@@ -297,7 +297,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       const top = restoreTop;
       restoreTop = null; // 只还首发那一次
       if (hits.length === 0) {
-        renderCenter(t("search.noMatch"), t("search.noMatchDetail", { q }));
+        renderCenter(t("search.noMatch", { q }), t("search.noMatchDetail"));
         return;
       }
       lazy.reset(list);

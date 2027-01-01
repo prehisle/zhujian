@@ -5,7 +5,7 @@ import { boardAction, boardGo, boardPickTopicPill, goNotebook, inboxAction, inbo
 //  D1 / R3 空看板提示只说这块看板(归档数只数这块的成就、没有完成列不提归档、非默认看板不说「转待办」);
 //  D2 列管理里「+ 新建一块看板」点取消 / Esc ⇒ 回到列管理面(此前两层都没了);
 //  D3 / R2 落点 ⊥ 的看板「+ 新建卡片」事前灰、title 说原因,按 N 不开框只说原因;
-//  D6 / R5 切看板时标签 / 时间筛选回「所有」;
+//  D6 / R5 切看板时标签 / 时间筛选回「全部」;
 //  D8 / B12 「⋯」里的「归档 N」只数这块看板、纯分类且 0 张不出这一行(G 照开)、从这块看板进归档册预选这块;
 //  D9 侧栏切看板不整页卸载重挂(新建框里打了一半的字还在);
 //  D12 / C14 「管理看板」+ 侧栏右键改名 / 管理 / 删除(不空响亮拒、种子看板不给删);
@@ -203,7 +203,7 @@ describe("多看板优化 · 桌面", () => {
     });
   });
 
-  it("D6:切到另一块看板 ⇒ 标签 / 时间筛选回「所有」", async () => {
+  it("D6:切到另一块看板 ⇒ 标签 / 时间筛选回「全部」", async () => {
     const topicId = await invoke("create_topic", { title: TAG });
     await invoke("create_task", { title: `${P}打了标签`, topicId });
     await navClick(SEED);
@@ -223,8 +223,8 @@ describe("多看板优化 · 桌面", () => {
     await navClick(SEED);
     await browser.waitUntil(() => cardShown(`${P}打了标签`), { timeout: 8000 });
     const a = await actives();
-    expect(a.tag?.startsWith("所有")).toBe(true);
-    expect(a.time?.startsWith("所有")).toBe(true);
+    expect(a.tag?.startsWith("全部")).toBe(true);
+    expect(a.time?.startsWith("全部")).toBe(true);
   });
 
   it("D3:落点 ⊥ 的看板「+ 新建卡片」事前灰、title 说原因;按 N 不开框只说原因", async () => {
@@ -295,7 +295,7 @@ describe("多看板优化 · 桌面", () => {
     await browser.waitUntil(async () => (await taskByTitle(C))?.status === "todo", { timeout: 8000, timeoutMsg: "拖到侧栏「任务」没挪过去" });
     expect(await browser.execute(() => document.querySelectorAll("#board-nav .bn-item.can-drop").length)).toBe(0);
     await browser.waitUntil(
-      async () => (await browser.execute(() => document.querySelector(".undo-toast .undo-text")?.textContent ?? "")) === `已挪到看板「${SEED}」`,
+      async () => (await browser.execute(() => document.querySelector(".undo-toast .undo-text")?.textContent ?? "")) === `已移到看板「${SEED}」`,
       { timeout: 8000, timeoutMsg: "放下之后没有回执" },
     );
     await browser.execute(() => document.querySelector(".undo-toast .undo-go").click());
@@ -600,7 +600,7 @@ describe("多看板优化 · 桌面", () => {
     await browser.waitUntil(async () => (await tasks()).some((t) => t.title === `${P}周报上的卡`), { timeout: 5000 });
     await menuOf(FLOW);
     await pick("删除这块看板");
-    await browser.waitUntil(async () => (await flashText()).includes("先把这块看板上的 1 张卡片挪走"), { timeout: 5000, timeoutMsg: "不空的看板删除没响亮拒" });
+    await browser.waitUntil(async () => (await flashText()).includes("先把这块看板上的 1 张卡片移走"), { timeout: 5000, timeoutMsg: "不空的看板删除没响亮拒" });
     expect((await boards()).find((b) => b.id === flow).deleted).toBe(false);
 
     // 空的那块:问一次,确认就删

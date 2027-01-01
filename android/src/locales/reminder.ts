@@ -12,9 +12,7 @@ export const reminder = defineMessages({
   //   过了钟点 4 分钟一条都没有(WebView 的定时拍在后台不走,CDP 都连不进页面);一回到前台 40 秒内补报了那一条。
   //   ②范围照指南与电脑统一成「逾期、今天到期与 {days} 天内到期」——通知那句 158 起本来就带「{days} 天内 K」(main.ts::dueDigest),
   //   是这段说明落下了;响不响仍只看逾期 + 今天。{days} 由 main.ts 的 DUE_SOON_DAYS 注入(⛔ 别写死)。
-  // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 reminder.more({days} 跟着搬了过去)(节下那只「说明」折叠)。
-  "reminder.sub": { zh: "朱简要开在屏幕上才会提醒。切到别的应用、锁了屏,或者关掉了,到时间都不会响;等你回到朱简,今天还没提醒过的话,会补一次。", en: "It only fires while Zhujian is on screen: if you switch to another app, lock the screen, or close Zhujian, nothing fires at that time (when you come back and today's has not gone out yet, it reports once)." },
-  "reminder.more": { zh: "每天到了你定的时间会发一条系统通知,告诉你有几张卡片逾期了、几张今天到期、几张 {days} 天内到期,数字和看板上那枚到期按钮一样。没有逾期、也没有今天到期的,那天就不响。只算现在这个空间的。开关和时间每台设备各设各的,不会同步。", en: "At the set time each day, one system notification reports cards overdue, due today, and due within {days}d, the same line as the due button on the Boards page. It only fires when something is overdue or due today, at most once a day. Counts the current space only. The switch and time are per-device and never synced." },
+  "reminder.sub": { zh: "朱简开在屏幕上时,每天到点发一条系统通知,告诉你有几张卡片逾期、今天到期、{days} 天内到期。错过了,等你回到朱简会补一次。", en: "While Zhujian is on screen, one notification a day tells you how many cards are overdue, due today, or due within {days} {days|day|days}. If you miss it, it comes when you return." },
   "reminder.on": { zh: "开", en: "On" },
   "reminder.off": { zh: "关", en: "Off" },
   "reminder.everyDay": { zh: "每天", en: "Daily at" },

@@ -303,7 +303,7 @@
   color: var(--ink);
 }
 /* ---- 通用页的一节一行(898 B2,settings.ts `generalSect`)----
-   节名(h2)住在 `.hkset-row` 的行首、控件在同一行右端、说明在行下;长说明的后几句在行下那只「说明」折叠里。
+   节名(h2)住在 `.hkset-row` 的行首、控件在同一行右端、说明在行下,至多一句(#165)。
    节名保住节标题那一档字(衬线 14px:`.settings-sect` 在本文件靠后、同特异性压过 `.hkset-name` 的 13px),
    只摘掉它当独立标题时的上下外边距 —— 节与节之间的留白改由 `.settings-item` 给。
    节名可缩可折(英文档「Confirm before deleting a card」+ 放大档下面板变窄):宁可它折两行,也不把控件挤出行。 */
@@ -313,7 +313,6 @@
   flex: 0 1 auto;
   min-width: 0;
 }
-.settings-item .settings-notes { margin: -6px 0 2px; }
 .hkset-desc {
   order: 2; /* 排到所有控件之后 */
   flex: 1 1 100%; /* 占满 ⇒ 与标题挤不进同一行,必换行 */
@@ -631,11 +630,15 @@
    两条目标不再打架。⚠ `flex-wrap: wrap` 那道保险**留着**:窗口被拉到很窄时
    (面板退化成 `100vw - 48px`)按钮照旧整体掉行,而不是把输入框挤没。 */
 .bkup-body .alias-ctrls .bkup-input { flex: 1 1 260px; width: auto; }
-/* 「备份到」那一行(W4 Q11 / WD-24):路径框独占一整行(此前与两枚钮并排,默认路径显示不全),
-   两枚钮折到下一行靠右。 */
+/* 点了「更改…」露出的那一行(W4 Q11 / WD-24):路径框独占一整行,「保存」折到下一行靠右。 */
 .bkup-body .alias-ctrls.bkup-dir { justify-content: flex-end; row-gap: 6px; }
 .bkup-body .alias-ctrls.bkup-dir .bkup-input { flex: 1 1 100%; }
+.bkup-body .alias-ctrls.bkup-dir[hidden] { display: none; }
+.bkup-dir-acts { flex: none; display: flex; gap: 8px; }
+.bkup-dir-path { overflow-wrap: anywhere; user-select: text; }
 .bkup-dir-note { margin: 0 0 4px; }
+.bkup-foot { margin: 6px 0 16px; }
+.bkup-warn { margin-bottom: 10px; }
 .bkup-acts {
   display: flex;
   gap: 8px;
@@ -752,7 +755,7 @@
   margin-left: auto;
 }
 
-/* ---- 本机别名(identity-plan §2.4)---- */
+/* ---- 设备名(identity-plan §2.4)---- */
 .alias-ctrls {
   flex: none;
   display: flex;

@@ -5,7 +5,7 @@
 //   node scripts/cdp-acceptance-picks-n.mjs                    # 打印 {pass, steps};设了 ANDROID_SERIAL 就只认那一台
 //   node scripts/cdp-acceptance-picks-n.mjs --shots <目录>      # 关键几拍各截一张真屏
 //   PICKSN_KNIFE=css node scripts/cdp-acceptance-picks-n.mjs   # 阴性对照:页内把三处 CSS 修法改坏,对应那几格应当红
-//     (R2 图标撤掉遮罩 = 一块实心方块 / R2 图标撑大 = 角标长高 / N4 折叠钮的 44 触区抹平)
+//     (R2 图标撤掉遮罩 = 一块实心方块 / R2 图标撑大 = 角标长高)
 //
 // 逐条(编号同 .zjshots/901-fix/mob-n.md):
 //  R1  空的清单项在提交那一刻摘掉:①记一笔「记下」:`- [ ] ` / 缩进的 `- [x]   ` / `- [X]` 三种空项都摘,
@@ -17,8 +17,7 @@
 //      今天 / 逾期 / 未来 / 已完成四种各核)、角标高度与「同一枚去掉图标」逐像素相同、图标上下不出角标。
 //  N3  搜索没结果:「没有找到「{q}」。换个词,或者少打几个字试试。」;有多个空间(判法 = 顶栏空间徽章显不显)再接
 //      「这里只搜现在这个空间。想搜别的空间,先切过去。」。英文档逐字核、两句之间恰一个空格。
-//  N4  设置面长说明折叠:五节(语言 / 压缩大图 / 截止提醒 / 本机别名 / 备份)各一只「说明」,默认收着;常显的第一句 + 折叠里的
-//      几句 = 改之前那一整段(一个字没丢);折叠钮可点高度 ≥ 44、真触摸点得开也收得回;英文档钮上是 Details。
+//  N4  设置各页没有「说明」折叠(#165;反馈页那只「看看都有什么」是另一件事);「只影响这台设备」在首页只说一次。
 //
 // 前置:devtools 包、app 在前台、首启告知已同意、界面语言中文、竖屏、没开任何面。
 // 会写库:只写**默认空间**(main)—— 几条随记 + 四张卡,正文带 `PICKSN` 记号,收尾 archive → purge 清掉并自证零残留。
@@ -44,25 +43,7 @@ const M = "PICKSN";
 const KNIFE_CSS = [
   ".chip.due.today::before,.chip.due.overdue::before{-webkit-mask:none !important;mask:none !important}",
   ".chip.due.future::before{width:1.9em !important;height:1.9em !important}",
-  ":is(#settings-pane,.set-page) details.notes > summary{min-height:0 !important;line-height:1.2 !important}", // 906:折叠分住在设置首页与它的二级页里
 ].join("\n");
-
-// 改之前那几段说明的全文(N4「一个字没丢」的字据;⛔ 这里是历史原文,不随字典改)。
-const OLD = {
-  lang: "界面用哪种语言。「自动」会跟着系统变。换了以后,这一页会重新加载。只影响这台设备,不会同步。",
-  compress:
-    "平时会保存原图,截图里的小字也看得清。打开以后,加图前会把大照片缩小、转成 JPEG,省流量也省空间。但画质会差一些,原图找不回来。长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。",
-  alias: "给这台设备起个名字,比如「娟娟的手机」。它会同步到这个空间里的其他设备,大家就能看出哪条是谁记的。每个空间分开起,不想起就空着。",
-  remindHead: "朱简要开在屏幕上才会提醒。切到别的应用、锁了屏,或者关掉了,到时间都不会响;等你回到朱简,今天还没提醒过的话,会补一次。每天到了你定的时间会发一条系统通知,告诉你有几张卡片逾期了、几张今天到期、几张 ",
-  remindTail: " 天内到期,数字和看板上那枚到期按钮一样。没有逾期、也没有今天到期的,那天就不响。只算现在这个空间的。开关和时间每台设备各设各的,不会同步。",
-  backup: [
-    "在这台设备上可以备份,但不能恢复。真要恢复时,把 .zjbak 文件拿到电脑上的朱简里。",
-    "备份码就存在这台设备上,没有加密。卸载或清除数据以后它就没了,只剩你抄下来的那份。已经放进文件夹的备份文件还在。",
-    "验证过的才算「有效」。光看文件名和扩展名,说明不了什么。",
-    "点「备份」,会把这台设备上的每个空间各备一份。这台设备不会自动备份,想备份就回这里点一次。",
-    "谁同时拿到备份文件和备份码,就能看到里面的全部内容;开过同步的空间,还能看和改这个账户里的内容。两样都要收好。",
-  ],
-};
 
 const out = { pass: false, knife: KNIFE, steps: [] };
 const main = async () => {
@@ -385,75 +366,13 @@ const main = async () => {
       await until(`!document.getElementById("settings-pane").hidden`, 3000);
       await sleep(500);
     };
-    // 906:设置的重节各住进了自己的二级页(.set-page)⇒ 五只折叠不在同一页上:语言那只在首页,压缩大图 / 截止提醒 / 本机别名 / 备份
-    // 各在它那一页(「反馈」页那只「看看都有什么」是另一件事,不算)。文档序没变(首页在前、二级页按原来的节序排)⇒ 下标照旧 0–4;要量几何 / 真点的那只,先从首页那一行进它那一页。
     const SET = ":is(#settings-pane,.set-page)";
     await openSettings();
-    const pages = await evalJs(`(()=>[...document.querySelectorAll(${J(`${SET} details.notes`)})].filter(d=>!d.hidden&&!d.closest("#set-feedback")).map((d,i)=>{d.dataset.n4=String(i);return d.closest("section").id}))()`);
-    const sumSel = (i) => `details.notes[data-n4="${i}"] > summary`;
-    const goFold = async (i) => {
-      if (await evalJs(`document.getElementById(${J(pages[i])}).hidden`)) {
-        await openSettings();
-        if (pages[i] !== "settings-pane") {
-          await click(`#settings-pane [data-set-page="${pages[i]}"]`);
-          await until(`!document.getElementById(${J(pages[i])}).hidden`, 3000);
-          await sleep(400);
-        }
-      }
-      await evalJs(`(()=>{document.querySelector(${J(sumSel(i))}).scrollIntoView({block:"center"});return 1})()`);
-      await settle(sumSel(i));
-    };
-    const folds = [];
-    const spans = [];
-    for (let i = 0; i < pages.length; i++) {
-      await goFold(i);
-      folds.push(
-        await evalJs(`(()=>{const d=document.querySelector(${J(sumSel(i))}).parentElement;return {open:d.open,sum:d.querySelector("summary").textContent,shown:d.getClientRects().length>0,
-          body:[...d.querySelectorAll("p")].map(p=>p.textContent),bodyH:d.getBoundingClientRect().height-d.querySelector("summary").getBoundingClientRect().height}})()`),
-      );
-      // 触区:逐点探(0.5 步长)
-      spans.push(
-        await evalJs(`(()=>{const e=document.querySelector(${J(sumSel(i))});const r=e.getBoundingClientRect();const x=r.left+20;let lo=null,hi=null;
-          for(let y=r.top-30;y<=r.bottom+30;y+=0.5){if(document.elementFromPoint(x,y)===e){if(lo===null)lo=y;hi=y}}return lo===null?0:hi-lo+0.5})()`),
-      );
-    }
-    step("N4 五节各一只折叠,钮上都是「说明」", folds.length === 5 && folds.every((f) => f.sum === "说明" && f.shown), folds.map((f) => f.sum));
-    // ⚠ 收着的 details 里,段落自己的 rect 仍有高度(新引擎用 content-visibility 藏)⇒ 量的是「整只折叠比那枚钮高出多少」
-    step("N4 默认都收着(整只折叠只有那枚钮那么高)", folds.every((f) => !f.open && Math.abs(f.bodyH) < 1), folds.map((f) => [f.open, f.bodyH]));
-    const txt = (sel) => evalJs(`(()=>{const e=document.querySelector(${J(sel)});return e?e.textContent:null})()`);
-    const langSub = await txt(`#settings-pane [data-i18n="settings.langSub"]`);
-    const compSub = await txt(`#set-compress [data-i18n="settings.compressSub"]`);
-    const aliasSub = await txt(`#set-alias [data-i18n="shell.aliasSub"]`);
-    const remSub = await txt("#remind-sub"); // 进过「截止提醒」那一页之后才有字(上面那一圈进过了)
-    const remMore = await txt("#remind-more");
-    step("N4 语言:常显那句 + 折叠里的 = 原来那一整段", langSub + folds[0].body.join("") === OLD.lang, [langSub, folds[0].body]);
-    step("N4 压缩大图:同上", compSub + folds[1].body.join("") === OLD.compress, [compSub, folds[1].body]);
-    const rem = `${remSub}${remMore}`;
-    step("N4 截止提醒:同上(中间那个天数由常数注入)", rem.startsWith(OLD.remindHead) && rem.endsWith(OLD.remindTail) && /^\d+$/.test(rem.slice(OLD.remindHead.length, rem.length - OLD.remindTail.length)), rem);
-    step("N4 本机别名:同上", aliasSub + folds[3].body.join("") === OLD.alias, [aliasSub, folds[3].body]);
-    const restore = await txt(`#set-backup [data-i18n="backup.footRestore"]`);
-    step("N4 备份:第一段常显、另四段在折叠里,五段一字不差", restore === OLD.backup[0] && J(folds[4].body) === J(OLD.backup.slice(1)), [restore, folds[4].body]);
-    step("N4 常显的第一句都以句号收尾(自己读得通)", [langSub, compSub, aliasSub, remSub, restore].every((x) => /。$/.test(x)), [langSub, compSub, aliasSub, remSub]);
-    step("N4 五枚折叠钮可点高度都 ≥ 44", spans.length === 5 && spans.every((x) => x >= 43.5), spans);
-
-    // 真触摸点开 / 收回
-    const s2 = sumSel(1); // 压缩大图那只(折叠里的字最多)
-    await goFold(1);
-    await snap("N4-settings-folded");
-    let opened = false;
-    for (let i = 0; i < 3 && !opened; i++) {
-      await tapEl(s2);
-      opened = !!(await until(`document.querySelector(${J(s2)}).parentElement.open`, 1500));
-    }
-    const vis = await evalJs(`(()=>{const d=document.querySelector(${J(s2)}).parentElement;const p=d.querySelector("p");return {h:d.getBoundingClientRect().height-d.querySelector("summary").getBoundingClientRect().height,text:p.textContent}})()`);
-    step("N4 真触摸点「说明」= 展开,里面那几句读得到", opened && vis.h > 20 && vis.text === OLD.compress.slice(compSub.length), vis);
-    await snap("N4-settings-open");
-    let shut = false;
-    for (let i = 0; i < 3 && !shut; i++) {
-      await tapEl(s2);
-      shut = !!(await until(`!document.querySelector(${J(s2)}).parentElement.open`, 1500));
-    }
-    step("N4 再点一下 = 收回", shut);
+    const folds = await evalJs(`[...document.querySelectorAll(${J(`${SET} details.notes`)})].filter(d=>!d.closest("#set-feedback")).length`);
+    step("N4 设置各页没有「说明」折叠(反馈页那只不算)", folds === 0, folds);
+    const once = await evalJs(`document.getElementById("settings-pane").textContent.split("只影响这台设备").length-1`);
+    step("N4 「只影响这台设备」在设置首页只说一次", once === 1, once);
+    await snap("N4-settings");
     await closePanes();
 
     // ── 英文档:N3 逐字 + N4 钮上的词 ────────────────────────────────────────────
@@ -466,9 +385,7 @@ const main = async () => {
       await dropIme();
       await snap("N3-search-empty-en");
       await openSettings();
-      const en = await evalJs(`(()=>[...document.querySelectorAll(":is(#settings-pane,.set-page) details.notes")].filter(d=>!d.hidden&&!d.closest("#set-feedback")).map(d=>d.querySelector("summary").textContent))()`);
-      step("N4 英文档折叠钮上是 Details", en.length === 5 && en.every((x) => x === "Details"), en);
-      const cjk = await evalJs(`(()=>[...document.querySelectorAll(":is(#settings-pane,.set-page) details.notes p, :is(#settings-pane,.set-page) .fine")].map(p=>p.textContent).filter(x=>/[\\u4e00-\\u9fff]/.test(x)))()`);
+      const cjk = await evalJs(`(()=>[...document.querySelectorAll(":is(#settings-pane,.set-page) .fine")].map(p=>p.textContent).filter(x=>/[\\u4e00-\\u9fff]/.test(x)))()`);
       step("N4 英文档的说明里没有中文", cjk.length === 0, cjk);
       await evalJs(`(()=>{document.querySelector("#lang-seg").scrollIntoView({block:"start"});return 1})()`);
       await snap("N4-settings-en");

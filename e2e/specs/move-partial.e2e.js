@@ -4,7 +4,7 @@ import { invoke, goNotebook, clearInbox, cornerMenuHas } from "./support.js";
 // 跨空间移动 · 部分成功登记(cross-space-move §4 / codex 实现审二轮)。
 // e2e 恒单空间(YS_DB_PATH 禁扫禁建),真实的移动路径不可达——本 spec 锁的是
 // 登记本身的持久化契约:localStorage 里的 `${space}/${itemId}` 标记独立于 DOM,
-// 重渲/重导航后卡面仍显提示;「我已处理,解除」清标记且不再回来。多空间下的
+// 重渲/重导航后卡面仍显提示;「我处理好了」清标记且不再回来。多空间下的
 // 「入口隐藏 + 迟到结果落登记」由同一份标记函数驱动(space.ts),core/壳侧行为
 // 有 rust 测试,真实互移走真库手验。
 const KEY = "zhujian.move-partial";
@@ -53,7 +53,7 @@ describe("跨空间移动 · 部分成功登记的持久化", () => {
     });
 
     // 解除:标记清掉、提示离场,再重挂一次也不回来。
-    const clearBtn = await notice.$("button*=解除");
+    const clearBtn = await notice.$("button*=处理好了");
     await clearBtn.click();
     await notice.waitForExist({ reverse: true, timeout: 10000 });
     await goNotebook("inbox");
@@ -86,7 +86,7 @@ describe("跨空间移动 · 部分成功登记的持久化", () => {
       expect(await pageNotice.getText()).toContain("E2E长文原话");
       expect(await cornerMenuHas(".v-docs .doc-page", "正文", "移到别的空间")).toBe(false);
 
-      await (await pageNotice.$("button*=解除")).click();
+      await (await pageNotice.$("button*=处理好了")).click();
       await pageNotice.waitForExist({ reverse: true, timeout: 10000 });
       await goNotebook("docs");
       await (await $(".v-docs .doc-card")).waitForExist({ timeout: 10000 });

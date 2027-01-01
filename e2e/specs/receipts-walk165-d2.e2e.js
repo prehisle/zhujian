@@ -103,14 +103,14 @@ describe("W5 D2 · 桌面回执与一致性", () => {
     expect(todoMenu.find(([l]) => l === "完成")?.[1]).toBe("X");
   });
 
-  it("看板:F 移到列尾有回执、撤销回原位;截止 / 优先级写成有回执,撤销写回旧值(Q5)", async () => {
+  it("看板:F 移到最下面有回执、撤销回原位;截止 / 优先级写成有回执,撤销写回旧值(Q5)", async () => {
     await goNotebook("board");
     await $(`.tcard*=${P}甲`).waitForExist({ timeout: 8000 });
     const mine = async () => (await colOrder("todo")).filter((x) => x.startsWith(P));
     const before = await mine();
     await focusDots(".tcard", before[0]);
     await browser.keys("f");
-    await waitToast("已移到列尾", "F 之后没有「已移到列尾」回执");
+    await waitToast("已移到最下面", "F 之后没有「已移到最下面」回执");
     await until(async () => (await mine()).at(-1) === before[0], "F 没把卡挪到列尾");
     await clickUndo();
     await waitToast("已撤销", "列尾撤成了没说「已撤销」");

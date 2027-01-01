@@ -157,7 +157,7 @@
     ok("⑥ 合并态收(零残留)", await until(() => !list().querySelector(".mhint") && !list().querySelector(".mrow"), 2000));
     ok("⑥ 确认条弹出", await until(() => !bar().hidden, 2000));
     ok("⑥ 话术方向:后点的(甲)并入先点的(乙),n=2", barQ().startsWith(`把「${A0}」并进「${B0}」?`) && /2 条|2 item/.test(barQ()), barQ());
-    ok("⑥ 第二拍钮是「并入」", /并入|Merge/.test(document.getElementById("confirmbar-yes").textContent));
+    ok("⑥ 第二拍钮是「合并」", /合并|Merge/.test(document.getElementById("confirmbar-yes").textContent));
 
     // ---- ⑦ 取消 → 库里原样 ----
     document.getElementById("confirmbar-no").click();

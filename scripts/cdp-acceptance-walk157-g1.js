@@ -2,7 +2,7 @@
 // 157 G1(W1 走查 WM-02 / WM-01 / WM-06)的页内可断言部分:
 //  ① 返回键收卡片操作面:子面(标签)→ 回主面 → 收面 → 再按才放行退 app(`__zhujianHandleBack` 回 false)。
 //     此前操作面 / 卡内标签选择器开着时按返回直接退出 app(操作面不压守门条目,无层可关就回 false)。
-//  ② 确认条读秒到点:先进余温态(说「没确认,已作罢」、两钮灰、条高不变、那一点仍落在条上),
+//  ② 确认条读秒到点:先进余温态(说「没点确认,什么都没改」、两钮灰、条高不变、那一点仍落在条上),
 //     `BAR_RETIRE_MS` 后才收;条目没动(拿「撤回为随记」那条两拍验 —— 删卡片已不再先问)。
 //  ③ 提示条读秒到点:同样先余温(整条淡、仍在原位接点)再收。
 //
@@ -88,7 +88,7 @@
     const h0 = cb.getBoundingClientRect().height;
     ok("6s 内还是原样", (await sleep(5500), !cb.hidden && !cb.classList.contains("retiring")));
     ok("到点进余温态", await until(() => cb.classList.contains("retiring"), 1500));
-    ok("余温:话术是「没确认,已作罢」", q.textContent === "没确认,已作罢", q.textContent);
+    ok("余温:话术是「没点确认,什么都没改」", q.textContent === "没点确认,什么都没改", q.textContent);
     ok("余温:两钮都灰", yes.disabled && document.getElementById("confirmbar-no").disabled);
     ok("余温:条高没变", Math.abs(cb.getBoundingClientRect().height - h0) < 1, { h0, h1: cb.getBoundingClientRect().height });
     const r = yes.getBoundingClientRect();

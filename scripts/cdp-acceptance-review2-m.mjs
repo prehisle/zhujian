@@ -163,7 +163,7 @@ const main = async () => {
       await until(`!!document.querySelector('#timeline [data-id="${id}"]')`, 4000);
       return id;
     };
-    // 新卡落在列表最上面(约 190–260);滚 150 ⇒ 它整张在吸顶条(顶栏 + 筛选条,约 164)底下
+    // 新卡片放在列表最上面(约 190–260);滚 150 ⇒ 它整张在吸顶条(顶栏 + 筛选条,约 164)底下
     await evalJs(`(()=>{window.scrollTo(0,150);return 1})()`);
     await sleep(300);
     const y0 = await evalJs(`scrollY`);

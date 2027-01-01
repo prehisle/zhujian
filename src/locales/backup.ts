@@ -17,33 +17,32 @@ import { defineMessages } from "./entry";
 
 export const backup = defineMessages({
   "backup.title": { zh: "备份", en: "Backup" },
-  "backup.sub": { zh: "把每个空间的全部内容加密成一个文件,放到你自己拿得到的地方,U 盘、网盘都行。没有备份码,谁也读不出里面的内容。备份文件要靠你自己保管好,它丢了我也找不回来。", en: "Encrypts everything in each space into one file you keep somewhere of your own: a USB drive or cloud drive is fine. Without the backup code nobody can read it. Keeping the file safe is up to you; if it’s lost, I can’t get it back." },
-  "backup.notSet": { zh: "还没设置", en: "Not set up yet" },
+  "backup.runLast": { zh: "上次 {when} · 每个空间各一份", en: "Last: {when} · one for every space" },
+  "backup.notSet": { zh: "把每个空间加密成一个文件,放到 U 盘、网盘都行。", en: "Encrypts each space into one file. A USB drive or cloud drive is fine for keeping it." },
   "backup.setUp": { zh: "设置备份", en: "Set up backup" },
-  "backup.dirName": { zh: "备份到", en: "Back up to" },
+  "backup.dirName": { zh: "存在", en: "Kept in" },
   "backup.dirPh": { zh: "备份文件夹的完整路径", en: "Full path of the backup folder" },
   "backup.dirSaved": { zh: "存好了,下次备份就放到这里", en: "Saved, the next backup lands here" },
   "backup.openDir": { zh: "打开文件夹", en: "Open folder" },
+  "backup.dirChange": { zh: "更改…", en: "Change…" },
   // W4 Q11 / WD-24:默认落点与主库同一块盘 —— 指南那句搬到「备份到」那一行下面(此前只在指南里)。
-  "backup.dirNote": { zh: "默认放在这台电脑的数据文件夹里,和你的笔记在同一块硬盘上。怕硬盘坏的话,换成 U 盘或网盘文件夹的完整路径。", en: "By default this is in the app’s data folder on this computer, on the same disk as your library; to guard against a disk failure, enter the full path of a USB stick or cloud-drive folder instead." },
-  "backup.runName": { zh: "手动备份", en: "Manual backup" },
-  "backup.runDesc": { zh: "点一下,所有空间各备一份", en: "One click backs up every space" },
+  "backup.dirNote": { zh: "要是和笔记在同一块硬盘上,硬盘坏了就一起没了。放到 U 盘或网盘更稳妥。", en: "On the same disk as your notes, a disk failure takes both. A USB drive or cloud-drive folder is safer." },
   // W4 A4(WD-03):「立即备份」那一行的说明格照实说有没有备份 —— 此前核对通过后写「备份已设置好」,
   // 其实一份都没有、自动备份也没开。W4 A19:这一趟的结果也写在这一格里,不往下插一段推版面。
-  "backup.noBackupYet": { zh: "还没有备份。点「立即备份」现在就备一份,也可以打开下面的「自动备份」。", en: "No backup yet: click Back up now, or turn on Automatic backup below." },
-  "backup.setUpNoBackup": { zh: "备份码核对好了,但还没有备份。点「立即备份」现在就备一份,也可以打开下面的「自动备份」。", en: "Backup code checked, but there is no backup yet: click Back up now, or turn on Automatic backup below." },
-  "backup.setUpDone": { zh: "备份码核对好了。点「立即备份」就能备一份。", en: "Backup code checked. Click Back up now to make a backup with it." },
+  "backup.noBackupYet": { zh: "还没有备份。", en: "No backup yet." },
+  "backup.setUpNoBackup": { zh: "备份码核对好了,但还没有备份。", en: "Backup code checked, but there is no backup yet." },
+  "backup.setUpDone": { zh: "备份码核对好了。", en: "Backup code checked." },
   "backup.ranOk": { zh: "{when} 备好 {n} 个空间:{spaces}", en: "{when}: backed up {n} {n|space|spaces}: {spaces}" },
   "backup.nameSep": { zh: "、", en: ", " },
   "backup.ranPartly": { zh: "这次没有全部备好,哪里没成写在下面", en: "This run didn’t fully succeed; details below" },
-  "backup.runNow": { zh: "立即备份", en: "Back up now" },
+  "backup.runNow": { zh: "现在备份", en: "Back up now" },
   "backup.running": { zh: "正在备份…先加密,再从头核对一遍,内容多的话要等一会儿", en: "Backing up… (encrypting, then checking everything once more; more content takes longer)" },
-  "backup.retryCleanup": { zh: "重试清扫", en: "Retry cleanup" },
+  "backup.retryCleanup": { zh: "重试清理", en: "Retry cleanup" },
   "backup.cleaning": { zh: "清扫中…", en: "Cleaning…" },
   "backup.cleanNowOk": { zh: "清理好了,可以备份了", en: "The staging area is clean, backups are available again" },
   // 仪式(§5:显示 → 完整回输 → 对上了才落盘;⛔ 不许退化成勾「我已抄下」)。
-  "backup.ceremonyIntro": { zh: "这是你的备份码,现在就抄下来。抄在纸上、存进密码管理器都行,别只留在这台电脑上。{perDevice}", en: "This is your backup code. Write it down now: on paper or in a password manager, not only on this computer. {perDevice}" },
-  "backup.ceremonyWarn": { zh: "要是备份码丢了,存着这把备份密钥的设备也都没了,已有的备份就谁也打不开了,我也不行。没有找回的办法。", en: "Once the backup code and every device that still holds this backup key are gone, no one can open your existing backups, including me. There is no recovery channel." },
+  "backup.ceremonyIntro": { zh: "这是备份码,恢复时要用。抄在纸上,或者存进密码管理器,别只留在这台电脑上。{perDevice}", en: "This is the backup code, needed for restoring. Write it on paper or keep it in a password manager, not only on this computer. {perDevice}" },
+  "backup.ceremonyWarn": { zh: "码丢了,存着这把备份密钥的设备也没了,备份就再也打不开,谁也没办法。备份文件和备份码要分开收好:谁两样都拿到,就能看到全部内容;开过同步的话,还能改这个账户里的内容。", en: "If the code is lost and no device still holds this backup key, the backups can never be opened, by anyone. Keep the backup files and the code apart: anyone with both can read everything, and if sync is on, change what's in the account too." },
   "backup.ceremonyConfirmPh": { zh: "把上面的备份码抄回来", en: "Type the backup code back in" },
   "backup.ceremonyConfirm": { zh: "抄好了,核对", en: "I wrote it down; check it" },
   "backup.ceremonyCancel": { zh: "取消", en: "Cancel" },
@@ -88,20 +87,17 @@ export const backup = defineMessages({
   "backup.problemHint": { zh: "别重新设置一次。那样会换一把新的备份密钥,以前的备份就永远打不开了。先把那个文件修好或找回来。", en: "Do not simply set it up again. That generates a new backup key and your existing backups would never open again. Repair or restore that file first." },
   // 两条诚实边界(§9;⛔ 不是修辞,别删)。⚠ 2026-08-31 起不再**常驻**:与 backup.sub 一起
   // 收进 pane 顶「说明」折叠(用户当面拍板「收纳不删」)—— 动的只是默认显不显,措辞照旧受 §9 管。
-  "backup.footUninstall": { zh: "⚠ 卸载朱简以后,备份密钥和数据文件夹还留在电脑上。想清干净得自己动手删,但删之前先确认备份码在别处还抄着一份,不然你存在外面的备份可能就再也打不开了。", en: "⚠ Uninstalling Zhujian does not delete the backup key or the data folder. Clearing them is manual, but first make sure the backup code exists somewhere else, or the backups you keep elsewhere may never open again." },
-  "backup.footSecrets": { zh: "⚠ 备份文件里有这台设备登录同步账户用的钥匙。谁同时拿到备份文件和备份码,就能看、也能改这个账户里的全部内容,所以两样都要像密码一样收好。", en: "⚠ A backup contains the keys this device uses to sign in to your sync account. Anyone with the backup file plus the code can read and change everything in the account — keep both as safe as a password." },
+  "backup.footUninstall": { zh: "卸载朱简,不会删掉电脑上的备份密钥和笔记。要自己删的话,先确认备份码在别处抄过,不然备份就打不开了。", en: "Uninstalling Zhujian leaves the backup key and your notes on this computer. Before deleting them yourself, make sure the backup code is written down somewhere else, or the backups won't open." },
   // 自动备份(笔①-b,§15.5)。⛔ 频率与份数是**变量**:那个文件可以手改,写死就会说谎。
   "backup.autoName": { zh: "自动备份", en: "Automatic backup" },
   // 902 F2:钮上把「开 / 关的是什么」写全(此前是光秃秃的「开启」/「关闭」;「关闭」在设置浮层里读着像关掉这一页)。
   "backup.autoOn": { zh: "打开自动备份", en: "Turn on automatic backup" },
   "backup.autoOff": { zh: "关掉自动备份", en: "Turn off automatic backup" },
   // W4 A17(WD-07):开着时那一行照实写隔多久、留几份(此前只写「已开启」,两个数藏在「说明」折叠里)。
-  "backup.autoStateOnDetail": { zh: "已打开 · {every}一次,每个空间留最近 {keep} 份", en: "On · runs {every}, keeping the {keep} most recent per space" },
-  "backup.autoStateOff": { zh: "没打开", en: "Off" },
-  "backup.autoDesc": { zh: "{every}一次,每个空间留最近 {keep} 份,更早的会自动删掉。", en: "Runs {every}, keeping the {keep} most recent copies per space; older ones are cleaned up." },
+  "backup.autoStateOnDetail": { zh: "已打开 · {every}一次,每个空间留最近 {keep} 份。更早的自动删掉,你自己点的不删。", en: "On · runs {every}, keeping the {keep} most recent per space. Older ones are deleted; backups you made yourself are not." },
+  "backup.autoStateOff": { zh: "没打开。打开以后{every}一次,每个空间留最近 {keep} 份。", en: "Off. When on, it runs {every} and keeps the {keep} most recent per space." },
   // ⛔ 措辞按 backup-plan §15.3 末那一句照抄 —— 别写成「手动备份永远不会被自动删除」
   // (轮转与删除之间有一段收窄不掉的窗口,那句绝对承诺不成立)。
-  "backup.autoManualSafe": { zh: "你自己点的备份不会被自动删掉。自动备的文件要是后来被换过,也不会再去动它。", en: "Manual backups are never entered into the automatic cleanup ledger; and once a file's identity no longer matches, automatic cleanup stops managing it." },
   "backup.autoLast": { zh: "上次自动备份:{when} · {what}", en: "Last automatic backup: {when} · {what}" },
   "backup.autoNotYet": { zh: "还没有自动备过。让朱简开着,很快就会备第一份。", en: "No automatic backup yet: while Zhujian is running, the first one comes shortly." },
   "backup.everyDays": { zh: "每 {n} 天", en: "every {n} {n|day|days}" },

@@ -65,7 +65,7 @@ describe("任务看板 · 多标签", () => {
     await browser.waitUntil(async () => await exists(), { timeout: 8000 });
     await clickPill(B);
     await browser.waitUntil(async () => await exists(), { timeout: 8000 });
-    await clickPill("所有");
+    await clickPill("全部");
     await browser.waitUntil(async () => await exists(), { timeout: 8000 });
   });
 
@@ -155,10 +155,10 @@ describe("任务看板 · 多标签筛选(OR/并集)", () => {
   });
 
   after(async () => {
-    // 复位到「所有」,别把选态泄漏给后续共享同库的 spec。
+    // 复位到「全部」,别把选态泄漏给后续共享同库的 spec。
     // ⚠ 475 补:这里原先裸取 `.tf-pill` + `if (all)`,时间轴一进来就**静默**点在了时间轴上
     // ——本 spec 照样绿,泄漏的选态却让后面的 board.e2e.js 超时。走共享件,找不到就抛。
-    await boardPickTopicPill("所有");
+    await boardPickTopicPill("全部");
     for (const id of ids) {
       await invoke("archive_task", { id });
       await invoke("purge_task", { id });
@@ -184,7 +184,7 @@ describe("任务看板 · 多标签筛选(OR/并集)", () => {
     expect(await pillActive(idB)).toBe(true);
   });
 
-  it("Ctrl+单击乙 → 切出乙只剩甲;单击唯一选中的甲 → 取消回「所有」全显", async () => {
+  it("Ctrl+单击乙 → 切出乙只剩甲;单击唯一选中的甲 → 取消回「全部」全显", async () => {
     // 承上:此刻甲、乙都选着。
     await ctrlPill(idB); // Ctrl+单击切出乙(多选内减一)
     await browser.waitUntil(
@@ -242,7 +242,7 @@ describe("任务看板 · 多标签筛选(OR/并集)", () => {
       timeoutMsg: "只筛「无标签」时不该有说明位(它不参与 Ctrl 多选)",
     });
 
-    await boardPickTopicPill("所有"); // 复位;不筛时同样不该在
+    await boardPickTopicPill("全部"); // 复位;不筛时同样不该在
     await browser.waitUntil(async () => (await hintText()) === null, {
       timeout: 8000,
       timeoutMsg: "不筛时说明位不该常驻",

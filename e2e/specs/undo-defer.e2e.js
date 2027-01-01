@@ -318,7 +318,7 @@ describe("#149 · 摊着小面板时,别处同步来的一笔等它收起来再�
     await invoke("create_topic", { title: "E2E-摊着-标签甲" });
     await goNotebook("topics");
     await $(".topic-title*=E2E-摊着-标签甲").waitForExist({ timeout: 10000 });
-    for (const [btn, box, other] of [["重命名", ".te-title", "E2E-远端-标签乙"], ["类型", ".tk-input", "E2E-远端-标签丙"]]) {
+    for (const [btn, box, other] of [["改名", ".te-title", "E2E-远端-标签乙"], ["类型", ".tk-input", "E2E-远端-标签丙"]]) {
       await browser.execute((label) => {
         const row = [...document.querySelectorAll(".topic-head")].find((n) => n.textContent.includes("E2E-摊着-标签甲"));
         [...row.querySelectorAll("button")].find((b) => b.textContent === label).click();

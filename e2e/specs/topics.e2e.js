@@ -268,7 +268,7 @@ describe("标签 · 人工维护(CRUD)", () => {
     await goNotebook("topics");
     await (await $(".topic-title*=E2E-改前-壬")).waitForExist({ timeout: 10000 });
 
-    await clickTopicAction("E2E-改前-壬", "重命名");
+    await clickTopicAction("E2E-改前-壬", "改名");
     await $(".te-title").waitForDisplayed({ timeout: 5000 });
     await setField(".te-title", "E2E-改后-癸");
     await $(".te-actions .go").click();
@@ -351,7 +351,7 @@ describe("标签 · 手动排序 + 类型(1c)", () => {
     await parkPointerAway();
     await clickTopicAction(T, "类型");
     await $(".tk-input").waitForDisplayed({ timeout: 5000 });
-    await clickTopicAction(T, "清除");
+    await clickTopicAction(T, "去掉");
     await browser.waitUntil(
       async () => {
         const t = (await invoke("list_topics_full")).find((x) => x.id === id);

@@ -2,7 +2,7 @@
 //   E4 看板卡元信息行:空的截止 / 优先级 / 颜色格不占位 —— 气泡 + 条数与标题左缘对齐,相邻两项之间就是一份间距;
 //   E5 长文编辑单栏(视口 < 1180)时工具条与编辑框同宽:「保存」右缘 = 编辑框右缘;
 //   E6 字号放大、顶栏那组钮折到第二行时靠左,与页标题左缘同列(看板 / 长文 / 标签 / 随记);
-//   E7 小字加深:留言时间 / 「销毁」/ 随记内嵌留言的标题 = --ink-soft;随记页筛选条轴名与计数、看板列头计数照 622 A2 / 896 留 --ink-faint(911 退回);
+//   E7 小字加深:留言时间 / 「彻底删除」/ 随记内嵌留言的标题 = --ink-soft;随记页筛选条轴名与计数、看板列头计数照 622 A2 / 896 留 --ink-faint(911 退回);
 //   E8 留言「记下」= 圆头药丸、实心主色、与留言框单行同高;框随字数长高、钮贴底(909 尾巴);
 //   E9 管理看板浮层:钮是圆头药丸,钮与输入框同高 31;
 //   E10 同步浮层二级页:「‹ 返回」在子层左上、页底只剩主钮(靠右、主钮样式);输入框高 31;Esc 照旧退一层;
@@ -130,7 +130,7 @@ describe("909 电脑版观感补看", () => {
     await boardFilter(false);
   });
 
-  it("E8 / E7:看板留言浮层 ——「记下」实心主色圆头、与留言框同高;时间与「销毁」= --ink-soft", async () => {
+  it("E8 / E7:看板留言浮层 ——「记下」实心主色圆头、与留言框同高;时间与「彻底删除」= --ink-soft", async () => {
     await goNotebook("board");
     const card = await $(`.tcard*=${P}只有留言的卡`);
     await card.waitForExist({ timeout: 8000 });
@@ -361,16 +361,16 @@ describe("909 电脑版观感补看", () => {
     const onHome = async () => (await read()).back === null;
     await browser.execute(() => document.getElementById("sync-entry").click());
     await $(".sync-panel").waitForExist({ timeout: 5000 });
-    // 未配置态:创建账户 / 用配对码加入
-    await clickIn("创建账户");
+    // 未配置态:「这是第一台」(创建账户)/「已经在别的设备上用了」(加入)
+    await clickIn("这是第一台");
     await openSyncServerField();
     const c = await read();
     expect(c.back).toEqual({ text: "‹ 返回", first: true, dx: 0 });
-    expect(c.acts).toEqual([{ t: "创建", primary: true, dr: 0 }]);
+    expect(c.acts).toEqual([{ t: "创建账户", primary: true, dr: 0 }]);
     expect(c.inputs).toEqual([31]);
     await esc();
     await browser.waitUntil(onHome, { timeout: 5000, timeoutMsg: "创建账户页按 Esc 没回首页" });
-    await clickIn("用配对码加入");
+    await clickIn("已经在别的设备上用了");
     await $(".sync-panel .sync-back").waitForExist({ timeout: 5000 });
     const j = await read();
     expect(j.back).toEqual({ text: "‹ 返回", first: true, dx: 0 });
@@ -386,8 +386,8 @@ describe("909 电脑版观感补看", () => {
           status: { configured: true, state: "online", account_id: "01JQACCOUNT0000000000000000", device_id: "01JQ8F0000AAAAAAAAAAAAAAAA", server_url: "wss://sync.example.invalid", peers_online: 0, error: null, frozen: [], suspended: 0, skew: false, clock_skew: false, roster: null, account: null },
         }),
     );
-    await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.includes("账户…"))), { timeout: 5000, timeoutMsg: "喂进去的已配置状态没把面板翻到状态页" });
-    await clickIn("账户…");
+    await browser.waitUntil(() => browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent === "账户")), { timeout: 5000, timeoutMsg: "喂进去的已配置状态没把面板翻到状态页" });
+    await clickIn("账户");
     await $(".sync-panel .sync-back").waitForExist({ timeout: 5000 });
     const a = await read();
     expect(a.back).toEqual({ text: "‹ 返回", first: true, dx: 0 });

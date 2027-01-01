@@ -75,7 +75,7 @@ describe("任务看板 · 按标签类型筛选", () => {
     expect(await shows(TASK_B)).toBe(true);
     // 标签 pill 收到人名类:所有 + 张三 + 李四;无「无标签」、无项目标签
     const labels = await topicPillLabels();
-    expect(labels.some((l) => l.includes("所有"))).toBe(true);
+    expect(labels.some((l) => l.includes("全部"))).toBe(true);
     expect(labels.some((l) => l.includes(P1))).toBe(true);
     expect(labels.some((l) => l.includes(P2))).toBe(true);
     expect(labels.some((l) => l.includes("无标签"))).toBe(false);

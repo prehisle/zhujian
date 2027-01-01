@@ -42,16 +42,21 @@ writeExec(
   `#!/usr/bin/env bash
 printf 'ssh %s\\n' "$*" >> "$ZJ_FAKE_LOG"
 cmd="\${@: -1}"
-bash -c "$cmd"
+[ "\${FAKE_DROP:-}" = always ] && exit 255
+rc=0; bash -c "$cmd" || rc=$?
+# 一回断一回通,而且断在「命令已经跑完」之后 —— 重来时等于跑了两遍。
+if [ "\${FAKE_DROP:-}" = odd ] && [ $(( $(grep -c '^ssh ' "$ZJ_FAKE_LOG") % 2 )) = 1 ]; then exit 255; fi
+exit $rc
 `,
 );
 writeExec(
   `${BIN}/scp`,
   `#!/usr/bin/env bash
 printf 'scp %s\\n' "$*" >> "$ZJ_FAKE_LOG"
-args=(); for a in "$@"; do case "$a" in -i) skip=1;; *) if [ "\${skip:-}" = 1 ]; then skip=0; else args+=("$a"); fi;; esac; done
+args=(); for a in "$@"; do case "$a" in -i|-o) skip=1;; *) if [ "\${skip:-}" = 1 ]; then skip=0; else args+=("$a"); fi;; esac; done
 dest="\${args[\${#args[@]}-1]}"; unset 'args[\${#args[@]}-1]'
 path="\${dest#*:}"
+if [ "\${FAKE_DROP:-}" = odd ] && [ $(( $(grep -c '^scp ' "$ZJ_FAKE_LOG") % 2 )) = 1 ]; then head -c 1000 "\${args[0]}" > "$path"; exit 255; fi
 for src in "\${args[@]}"; do
   target="$path"
   [ -d "$path" ] && target="$path/\$(basename "$src")"
@@ -203,9 +208,33 @@ knife("⑤ 反向刀:旧那个「先 rm 后 scp」的形,在同一个局面下�
   ];
 });
 
+knife("⑥ 每条命令都先断一回(断在跑完之后)⇒ 重来,结果与没断过一样", ({ local, remote }) => {
+  const r = run(local, remote, { FAKE_AVAIL_KB: "8707180", FAKE_DROP: "odd", ZJ_RETRY_WAIT: "0" });
+  const files = readdirSync(remote).sort();
+  return [
+    [r.status === 0, `退出码 ${r.status}(期望 0)`],
+    [(r.stderr.match(/回没连上/g) ?? []).length >= 6, "真的断过好几回"],
+    [/回没传完/.test(r.stderr), "传文件也断过"],
+    [
+      files.join() === [...Object.keys(NEW_PKGS), "latest.json"].sort().join() &&
+        files.every((n) => readFileSync(`${remote}/${n}`).equals(readFileSync(`${local}/${n}`))),
+      `远端恰好是这一套、逐字节相同(实得 ${files.join(", ")})`,
+    ],
+  ];
+});
+
+knife("⑦ 一直连不上 ⇒ 红,线上未动", ({ local, remote }, before) => {
+  const r = run(local, remote, { FAKE_DROP: "always", ZJ_RETRY_WAIT: "0" });
+  return [
+    [r.status !== 0, `退出码 ${r.status}(期望非 0)`],
+    [/连不上/.test(r.stderr), "红的理由说的是连不上"],
+    [snapshot(remote) === before, "远端逐字节与开跑前相同"],
+  ];
+});
+
 rmSync(SANDBOX, { recursive: true, force: true });
 if (bad) {
   console.error(`\n${bad} 把刀没过:release-upload.sh 的保护掉了一格。`);
   process.exit(1);
 }
-console.log("\n5/5:空间闸、字节数闸、顺序、以及「旧形真会毁掉线上」的反向刀全部成立。");
+console.log("\n7/7:空间闸、字节数闸、顺序、断线重来、以及「旧形真会毁掉线上」的反向刀全部成立。");

@@ -97,11 +97,10 @@ describe("自动备份(笔①-b):开关真落盘 + 失败提示条与去抖", ()
     // ⭐ 说明句里的频率与份数是**读出来的**,不是写死的(设计审 H4:文件可手改,写死就会说谎)。
     const st = await invoke("backup_auto_status");
     const texts = await browser.execute(() =>
-      [...document.querySelectorAll(".bkup-body .settings-sub")].map((n) => n.textContent),
+      [...document.querySelectorAll(".bkup-body .hkset-desc")].map((n) => n.textContent),
     );
     expect(texts.join(" ")).toContain(`留最近 ${st.keep} 份`);
     // ⛔ 那句承诺的措辞不许写成绝对形(残余 TOCTOU 就是它的反例,设计审三弹 M2)。
-    expect(texts.join(" ")).toContain("不会再去动它");
     expect(texts.join(" ")).not.toContain("永远不会被自动删除");
 
     // 再关回去:同样落盘。

@@ -25,7 +25,7 @@
 //  A33  政策面板切页签从顶上读起;A52 关政策面板(「关闭」/ 返回键)焦点回到打开它的那枚。
 //  Q9   搜索 /「筛选」那一层里「按文字找」真点进框(键盘起)后按回车 = 收键盘、焦点离框;筛选那一层连层一起收(#161)。
 //  A41  (查到手机同病)设置里的分段钮读屏读得出哪段选中(aria-pressed)。
-//  A34  同步第一屏说「这台设备」(安卓这一端有备份,那句仍指去 设置 → 备份;鸿蒙那句由 M2 在模拟器上验)。
+//  A34  同步第一屏说「这台」(安卓这一端有备份,那句仍指去 设置 → 备份;鸿蒙那句由 M2 在模拟器上验)。
 //
 // 前置:devtools 包、app 在前台、首启告知已同意、界面语言中文、竖屏手机宽、没开任何面。
 //   本资产会写库:建几条带标记「W165M1-<时刻>」的随记 / 任务 / 长文与一枚同名标签,收尾全部彻底删掉(连回收站与归档),
@@ -625,7 +625,7 @@ const main = async () => {
     await click("#sync-toggle");
     await until(`!document.getElementById("sync-pane")?.hidden`, 3000);
     const intro = await evalJs(`document.getElementById("sync-intro")?.textContent??""`);
-    step("A34 同步第一屏说「这台设备」不说「这台手机」", /这台设备/.test(intro) && !/这台手机/.test(intro), intro.slice(0, 40));
+    step("A34 同步第一屏说「这台」不说「这台手机」", /这台/.test(intro) && !/这台手机/.test(intro), intro.slice(0, 40));
     await snap("A34-sync-intro");
     await closePanes();
   } catch (e) {

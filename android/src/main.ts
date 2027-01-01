@@ -2453,10 +2453,6 @@ function renderSpaceChip() {
   const chip = $("space-chip") as HTMLButtonElement;
   chip.hidden = single;
   chip.textContent = cur ? spaceLabel(cur) : t("api.defaultSpace");
-  // 161 / W4 Q6 ★①(X-14):不管几个空间都留着 —— 此前有了第二个空间它就藏起(「徽章即入口」),可人照着
-  //   指南「同步页里那个也在」去找就扑空。已不在账户里时同步面那一块自带一枚「空间…」(紧挨着「去重置」那句,
-  //   Q12),底下这枚就不再摆第二枚。
-  $("sync-spaces-btn").hidden = currentGone() !== null;
   $("sync-title").textContent = single
     ? t("main.syncTitle")
     : t("main.syncTitleSpaced", { name: cur ? spaceLabel(cur) : t("api.defaultSpace") });
@@ -3192,7 +3188,6 @@ document.querySelector("header h1")!.addEventListener("click", (e) => {
 }
 $("space-chip").addEventListener("click", () => openPane("spaces"));
 // 同步页 / 设置里那两枚「空间…」开的是**子页**(161 / W4 A11):返回键回到点进来的那一层。
-$("sync-spaces-btn").addEventListener("click", () => openSubPane("spaces"));
 // 159 / W3 Q7(WM-16 / X-08):设置里也有一行「空间…」,开的是同一页(同步页那个留着)。此前只有一个空间时
 // 顶栏不显示空间名、设置里没有「空间」,入口只挂在「同步」下面,找不到。
 $("settings-spaces-btn").addEventListener("click", () => openSubPane("spaces"));
@@ -3262,7 +3257,7 @@ $("bottombar").addEventListener("click", (e) => {
 }
 // 键盘起着(焦点在文字输入里 + 视口真缩了)⇒ 根上挂 `kb-up`,两件事吃它(用户面 117,鸿蒙真机量出来的):
 //  ①底栏让位:键盘一起视口就真缩(837 → 523),`bottom:0` 的底栏跟着浮到键盘上沿,压住面板里贴着
-//    它的输入框(设置页「本机别名」压掉 9.6px);而输入框仍算「在视口里」,浏览器不滚 ⇒ 只能让底栏走开。
+//    它的输入框(设置页「设备名」压掉 9.6px);而输入框仍算「在视口里」,浏览器不滚 ⇒ 只能让底栏走开。
 //    用 visibility 而非 display:底栏实高不变 ⇒ `--nav-h` 不跳、悬浮 ＋ 不跟着掉下来。
 //  ②底部层(捕获 / 编辑 / 留言)收掉底边那段 `--sab`:手势条此刻压在键盘底下,
 //    ArkWeb 却照样报它的高 ⇒ 「记下」那排钮与键盘之间白空一截。安卓原生侧收键盘 inset 时已把它归零
@@ -3330,7 +3325,7 @@ $("bottombar").addEventListener("click", (e) => {
 //  - ⚠ 记的那一刻必须是**旧**排法:resize 事件来的时候页面已经按新宽排了 ⇒ 平时在**用户**滚动停下 100ms 后记(长文阅读页记到
 //    正文顶层那一块),宽度一变就冻住。摆完**不重记**(摆回去那一下的滚动也不算):转过去再转回来,锚还是用户最后看着的那一块,
 //    不会每转一次就按新排法换一块、越转越偏。转屏时安卓会连发几次 resize(先换宽、键盘再让一次高),等它们停 120ms 再摆。
-//  - 页里的输入框(设置「本机别名」那类)正握着焦点时,摆完再把它那一行(连同旁边那枚「保存」)摆进可见区(A26:横过来框和「保存」
+//  - 页里的输入框(设置「设备名」那类)正握着焦点时,摆完再把它那一行(连同旁边那枚「保存」)摆进可见区(A26:横过来框和「保存」
 //    都在键盘下面,要等打了字页面才跟着光标露出来)。只在宽或高变了之后做一次;浮层(记一笔 / 编辑 / 留言)、吸顶条、
 //    时间轴卡里的输入各有自己的那一套,不碰。
 {
@@ -3664,9 +3659,7 @@ function dueDigest(tasks: TaskItem[], today: string): string | null {
 
 function paintRemindRow() {
   // 161 / W4 Q9:说明里那个天数与任务面到期钮同一个常数(静态壳里留空,理由见 index.html 那一行)。
-  // 901:第一句常显(#remind-sub),带天数的那几句住进节下的「说明」折叠(#remind-more)。
-  $("remind-sub").textContent = t("reminder.sub");
-  $("remind-more").textContent = t("reminder.more", { days: DUE_SOON_DAYS });
+  $("remind-sub").textContent = t("reminder.sub", { days: DUE_SOON_DAYS });
   const cfg = reminderCfg();
   $("remind-seg")
     .querySelectorAll<HTMLButtonElement>("[data-remind]")
@@ -3744,7 +3737,7 @@ $("remind-test").addEventListener("click", () => {
     });
 });
 
-// ---- 本机别名(identity-plan §2.4)------------------------------------------------
+// ---- 设备名(identity-plan §2.4)------------------------------------------------
 //
 // 与外观 / 字号的关键差别:**别名进同步**(和空间名同族),那两样是设备环境属性。
 // 别搞混——这也是它下面那句说明里「同步」二字加粗的原因。
@@ -4413,6 +4406,7 @@ initViewer({ pushLayer, settleHistory, refresh });
 // acceptSpaced 账本与空间切换编排仍住 main.ts,经 Deps 注入。
 initSync({
   openPane,
+  openSpaces: () => openSubPane("spaces"),
   acceptSpaced,
   getSpaces: () => spacesCache,
   refreshSpaces,
@@ -4636,11 +4630,6 @@ async function init() {
   initTheme();
   // 界面字号(251):首帧应用同样已由内联脚本做掉,这里兜同一规则(幂等)。
   initTextSize();
-  // 471(用户面 33):**这一端没有的桥,静态壳里对应那几块整个摘掉**(今天只剩备份那几句,鸿蒙没有)。⛔ 不是禁用、
-  // 更不是留着让它点了高亮却什么也不动(469 在鸿蒙真机上量到的正是后者 = 界面在说谎),也不是
-  // 留着几句只有另一端才成立的说明(471 真机上第二眼看见的那三句备份脚注)。
-  // ⚠ 放在启动闸之前:这些都是静态壳的一部分,摘早不摘晚(晚一帧就是"闪一下才消失")。
-  if (!HAS_SAF_BRIDGE) document.querySelectorAll<HTMLElement>('[data-needs="saf"]').forEach((e) => (e.hidden = true));
   // 「检查更新」那一行只在有应用内更新的渠道上在(161 / W4 Q10;理由见那枚钮的监听)。渠道接缝,不是平台接缝。
   if (checkUpdate === null) $("update-check-row").remove();
   // 651(渠道接缝):三处服务器地址输入框的默认值来自**渠道**,不再写死在静态壳里
@@ -4658,7 +4647,7 @@ async function init() {
   initLang();
   applyStaticI18n();
   // 165 / W5 A34(WM-07):同步第一屏那句指去「设置 → 备份」—— 没有备份这条路的端(鸿蒙,HAS_SAF_BRIDGE = false)上
-  // 那是一句指错路的话,换成这一端的那句(同上面 data-needs 那句:构建期常数,⛔ 不是运行期探测)。
+  // 那是一句指错路的话,换成这一端的那句(构建期常数,⛔ 不是运行期探测)。
   if (!HAS_SAF_BRIDGE) $("sync-intro").textContent = t("sync.introOffNoBackup");
   // 651:首启隐私政策告知。⭐ **位置是有讲究的** —— 语言已经生效(告知要说用户那门
   // 话),而后面每一件会碰数据或联网的事(装配空间 / 查更新)都还没开始。

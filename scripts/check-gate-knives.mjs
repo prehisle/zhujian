@@ -350,7 +350,7 @@ const SUITES = {
       { n: "⑮ 安卓壳中文摘掉 data-i18n(未绑)", expect: "未绑 data-i18n 的中文",
         edits: [["android/index.html", ' data-i18n="shell.navTasks">看板', ">看板"]] },
       { n: "⑯ 两端同名键值漂移(CROSS_END_KEYS)", expect: "两端 zh 值不同",
-        edits: [["android/src/locales/filter.ts", '"filter.all": { zh: "所有"', '"filter.all": { zh: "全部"']] },
+        edits: [["android/src/locales/filter.ts", '"filter.all": { zh: "全部"', '"filter.all": { zh: "所有"']] },
       { n: "⑰ 两端同名键在一端消失(CROSS_END_KEYS)", expect: "侧不存在",
         edits: [["android/src/locales/filter.ts", '"filter.thatTag"', '"filter.thatTagX"']],
         note: "顺带也触发「用了字典里没有的键」与「存而不用」—— 锚的是共有集那半边的牙齿" },

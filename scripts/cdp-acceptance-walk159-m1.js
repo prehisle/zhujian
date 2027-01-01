@@ -4,7 +4,7 @@
 //   CDP_TIMEOUT_MS=180000 node scripts/android-cdp.mjs evalfile scripts/cdp-acceptance-walk159-m1.js
 // 逐条(编号同 .zjshots/W3-walk/清单.md):
 //  Q1/A1 回收站一页分「随记」「任务」两段,段头各数各的;长文归随记段;已删配图跟着宿主的段走;每段末尾一枚「清空…」。
-//  A19  清空的确认是全宽那一档(执行钮横贯整条、取消在它下面),确认句说清是哪一段、几条、几张配图;
+//  A19  清空的确认是全宽那一档(执行钮横贯整条、取消在它下面),确认句说清是哪一段、几条、几张图片;
 //       执行钮不落在「清空…」钮的原落点上;别的确认(彻底删除一条)照旧是普通形。
 //  Q1   (前置成立时)清空随记那段:随记段空了、任务段的种子与任务宿主的已删图都还在;再清任务那段。
 //  A7   彻底删除一条给回执「已彻底删除」。
@@ -18,7 +18,7 @@
 //  Q2   底栏「回收站」「归档」常在,分隔线也在;「长文」只在有长文时在。
 //  Q5   合并:先点要留下的(高亮 + 提示换成「把谁并进「X」?」),再点要并进来的 → 确认句方向对、落库方向对。
 //  Q12  标签行计数(907 T12 起行上只写总数、分开的说法在读屏名里)与库对得上;新建重名 → 字留在框里、框下红字、不带「出错:」、顶部不弹错;
-//       空名 → 框下「标签名不能为空」;改名重名同样留字留态;新建成功 → 滚到它、闪一下;页尾说明;类型框下的说明;
+//       空名 → 框下「先写标签名」;改名重名同样留字留态;新建成功 → 滚到它、闪一下;页尾说明;类型框下的说明;
 //       改色时色板那行留着名字;超长名字一行省略(907 T12 改判,此前折行显示全名)。
 // 前置:界面语言中文;首启告知已点掉;竖屏手机宽(< 720,非宽屏形);没开任何面。
 //   ⚠ 清空那两格要**回收站里除本趟种子外没有别的**(它们真会彻底删掉一整段)—— 不成立时那两格进 `skipped`、点「取消」收场,
@@ -192,7 +192,7 @@
     const bar = $("confirmbar");
     ok("A19 点「清空卡片回收站」弹确认", !!(await until(() => !bar.hidden, 2000)));
     const q = $("confirmbar-q").textContent;
-    ok("A19 确认句说清是卡片那段、几张卡片、几张配图", q.startsWith("清空卡片回收站?") && q.includes("张卡片") && q.includes("张配图") && q.includes("随记那段不动"), q);
+    ok("A19 确认句说清是卡片那段、几张卡片、几张图片", q.startsWith("清空卡片回收站?") && q.includes("张卡片") && q.includes("张图片") && q.includes("随记那段不动"), q);
     ok("A19 是全宽那一档(heavy)", bar.classList.contains("heavy"));
     const br = bar.getBoundingClientRect();
     const yr = $("confirmbar-yes").getBoundingClientRect();
@@ -263,7 +263,7 @@
       click($("trash-empty-ideas"));
       await until(() => !bar.hidden, 2000);
       const qi = $("confirmbar-q").textContent;
-      ok("Q1 清空随记的确认句:随记那段、几条、几张配图", qi.startsWith("清空随记回收站?") && /\d+ 条和 1 张配图/.test(qi) && qi.includes("卡片那段不动"), qi);
+      ok("Q1 清空随记的确认句:随记那段、几条、几张图片", qi.startsWith("清空随记回收站?") && /\d+ 条和 1 张图片/.test(qi) && qi.includes("卡片那段不动"), qi);
       click($("confirmbar-yes"));
       ok("Q1 回执「随记回收站已清空」", !!(await until(() => $("error").textContent === "随记回收站已清空", 5000)), $("error").textContent);
       await until(() => !sec("ideas")?.querySelector("[data-trash], [data-trash-img]"), 5000);
@@ -276,7 +276,7 @@
       clearBar();
       click($("trash-empty-tasks"));
       await until(() => !bar.hidden, 2000);
-      ok("Q1 清空任务的确认句", $("confirmbar-q").textContent.startsWith("清空卡片回收站?这一段的 1 张卡片和 1 张配图"), $("confirmbar-q").textContent);
+      ok("Q1 清空任务的确认句", $("confirmbar-q").textContent.startsWith("清空卡片回收站?这一段的 1 张卡片和 1 张图片"), $("confirmbar-q").textContent);
       click($("confirmbar-yes"));
       ok("Q1 回执「卡片回收站已清空」", !!(await until(() => $("error").textContent === "卡片回收站已清空", 5000)));
       ok("Q1 两段都清完 = 「回收站是空的。」", !!(await until(() => $("trash-list").textContent.includes("回收站是空的。"), 4000)));
@@ -340,7 +340,7 @@
     // 907 T12(用户拍):行上只写总数,分开的说法挪进读屏名(aria-label);两样都与库对得上。
     const tc = trow(ids.tFold).querySelector(".tcount");
     ok("Q12 计数:行上写总数、读屏名写「N 条随记 · M 张卡片」,都与库对得上", tc.textContent.trim() === String(fold.notes.length + fold.docs.length + nTasksFold) && (tc.getAttribute("aria-label") ?? "").replace(/\s/g, "") === `${fold.notes.length}条随记·${nTasksFold}张卡片`, { text: tc.textContent, aria: tc.getAttribute("aria-label") });
-    ok("Q12 页尾说明:点名字改名删除、点色点换颜色", $("topics-pane").querySelector("p.fine").textContent.includes("点名字可以改名、删除") && $("topics-pane").querySelector("p.fine").textContent.includes("点色点换颜色"));
+    ok("Q12 页尾说明:点名字改名删除、点色点换颜色", $("topics-pane").querySelector("p.fine").textContent.includes("点名字可以改名、设类型或者删除") && $("topics-pane").querySelector("p.fine").textContent.includes("点色点换颜色"));
     // A16 标签页展开
     click(trow(ids.tFold).querySelector(".tcount"));
     const tb = await until(() => $("topics-list").querySelector(`.tbody[data-body="${ids.tFold}"]`), 2000);
@@ -376,7 +376,7 @@
     type(inp, `${M}留`);
     click($("topics-list").querySelector("[data-create-save]"));
     const err1 = await until(() => $("topics-list").querySelector("[data-create-row] .tn-err"), 4000);
-    ok("A13 新建重名:框下红字说已存在", err1?.textContent === `标签「${M}留」已存在`, err1?.textContent);
+    ok("A13 新建重名:框下红字说已存在", err1?.textContent === `已经有「${M}留」这个标签了`, err1?.textContent);
     ok("A13 …红字不带「出错:」", !!err1 && !err1.textContent.includes("出错"));
     ok("A13 …打的字还在框里", $("topics-list").querySelector("[data-create-row] .tn-input")?.value === `${M}留`);
     ok("A13 …顶部没弹错误条", $("error").hidden);
@@ -384,7 +384,7 @@
     ok("A13 一动笔红字就收", !$("topics-list").querySelector(".tn-err"));
     type($("topics-list").querySelector("[data-create-row] .tn-input"), "   ");
     click($("topics-list").querySelector("[data-create-save]"));
-    ok("A13 空名点「建」说「标签名不能为空」", (await until(() => $("topics-list").querySelector("[data-create-row] .tn-err"), 2000))?.textContent === "标签名不能为空");
+    ok("A13 空名点「建」说「先写标签名」", (await until(() => $("topics-list").querySelector("[data-create-row] .tn-err"), 2000))?.textContent === "先写标签名");
     ok("A13 …框还在、焦点在框里", document.activeElement === $("topics-list").querySelector("[data-create-row] .tn-input"));
     type($("topics-list").querySelector("[data-create-row] .tn-input"), `${M}新`);
     window.scrollTo(0, 0);
@@ -405,7 +405,7 @@
     type(rin, `${M}留`);
     click(trow(created.id).querySelector("[data-rename-save]"));
     const err2 = await until(() => trow(created.id)?.querySelector(".tn-err"), 4000);
-    ok("A13 改名重名:框下红字、留在改名态", err2?.textContent === `标签「${M}留」已存在`, err2?.textContent);
+    ok("A13 改名重名:框下红字、留在改名态", err2?.textContent === `已经有「${M}留」这个标签了`, err2?.textContent);
     ok("A13 …框里是刚打的字(没退回原名)", trow(created.id)?.querySelector(".tn-input")?.value === `${M}留`);
     ok("A13 …顶部没弹错误条", $("error").hidden);
     click(trow(created.id).querySelector("[data-rename-cancel]"));
@@ -423,7 +423,7 @@
     ok("Q5 提示换成「把谁并进「X」?」", $("topics-list").querySelector(".mhint-txt").textContent === `把哪个标签并进「${M}留」?点一下它`);
     click(trow(ids.tFold));
     await until(() => !bar.hidden, 2000);
-    ok("Q5 确认句:把后点的并入先点的", $("confirmbar-q").textContent.startsWith(`把「${M}并」并入「${M}留」?`), $("confirmbar-q").textContent);
+    ok("Q5 确认句:把后点的并入先点的", $("confirmbar-q").textContent.startsWith(`把「${M}并」并进「${M}留」?`), $("confirmbar-q").textContent);
     click($("confirmbar-yes"));
     await until(() => !$("error").hidden && $("error").textContent === "已合并", 4000);
     const after = await inv("list_topics_full");

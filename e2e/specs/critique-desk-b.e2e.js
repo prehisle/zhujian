@@ -188,7 +188,7 @@ describe("应用评审 B · 设置", () => {
     await goNotebook("inbox");
   });
 
-  it("B2:通用页每节 = 节名与控件同一行、说明在行下;长说明第一句常显,其余在「说明」折叠里", async () => {
+  it("B2:通用页每节 = 节名与控件同一行、说明在行下;每节至多一句说明,没有折叠", async () => {
     await openSettings();
     await browser.execute(() => document.querySelector('.settings-cat[data-cat="general"]').click());
     const rows = await browser.execute(() =>
@@ -197,39 +197,31 @@ describe("应用评审 B · 设置", () => {
         const row = h.closest(".hkset-row");
         const ctl = [...row.children].find((c) => !c.classList.contains("hkset-name") && !c.classList.contains("hkset-desc"));
         const desc = row.querySelector(".hkset-desc");
-        const fold = it.querySelector("details.settings-notes");
         const hr = h.getBoundingClientRect();
         const cr = ctl?.getBoundingClientRect();
         return {
           name: h.textContent,
           // 同一行:节名与控件的纵向区间相交,控件在节名右边
           sameLine: cr ? cr.top < hr.bottom && cr.bottom > hr.top && cr.left >= hr.right : null,
-          descBelow: desc.getBoundingClientRect().top >= hr.bottom - 1,
+          descBelow: desc.textContent === "" || desc.getBoundingClientRect().top >= hr.bottom - 1, // 空说明不占位
           desc: desc.textContent,
-          fold: fold ? { open: fold.open, text: [...fold.querySelectorAll(".settings-sub")].map((p) => p.textContent).join("") } : null,
+          folds: it.querySelectorAll("details").length,
           overflow: row.scrollWidth > row.clientWidth + 1,
         };
       }),
     );
-    expect(rows.map((r) => r.name)).toEqual(["空间", "开机自动启动", "外观", "配色", "语言", "界面字号", "压缩大图", "本机别名", "截止提醒"]);
+    expect(rows.map((r) => r.name)).toEqual(["空间", "开机自动启动", "外观", "配色", "语言", "界面字号", "压缩大图", "设备名", "截止提醒"]);
     for (const r of rows) {
       expect({ name: r.name, descBelow: r.descBelow, overflow: r.overflow }).toEqual({ name: r.name, descBelow: true, overflow: false });
       expect({ name: r.name, sameLine: r.sameLine }).toEqual({ name: r.name, sameLine: true });
     }
     const by = Object.fromEntries(rows.map((r) => [r.name, r]));
-    // 有折叠的正是那四节(「删卡片前确认」那一节随删卡不再先问退场,F 组 F4),默认收着;常显的那一句自己读得通,其余几句一字不少地在折叠里。
-    expect(rows.filter((r) => r.fold).map((r) => r.name)).toEqual(["语言", "压缩大图", "本机别名", "截止提醒"]);
-    for (const r of rows.filter((x) => x.fold)) expect({ name: r.name, open: r.fold.open }).toEqual({ name: r.name, open: false });
-    expect(by["截止提醒"].desc).toBe("朱简没开着的时候,不会提醒。");
-    expect(by["截止提醒"].fold.text).toMatch(/^朱简开着的时候,每天到了你定的时间会发一条系统通知,告诉你有几张卡片逾期了、几张今天到期、几张 \d+ 天内到期/);
-    expect(by["截止提醒"].fold.text).toContain("开关和时间每台设备各设各的,不会同步。");
-    expect(by["本机别名"].desc).toBe("给这台设备起个名字,比如「书房台式机」,别的设备上就能看出每条是哪台记的。");
-    expect(by["本机别名"].fold.text).toBe("这个名字会同步给空间里的其他设备。每个空间分开起。");
-    expect(by["压缩大图"].fold.text).toContain("长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。");
-    expect(by["语言"].fold.text).toBe("只影响这台电脑,不会同步。");
-    // 折叠点得开
-    await browser.execute(() => document.querySelector(".settings-pane[data-cat='general'] details.settings-notes summary").click());
-    expect(await browser.execute(() => document.querySelector(".settings-pane[data-cat='general'] details.settings-notes").open)).toBe(true);
+    expect(rows.every((r) => r.folds === 0)).toBe(true);
+    for (const k of ["外观", "配色", "语言"]) expect({ k, desc: by[k].desc }).toEqual({ k, desc: "" });
+    expect(by["压缩大图"].desc).toBe("打开以后,大照片会缩小再存,省流量也省空间;画质会差一些,原图找不回来。");
+    expect(by["设备名"].desc).toBe("比如「书房台式机」,别的设备上就能看出每条是哪台记的。每个空间分开起。");
+    expect(by["截止提醒"].desc).toMatch(/^朱简开着的时候,每天到点发一条系统通知,告诉你有几张卡片逾期、今天到期、\d+ 天内到期。$/);
+    expect(await browser.execute(() => document.querySelector(".settings-pane[data-cat='general']").textContent)).toContain("除了设备名,这一页的设置只影响这台电脑,不会同步。");
     await closeSettings();
   });
 
@@ -399,7 +391,7 @@ describe("应用评审 B · 长文历史「复制这一版」", () => {
       document.querySelectorAll(".v-docs .hv-copy")[0].click();
     });
     // F 组 F3:带上系统给的原话(此前只有「复制失败」四个字)
-    await browser.waitUntil(async () => (await browser.execute(() => document.body.innerText.includes("复制失败:Error: denied"))) === true, {
+    await browser.waitUntil(async () => (await browser.execute(() => document.body.innerText.includes("没复制成:Error: denied"))) === true, {
       timeout: 5000,
       timeoutMsg: "写剪贴板失败没有照实说(要带原因)",
     });

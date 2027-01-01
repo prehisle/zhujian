@@ -112,7 +112,13 @@ const FACES = {
   // 三座底部层(tablet-plan 格 4:高屏上浮在屏中,矮屏 / 手机上从屏底升起)
   compose: `document.getElementById("capture-fab").click()`,
   edit: PANEL_ACT("edit"),
-  comments: PANEL_ACT("comment"),
+  // 操作面里「留言」收进了「更多…」⇒ 从卡上那枚留言徽章进(全展示库只有带清单的任务有留言)
+  comments: `(async () => {
+    document.querySelector('#bottombar [data-mode="tasks"]').click();
+    const b = () => document.querySelector("#timeline .cm-badge[data-cm]");
+    for (let i = 0; i < 50 && !b(); i++) await new Promise((r) => setTimeout(r, 100));
+    b().click();
+  })()`,
 };
 const READY = {
   ideas: `document.body.dataset.view === "ideas"`,

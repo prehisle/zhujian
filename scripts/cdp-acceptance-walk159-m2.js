@@ -8,10 +8,10 @@
 //       落点卡的操作面开着时,第一下先收操作面、第二下才回搜索。用户自己点底栏走开 = 不再回搜索。
 //  A14  落点那张卡挂定位框(主色描边 + 柔光,比 1.2 s 的 flash 长、几秒后自己褪);回收站里的命中落到对应段的那一条。
 //  A17  从结果回到搜索页 / 顶栏再开搜索:结果列表停在原来的滚动位。
-//  A4   有结果时也写「改过的旧版本也一起搜」;只在旧版本命中的那张标「命中改过的旧版本」、点进去落点卡上说去哪儿看。
+//  A4   有结果时也写「改过的旧版本也一起搜」;只在旧版本命中的那张标「在以前改过的版本里」、点进去落点卡上说去哪儿看。
 //  Q8   打字停一下自动出结果(去抖:连敲几下只发一次 search_notes;组字期间不发、上屏才发);一改词旧结果当场清掉;
 //       写「N 条匹配」、命中词标红;随记页筛着时写「筛出 N 条」、过滤词标红;多选标签写出选了哪几枚。
-//  A5   清完筛选,标签条滚回开头、「所有」看得见。
+//  A5   清完筛选,标签条滚回开头、「全部」看得见。
 //  Q12  回收站命中写「回收站 · 任务 / 随记 / 长文」;回收站里任务的小章叫「任务」(不叫列名「待办」)。
 //  主控补 彻底删除一条的确认:「无法恢复」,带图时说连带几张配图。
 //  A11  新建空间 / 改当前空间名撞名:字留着、框下红字「已有同名空间「…」」、不带「出错:」、顶部不弹错;空名同形。
@@ -169,12 +169,12 @@
     await sleep(400);
     ok("Q8 连敲四下只发一次 search_notes(去抖)", nSearch() - n0 === 1, { calls: nSearch() - n0 });
     const db = await inv("search_notes", { query: `${M} 发票` });
-    ok("Q8 写「N 条匹配」且 N = 库里命中数", $("search-results").querySelector(".hit-head b")?.textContent === `${db.length} 条匹配`, {
+    ok("Q8 写「N 条匹配」且 N = 库里命中数", $("search-results").querySelector(".hit-head b")?.textContent === `找到 ${db.length} 条`, {
       head: $("search-results").querySelector(".hit-head")?.textContent,
       db: db.length,
     });
     ok("Q8 …N = 画出来的卡数", hitCards().length === db.length);
-    ok("A4 有结果时也写「改过的旧版本也一起搜」", $("search-results").querySelector(".hit-head")?.textContent.includes("改过的旧版本,都会一起搜"));
+    ok("有结果时只写条数,不再重复搜哪些", !$("search-results").querySelector(".hit-head")?.textContent.includes("都会一起搜"));
     const fc = hitCard(ids.flow[0]);
     const marks = [...(fc?.querySelectorAll(".content mark.hit") ?? [])].map((m) => m.textContent);
     ok("Q8 命中词标红(每个词都标)", marks.includes("发票") && marks.includes(M), marks);
@@ -208,7 +208,7 @@
     // A4:只在旧版本里命中
     const oc = await until(() => hitCard(ids.old), 6000);
     ok("A4 只在旧版本命中的那张在结果里", !!oc && hitCards().length === 1, hitCards().length);
-    ok("A4 卡上标「命中改过的旧版本」", oc?.querySelector(".old-hit")?.textContent === "命中改过的旧版本");
+    ok("A4 卡上标「在以前改过的版本里」", oc?.querySelector(".old-hit")?.textContent === "在以前改过的版本里");
     ok("A4 …那枚就是一句小字:不套框、不铺底、前面没有标签那粒点", (() => { const e = oc?.querySelector(".old-hit"); if (!e) return false; const c = getComputedStyle(e); return c.borderTopStyle === "none" && c.backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(e, "::before").content === "none"; })());
 
     // ================= A3 / A14 / A17:时间轴落点 =================
@@ -340,7 +340,7 @@
       return q;
     };
     const qImg = await askPurge(ids.trImg);
-    ok("彻底删除带图那条:确认写连带几张配图、无法恢复", qImg === "彻底删除这条和它的 2 张配图?无法恢复", qImg);
+    ok("彻底删除带图那条:确认写连带几张配图、无法恢复", qImg === "彻底删除这条和它的 2 张图片?删了就找不回来了", qImg);
     const qOne = await askPurge(ids.trOne);
     ok("彻底删除没图那条:确认写无法恢复、不提配图", qOne === "彻底删除这条?删了就找不回来了", qOne);
     await closePanes();
@@ -368,7 +368,7 @@
     await until(() => document.querySelectorAll("#timeline .card[data-id]").length === 5, 2000);
     ok("Q8 清掉过滤词:标红也没了", !document.querySelector("#timeline mark.hit"));
     if (ftop.scrollWidth > ftop.clientWidth + 20) {
-      ftop.scrollLeft = ftop.scrollWidth; // 横划到最右:「所有」滚出去
+      ftop.scrollLeft = ftop.scrollWidth; // 横划到最右:「全部」滚出去
       await sleep(100);
       const allPill = ftop.querySelector(".fpill");
       const offBefore = allPill.getBoundingClientRect().right <= ftop.getBoundingClientRect().left + 1;
@@ -378,8 +378,8 @@
       await sleep(200);
       const ar = ftop.querySelector(".fpill").getBoundingClientRect();
       const rr = ftop.getBoundingClientRect();
-      ok("A5 清完筛选,标签条滚回开头、「所有」看得见", offBefore && ftop.scrollLeft === 0 && ar.left >= rr.left - 1 && ar.right <= rr.right + 1, { offBefore, sl: ftop.scrollLeft });
-      ok("A5 …「所有」是选中态", ftop.querySelector(".fpill").classList.contains("active"));
+      ok("A5 清完筛选,标签条滚回开头、「全部」看得见", offBefore && ftop.scrollLeft === 0 && ar.left >= rr.left - 1 && ar.right <= rr.right + 1, { offBefore, sl: ftop.scrollLeft });
+      ok("A5 …「全部」是选中态", ftop.querySelector(".fpill").classList.contains("active"));
     } else {
       out.skipped.push("A5:标签条一行装得下,横滑不出去 —— 换标签多的空间验");
       click(pillOf(ids.tA));
@@ -396,7 +396,6 @@
     ok("Q7 设置里有「空间」那一行", $("settings-spaces-btn")?.querySelector(".set-name")?.textContent === "空间" && $("settings-spaces-btn").getBoundingClientRect().height > 0);
     click($("settings-spaces-btn"));
     ok("Q7 点了开的是空间那一页", !!(await until(() => paneOpen("spaces") && $("space-list").querySelector(".space-row"), 3000)));
-    ok("Q7 同步页那枚「空间…」照留(元素在)", !!$("sync-spaces-btn"));
 
     // ================= A11:撞名 / 空名 =================
     clearBar();
@@ -517,7 +516,7 @@
     click(docRow);
     const more = await until(() => [...$("docs-body").querySelectorAll("button")].find((b) => b.textContent === "更多…"), 4000);
     click(more);
-    const mvb = await until(() => [...$("docs-body").querySelectorAll("button")].find((b) => b.textContent === "移动"), 2000);
+    const mvb = await until(() => [...$("docs-body").querySelectorAll("button")].find((b) => b.textContent === "移到别的空间"), 2000);
     click(mvb);
     const dwarn = await until(() => $("docs-body").querySelector(".movewarn")?.textContent, 2000);
     ok("Q4 长文的移动说明与随记卡逐字相同(说「编辑历史」、不说「历史版本」)", dwarn === warn, dwarn);

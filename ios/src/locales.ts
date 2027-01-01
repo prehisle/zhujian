@@ -11,28 +11,27 @@ export type MsgKey = keyof typeof phone;
 
 const here = {
   // 数据比程序新 / 升级数据时出错 / 数据坏了。中间那个粗体的 zhujian.app 写死在页面里,前后两句要接得上。
-  "shell.gateUpgradePre": { zh: "本机数据由更新版本的朱简创建,当前装的是旧版:请到 App Store 更新。最新是哪一版,官网", en: "This device's data was created by a newer Zhujian and the installed version is older. Update it in the App Store. The latest version number is on" },
-  "shell.gateUpgradePost": { zh: "上写着。更新完数据就能接着用。", en: "if you want to check. Your data will work again after the update." },
-  "shell.gateUpgradeFine": { zh: "不要删掉朱简重装。那样会把这些较新的记录永久删掉。", en: "Do not delete the app and install it again. That would permanently delete those newer records." },
-  "shell.gateRetryFine": { zh: "不要删掉朱简。重试即可恢复。", en: "Do not delete the app. Retrying is enough." },
-  "shell.gateRepairPre": { zh: "记录数据完好,是这一版朱简升级数据时出了问题:请到 App Store 更新到最新版再试。最新是哪一版,官网", en: "Your records are intact; this version of Zhujian ran into trouble upgrading them. Update to the latest version in the App Store and try again. The latest version number is on" },
-  "shell.gateRepairPost": { zh: "上写着。", en: "if you want to check." },
-  "shell.gateRepairFine": { zh: "不要删掉朱简重装。问题在程序,不在你的记录。", en: "Do not delete the app. The problem is in the program, not in your records." },
-  "shell.gateResetPre": { zh: "本版本不修复受损数据:请把朱简从这台设备上", en: "This version does not repair damaged data. You need to" },
+  "shell.gateUpgradePre": { zh: "这台上的内容是用更高版本的朱简存的,现在装的版本低了。请到 App Store 更新。最新是哪一版,官网", en: "What's on this device was saved by a newer Zhujian than the one installed. Update from the App Store; the latest version number is on" },
+  "shell.gateUpgradePost": { zh: "上写着。更新好就能接着用。", en: ". After updating, you can carry on." },
+  "shell.gateUpgradeFine": { zh: "别删掉朱简重装。一删,这些新记的内容就永久没了。", en: "Don't delete and reinstall Zhujian. That would permanently remove these newer notes." },
+  "shell.gateRetryFine": { zh: "别删掉朱简,重新打开就会恢复。", en: "Don't delete Zhujian. Opening it again will recover." },
+  "shell.gateRepairPre": { zh: "你记的内容都还在,是这一版朱简更新数据时出了问题。请到 App Store 更新到最新版再试。最新是哪一版,官网", en: "Your notes are all still here; this version of Zhujian hit a problem while updating its data. Update from the App Store and try again. The latest version number is on" },
+  "shell.gateRepairPost": { zh: "上写着。", en: "." },
+  "shell.gateRepairFine": { zh: "别删掉朱简重装。毛病出在朱简,不在你记的内容。", en: "Don't delete and reinstall Zhujian. The fault is in the app, not in your notes." },
+  "shell.gateResetPre": { zh: "这一版朱简修不了它。请把朱简从这台设备上", en: "This version of Zhujian can't repair it. Please " },
   "shell.gateResetBold": { zh: "删掉", en: "delete Zhujian" },
-  "shell.gateResetPost": { zh: ",再从 App Store 装回来、重新配对。", en: " from this device, install it again from the App Store, and pair it." },
-  "shell.gateResetFine": { zh: "删掉之后,本机尚未被其他设备实际接收的记录将永久丢失;服务器不是完整备份。请先在另一台装有朱简的设备上确认数据完整、并保持它在线,再删。", en: "After that, any records this device has not actually delivered to another device are lost for good; the server is not a full backup. Check on another device with Zhujian that your data is complete and keep it online before you delete." },
+  "shell.gateResetPost": { zh: ",再从 App Store 装回来,配对一次。", en: " from this device, install it again from the App Store, and pair once." },
+  "shell.gateResetFine": { zh: "删掉以后,这台上还没同步到其他设备的内容就永久没了,服务器上也没有完整的一份。所以请先看看另一台装了朱简的设备,确认内容是全的,并且让它联着网,再来删。", en: "Once deleted, anything here that hasn't reached your other devices is gone for good, and the server has no full copy. First check another device with Zhujian, make sure everything is there, and keep it online." },
 
   // 备份固定放在「文件」应用里那一个文件夹,它跟着应用一起删
-  "backup.ceremonyWarn": { zh: "这串码只存在这台设备上。删掉朱简,它就没了;到那时,你拷到别处的备份没抄下码就永远打不开。", en: "This code is stored only on this device. Deleting Zhujian erases it; after that, any backups you copied elsewhere can never be opened unless you wrote the code down." },
-  "backup.ceremonyDone": { zh: "备份码已保存。", en: "Backup code saved." },
-  "backup.footCode": { zh: "备份码保存在这台设备上(明文),删掉朱简会把它抹掉,抄下来的那份就是唯一的了。", en: "The backup code is stored on this device in plain text and is erased if you delete Zhujian, leaving your written copy as the only one." },
+  "backup.ceremonyWarn": { zh: "码只存在这台设备上,没有加密,删掉朱简就没了。到时要是没抄下来,你拷到别处的备份就再也打不开。备份文件和备份码要分开收好:谁两样都拿到,就能看到全部内容;开过同步的话,还能改这个账户里的内容。", en: "The code is stored only on this device, unencrypted, and goes when you delete Zhujian. Without a written copy, backups you copied elsewhere can never be opened. Keep the backup files and the code apart: anyone with both can read everything, and if sync is on, change what's in the account too." },
+  "backup.ceremonyDone": { zh: "备份码存好了。", en: "Backup code saved." },
 
   // 只在这台上的那份,删应用就没了;备份也在应用自己的文件夹里 ⇒ 光说「去备份」不够
-  "sync.introOff": { zh: "同步是可选的:不开,记的东西只存在这台设备上,删掉朱简就没了(想留一份,在 设置 → 备份 做一份,再拷到别处)。开了之后,内容先在这台上加密再发出去,服务器读不到。", en: "Sync is optional. Without it, your notes live only on this device and are gone if you delete Zhujian (to keep a copy, make a backup under Settings → Backup and copy it somewhere else). With it, content is encrypted on this device before it leaves, and the server can't read it." },
+  "sync.introOff": { zh: "不打开的话,内容只存在这台上,删掉朱简就没了。想留一份,去「设置 → 备份」做一份,再拷到别处。", en: "Without sync, your notes live only on this device and go when you delete the app. To keep a copy, make one in Settings → Backup and copy it elsewhere." },
 
-  "reminder.testSent": { zh: "已发送。没看见横幅,就从屏幕顶上往下划,看通知中心", en: "Sent. If no banner appears, swipe down from the top of the screen to check your notifications" },
-  "reminder.permDenied": { zh: "系统没允许朱简发通知:打开系统的「设置」,找到朱简,在「通知」里打开", en: "Notifications are not allowed. Open the Settings app, find Zhujian, and turn them on under Notifications" },
+  "reminder.testSent": { zh: "发出去了。没看见横幅的话,从屏幕顶上往下划,看看通知中心", en: "Sent. If no banner showed, swipe down from the top to check Notification Center" },
+  "reminder.permDenied": { zh: "系统没让朱简发通知。去系统的「设置」里找到朱简,在「通知」里打开就行", en: "Notifications are not allowed. Open Settings, find Zhujian, and turn on Notifications" },
 
   "sync.serverSiteHint": { zh: "从 App Store 或官网装的朱简默认连这台:{host}", en: "Zhujian from the App Store or the website uses this one by default: {host}" },
   "sync.serverStoreHint": { zh: "从国内其他手机应用商店装的朱简默认连这台:{host}", en: "Zhujian from other phone app stores in mainland China uses this one by default: {host}" },

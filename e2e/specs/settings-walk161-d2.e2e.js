@@ -11,7 +11,7 @@ import { clearInbox, goNotebook, inboxCompose, invoke, tryInvoke } from "./suppo
 //   A22  「加入空间」那块:说明照实指路、钮是全应用那一族、菜单不撑到半屏宽
 //   A25  随记页记下第一条,记一笔框不往下跳(筛选那一行先占着位置);看板后冒出来的钮排在「新建任务」左边
 //   A29  看板新建那一行收起钮叫「收起」
-//   Q6   设置「通用」里有「空间…」,点了收掉设置、开空间菜单;同步面板里的「空间…」恒在
+//   Q6   设置「通用」里有「空间…」,点了收掉设置、开空间菜单(#165 起同步面板里不再摆)
 //   Q9   截止提醒说明第一句就是「应用没开着时不会响」
 //   Q11  用户指南链官网文档中心(WD-23)/ 关于页「反馈」点了开反馈框、邮箱是 mailto 链接(WD-33;#154)/
 //        改服务器那一屏有警告(WD-25)/ 外观 · 语言 · 字号写「只影响这台电脑」(X-10)/
@@ -226,7 +226,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await closeSettings();
   });
 
-  it("Q6:设置「通用」最上面有「空间…」,点了收掉设置、开空间菜单;同步面板里的「空间…」也在", async () => {
+  it("Q6:设置「通用」最上面有「空间…」,点了收掉设置、开空间菜单;同步面板里不摆「空间…」", async () => {
     await goNotebook("inbox");
     await openSettings();
     await showCat("general");
@@ -234,7 +234,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await browser.execute(() => document.querySelector(".settings-spaces").click());
     await $(".settings-overlay").waitForExist({ timeout: 5000, reverse: true });
     await $(".space-menu").waitForExist({ timeout: 5000 });
-    // A22:「加入空间」展开 —— 说明照实指路(主空间、没开同步时才有「用配对码加入」)、钮走 .hbtn、菜单不撑宽。
+    // A22:「加入空间」展开 —— 说明照实指路(主空间、没开同步时才提「已经在别的设备上用了」)、钮走 .hbtn、菜单不撑宽。
     await browser.execute(() =>
       [...document.querySelectorAll(".space-menu .space-row.action")].find((r) => r.textContent.startsWith("加入空间")).click(),
     );
@@ -248,15 +248,15 @@ describe("W4 161 · D2 备份与设置其余", () => {
       };
     });
     expect(f.w).toBeLessThanOrEqual(320);
-    expect(f.hint).toContain("用配对码加入"); // e2e 形:主空间、没开同步 ⇒ 那枚钮真在
+    expect(f.hint).toContain("已经在别的设备上用了"); // e2e 形:主空间、没开同步 ⇒ 那一枚真在
     expect(f.btns).toEqual(["hbtn:加入", "hbtn:取消"]);
     await browser.execute(() => [...document.querySelectorAll(".space-form-acts button")].find((b) => b.textContent === "取消").click());
     await $(".space-menu").waitForExist({ timeout: 5000, reverse: true });
-    // 同步面板(没开同步的首页)也有「空间…」。
+    // 同步面板里没有「空间…」(#165:跟打开同步没关系)。
     await browser.execute(() => document.getElementById("sync-entry").click());
     await $(".sync-panel").waitForExist({ timeout: 5000 });
     const syncBtns = await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].map((b) => b.textContent.trim()));
-    expect(syncBtns).toContain("空间…");
+    expect(syncBtns).not.toContain("空间…");
     await browser.execute(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     await $(".sync-overlay").waitForExist({ timeout: 5000, reverse: true });
   });
@@ -276,13 +276,11 @@ describe("W4 161 · D2 备份与设置其余", () => {
       }),
     );
     const click = (l) => browser.execute((x) => [...document.querySelectorAll(".sync-panel button")].find((b) => b.textContent.trim() === x)?.click(), l);
-    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "账户…"))), {
+    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "账户"))), {
       timeout: 5000,
       timeoutMsg: "喂进去的已配置状态没把面板翻到状态页",
     });
-    // Q6:已配置态首页也有「空间…」(不随空间个数藏)。
-    expect(await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].map((b) => b.textContent.trim()))).toContain("空间…");
-    await click("账户…");
+    await click("账户");
     await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".sync-panel button")].some((b) => b.textContent.trim() === "更改…"))), { timeout: 5000 });
     await click("更改…");
     await $(".sync-panel .sync-warn").waitForExist({ timeout: 5000 });
@@ -296,7 +294,7 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await browser.waitUntil(() => has("更改…"), { timeout: 5000, timeoutMsg: "改服务器页上按 Esc 没回到「账户」那一页" });
     expect(await $(".sync-panel .sync-warn").isExisting()).toBe(false);
     await esc();
-    await browser.waitUntil(() => has("账户…"), { timeout: 5000, timeoutMsg: "「账户」页上按 Esc 没回到首页" });
+    await browser.waitUntil(() => has("账户"), { timeout: 5000, timeoutMsg: "「账户」页上按 Esc 没回到首页" });
     expect(await $(".sync-overlay").isExisting()).toBe(true);
     await esc();
     await $(".sync-overlay").waitForExist({ timeout: 5000, reverse: true });
@@ -346,17 +344,18 @@ describe("W4 161 · D2 备份与设置其余", () => {
     await goNotebook("inbox");
     await openSettings();
     await showCat("general");
-    // 898 B2:节名住进那一行的行首、说明在行下(第一句常显),其余几句在行下那只「说明」折叠里 —— 一句都没删。
+    // 节名在行首、说明在行下,至多一句(#165:没有「说明」折叠了)。
     const [subs, whole] = await browser.execute(() => {
       const hs = [...document.querySelectorAll(".settings-pane[data-cat='general'] h2")];
       return [
         Object.fromEntries(hs.map((h) => [h.textContent, h.closest(".hkset-row").querySelector(".hkset-desc").textContent])),
-        Object.fromEntries(hs.map((h) => [h.textContent, h.closest(".settings-item").textContent])),
+        document.querySelector(".settings-pane[data-cat='general']").textContent,
       ];
     });
-    expect(subs["截止提醒"]).toBe("朱简没开着的时候,不会提醒。");
-    expect(whole["截止提醒"]).toContain("看板顶上那枚到期按钮");
-    for (const k of ["外观", "配色", "语言", "界面字号"]) expect(whole[k]).toContain("只影响这台电脑,不会同步");
+    expect(subs["截止提醒"]).toMatch(/^朱简开着的时候,每天到点发一条系统通知,告诉你有几张卡片逾期、今天到期、\d+ 天内到期。$/);
+    // #165:「只影响这台电脑」四节各说一遍 → 页底只说一次;外观 / 配色 / 语言名字就够了,不写说明。
+    for (const k of ["外观", "配色", "语言"]) expect(subs[k]).toBe("");
+    expect(whole.split("只影响这台电脑").length - 1).toBe(1);
     expect(await browser.execute(() => document.querySelector(".settings-pane[data-cat='hotkeys'] .hkset-name").textContent)).toBe("随手记小窗");
     await showCat("about");
     const guide = await browser.execute(() =>

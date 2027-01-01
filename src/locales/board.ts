@@ -19,7 +19,7 @@ export const board = defineMessages({
   "board.composeAdd": { zh: "记下", en: "Note it" },
   // W4 A29(WD-32):这枚只是把新建那一行收起,此前叫「完成」,在看板上读成「标为完成」。
   "board.composeDone": { zh: "收起", en: "Close" },
-  "board.filterPlaceholder": { zh: "过滤卡片…", en: "Filter cards…" },
+  "board.filterPlaceholder": { zh: "按文字找…", en: "Find text…" },
   // #116:页头那枚「筛选」(filter-pop.ts)与标题旁那一排小块。
   "board.filterBtn": { zh: "筛选", en: "Filter" },
   "board.filterTitle": { zh: "筛选:按文字、标签、类型,或记下的时间", en: "Filter by text, tag, kind or when cards were added" },
@@ -42,8 +42,8 @@ export const board = defineMessages({
   // 158 G3 / Q13(WD-32):「挂着产品语义」看不懂 ⇒ 说它俩各管什么。
   // 0043:落点 / 完成列成了每块看板可换的角色(底下「这块看板」那一节),这句不再点名「待办」「已完成」两列。
   "cols.hint": { zh: "列可以新建、改名、拖动排序。完成列要先取消才能删;一块看板至少留一列放新卡片。改完会同步到你的其他设备。", en: "Columns can be added, renamed and dragged into order. A done column must be unset before it can be deleted, and every board keeps at least one column for new cards. Columns sync to your other devices." },
-  "cols.count": { zh: "{n} 条", en: "{n} {n|card|cards}" },
-  "cols.rename": { zh: "重命名", en: "Rename" },
+  "cols.count": { zh: "{n} 张", en: "{n} {n|card|cards}" },
+  "cols.rename": { zh: "改名", en: "Rename" },
   "cols.delete": { zh: "删除", en: "Delete" },
   "cols.deleteQ": { zh: "删除这一列?", en: "Delete this column?" },
   "cols.deleteYes": { zh: "删除", en: "Delete" },
@@ -55,7 +55,7 @@ export const board = defineMessages({
   "cols.newPlaceholder": { zh: "新列的名字…", en: "New column name…" },
   "cols.emptyName": { zh: "列名不能为空", en: "A column needs a name" },
   "cols.dragHint": { zh: "拖动调整列的顺序", en: "Drag to reorder" },
-  "cols.loadFailed": { zh: "读取失败:{msg}", en: "Failed to load: {msg}" },
+  "cols.loadFailed": { zh: "没能读出来:{msg}", en: "Couldn't load this: {msg}" },
   // ⭐ 拍板②(2026-08-25)要补的那句人话:core 那句只说得出「要等全部设备都升级」,
   // 说不出「其实可能只差一次同时在线」。⛔ 它是**前端**加的一句,core 与闩一个字都没动。
   "cols.peersTip": { zh: "要是每台设备都更新过了,让两边同时联网一次,再回来点。", en: "If every device is already up to date: bring them online at the same time once, then come back and try again." },
@@ -74,13 +74,13 @@ export const board = defineMessages({
   "board.created": { zh: "已记下", en: "Added" },
   "board.undoMoved": { zh: "已移到「{col}」", en: "Moved to “{col}”" },
   "board.undoSealed": { zh: "已归档", en: "Archived" },
-  "board.undoSealedAll": { zh: "已归档 {n} 条", en: "Archived {n}" },
+  "board.undoSealedAll": { zh: "已归档 {n} 张", en: "Archived {n}" },
   "board.undoUnsealed": { zh: "已取消归档,回到「{col}」", en: "Unarchived, back in “{col}”" },
   "board.undoColored": { zh: "已换色", en: "Color changed" },
   // 165 / W5 Q5 ★①:列首 / 列尾、截止、优先级也给「已… 撤销」(此前一声不吭、也撤不回;换色有、截止没有,同一个面板两种待遇)。
   // 截止 / 优先级那四句两端同句(手机 cardpanel 那张操作面,M1 定词);{day} 写「11月8日」、跨年带年。
-  "board.undoToTop": { zh: "已移到列首", en: "Moved to the top" },
-  "board.undoToBottom": { zh: "已移到列尾", en: "Moved to the bottom" },
+  "board.undoToTop": { zh: "已移到最上面", en: "Moved to the top" },
+  "board.undoToBottom": { zh: "已移到最下面", en: "Moved to the bottom" },
   "board.undoDue": { zh: "已设截止 {day}", en: "Due date set to {day}" },
   "board.undoDueCleared": { zh: "已清除截止", en: "Due date cleared" },
   "board.undoPriority": { zh: "已设优先级 {p}", en: "Priority set to {p}" },
@@ -93,7 +93,7 @@ export const board = defineMessages({
   "board.doneAt": { zh: "完成于 {day}", en: "Done · {day}" },
   "board.copied": { zh: "已复制", en: "Copied" },
   "board.linkCopied": { zh: "已复制链接", en: "Link copied" },
-  "board.partialHandled": { zh: "我已处理,解除", en: "Handled, dismiss" },
+  "board.partialHandled": { zh: "我处理好了", en: "I've handled it" },
   "board.edit": { zh: "编辑", en: "Edit" },
   "board.zoomEdit": { zh: "放大编辑", en: "Expand editor" },
   // 158 G3 / Q12(WD-15):放大框底下那行小字。
@@ -145,8 +145,8 @@ export const board = defineMessages({
   "board.noDragSorted": { zh: "现在按创建时间排,拖不了。点一下标题旁的「{sort}」回到手动,就能拖", en: "Can’t drag while sorted by creation time — click “{sort}” next to the title to go back to Manual" },
   "board.noDragDue": { zh: "现在只看到期的卡片,拖不了。再点一下上面显示到期数的那枚按钮,就能拖", en: "Can’t drag while showing due cards only — click the button showing the due count in the header again" },
   "board.sortTitleLockedDue": { zh: "现在只看到期的,按急不急来排,拖不了。再点一下「到期」就能拖。", en: "Showing due cards only, sorted by urgency, so dragging is off. Click Due again to drag." },
-  "board.moveToTop": { zh: "移到列首", en: "Move to top" },
-  "board.moveToBottom": { zh: "移到列尾", en: "Move to bottom" },
+  "board.moveToTop": { zh: "移到最上面", en: "Move to top" },
+  "board.moveToBottom": { zh: "移到最下面", en: "Move to bottom" },
   "board.seal": { zh: "归档", en: "Archive" },
   "board.revertToIdea": { zh: "撤回为随记", en: "Send back to Notes" },
   "board.revertQ": { zh: "撤回为随记?", en: "Send back to Notes?" },
@@ -163,7 +163,7 @@ export const board = defineMessages({
   "board.sealAllShort": { zh: "归档", en: "Archive" },
   // 短句是有意的:这句连同两枚钮要一起挤进列头那一行,窄列下每个字都在跟按钮抢宽度。
   // 上下文已经把「全部」说清了(点的就是「全部归档」),问句只需答「归档几条」。
-  "board.sealAllQ": { zh: "归档 {n} 条?", en: "Archive {n}?" },
+  "board.sealAllQ": { zh: "归档 {n} 张?", en: "Archive {n}?" },
   "board.archiveZoneHint": { zh: "把「{col}」里的卡片拖到这里归档", en: "Drag a card from “{col}” here to archive it" },
   "board.trashEmpty": { zh: "回收站是空的", en: "Trash is empty" },
   // W3 159 / A20(WD-24):此前写「删除的任务和配图」,读着像随记的图也在这儿 —— 看板回收站只装任务(与任务里删掉的图)。
@@ -205,7 +205,7 @@ export const board = defineMessages({
   "board.noTasksInTime": { zh: "这段时间内没有卡片", en: "No cards in this time range" },
   // 类型 / 记于筛空都说这句。
   "board.noTasksInCondHint": { zh: "点标题旁的小块去掉筛选。", en: "Click a chip next to the title to drop that filter." },
-  "board.loadFailed": { zh: "读取失败", en: "Failed to load" },
+  "board.loadFailed": { zh: "没能读出来", en: "Couldn't load this" },
   "board.retry": { zh: "重试", en: "Retry" },
   // 903(用户拍板):三档屏上叫「高 / 中 / 低」(en High / Medium / Low),两端同词(手机 main.prio* / cardpanel.prio*)。
   // 506 起那段时间屏上是 P 记号(高→P0 / 中→P1 / 低→P2),本轮换回词。⛔ 键名与库里的 1/2/3 一个字没动,换的只是这三个可见词。
@@ -232,8 +232,8 @@ export const board = defineMessages({
   // ---- 0043 多看板(multiboard-plan §6;boards.ts / board-nav.ts / board.ts / column-manager.ts) ----
   // 种子看板没改过名时的本端名(同种子列 §7.1d:canonical 串不出 core,各端各显自己那门语言)。
   "boards.seedName": { zh: "任务", en: "Tasks" },
-  "boards.moveToBoardMenu": { zh: "挪到看板", en: "Move to board" },
-  "boards.movedTo": { zh: "已挪到看板「{board}」", en: "Moved to board “{board}”" },
+  "boards.moveToBoardMenu": { zh: "移到看板", en: "Move to board" },
+  "boards.movedTo": { zh: "已移到看板「{board}」", en: "Moved to board “{board}”" },
   "boards.restoredHeld": { zh: "已还原。它原来那一列已经删了,先放在「已删除的看板 / 列」里", en: "Restored — its column was deleted, so it’s waiting under “Deleted boards / columns”" },
   "boards.unsealedHeld": { zh: "已取消归档。它原来那一列已经删了,先放在「已删除的看板 / 列」里", en: "Unarchived — its column was deleted, so it’s waiting under “Deleted boards / columns”" },
   "boards.sealedAll": { zh: "全部看板", en: "All boards" },
@@ -243,7 +243,7 @@ export const board = defineMessages({
   // R3:非默认看板空着时的那句(「转待办」落默认看板,这里说「放进看板」;≥ 2 块看板时随记 ⋯ 里才有它,而非默认看板在场就 ≥ 2 块)。
   "boards.emptyHintOther": { zh: "点右上角「+ 新建卡片」;也可以在「随记」里点开一条的「⋯」菜单,选「放进看板」。", en: "Click “+ New card” in the top right, or open a note’s ⋯ menu in Notes and pick “Put on board”." },
   "boards.holdingTitle": { zh: "已删除的看板 / 列", en: "Deleted boards / columns" },
-  "boards.holdingBar": { zh: "这 {n} 张卡片原来的看板或列已经删了,只能从这里挪出去:点「⋯」→ 挪到看板。挪完这里就空了。", en: "These cards’ board or column was deleted. They can only be moved out (⋯ → Move to board); once moved, this page empties. {n} {n|card|cards}" },
+  "boards.holdingBar": { zh: "这 {n} 张卡片原来的看板或列已经删了,只能从这里移出去:点「⋯」→ 移到看板。移完这里就空了。", en: "These cards’ board or column was deleted. They can only be moved out (⋯ → Move to board); once moved, this page empties. {n} {n|card|cards}" },
   "boards.holdingFrom": { zh: "「{board}」· {col}", en: "“{board}” · {col}" },
   "boards.holdingBoardGone": { zh: "看板已删除", en: "board deleted" },
   "boards.holdingColGone": { zh: "列已删除", en: "column deleted" },
@@ -267,17 +267,17 @@ export const board = defineMessages({
   "bnav.tplOne": { zh: "一列,只分类", en: "One column, just for sorting" },
   "bnav.tplOneSub": { zh: "没有「完成」。适合话术、链接、书单这些只收着、不用做完的", en: "No “done” — for things you keep rather than finish: snippets, links, reading lists" },
   "bnav.newHint": { zh: "建好以后,可以在「管理看板」里加列、改名,也能换新卡片放进哪一列、哪一列算完成。", en: "Afterwards you can add or rename columns in “Manage board”, and choose which column new cards land in and which one is “done”." },
-  "bnav.create": { zh: "建好", en: "Create" },
+  "bnav.create": { zh: "新建", en: "Create" },
   "bnav.colTodo": { zh: "待处理", en: "To do" },
   "bnav.colDoing": { zh: "进行中", en: "In progress" },
   "bnav.colDone": { zh: "已完成", en: "Done" },
   "bnav.colOne": { zh: "收着", en: "Kept" },
   "cols.titleFor": { zh: "管理看板 · {board}", en: "Manage board · {board}" },
   "cols.boardGone": { zh: "这块看板已经删了,可能是在别的设备上删的。", en: "This board has been deleted (perhaps on another device)." },
-  "cols.roleLanding": { zh: "新卡落点", en: "New cards" },
+  "cols.roleLanding": { zh: "放新卡片", en: "New cards" },
   "cols.roleDone": { zh: "完成列", en: "Done" },
   "cols.boardSection": { zh: "这块看板", en: "This board" },
-  "cols.landingLabel": { zh: "新卡落在", en: "New cards" },
+  "cols.landingLabel": { zh: "新卡片放在", en: "New cards" },
   "cols.doneLabel": { zh: "完成列", en: "Done" },
   "cols.doneNone": { zh: "不设", en: "None" },
   "cols.doneHint": { zh: "卡片进了完成列才算做完,会记下完成的时间,也可以归档。想换完成列,先把新旧两列都清空。", en: "A card counts as finished once it’s in the done column: the time is recorded and it can be archived. Before changing it, empty both the old and the new column." },
@@ -287,5 +287,5 @@ export const board = defineMessages({
   "cols.deleteBoard": { zh: "删除这块看板", en: "Delete this board" },
   "cols.deleteBoardQ": { zh: "删除这块看板?", en: "Delete this board?" },
   "cols.newBoard": { zh: "+ 新建一块看板", en: "+ New board" },
-  "cols.deleteBoardBlocked": { zh: "先把这块看板上的 {n} 张卡片挪走", en: "Move this board’s {n} {n|card|cards} out first" },
+  "cols.deleteBoardBlocked": { zh: "先把这块看板上的 {n} 张卡片移走", en: "Move this board’s {n} {n|card|cards} out first" },
 });

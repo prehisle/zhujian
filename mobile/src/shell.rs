@@ -324,7 +324,7 @@ pub async fn rename_space(
 }
 
 /// 设备身份面(identity-plan §2.3):本机是哪台 + 这个账户里见过哪些设备。
-/// 一次取齐——设置面的「本机别名」输入框与时间轴卡片的署名 chip 都要它。
+/// 一次取齐——设置面的「设备名」输入框与时间轴卡片的署名 chip 都要它。
 #[derive(serde::Serialize)]
 pub struct DeviceIdentity {
     /// 本机在**这个空间**里的 device_id(身份是「设备 × 空间」粒度)。

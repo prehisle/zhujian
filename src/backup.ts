@@ -90,37 +90,16 @@ type Report = {
 /** 仪式进行中(码已显示、还没核对)。关面板时据此通知后端把那把钥丢掉。 */
 let ceremonyOpen = false;
 
-/**
- * 「说明 ▸」折叠(2026-08-31 用户拍板「收纳不删」):长段说明默认收起、点开全文。
- * ⛔ **收纳不是删**:backup-plan §9 那几段诚实边界一字不动地住在里面 —— 这只构件动的
- * 只是「默认显不显」,别拿它当「这段可以砍」的许可。原生 `<details>`:零状态、面板重建即回到收起。
- */
-export function noteFold(...texts: string[]): HTMLDetailsElement {
-  const d = document.createElement("details");
-  d.className = "settings-notes";
-  const s = document.createElement("summary");
-  s.textContent = t("settings.notes");
-  d.appendChild(s);
-  for (const x of texts) d.appendChild(el("p", "settings-sub", x));
-  return d;
-}
-
 /** 设置面板这一趟打开时递进来的出路(`buildBackupSection` 记下,恢复回执用)。 */
 let nav: BackupNav | null = null;
 /** 「自动备份真跑了一次」那条事件的退订(W4 A17;关面板时摘,见 `closeBackupSection`)。 */
 let liveOff: (() => void) | null = null;
 
-/** pane 顶那只「说明」折叠,等这一趟第一次读到状态时定它默认开不开(898 G4):**还没设置备份**就摊开 ——
- *  没设置过的人正需要读「备份是什么、钥匙归谁管」;设置过的照旧收起。⛔ 只定这一次(读完即清):之后人自己开合说了算,
- *  走完仪式那一发重画也不去动它。坏配置 / 封锁态不摊(那两态页上要读的是那句原话)。 */
-let notesAwaitingStatus: HTMLDetailsElement | null = null;
-
 /** 「备份」一节的整块。设置面板每次打开重建一只。
- *  ⚠ §9 那两段常驻边界(footSecrets / footUninstall)不在这儿了 —— 收进 settings.ts
- *  pane 顶的「说明」折叠(与 backup.sub 同一只;`notes` 就是它,见上面那条)。 */
-export function buildBackupSection(navigate: BackupNav, notes: HTMLDetailsElement): HTMLElement {
+ *  没有「说明」折叠(#165):备份是什么写在没设置时那一行;backup-plan §9 的两段边界 ——
+ *  「两样都拿到就全看得见」说在显示备份码那一步,「卸载不删密钥」是备份那一半最后一行。 */
+export function buildBackupSection(navigate: BackupNav): HTMLElement {
   nav = navigate;
-  notesAwaitingStatus = notes;
   const body = el("div", "bkup-body", t("common.loading"));
   void refresh(body);
   return body;
@@ -144,13 +123,12 @@ export function closeBackupSection(): void {
   liveOff?.();
   liveOff = null;
   nav = null;
-  notesAwaitingStatus = null;
   if (!ceremonyOpen) return;
   ceremonyOpen = false;
   void invoke("backup_cancel_setup");
 }
 
-/** `justSetUp`:刚走完仪式(W4 A4)—— 「立即备份」那一行照实说「码已核对、还没有备份」。 */
+/** `justSetUp`:刚走完仪式(W4 A4)—— 「备份」那一行照实说「码已核对、还没有备份」。 */
 async function refresh(body: HTMLElement, justSetUp = false): Promise<void> {
   try {
     render(body, await invoke<BackupStatus>("backup_status"), justSetUp);
@@ -162,10 +140,6 @@ async function refresh(body: HTMLElement, justSetUp = false): Promise<void> {
 function render(body: HTMLElement, st: BackupStatus, justSetUp = false): void {
   ceremonyOpen = false;
   body.replaceChildren();
-  if (notesAwaitingStatus) {
-    notesAwaitingStatus.open = !st.configured && !st.problem && !st.blocked;
-    notesAwaitingStatus = null;
-  }
   // ⭐ **恢复恒显,且与上面那半的状态无关**(§16.6):换了机器 / 重装系统之后这台
   // 根本没配过备份 —— 而那正是恢复的主场景。⛔ 别把它塞进 configured 分支里。
   // 先建它是为了拿到 prefill:列表行的「恢复这一份」要把路径填进这张表(123)。
@@ -215,12 +189,19 @@ function backupHalf(body: HTMLElement, st: BackupStatus, prefill: Prefill, justS
     return wrap;
   }
 
-  // 三块互相通气(W4 A17 / A4):「立即备份」跑完、自动备份真跑了一次 ⇒ 列表当场重读;
-  // 列表读出几份 ⇒ 「立即备份」那一行照实说「还没有备份」还是平常那句。
+  // 三块互相通气(W4 A17 / A4):「现在备份」跑完、自动备份真跑了一次 ⇒ 列表当场重读;
+  // 列表读出几份、最新是几点 ⇒ 「备份」那一行写「上次 …」还是「还没有备份」。
   const run = buildRunRow(body, justSetUp, () => list.reload());
-  const list = buildListSection(prefill, (n) => run.setCount(n));
-  // 换了「备份到」的文件夹,列表读的就是另一个文件夹了 ⇒ 当场重读(同 A17 那条:状态跟着变)。
-  wrap.append(buildDirRow(st, () => list.reload()), run.wrap, list.wrap, buildAutoRow(() => list.reload()));
+  const list = buildListSection(prefill, (n, newest) => run.setCount(n, newest));
+  // 换了存的文件夹,列表读的就是另一个文件夹了 ⇒ 当场重读(同 A17 那条:状态跟着变)。
+  // 先后(#165):第一眼是上次什么时候备的、存在哪儿、「现在备份」。
+  wrap.append(
+    run.wrap,
+    buildDirRow(st, () => list.reload()),
+    buildAutoRow(() => list.reload()),
+    list.wrap,
+    el("p", "settings-sub bkup-foot", t("backup.footUninstall")),
+  );
   return wrap;
 }
 
@@ -345,7 +326,7 @@ function renderRestoreForm(form: HTMLElement): RestoreFields {
     h.textContent = `${n} ${name}`;
     return h;
   };
-  // 「恢复之后会怎样」折叠(同「说明」那只 noteFold 的形:原生 <details>、零状态,表单重开即回到收起)。
+  // 「恢复之后会怎样」折叠(原生 <details>、零状态,表单重开即回到收起)。
   const after = document.createElement("details");
   after.className = "settings-notes bkup-after";
   const afterSum = document.createElement("summary");
@@ -469,7 +450,7 @@ function codeGroupDiff(shown: string, typed: string): string | null {
  */
 function buildListSection(
   prefill: Prefill,
-  onCount: (n: number) => void,
+  onCount: (n: number, newest: number) => void,
 ): { wrap: HTMLElement; reload: () => void } {
   const wrap = document.createElement("div");
   const head = el("div", "hkset-row", "");
@@ -506,7 +487,7 @@ async function loadList(
   out: HTMLElement,
   summary: HTMLElement,
   prefill: Prefill,
-  onCount: (n: number) => void,
+  onCount: (n: number, newest: number) => void,
   verified: VerifyMemo,
 ): Promise<void> {
   // ⚠ 重读时**不先清成「加载中」**:「立即备份」/ 自动备份跑完都会来重读一次(W4 A17),先清会让
@@ -522,14 +503,14 @@ async function loadList(
     return;
   }
   out.replaceChildren();
-  onCount(list.length);
+  // 汇总 = 盘上事实(份数 + 最新改动时刻)。⛔ 与行里那两格同一条纪律:这不是「有 N 份好备份」。
+  const newest = Math.max(0, ...list.map((e) => e.modified_ms ?? 0));
+  onCount(list.length, newest);
   if (list.length === 0) {
     summary.textContent = t("backup.listEmpty");
     out.appendChild(el("p", "hkset-msg", t("backup.listEmpty")));
     return;
   }
-  // 汇总 = 盘上事实(份数 + 最新改动时刻)。⛔ 与行里那两格同一条纪律:这不是「有 N 份好备份」。
-  const newest = Math.max(0, ...list.map((e) => e.modified_ms ?? 0));
   summary.textContent =
     newest > 0
       ? t("backup.listSummary", { n: list.length, when: when(newest) })
@@ -687,21 +668,21 @@ function renderAuto(wrap: HTMLElement, a: AutoStatus, notice: string | null = a.
       });
   });
   toggle.dataset.on = a.enabled ? "1" : "0";
-  // W4 A17(WD-07):开着时此前只写「已开启」—— 隔多久、留几份都收在「说明」折叠里(指南写的是
-  // 「那一行会照实写出来」)。⛔ 两个数照旧从状态读(设计审 H4:那个文件可以手改,写死就会说谎)。
+  // W4 A17(WD-07):隔多久、留几份、哪些不会被自动删,都在这一行里。⛔ 两个数从状态读(设计审 H4:那个文件
+  // 可以手改,写死就会说谎);措辞按 §15.3,别写成绝对承诺。
   row.append(
     el("div", "hkset-name", t("backup.autoName")),
     el(
       "div",
       "hkset-desc bkup-auto-state",
-      a.enabled ? t("backup.autoStateOnDetail", { every: everyText(a.every_minutes), keep: a.keep }) : t("backup.autoStateOff"),
+      a.enabled
+        ? t("backup.autoStateOnDetail", { every: everyText(a.every_minutes), keep: a.keep })
+        : t("backup.autoStateOff", { every: everyText(a.every_minutes), keep: a.keep }),
     ),
     toggle,
   );
 
   wrap.append(row, msg);
-  // 「上次自动备份」是**状态**,常驻;下面两句是**规则解释**,收进「说明」折叠
-  // (2026-08-31 用户拍板「收纳不删」)。⛔ 值仍从状态读、措辞仍按 §15.3 —— 收纳不动这两条。
   // 开着却还没跑过:说一句它什么时候会来(此前这一行空着,开了之后看不出它在不在干活)。
   if (a.last_success_at || a.last_result) {
     wrap.appendChild(
@@ -717,9 +698,6 @@ function renderAuto(wrap: HTMLElement, a: AutoStatus, notice: string | null = a.
   } else if (a.enabled) {
     wrap.appendChild(el("p", "settings-sub bkup-auto-last", t("backup.autoNotYet")));
   }
-  wrap.appendChild(
-    noteFold(t("backup.autoDesc", { every: everyText(a.every_minutes), keep: a.keep }), t("backup.autoManualSafe")),
-  );
   // ⭐ 那枚「结论没能记下来」的通知:它只活在进程内,拉到就得显(设计审 H5)。
   if (notice) wrap.appendChild(el("p", "hkset-msg err", notice));
 
@@ -815,7 +793,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
       .then(() => {
         ceremonyOpen = false;
         // W4 A4(WD-03):此前这里追加一句「备份已设置好」—— 其实一份备份都没有、自动备份也没开,
-        // 关掉设置再开这句也没了。⇒ 不另起一句,由「立即备份」那一行照实说「码已核对,还没有备份」
+        // 关掉设置再开这句也没了。⇒ 不另起一句,由「备份」那一行照实说「码已核对,还没有备份」
         // (重进这一节时,列表空着它照样说「还没有备份」)。
         void refresh(body, true);
       })
@@ -850,7 +828,7 @@ function renderCeremony(body: HTMLElement, code: string): void {
     el("p", "settings-sub", t("backup.ceremonyIntro", { perDevice: t("backup.perDeviceCode") })),
     // ⛔ 码只显示、只能手抄:没有「复制」按钮(见文件头注 2)。
     el("div", "bkup-code", code),
-    el("p", "hkset-msg err", t("backup.ceremonyWarn")),
+    el("p", "hkset-msg err bkup-warn", t("backup.ceremonyWarn")),
     input,
     acts,
     err,
@@ -887,26 +865,33 @@ function retryRow(body: HTMLElement, reason: string): HTMLElement {
   return wrap;
 }
 
-/** 落点目录:可粘贴的路径 + 保存 + 打开文件夹(§5.2:v1 没有原生目录选择器)。 */
+/** 存在哪儿:路径 + 【打开文件夹】【更改…】;点了「更改…」才露出可粘贴的路径框和「保存」(§5.2:v1 没有原生目录选择器)。 */
 function buildDirRow(st: BackupStatus, onSaved: () => void): HTMLElement {
   const wrap = document.createElement("div");
   const row = el("div", "hkset-row", "");
   const msg = el("p", "hkset-msg", "");
 
+  const path = el("div", "hkset-desc bkup-dir-path", st.dir); // 长路径折行显全,不截(W4 Q11 / WD-24)
   const input = document.createElement("input");
   input.type = "text";
   input.className = "alias-input bkup-input";
   input.placeholder = t("backup.dirPh");
   input.value = st.dir;
-  input.title = st.dir; // 再长的路径悬停也看得全(框本身占满一整行,W4 Q11 / WD-24)
   input.spellcheck = false;
+  const edit = el("div", "alias-ctrls bkup-dir", "");
+  edit.hidden = true;
+  const change = button(t("backup.dirChange"), () => {
+    edit.hidden = !edit.hidden;
+    if (!edit.hidden) input.select();
+  });
 
   const save = button(t("common.save"), () => {
     save.disabled = true;
     void invoke<BackupStatus>("backup_set_dir", { dir: input.value })
       .then((next) => {
         input.value = next.dir;
-        input.title = next.dir;
+        path.textContent = next.dir;
+        edit.hidden = true;
         setMsg(msg, t("backup.dirSaved"), "ok");
         onSaved();
       })
@@ -929,19 +914,18 @@ function buildDirRow(st: BackupStatus, onSaved: () => void): HTMLElement {
     }
   });
 
-  // `bkup-dir`:路径框独占一整行、两枚钮折到下一行靠右(W4 Q11 / WD-24:此前三样并排,框里的
-  // 默认路径显示不全 —— 偏偏默认那个是普通人在资源管理器里看不见的数据目录)。
-  const ctrls = el("div", "alias-ctrls bkup-dir", "");
-  ctrls.append(input, save, open);
-  row.append(el("div", "hkset-name", t("backup.dirName")), ctrls);
+  edit.append(input, save);
+  const acts = el("div", "bkup-dir-acts", "");
+  acts.append(open, change);
+  row.append(el("div", "hkset-name", t("backup.dirName")), path, acts);
   // 默认落点与主库同一块盘(指南那句搬到做决定的这一行下面;此前只在指南里)。
-  wrap.append(row, el("p", "settings-sub bkup-dir-note", t("backup.dirNote")), msg);
+  wrap.append(row, edit, el("p", "settings-sub bkup-dir-note", t("backup.dirNote")), msg);
   return wrap;
 }
 
 /**
- * 「立即备份」那一行。⭐ W4 A19(WD-19):结果**写在这一行自己的说明格里**,不再往行下插一段把
- * 「已有备份」「自动备份」整排往下推(此前推 37px,手要跟着找)。说明格平时是「点一下,所有空间各备一份」,
+ * 第一行:上次什么时候备的 + 【现在备份】。⭐ W4 A19(WD-19):结果**写在这一行自己的说明格里**,不再往行下插一段把
+ * 「已有备份」「自动备份」整排往下推(此前推 37px,手要跟着找)。说明格平时是「上次 … · 每个空间各一份」,
  * 跑着时「备份中…」,跑完「HH:MM 备好 1 个空间:默认空间」—— 一格换字,版面不动。
  * ⚠ 只有**出了岔子**才往行下摊开细节(失败几个各为什么、剩下几个没跑、明文没删掉):
  * 那是「失败要摊开」(文件头注 3),宁可推一下版面也不许收成一句。
@@ -952,17 +936,18 @@ function buildRunRow(
   body: HTMLElement,
   justSetUp: boolean,
   reloadList: () => void,
-): { wrap: HTMLElement; setCount: (n: number) => void } {
+): { wrap: HTMLElement; setCount: (n: number, newest: number) => void } {
   const wrap = document.createElement("div");
   const row = el("div", "hkset-row", "");
-  const desc = el("div", "hkset-desc bkup-run-desc", t("backup.runDesc"));
+  const desc = el("div", "hkset-desc bkup-run-desc", "");
   const out = el("div", "bkup-out bkup-run-out", ""); // bkup-run-out:只给 e2e 一个准头(同 bkup-restore)
-  let count: number | null = null; // 列表还没读回来 = 不知道,先说平常那句
+  let count: number | null = null; // 列表还没读回来 = 不知道,先空着
+  let newest = 0;
   let running = false;
   let last: { text: string; err: boolean } | null = null;
 
   const paint = (): void => {
-    let text = t("backup.runDesc");
+    let text = newest > 0 ? t("backup.runLast", { when: when(newest) }) : "";
     let cls = "";
     if (running) text = t("backup.running");
     else if (last) {
@@ -1016,13 +1001,14 @@ function buildRunRow(
         paint();
       });
   });
-  row.append(el("div", "hkset-name", t("backup.runName")), desc, run);
+  row.append(el("div", "hkset-name", t("backup.title")), desc, run);
   wrap.append(row, out);
   paint();
   return {
     wrap,
-    setCount: (n) => {
+    setCount: (n, at) => {
       count = n;
+      newest = at;
       paint();
     },
   };

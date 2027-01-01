@@ -180,6 +180,8 @@
         font: var(--fs-15)/1.6 var(--font-sans);
         -webkit-tap-highlight-color: transparent;
       }
+      /* 钮和输入框不继承上面那套字:不写这条,它们退回系统字体 —— 英文档里弯引号又排成全角,iPhone 模拟器上中文画成方框问号。 */
+      button, input, textarea, select { font-family: var(--font-sans); }
       /* 白底上的次要按钮:白压白看不见 ⇒ 换成一层淡墨(同桌面 controls.css 那一条)。新加一种白卡 / 白面板,就加进这一串。 */
       .card, .compose, .cmsheet, .doc-page, .space-row, .dev-row, .update, #confirmbar { --btn: var(--ink-veil); }
       /* 顶栏常驻(sticky):滚长列表时空间徽章/标签/搜索/同步状态始终一眼可达
@@ -272,8 +274,6 @@
          「进去」箭头(遮罩取形、色走 currentColor,同月历换月那枚;⛔ 不用「›」字符,905 用户说那对字符像书名号)。
          行高 48 = 触区;行间一条细线。摘要放不下就省略(名字不许被挤)。 */
       .set-list { margin-top: 22px; border-top: 1px solid var(--line); }
-      /* 907 T13③:紧跟在收着的「说明」后面时收一截 —— 那枚钮为触区占着 44 的行高,字下面本来就空着 13,再加 22 比别处的节距宽出一截。 */
-      details.notes:not([open]) + .set-list { margin-top: 9px; }
       /* 页最上面单独那一行(反馈):紧跟页标题,不要那 22 的节距。 */
       .set-list.set-first { margin-top: 4px; }
       .set-row {
@@ -1357,7 +1357,26 @@
       .field-label + .seg { margin-bottom: 8px; }
       .server-own input { min-height: 44px; }
       .sync .fine.sync-intro { margin: 0 0 10px; }
-      .sync .fine.sync-get { margin: 0 0 12px; text-align: center; }
+      /* 二选一(#165;桌面 .sync-choice 同形):整块可点,名字一行、会怎样一行,一样大;摊开的那条路紧跟在它那枚下面。 */
+      .pick {
+        display: block; width: 100%; margin: 0 0 8px; padding: 12px 14px; min-height: 44px;
+        border: 0; border-radius: var(--radius-md); background: var(--btn); color: var(--ink);
+        font-family: var(--font-sans); text-align: left;
+      }
+      .pick b { display: block; font-size: var(--fs-15); font-weight: 600; }
+      .pick span { display: block; margin-top: 2px; font-size: var(--fs-12); color: var(--ink-soft); }
+      .pick[aria-expanded="true"] { background: var(--ink-veil); }
+      .pick-body { padding: 2px 14px 10px; }
+      .pick-body .row, .pick-body #sync-server-row { margin-top: 10px; }
+      .picks-q { display: block; margin: 12px 0 8px; font-size: var(--fs-14); }
+      .server-line { display: flex; align-items: center; }
+      .server-line .ghost, .textlink { text-decoration: underline; text-underline-offset: 3px; }
+      .textlink { display: block; margin: 8px 0; padding: 4px 0; text-align: left; }
+      .pair-steps { margin: 12px 0; padding-left: 20px; font-size: var(--fs-13); line-height: 1.8; }
+      .pair-qr { width: 200px; margin: 0 auto 8px; background: #fff; border-radius: var(--radius-md); padding: 6px; line-height: 0; }
+      .pair-qr svg { display: block; width: 100%; height: auto; }
+      #sync-pair-show { margin: 8px auto; }
+      #sync-pair-typed .row { margin-top: 10px; }
       .sync .fine.join-note { margin: 0 0 10px; }
       #sync-gone .row { margin-top: 10px; }
       /* ⚠ 名字叫 sync、定义住在同步面小节,实为**全部 7 个面板 section 的通用容器**
@@ -2148,7 +2167,6 @@
            回收站 / 归档 / 搜索的卡片列表多栏是 tablet-plan 格 5 的事。 */
         .sync { max-width: 720px; }
         /* 上面那枚「扫码连接电脑」在宽屏上靠左、不撑满 ⇒ 跟在它底下的这一句也靠左(手机上钮占满一行,它居中)。 */
-        .sync .fine.sync-get { text-align: left; }
         /* 首启告知页、政策全文、启动闸封锁页也收成同一个阅读宽(平板打开后看见的第一页,此前那枚钮横贯整屏)。 */
         .gate { padding-left: max(20px, calc(50% - 360px)); padding-right: max(20px, calc(50% - 360px)); }
         /* 回收站 / 归档 / 搜索是卡片列表,不是表单(tablet-plan 格 5):用整根框、列表跟随记同一套分栏(panes.ts)。
@@ -2583,6 +2601,7 @@
       .fb-item + .fb-item { border-top: 1px solid var(--line); }
       .fb-when { margin-right: 8px; font-size: var(--fs-12); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
       .fb-wait { font-size: var(--fs-12); color: var(--ink-soft); white-space: nowrap; }
+      #sync-join-btn { scroll-margin-bottom: 88px; } /* 同步页摊开输码框后把「加入」挪到眼前,让开底栏 */
       .fb-reply {
         margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--raised);
         white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
@@ -2670,6 +2689,9 @@
          这里只补三样它们给不出的:①备份码要能一眼抄下来(等宽 + 撑开字距 + 可换行);
          ②列表行一行一份;③「其他文件」那条恒显的路要看得出可点。 */
       .bkup-h { font-size: var(--fs-13); color: var(--ink-soft); margin: 12px 0 6px; font-weight: 600; }
+      #backup-body .row { margin-top: 10px; }
+      .bkup-line { align-items: center; }
+      .bkup-line > .grow { min-width: 0; margin: 0; overflow-wrap: anywhere; }
       .bkup-code {
         /* 等宽照桌面 `.bkup-code` 那条(仓里没有 --font-mono 令牌,两端都是就地写族)。 */
         font-family: Consolas, "Courier New", monospace; font-size: var(--fs-16); letter-spacing: 0.12em;
@@ -2759,10 +2781,10 @@
            说明第一句先说清「另成一本」—— 此前和同步页「扫码 / 输码」长得一样,选错的人以为同步没成、东西丢了。
            两枚并排挤不下时整枚换行(§3.6)。 -->
       <div class="row wrap">
-        <button id="join-scan-btn" class="ghost grow" data-i18n="shell.joinScan">加入空间(扫电脑二维码)</button>
+        <button id="join-scan-btn" class="ghost grow" data-i18n="shell.joinScan">加入空间(扫二维码)</button>
         <button id="join-alt-btn" class="ghost grow" data-i18n="shell.joinAlt">加入空间(输入配对码)</button>
       </div>
-      <p class="fine join-note" data-i18n="shell.joinNote">加入空间会多出一本,和这台上现在这本分开放。想和另一台设备看同一本,去「同步」。</p>
+      <p class="fine join-note" data-i18n="shell.joinNote">这台上会多一个空间,你现在这个不受影响。想和另一台看同一个空间,去「同步」。</p>
       <!-- A50(WP-22)/ Q2 / 115:服务器几选一(sync.ts::paintServerPick 画,选「其他」才露地址框),下面一行说这台是谁默认连的;
            每次展开都是一张新表(码清掉、服务器照 Q3 预选「这台最近一次连上的」)。 -->
       <div id="join-form" hidden>
@@ -2789,10 +2811,10 @@
       </div>
       <!-- 161 / W4 A33 / Q11(WM-33 / N-1):白钮;结果那一行开空间页时清掉(状态变了别挂着说过时的话),没开同步时走提示条。 -->
       <div class="row">
-        <button id="sync-all-btn" class="ghost grow" data-i18n="shell.syncAll">全部同步(开了同步的每一本各连一次)</button>
+        <button id="sync-all-btn" class="ghost grow" data-i18n="shell.syncAll">全部同步(打开了同步的空间各连一次)</button>
       </div>
       <div id="sync-all-result" class="fine"></div>
-      <p class="fine" data-i18n="shell.spacesNote">每个空间是一本单独的本子,记东西时记进当前这本。想让哪一本在几台设备上同步,就到那一本的「同步」里创建账户。</p>
+      <p class="fine" data-i18n="shell.spacesNote">每个空间的内容是分开的,同步也各开各的。</p>
     </section>
 
     <section id="sync" class="sync" hidden>
@@ -2802,7 +2824,7 @@
            sync.ts::renderSync 显隐;⛔ 不改同步客户端(后台照旧重试,服务器又收了这台时这一块自己收)。 -->
       <div id="sync-gone" hidden>
         <p class="fine" data-i18n="sync.goneKeep">这台上的内容都还在。以后在这台记的,也只留在这台。</p>
-        <p id="sync-gone-rejoin" class="fine" data-i18n="sync.goneRejoin">想重新加入的话,先把只有这台上才有的那几条复制出来,再到「空间」里给这一本点「⋯」→「重置」,然后输入配对码加入。</p>
+        <p id="sync-gone-rejoin" class="fine" data-i18n="sync.goneRejoin">想重新加入的话,先把只有这台上才有的那几条复制出来,再到「空间」里给它点「⋯」→「重置」,然后输入配对码加入。</p>
         <!-- #140:账户在另一台上被注销了 —— 没有账户可回了,不用重置;关掉同步之后可以重新创建。 -->
         <div id="sync-gone-closed" hidden>
           <p class="fine" data-i18n="sync.goneClosedNext">想再同步的话,先关掉同步,再重新创建一个账户。</p>
@@ -2818,19 +2840,38 @@
       <div id="sync-reconnect-row" class="row" hidden>
         <button id="sync-reconnect-btn" class="ghost grow" data-i18n="sync.reconnectNow">现在重连</button>
       </div>
-      <!-- 未配置态(简化收敛):扫码是唯一主路;手动输码/创号是互斥折叠的辅路,
-           点开才见——服务器地址行两条辅路共用,收着时不暴露概念。 -->
+      <!-- 没打开同步(#165,两端同一屏):一句有什么用、一句不打开会怎样,下面两枚选择;点哪枚就在它下面摊开那一条路(sync.ts::toggleSecondary,
+           两条互斥,再点一次收起)。服务器那一组两条路共用一份,跟着摊开的那条走(sync.ts::renderSecondary)。 -->
       <div id="sync-join" hidden>
-        <!-- 161 / W4 Q2 ★①(WM-14 / WM-17):第一屏先说同步是可选的、不开只在这台、卸载就没了、内容先在本机加密(指南原话)。 -->
-        <p id="sync-intro" class="fine sync-intro" data-i18n="sync.introOff">平时你记的东西只存在这台设备上,卸载了就没了;想留一份,去 设置 → 备份。想在别的设备上也看到,就打开同步:内容会先在这台上加密再发出去,服务器看不到你写了什么。</p>
-        <div class="row">
-          <button id="sync-scan-btn" class="grow" data-i18n="shell.syncScan">扫码连接电脑</button>
-        </div>
-        <p id="sync-get-desktop" class="fine sync-get"></p>
-        <!-- 161 / W4 A35(WM-19):两枚并排挤不下时整枚换行(§3.6),别在钮里把字折成两行。 -->
-        <div class="row wrap">
-          <button id="sync-alt-pair" class="ghost grow" data-i18n="shell.syncAltPair">用配对码加入</button>
-          <button id="sync-alt-create" class="ghost grow" data-i18n="sync.altCreateMain">没有其他设备?创建新账户</button>
+        <p class="fine sync-intro" data-i18n="sync.intro">打开同步,手机和电脑上看到的就是同一份。内容会先在这台上加密再发出去,服务器看不到你写了什么。</p>
+        <p id="sync-intro" class="fine sync-intro" data-i18n="sync.introOff">不打开的话,内容只存在这台上,卸载了就没了。想留一份,去「设置 → 备份」。</p>
+        <div class="picks">
+          <button id="sync-alt-create" class="pick" type="button" aria-expanded="false"><b data-i18n="sync.pickFirst">这是第一台</b><span data-i18n="sync.pickFirstSub">建一个账户,别的设备之后再加进来</span></button>
+          <div id="sync-create" class="pick-body" hidden>
+            <p class="fine" data-i18n="sync.createNote">账户的钥匙只在你自己的设备上,服务器那边没有。要是这台丢了,又没有别的设备和备份,账户就找不回来了。所以建好以后,尽快再加一台。</p>
+            <div id="sync-server-line" class="server-line fine"><span id="sync-server-official"></span><button id="sync-server-change" class="ghost" type="button" data-i18n="sync.serverChange">更改…</button></div>
+            <div class="row">
+              <button id="sync-create-btn" class="grow" data-i18n="sync.createAccount">创建账户</button>
+            </div>
+          </div>
+          <button id="sync-alt-pair" class="pick" type="button" aria-expanded="false"><b data-i18n="sync.pickJoin">已经在别的设备上用了</b><span data-i18n="sync.pickJoinSub">把这台加进去,两边的内容会合到一起</span></button>
+          <div id="sync-join-step" class="pick-body" hidden>
+            <p id="sync-join-note" class="fine" data-i18n="sync.joinNote">在那台上打开「同步」,点「添加设备」,再点「手机或平板」,用这台扫它显示的二维码。这台上原来的内容会留着,两边合到一起。</p>
+            <div class="row">
+              <button id="sync-scan-btn" class="grow" data-i18n="sync.scan">扫二维码</button>
+            </div>
+            <div class="row">
+              <button id="sync-type-btn" class="ghost grow" aria-expanded="false" data-i18n="sync.typeCode">扫不了?输入配对码</button>
+            </div>
+            <div id="sync-manual" hidden>
+              <label class="field-label" for="sync-code" data-i18n="shell.codeLabel">配对码</label>
+              <div class="row">
+                <input id="sync-code" placeholder="比如 123456789-XXXX-XXXX" data-i18n-placeholder="shell.codePh" spellcheck="false"
+                       autocapitalize="off" autocomplete="off" />
+                <button id="sync-join-btn" data-i18n="sync.join">加入</button>
+              </div>
+            </div>
+          </div>
         </div>
         <!-- Q2 / A50 / 115:服务器几选一(sync.ts::paintServerPick 画),选「其他」才露地址框(弹网址键盘);预选照 Q3(sync.ts::prefillServer)。 -->
         <div id="sync-server-row" hidden>
@@ -2842,24 +2883,10 @@
           </div>
           <p id="sync-server-hint" class="fine field-hint"></p>
         </div>
-        <div id="sync-manual" hidden>
-          <label class="field-label" for="sync-code" data-i18n="shell.codeLabel">配对码</label>
-          <div class="row">
-            <input id="sync-code" placeholder="比如 123456789-XXXX-XXXX" data-i18n-placeholder="shell.codePh" spellcheck="false"
-                   autocapitalize="off" autocomplete="off" />
-            <button id="sync-join-btn" data-i18n="sync.join">加入</button>
-          </div>
-          <p class="fine" data-i18n="shell.syncManualNote">在另一台设备上打开朱简的「同步」,点「添加设备」,照它显示的在上面选好服务器、填上配对码。</p>
-        </div>
-        <div id="sync-create" hidden>
-          <div class="row">
-            <button id="sync-create-btn" class="grow" data-i18n="sync.createAccount">创建新账户</button>
-          </div>
-          <p class="fine" data-i18n="shell.syncCreateNote">这台会是账户里的第一台设备。建好以后,尽快让另一台也加入;在那之前,内容只有这台上这一份。</p>
-        </div>
         <!-- 161 / W4 Q4(WM-12):建账户 / 输码加入失败那句**留在表单里**(连不上的带「网络自检」),顶上红条照旧 6 秒自收;
              下次点创建 / 加入、或改了服务器地址才清(照电脑那张表的做法)。由 sync.ts::showFormErr 写。 -->
         <p id="sync-form-err" class="fine warn-ink" role="alert" hidden></p>
+        <button id="sync-from-other" class="ghost textlink" type="button" hidden data-i18n="sync.fromOther">想把别的设备上的空间加到这台?去「空间」</button>
       </div>
       <div id="sync-boot" hidden>
         <div class="bar"><i id="sync-boot-fill"></i></div>
@@ -2871,15 +2898,28 @@
           <!-- 用户面 125 起独占一行(此前与「查看恢复码」并排):照本面其它单钮行的形通栏。 -->
           <button id="sync-invite-btn" class="grow" data-i18n="sync.addDevice">添加设备</button>
         </div>
-        <!-- 出码区(phone-space-plan §3):码不含服务器地址,两项都给、都可复制;
+        <!-- 先问新设备是手机还是电脑(#165,同桌面 sync.ts::renderPick),只说那一种的步骤。 -->
+        <div id="sync-pair-pick" class="picks" hidden>
+          <b class="picks-q" data-i18n="sync.pickKind">新设备是手机还是电脑?</b>
+          <button id="sync-kind-phone" class="pick" type="button"><b data-i18n="sync.kindPhone">手机或平板</b><span data-i18n="sync.kindPhoneSub">用它扫一下二维码</span></button>
+          <button id="sync-kind-pc" class="pick" type="button"><b data-i18n="sync.kindPc">电脑</b><span data-i18n="sync.kindPcSub">在那台上输一串配对码</span></button>
+          <button id="sync-pair-reverse" class="ghost textlink" type="button" data-i18n="sync.fromOther">想把别的设备上的空间加到这台?去「空间」</button>
+        </div>
+        <!-- 出码区(phone-space-plan §3):手机给二维码(载荷带服务器地址),电脑给两项照填;
              done=注册完成≠对方引导完成,绝不自动关(codex r2 N4)。 -->
         <div id="sync-pair-out" hidden>
           <!-- 码只在它还活着时显(#146);配成了 / 没成,这一块收起、只留下面那句。 -->
           <div id="sync-pair-live">
-            <div id="sync-pair-kv" class="kv"></div>
-            <div class="row">
-              <button id="sync-pair-copy" class="ghost" data-i18n="shell.copyPair">复制服务器地址和配对码</button>
+            <ol id="sync-pair-steps" class="pair-steps"></ol>
+            <div id="sync-pair-qr" class="pair-qr" hidden></div>
+            <button id="sync-pair-show" class="ghost textlink" type="button" data-i18n="sync.cantScan">扫不了?看配对码</button>
+            <div id="sync-pair-typed">
+              <div id="sync-pair-kv" class="kv"></div>
+              <div class="row">
+                <button id="sync-pair-copy" class="ghost" data-i18n="shell.copyPair">复制服务器地址和配对码</button>
+              </div>
             </div>
+            <p id="sync-pair-keep" class="fine"></p>
           </div>
           <div id="sync-pair-note" class="fine"></div>
         </div>
@@ -2907,14 +2947,17 @@
             <button id="sync-account-copy" class="ghost grow" data-i18n="sync.copyAccount">复制账户号</button>
             <button id="sync-close-btn" class="ghost grow" data-i18n="plan.close" hidden>注销账户…</button>
           </div>
+          <!-- 中文界面到上限了才露(sync.ts::renderAccount);号住 shared/feedback.ts 的 WECHAT。 -->
+          <div id="sync-more" hidden>
+            <p class="fine" data-i18n="plan.more">想多连几台,或者每月用量不够,就加我的客服微信,把账户号发给我,我帮你开。</p>
+            <div class="row" style="margin-top: 8px">
+              <input id="more-wechat" readonly spellcheck="false" autocapitalize="off" autocomplete="off" />
+              <button id="more-wechat-copy" class="ghost" data-i18n="feedback.copy">复制</button>
+            </div>
+          </div>
           <p id="sync-close-note" class="fine" hidden></p>
         </div>
         <p id="sync-bg-note" class="fine" data-i18n="shell.bgNote">放到后台时可能不会马上同步,回到朱简会接着补上。</p>
-      </div>
-      <!-- 单空间时头部空间徽章隐藏,空间面板从这里兜底可达;161 / W4 Q6 起多空间时也留着(指南「同步页里那个也在」)。
-           诊断 143 自底栏挪来此处,250 再挪进设置面——同步面只管同步。 -->
-      <div class="row" style="margin-top: 14px">
-        <button id="sync-spaces-btn" class="ghost grow" data-i18n="shell.spacesEntry" hidden>空间…</button>
       </div>
     </section>
 
@@ -2952,7 +2995,7 @@
       <div id="trash-list" class="timeline"></div>
       <!-- 158 G2(W2 走查 A19 / WM-21):整面最重的那一下不再全宽常驻在列表最上面、紧挨第一张卡
            (§3.8「重破坏:不常驻列表行」)⇒ 每段末尾一枚、不通栏 —— 翻完那一段要清的人才走到这里。 -->
-      <p class="fine" data-i18n="shell.trashNote">删掉的随记、长文、卡片和图片都先放在这儿。随记和卡片分成两段,各清各的。还原会放回原来的位置,图片还是原来的编号;彻底删除就找不回来了。</p>
+      <p class="fine" data-i18n="shell.trashNote">随记和卡片各清各的。还原会放回原来的位置,彻底删除就找不回来了。</p>
     </section>
 
     <!-- 归档册面(120):已完成入册的任务(史实,可查);取消入册回看板已完成。 -->
@@ -2972,7 +3015,7 @@
         <button id="topics-new" data-i18n="topics.newBtn">+ 新建标签</button>
       </div>
       <div id="topics-list"></div>
-      <p class="fine" data-i18n="shell.topicsNote">点名字可以改名、删除、设类型;点色点换颜色;点条数看这个标签下有什么;拖 ⠿ 调顺序。改完会同步到你的其他设备。</p>
+      <p class="fine" data-i18n="shell.topicsNote">点名字可以改名、设类型或者删除,点色点换颜色,点数字看打了这个标签的内容,拖 ⠿ 调顺序。</p>
     </section>
 
     <!-- 146:seg 两态删除——输入落点=当前主视图(灵感面记灵感/任务面记待办),
@@ -3116,12 +3159,10 @@
         <button data-theme-mode="light" data-i18n="shell.themeLight">亮</button>
         <button data-theme-mode="dark" data-i18n="shell.themeDark">暗</button>
       </div>
-      <p class="fine" data-i18n="shell.appearanceNote">「自动」会跟着系统变。只影响这台设备。</p>
 
       <!-- 配色(#163):那五枚由 main.ts 画(shared/palettes.ts::palettePicks,两端同一份)。 -->
       <h2 data-i18n="settings.palette">配色</h2>
       <div id="palette-row"></div>
-      <p class="fine" data-i18n="settings.paletteSub">点一下就换。只影响这台设备。</p>
 
       <!-- 界面字号(251)。⚠ 刻意**不包一层 div** —— 那会让这枚 h2 变成容器的 :first-child,
            #settings-pane h2:not(:first-child) 那条节间距当场失效、与上一节的说明字贴死。 -->
@@ -3132,7 +3173,6 @@
         <button data-textsize="115" data-i18n="shell.size115">大</button>
         <button data-textsize="130" data-i18n="shell.size130">特大</button>
       </div>
-      <p class="fine" data-i18n="shell.textSizeNote">在系统字号的基础上再调。只影响这台设备。</p>
 
       <!-- 语言(358 第②笔):与外观 / 字号同族的设备偏好,**不进同步**,也**绝不作
            计费判据**(i18n-plan §0-1:海外华人用中文界面照样是付费目标用户)。改档
@@ -3143,14 +3183,8 @@
         <button data-lang="zh" data-i18n="settings.langZh">中文</button>
         <button data-lang="en" data-i18n="settings.langEn">English</button>
       </div>
-      <!-- 901(用户拍板,同桌面 898 B2):说明在两行以上的节只留第一句常显,其余收进「说明」折叠(`details.notes`,
-           启动闸「技术详情」那一形的原生 details + `.fine` 的 summary)。⛔ 一句事实都没删,只挪了地方;
-           ⚠ 折叠不包住 h2(节间距靠 #settings-pane h2:not(:first-child),见「界面字号」那段)。 -->
-      <p class="fine" data-i18n="settings.langSub">界面用哪种语言。「自动」会跟着系统变。换了以后,这一页会重新加载。</p>
-      <details class="notes">
-        <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine" data-i18n="settings.langMore">只影响这台设备,不会同步。</p>
-      </details>
+      <!-- 「只影响这台」上面几节都一样,只说一次(#165,同桌面);设置各页不再有「说明」折叠,一处至多一句。 -->
+      <p class="fine" data-i18n="settings.localOnly">上面这几样只影响这台设备,不会同步。</p>
 
       <!-- 906(用户拍「设置页太复杂了 → 首页只留短的,重的进二级页」):此前一整页十节。首页只留「一行就选完」的四样
            (外观 / 配色 / 界面字号 / 语言),最上面一行「反馈」;其余各收成一行入口 —— 左边名字、右边一句当前值的摘要(main.ts
@@ -3161,7 +3195,7 @@
         <button id="settings-spaces-btn" class="set-row" type="button"><span class="set-name" data-i18n="settings.spacesTitle">空间</span><span id="set-sum-spaces" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-compress"><span class="set-name" data-i18n="settings.compressTitle">压缩大图</span><span id="set-sum-compress" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-remind"><span class="set-name" data-i18n="reminder.title">截止提醒</span><span id="set-sum-remind" class="set-sum"></span></button>
-        <button class="set-row" type="button" data-set-page="set-alias"><span class="set-name" data-i18n="shell.aliasTitle">本机别名</span><span id="set-sum-alias" class="set-sum"></span></button>
+        <button class="set-row" type="button" data-set-page="set-alias"><span class="set-name" data-i18n="shell.aliasTitle">设备名</span><span id="set-sum-alias" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-backup"><span class="set-name" data-i18n="backup.title">备份</span><span id="set-sum-backup" class="set-sum"></span></button>
         <button class="set-row" type="button" data-set-page="set-about"><span class="set-name" data-i18n="shell.aboutTitle">关于</span><span id="set-sum-about" class="set-sum"></span></button>
         <button id="settings-diag-btn" class="set-row" type="button"><span class="set-name" data-i18n="shell.diag">诊断</span></button>
@@ -3219,11 +3253,7 @@
         <button data-compress="on" data-i18n="settings.compressOn">开</button>
         <button data-compress="off" data-i18n="settings.compressOff">关</button>
       </div>
-      <p class="fine" data-i18n="settings.compressSub">平时会保存原图,截图里的小字也看得清。</p>
-      <details class="notes">
-        <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine" data-i18n="settings.compressMore">打开以后,加图前会把大照片缩小、转成 JPEG,省流量也省空间。但画质会差一些,原图找不回来。长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。</p>
-      </details>
+      <p class="fine" data-i18n="settings.compressSub">打开以后,大照片会缩小再存,省流量也省空间;画质会差一些,原图找不回来。</p>
     </section>
 
     <section id="set-remind" class="sync set-page" hidden>
@@ -3243,52 +3273,28 @@
            由 main.ts::paintRemindRow 填,静态壳里留空(设置面不在首帧上,不闪)。 -->
       <p id="remind-sub" class="fine"></p>
       <p id="remind-msg" class="fine" hidden></p>
-      <details class="notes">
-        <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p id="remind-more" class="fine"></p>
-      </details>
     </section>
 
     <section id="set-alias" class="sync set-page" hidden>
       <button class="set-back" type="button" data-set-back data-i18n-aria-label="settings.back" aria-label="返回设置"><span data-i18n="shell.settings">设置</span></button>
-      <h2 data-i18n="shell.aliasTitle">本机别名</h2>
+      <h2 data-i18n="shell.aliasTitle">设备名</h2>
       <div class="row">
         <input id="alias-input" placeholder="未命名" data-i18n-placeholder="shell.aliasUnnamed" maxlength="60" spellcheck="false"
                autocapitalize="off" autocomplete="off" disabled />
         <button id="alias-save" data-i18n="shell.save" disabled>保存</button>
       </div>
       <!-- 与上面两样刻意不同:别名**进同步**(和空间名同族),外观/字号是设备环境属性。 -->
-      <p class="fine" data-i18n="shell.aliasSub">给这台设备起个名字,比如「娟娟的手机」。</p>
+      <p class="fine" data-i18n="shell.aliasSub">比如「娟娟的手机」,别的设备上就能看出每条是谁记的。每个空间分开起。</p>
       <p id="alias-msg" class="fine" hidden></p>
-      <details class="notes">
-        <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine"><span data-i18n="shell.aliasNotePre">它会</span><b data-i18n="shell.aliasNoteBold">同步</b><span data-i18n="shell.aliasNotePost">到这个空间里的其他设备,大家就能看出哪条是谁记的。每个空间分开起,不想起就空着。</span></p>
-      </details>
     </section>
 
     <section id="set-backup" class="sync set-page" hidden>
       <button class="set-back" type="button" data-set-back data-i18n-aria-label="settings.back" aria-label="返回设置"><span data-i18n="shell.settings">设置</span></button>
-      <!-- 加密备份(backup-plan §17 笔③):排在「界面字号」之后、「关于」之前。
-           ⛔ 三条诚实边界原样进 UI,别在文案里软化(§17.12):手机上能备份不能还原 /
-           落点在本机挡不住手机丢了 / 清数据会抹掉备份码。整节内容由 src/backup.ts 渲染
-           ——它有六种态(没设置 / 仪式中 / 没落点 / 已就绪 / 封锁 / 配置坏了),
-           静态 markup 给不出任何一种。 -->
+      <!-- 加密备份(backup-plan §17 笔③):整节由 src/backup.ts 渲染(六种态:没设置 / 仪式中 / 没落点 / 已就绪 / 封锁 / 配置坏了)。
+           ⛔ 三条诚实边界(§17.12)都在那儿说:只能备份不能还原 = 最后一行;落点在本机挡不住手机丢了 = 文件夹下面那句;
+           清数据会抹掉备份码 = 显示备份码那一步。别软化。 -->
       <h2 data-i18n="backup.title">备份</h2>
       <div id="backup-body"></div>
-      <!-- ⛔ 这三句诚实边界带 data-needs="saf":**没有 SAF 那条桥的端(鸿蒙)上它们句句不成立**
-           ——「手机上能做备份」这一端做不了、「备份码保存在这台手机上」这一端根本没有码
-           (471 真机上先看见:降级那句刚说完"这一端还没有备份",下面三句接着讲怎么用备份)。
-           ⇒ 由 main.ts 按 HAS_SAF_BRIDGE 一起摘掉;h2 与 body 那句留着,那才是这一端的事实。
-           ⚠ 别把它读成「诚实边界可以省」(§17.12 的义务):有备份的那一端一个字都不少。 -->
-      <!-- 901:第一段(能备份、不能在这台还原)常显,另四段收进「说明」折叠 —— data-needs="saf" 挂在折叠上,一摘一起摘。 -->
-      <p class="fine" data-i18n="backup.footRestore" data-needs="saf">在这台设备上可以备份,但不能恢复。真要恢复时,把 .zjbak 文件拿到电脑上的朱简里。</p>
-      <details class="notes" data-needs="saf">
-        <summary class="fine" data-i18n="settings.notes">说明</summary>
-        <p class="fine" data-i18n="backup.footCode">备份码就存在这台设备上,没有加密。卸载或清除数据以后它就没了,只剩你抄下来的那份。已经放进文件夹的备份文件还在。</p>
-        <p class="fine" data-i18n="backup.footValid">验证过的才算「有效」。光看文件名和扩展名,说明不了什么。</p>
-        <p class="fine" data-i18n="backup.footScope">点「备份」,会把这台设备上的每个空间各备一份。这台设备不会自动备份,想备份就回这里点一次。</p>
-        <p class="fine" data-i18n="backup.footSecret">谁同时拿到备份文件和备份码,就能看到里面的全部内容;开过同步的空间,还能看和改这个账户里的内容。两样都要收好。</p>
-      </details>
     </section>
 
     <section id="set-about" class="sync set-page" hidden>
@@ -3315,7 +3321,7 @@
       <!-- 907 T13①:同「空间」那页 —— 回上一层的钮 + 页标题(此前这一页两样都没有,顶上直接是「本机库」)。 -->
       <button class="set-back" type="button" data-set-back data-sub-back hidden><span></span></button>
       <h2 data-i18n="shell.diag">诊断</h2>
-      <h2 data-i18n="shell.diagDbTitle">本机库(建库 + 全部迁移)</h2>
+      <h2 data-i18n="shell.diagDbTitle">这台上的数据库(建库 + 全部迁移)</h2>
       <div id="db" class="kv"><span class="muted" data-i18n="main.diagLoading">读取中…</span></div>
       <h2 data-i18n="shell.diagNetTitle">网络自检</h2>
       <div class="row">
@@ -3388,8 +3394,8 @@
           </details>
         </div>
         <div id="gate-repair" hidden>
-          <h2 data-i18n="shell.gateRepairTitle">升级时出了问题</h2>
-          <p><span data-i18n="shell.gateRepairPre">你记的内容都还在,是这一版朱简升级数据时出了问题。请到官网</span> <b>zhujian.app</b> <span data-i18n="shell.gateRepairPost">下载最新版,重新装一次。</span></p>
+          <h2 data-i18n="shell.gateRepairTitle">更新时出了问题</h2>
+          <p><span data-i18n="shell.gateRepairPre">你记的内容都还在,是这一版朱简更新数据时出了问题。请到官网</span> <b>zhujian.app</b> <span data-i18n="shell.gateRepairPost">下载最新版,重新装一次。</span></p>
           <p class="fine" data-i18n="shell.gateRepairFine">别清除数据。毛病出在朱简,不在你记的内容。</p>
           <details>
             <summary class="fine" data-i18n="shell.gateDetail">技术详情(找我帮忙时,把这段一起发来)</summary>

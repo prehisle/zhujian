@@ -731,8 +731,8 @@ function renderHits() {
   const box = $("search-results");
   const y = window.scrollY;
   hitLazy.reset(box);
-  // Q8(WM-15):写「N 条匹配」;A4(WM-06):「改过的旧版本也一起搜」那句有结果时也在(此前只在空态露脸)。
-  const head = `<p class="hit-head"><b>${t("panes.searchCount", { n: searchHits.length })}</b> · ${t("panes.searchPrompt")}</p>`;
+  // 有结果时只写「找到 N 条」(同桌面):「哪些都会一起搜」在没搜之前已经说过,每张卡上也写着它是随记、卡片还是归档。
+  const head = `<p class="hit-head"><b>${t("panes.searchCount", { n: searchHits.length })}</b></p>`;
   const card = (h: SearchHitItem): string => {
         // 159 / W3 A16(WM-11):长条目照时间轴卡夹到八行(settleFolds 量)、长文照长文列表卡画(不露 `#`)。
         // 回收站里的长文看 `trash_kind`(core 判的归属,前端不另判)。

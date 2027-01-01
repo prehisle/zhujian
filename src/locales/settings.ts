@@ -5,7 +5,7 @@ export const settings = defineMessages({
   "settings.title": { zh: "设置", en: "Settings" },
   // W4 Q6 ★①:「通用」最上面那一节「空间」(同手机 W3 Q7 那一行;钮名用 shell.spacesEntry「空间…」)。
   "settings.spacesTitle": { zh: "空间", en: "Spaces" },
-  "settings.spacesSub": { zh: "每个空间是一本单独的本子。新建、切换、改名、加入别处的空间,都在这里。", en: "Each space is a separate notebook. Create, switch, rename, or join one from elsewhere here." },
+  "settings.spacesSub": { zh: "每个空间的内容是分开的,同步也各开各的。", en: "Each space keeps its own content and has its own sync." },
   // 左栏分类(445)。⭐ 445 定只分 3 类(4 个小节里有 3 个只有一两行,分细了是另一种难看);
   // 第四类「关于」(settings.catAbout,在本文件末尾)是盈利准备 C7 / C10 加的。
   // 「快捷键」一词两处共用(左栏那枚按钮 + 右栏那一节的标题),刻意同一个键 —— 两处说的
@@ -15,7 +15,6 @@ export const settings = defineMessages({
   // 标题行的 ✕(2026-08-31 用户点名「只能点面板外关」——Esc 与点外面一直能关,缺的是看得见的入口)。
   "settings.closeTitle": { zh: "关闭", en: "Close" },
   // 「说明 ▸」折叠(2026-08-31 用户拍板「收纳不删」):长段说明默认收起、点开全文。
-  "settings.notes": { zh: "说明", en: "Details" },
   "settings.hotkeysTitle": { zh: "快捷键", en: "Shortcuts" },
   "settings.hotkeysIntro": { zh: "不管在用哪个程序,按一下就能打开朱简。要是和别的软件撞了,在这里换一个。", en: "Summon Zhujian from inside any program. If a shortcut clashes with another app, change it here." },
   // Wayland 桌面(Linux):软件登记不了全局热键,键由用户在系统里绑(#136)。
@@ -29,13 +28,11 @@ export const settings = defineMessages({
   "settings.recordHint": { zh: "点「更改」后,先按住 Ctrl、Alt 或 Shift,再按一个字母或数字;Esc 取消。", en: "After clicking Change, hold Ctrl, Alt or Shift, then press a letter or digit; Esc cancels." },
   "settings.appearance": { zh: "外观", en: "Appearance" },
   // W4 Q11 / X-10:外观 / 语言 / 字号各写一句只影响这台电脑(手机每项都写着)。
-  "settings.appearanceSub": { zh: "「自动」会跟着系统变。只影响这台电脑,不会同步。", en: "Auto follows the system. This computer only; it doesn’t sync." },
   "settings.themeAuto": { zh: "自动", en: "Auto" },
   "settings.themeLight": { zh: "亮", en: "Light" },
   "settings.themeDark": { zh: "暗", en: "Dark" },
   // 配色(#163)。五套的名字两端逐字同(CROSS_END_KEYS)。
   "settings.palette": { zh: "配色", en: "Colors" },
-  "settings.paletteSub": { zh: "点一下就换。只影响这台电脑,不会同步。", en: "Click to switch. This computer only; it doesn’t sync." },
   "settings.palZhumo": { zh: "朱墨", en: "Ink" },
   "settings.palHuaqing": { zh: "花青", en: "Indigo" },
   "settings.palHuaqingDeep": { zh: "花青·深", en: "Deep indigo" },
@@ -43,13 +40,11 @@ export const settings = defineMessages({
   "settings.palCilan": { zh: "瓷蓝", en: "Porcelain" },
   "settings.langTitle": { zh: "语言", en: "Language" },
   // 898 B2:这一句常显,其余几句一字不动地住进 settings.langMore(行下那只「说明」折叠)。
-  "settings.langSub": { zh: "界面用哪种语言。「自动」会跟着系统变。换了以后窗口会重新加载,回来还停在这一行。", en: "Interface language. Auto follows the system; windows reload after switching and you land back on this row." },
-  "settings.langMore": { zh: "只影响这台电脑,不会同步。", en: "This computer only; it doesn’t sync." },
   "settings.langAuto": { zh: "自动", en: "Auto" },
   "settings.langZh": { zh: "中文", en: "中文" },
   "settings.langEn": { zh: "English", en: "English" },
   "settings.textSize": { zh: "界面字号", en: "Text size" },
-  "settings.textSizeSub": { zh: "也可以按 {mod} + 和 {mod} - 调,按 {mod} 0 回到原来大小。只影响这台电脑,不会同步。", en: "{mod} + / {mod} - also adjust; {mod} 0 resets. This computer only; it doesn’t sync." },
+  "settings.textSizeSub": { zh: "也可以按 {mod} + 和 {mod} - 调,按 {mod} 0 回到原来大小。", en: "You can also press {mod} + and {mod} -; {mod} 0 resets it." },
   "settings.zoomReset": { zh: "复位", en: "Reset" },
   // W4 A21(WD-12 / WD-29):那一行下面常在一句 —— 平时写范围,到头写「已到最大 / 最小」(两头一样),钮同时变灰。
   "settings.zoomRange": { zh: "可调 {min}% 到 {max}%", en: "From {min}% to {max}%" },
@@ -58,21 +53,17 @@ export const settings = defineMessages({
   "settings.zoomIn": { zh: "放大", en: "Larger" },
   "settings.zoomOut": { zh: "缩小", en: "Smaller" },
   "settings.compressTitle": { zh: "压缩大图", en: "Compress large images" },
-  // 898 B2:这一句常显,其余几句一字不动地住进 settings.compressMore(行下那只「说明」折叠)。
-  "settings.compressSub": { zh: "平时会保存原图,截图里的小字也看得清。", en: "Off by default: images are saved as-is, so text in screenshots stays sharp." },
-  "settings.compressMore": { zh: "打开以后,存图前会把大照片缩小、转成 JPEG,省流量也省空间。但画质会差一些,原图找不回来。长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。", en: "When on, large photos are shrunk and re-saved as JPEG first—less sync traffic and storage, but lossy, and the original can’t be recovered; long screenshots are never squeezed into a thin strip. Images already saved aren’t affected. This device only." },
+  "settings.compressSub": { zh: "打开以后,大照片会缩小再存,省流量也省空间;画质会差一些,原图找不回来。", en: "When on, large photos are shrunk before saving, which saves data and space. They lose some quality, and the originals can't be recovered." },
   "settings.compressOn": { zh: "开", en: "On" },
   "settings.compressOff": { zh: "关", en: "Off" },
-  "settings.aliasTitle": { zh: "本机别名", en: "Device alias" },
+  "settings.aliasTitle": { zh: "设备名", en: "Device name" },
   // 161 / W4 Q11(WD-35 后半 / WP-21):说清是按空间分别起的(加入一个新空间后别名框是空的,像之前白起了)。同手机 shell.aliasNotePost。
-  // 898 B2:这一句常显,其余几句一字不动地住进 settings.aliasMore(行下那只「说明」折叠)。
-  "settings.aliasSub": { zh: "给这台设备起个名字,比如「书房台式机」,别的设备上就能看出每条是哪台记的。", en: "Name this device, e.g. “Study desktop”, so your other devices can tell which one wrote each entry." },
-  "settings.aliasMore": { zh: "这个名字会同步给空间里的其他设备。每个空间分开起。", en: "The name syncs to the other devices in this space; each space has its own." },
+  "settings.aliasSub": { zh: "比如「书房台式机」,别的设备上就能看出每条是哪台记的。每个空间分开起。", en: "For example “Study desktop”, so other devices can tell where each note came from. Each space has its own." },
   "settings.aliasUnnamed": { zh: "未命名", en: "Unnamed" },
-  "settings.thisDevice": { zh: "本机 · {id}", en: "This device · {id}" },
+  "settings.thisDevice": { zh: "这台 · {id}", en: "This device · {id}" },
   // A14(WD-35 前半):存好别名后框下那行跟着换(此前仍只写编号)。
-  "settings.thisDeviceNamed": { zh: "本机 · {name} · {id}", en: "This device · {name} · {id}" },
-  "settings.aliasCleared": { zh: "已清除别名", en: "Alias cleared" },
+  "settings.thisDeviceNamed": { zh: "这台 · {name} · {id}", en: "This device · {name} · {id}" },
+  "settings.aliasCleared": { zh: "设备名清掉了", en: "Device name cleared" },
   "settings.aliasSaved": { zh: "存好了,会同步到其他设备", en: "Saved, will sync to your other devices" },
   "settings.change": { zh: "更改", en: "Change" },
   "settings.pressNewHotkey": { zh: "按下新快捷键…", en: "Press the new shortcut…" },
@@ -138,6 +129,7 @@ export const settings = defineMessages({
   "settings.autostartSub": { zh: "开机后,朱简会待在托盘里,不弹窗口,快捷键和截止提醒马上就能用。", en: "Zhujian waits quietly in the tray after you log in, so the shortcuts and due reminders work right away." },
   "settings.autostartOn": { zh: "开", en: "On" },
   "settings.autostartOff": { zh: "关", en: "Off" },
+  "settings.localOnly": { zh: "除了设备名,这一页的设置只影响这台电脑,不会同步。", en: "Apart from the device name, the settings on this page apply to this computer only and don't sync." },
   // 只有微软商店版会见到(#128):在系统里关掉过的,Windows 不许程序自己再打开。
   "settings.autostartBlocked": { zh: "这一项在系统里被关掉了,朱简自己打不开。请到 Windows 的「设置 → 应用 → 启动」里,把朱简打开。", en: "It was turned off in Windows, so Zhujian can’t turn it back on. Open Windows Settings → Apps → Startup and switch Zhujian on." },
   "settings.hotkeyUpdated": { zh: "换好了,现在就能用", en: "Updated, effective immediately" },
@@ -172,11 +164,11 @@ export const settings = defineMessages({
   "settings.linkRights": { zh: "隐私权利", en: "Your rights" },
   "settings.diagTitle": { zh: "诊断", en: "Diagnostics" },
   "settings.diagSub": { zh: "出了问题时用。点最下面那一行,会把版本、本机数据库和网络检查的结果抄成一段文字,贴到「反馈」或邮件里就行。", en: "For when something goes wrong. The last row copies the version, local database and network check on this page as one block of text — paste it into Feedback or an email." },
-  "settings.diagDb": { zh: "本机库(当前空间)", en: "Local database (current space)" },
+  "settings.diagDb": { zh: "这台上的数据库(当前空间)", en: "Local database (current space)" },
   "settings.diagMigration": { zh: "迁移版本", en: "Schema version" },
   "settings.diagItems": { zh: "条目数", en: "Entries" },
   "settings.diagPath": { zh: "路径", en: "Path" },
-  "settings.diagDbFailed": { zh: "没能读出本机数据库:{error}", en: "Couldn't read the local database: {error}" },
+  "settings.diagDbFailed": { zh: "没能读出数据库:{error}", en: "Couldn't read the local database: {error}" },
   "settings.probeTitle": { zh: "网络自检", en: "Network check" },
   "settings.probeDesc": { zh: "把同步要用的加密和连接逐项试一遍,看看卡在哪一步。", en: "Runs each step of the encryption and connection that sync uses, to see where it gets stuck." },
   "settings.probeRun": { zh: "开始", en: "Run" },

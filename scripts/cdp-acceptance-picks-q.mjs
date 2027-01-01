@@ -281,9 +281,9 @@ const main = async () => {
     const spacesOpen = `(!document.getElementById("spaces").hidden&&document.body.classList.contains("pane-open"))`;
     if (await evalJs(`!document.getElementById("space-chip").hidden`)) await click("#space-chip");
     else {
-      await click("#sync-toggle");
-      await until(`!document.getElementById("sync-spaces-btn").hidden`, 3000);
-      await click("#sync-spaces-btn");
+      await click("#settings-toggle");
+      await until(`!document.getElementById("settings-pane").hidden`, 3000);
+      await click("#settings-spaces-btn");
     }
     if (step("Q3 前置:空间页开了", !!(await until(spacesOpen, 4000)))) {
       await until(`!!document.querySelector("#space-list .space-row [data-more]")`, 3000);

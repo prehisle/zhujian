@@ -108,8 +108,14 @@ export async function backupSummary(): Promise<string | null> {
   if (!tree.configured || !tree.writable) return null;
   const list = await saf.listTree(false);
   if (list.error) return null;
+  const last = latest(list.items);
+  return last === null ? null : t("settings.sumBackupLast", { when: last });
+}
+
+/** 名单里认得出是 core 起名的备份,最新那份是几点的(文件名里的 UTC 换成本地);一份都没有 = null。 */
+function latest(items: saf.SafList["items"]): string | null {
   let last = 0;
-  for (const it of list.items) {
+  for (const it of items) {
     const m = CORE_NAME.exec(it.name);
     if (!m) continue;
     const [, , y, mo, d, h, mi, sec] = m;
@@ -118,7 +124,7 @@ export async function backupSummary(): Promise<string | null> {
   if (last === 0) return null;
   const at = new Date(last);
   const p2 = (n: number) => String(n).padStart(2, "0");
-  return t("settings.sumBackupLast", { when: `${p2(at.getMonth() + 1)}-${p2(at.getDate())} ${p2(at.getHours())}:${p2(at.getMinutes())}` });
+  return `${p2(at.getMonth() + 1)}-${p2(at.getDate())} ${p2(at.getHours())}:${p2(at.getMinutes())}`;
 }
 
 async function refresh(): Promise<void> {
@@ -207,7 +213,7 @@ function render(body: HTMLElement, st: Status, outboxProblem: string): void {
           body.appendChild(el("p", "fine warn-ink", errText(e)));
         });
     }));
-    body.appendChild(row);
+    body.append(row, el("p", "fine", t("backup.footRestore")));
     return;
   }
 
@@ -217,9 +223,12 @@ function render(body: HTMLElement, st: Status, outboxProblem: string): void {
   // 到 `putFile` 那步才因为没有 tree 而失败 —— 而那时连同进程重试都没有(transfer 压根没起)。
   // ⇒ 白加密一整个库、白留一份垃圾,还给了用户一个「我备份过了」的错觉。
   const tree = saf.currentTree();
-  body.appendChild(dirBlock(tree));
-  if (!tree.configured || !tree.writable) return;
-  body.append(runBlock(), listBlock(keepRows));
+  if (!tree.configured || !tree.writable) {
+    body.appendChild(dirBlock(tree));
+    return;
+  }
+  // 先后(#165,同桌面):第一眼是上次什么时候备的、「现在备份」、存在哪儿。
+  body.append(runBlock(), dirBlock(tree), listBlock(keepRows), el("p", "fine", t("backup.footRestore")));
 }
 
 // ---- 仪式 -------------------------------------------------------------------------
@@ -330,7 +339,7 @@ function fitCode(box: HTMLTextAreaElement): void {
 function dirBlock(tree: saf.SafTree): HTMLElement {
   const wrap = document.createElement("div");
   if (!saf.PICKS_FOLDER) {
-    wrap.append(el("h3", "bkup-h", t("backup.dirName")), el("p", "fine", t("backup.dirFiles")), el("p", "fine", t("backup.dirFilesAdvice")));
+    wrap.append(el("p", "fine", t("backup.dirFiles")), el("p", "fine", t("backup.dirFilesAdvice")));
     return wrap;
   }
   const row = el("div", "row", "");
@@ -339,11 +348,10 @@ function dirBlock(tree: saf.SafTree): HTMLElement {
     wrap.appendChild(el("p", "fine", t("backup.dirNone")));
     row.appendChild(button(t("backup.dirPick"), false, (b) => void pick(b, wrap)));
   } else {
-    wrap.appendChild(el("p", "fine", t("backup.dirAt", { name: tree.name ?? "?" })));
     if (!tree.writable) wrap.appendChild(el("p", "fine warn-ink", t("backup.dirGone")));
-    row.appendChild(button(t("backup.dirChange"), true, (b) => void pick(b, wrap)));
+    row.classList.add("bkup-line");
+    row.append(el("span", "grow", t("backup.dirAt", { name: tree.name ?? "?" })), button(t("backup.dirChange"), true, (b) => void pick(b, wrap)));
   }
-  wrap.prepend(el("h3", "bkup-h", t("backup.dirName")));
   wrap.append(row, el("p", "fine", t("backup.dirAdvice")));
   return wrap;
 }
@@ -368,6 +376,8 @@ async function pick(b: HTMLButtonElement, wrap: HTMLElement): Promise<void> {
 
 function runBlock(): HTMLElement {
   const wrap = document.createElement("div");
+  const last = el("p", "fine", t("backup.runScope")); // 「上次 …」等名单读回来再补上(reloadList)
+  last.id = "backup-last";
   const out = el("div", "bkup-out", "");
   const row = el("div", "row", "");
   row.appendChild(button(t("backup.run"), false, (b) => {
@@ -380,7 +390,7 @@ function runBlock(): HTMLElement {
         b.disabled = false;
       });
   }));
-  wrap.append(el("h3", "bkup-h", t("backup.runName")), row, out);
+  wrap.append(last, row, out);
   return wrap;
 }
 
@@ -464,11 +474,11 @@ async function moveOne(state: HTMLElement, name: string): Promise<void> {
 function listBlock(keep: Node[]): HTMLElement {
   const wrap = document.createElement("div");
   wrap.id = "backup-list";
-  const head = el("div", "row", "");
-  head.appendChild(button(t("backup.listReload"), true, () => void reloadList()));
+  const head = el("div", "row bkup-line", "");
+  head.append(el("h3", "bkup-h grow", t("backup.listName")), button(t("backup.listReload"), true, () => void reloadList()));
   const out = el("div", "bkup-out", "");
   out.append(...keep);
-  wrap.append(el("h3", "bkup-h", t("backup.listName")), head, out);
+  wrap.append(head, out);
   void reloadList(wrap, keep.length > 0);
   return wrap;
 }
@@ -492,6 +502,11 @@ async function reloadList(scope?: HTMLElement, quiet = false): Promise<void> {
     out.appendChild(el("p", "fine warn-ink", list.error));
     return;
   }
+  const at = latest(list.items);
+  const line = document.getElementById("backup-last");
+  // 没看全的文件夹里没找到 ≠ 没有备份:那时只说平常那句,不说「还没有备份」。
+  const lead = at !== null ? t("backup.runLast", { when: at }) : list.scanTruncated || list.items.length > 0 ? "" : t("backup.runNever");
+  if (line) line.textContent = lead + t("backup.runScope");
   // ⛔ **空态也要认 `scanTruncated`**(实现审弹 2 二复核的 M):「这个文件夹里还没有备份」
   // 是一句**关于整个文件夹**的确定断言 —— 而这次可能只看了前 2000 个文件,第 2001 个恰好是
   // 备份。⭐ 后面再补一句「不一定是全部」**撤销不了**前面那句确定的话。

@@ -925,7 +925,7 @@ export function mount(root: HTMLElement, _ctx: ViewCtx): View {
     view.classList.toggle("merging", on);
     mergeToggle.classList.toggle("on", on);
     // Only swap the label text — keep the kbd hint (.k) intact.
-    (mergeToggle.querySelector(".lbl") as HTMLElement).textContent = on ? t("topics.done") : t("topics.mergeTags");
+    (mergeToggle.querySelector(".lbl") as HTMLElement).textContent = on ? t("topics.cancel") : t("topics.mergeTags");
     mergebar.hidden = !on;
     render();
     if (on) list.querySelector<HTMLElement>(".check")?.focus({ preventScroll: true });

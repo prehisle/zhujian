@@ -518,8 +518,8 @@ export async function shownText(el) {
 //
 // ⛔ **必须限定在标签轴那一行**:`.tf-pill` 在一条筛选行里**不唯一** —— 类型轴
 // (`#kind-filter`)与时间轴(`#time-filter`,461 起)发的也是 `.tf-pill`,而时间轴的
-// 重置档**复用同一个词「所有」**、在随记页还排在标签轴**之前**(`inbox.ts` 的 `.filter-row`:kind → time →
-// main>topic)⇒ 裸 `querySelectorAll(".tf-pill")` 再 `.find()` 取的是**文档序第一枚**,点「所有」会被时间轴截胡。
+// 重置档**复用同一个词「全部」**、在随记页还排在标签轴**之前**(`inbox.ts` 的 `.filter-row`:kind → time →
+// main>topic)⇒ 裸 `querySelectorAll(".tf-pill")` 再 `.find()` 取的是**文档序第一枚**,点「全部」会被时间轴截胡。
 //
 // **475 补的判例**:那笔时间轴没跟着改 spec,公开仓 CI 上 `board.e2e.js` 1 例 +
 // `inbox-filter.e2e.js` 4 例全部 `waitUntil 8s` 超时;更阴的是 `board-multitag` 与

@@ -75,10 +75,6 @@ try {
   const [born] = [await inv("idea_stats", { spaceId: "main", weekStart: new Date().toISOString() })];
   step("③ 转过一条:列表里还有随记,那句话自己没了", (await ev(HINT)) === null && born.converted === 1, born);
 
-  await tap(`document.getElementById("sync-toggle")`, "同步");
-  const get = await ev(`(() => { const e = document.getElementById("sync-get-desktop"); return { seen: !!e.offsetParent, text: e.innerText }; })()`);
-  step("④ 同步页:说得出电脑版去哪儿下", get.seen && /在电脑上打开 zhujian\.(app|cool) 下载/.test(get.text), get);
-  await tap(`document.getElementById("sync-toggle")`, "收起同步");
 } finally {
   for (const x of await inv("list_timeline", { spaceId: "main" }).catch(() => [])) {
     await inv("archive_task", { spaceId: "main", id: x.id }).catch(() => inv("archive_note", { spaceId: "main", id: x.id }));
@@ -88,6 +84,6 @@ try {
   if (home && home !== "main") await go(home);
   s.close();
 }
-const pass = steps.length === 4 && steps.every((x) => x.ok) && left === 0;
+const pass = steps.length === 3 && steps.every((x) => x.ok) && left === 0;
 console.log(JSON.stringify({ pass, red: steps.filter((x) => !x.ok).map((x) => x.name), left }));
 process.exitCode = pass ? 0 : 1;

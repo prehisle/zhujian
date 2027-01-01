@@ -16,10 +16,8 @@ export const settings = defineMessages({
   "settings.sumBackupLast": { zh: "上次 {when}", en: "Last {when}" },
   "settings.sumBackupUnset": { zh: "还没设置", en: "Not set up" },
   // 901:设置面长说明的折叠钮(index.html `details.notes`);词与桌面同键同值。
-  "settings.notes": { zh: "说明", en: "Details" },
   // 配色(#163)。五套的名字与桌面逐字同(CROSS_END_KEYS)。
   "settings.palette": { zh: "配色", en: "Colors" },
-  "settings.paletteSub": { zh: "点一下就换。只影响这台设备。", en: "Tap to switch. This device only." },
   "settings.palZhumo": { zh: "朱墨", en: "Ink" },
   "settings.palHuaqing": { zh: "花青", en: "Indigo" },
   "settings.palHuaqingDeep": { zh: "花青·深", en: "Deep indigo" },
@@ -27,15 +25,12 @@ export const settings = defineMessages({
   "settings.palCilan": { zh: "瓷蓝", en: "Porcelain" },
   "settings.langTitle": { zh: "语言", en: "Language" },
   // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 settings.langMore(节下那只「说明」折叠)。
-  "settings.langSub": { zh: "界面用哪种语言。「自动」会跟着系统变。换了以后,这一页会重新加载。", en: "Interface language. Auto follows the system; the page reloads after switching." },
-  "settings.langMore": { zh: "只影响这台设备,不会同步。", en: "This device only; it does not sync." },
   "settings.compressTitle": { zh: "压缩大图", en: "Compress large images" },
-  // 901(用户拍板,同桌面「每节只留第一句常显」):这一句常显,其余几句一字不动地住进 settings.compressMore(节下那只「说明」折叠)。
-  "settings.compressSub": { zh: "平时会保存原图,截图里的小字也看得清。", en: "Off by default: images are saved as-is, so text in screenshots stays sharp." },
-  "settings.compressMore": { zh: "打开以后,加图前会把大照片缩小、转成 JPEG,省流量也省空间。但画质会差一些,原图找不回来。长截图不会被压成窄条,已经存好的图也不受影响。只影响这台设备。", en: "When on, large photos are shrunk and re-saved as JPEG when added—less sync traffic and storage, but lossy, and the original can’t be recovered; long screenshots are never squeezed into a thin strip. Images already saved aren’t affected. This device only." },
+  "settings.compressSub": { zh: "打开以后,大照片会缩小再存,省流量也省空间;画质会差一些,原图找不回来。", en: "When on, large photos are shrunk before saving, which saves data and space. They lose some quality, and the originals can't be recovered." },
   "settings.compressOn": { zh: "开", en: "On" },
   "settings.compressOff": { zh: "关", en: "Off" },
   "settings.langAuto": { zh: "自动", en: "Auto" },
   "settings.langZh": { zh: "中文", en: "中文" },
   "settings.langEn": { zh: "English", en: "English" },
+  "settings.localOnly": { zh: "上面这几样只影响这台设备,不会同步。", en: "These apply to this device only and don't sync." },
 });

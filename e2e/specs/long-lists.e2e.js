@@ -3,7 +3,7 @@ import { boardAction, clearInbox, goNotebook, inboxCompose, invoke } from "./sup
 
 // 长列表(#158):每一列靠前的几十张直接画,其余先占个位,快看到了才换真的(shared/lazy-cards.ts)。
 // 省掉画的那些**占着真卡的位置**,按页面里的先后干活的那几样就不该察觉到它:滚到哪儿哪儿是真的、切走再回来还在原处、
-// 跳转落点、移到列首、拖放、键盘一张张走,标签页里点开一枚标签也是。这一支守的就是这几样 —— 别的 spec 种的都只有几张,一张占位都长不出来。
+// 跳转落点、移到最上面、拖放、键盘一张张走,标签页里点开一枚标签也是。这一支守的就是这几样 —— 别的 spec 种的都只有几张,一张占位都长不出来。
 //
 // ⚠ 库是全套 spec 累积的 ⇒ 种的都带 `P`,末了清干净。
 
@@ -178,7 +178,7 @@ describe("长列表:先占位、快看到了才画(#158)", () => {
     expect(await browser.execute((s) => document.querySelector(`${s}.just-located`)?.dataset.id, NOTE)).toBe(deep);
   });
 
-  it("看板:列尾那张移到列首,整列的先后一张不乱", async () => {
+  it("看板:列尾那张移到最上面,整列的先后一张不乱", async () => {
     await goNotebook("board");
     await still(TODO, CARD, "看板刚打开");
     const was = await ids(CARD);
@@ -187,7 +187,7 @@ describe("长列表:先占位、快看到了才画(#158)", () => {
 
     const tail = (await scrollTo(TODO, CARD, 1)).at(-1);
     expect(tail.id).toBe(was.at(-1));
-    await boardAction(tail.text.match(new RegExp(`${P}-卡片-\\d+`))?.[0] ?? tail.text, "移到列首");
+    await boardAction(tail.text.match(new RegExp(`${P}-卡片-\\d+`))?.[0] ?? tail.text, "移到最上面");
     const want = [tail.id, ...was.slice(0, -1)];
     await browser.waitUntil(async () => (await todoInDb())[0] === tail.id, { timeout: 5000, timeoutMsg: "库里没挪到列首" });
     expect(await todoInDb()).toEqual(want);

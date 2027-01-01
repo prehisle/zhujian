@@ -192,8 +192,8 @@ const main = async () => {
   };
   step("B-开编辑层", await openEdit());
   await sleep(700);
-  await adb(["shell", "input", "text", "q"]);
-  step("B-打进了一个字", await until(`document.getElementById("edit-text").value.endsWith("q")`, 3000));
+  await adb(["shell", "input", "text", "7"]); // 数字:中文输入法会把字母扣在候选里,框里一个字都没有
+  step("B-打进了一个字", await until(`document.getElementById("edit-text").value.endsWith("7")`, 3000));
   await clearBar();
   await dropIme();
   // ⛔ 改过了**别按返回**:157 起那一记 = 保存(写库、留不可删的历史;888 原样跑旧版真写进了测试机一张卡)。
@@ -204,7 +204,7 @@ const main = async () => {
   // 888 实撞:半途量的坐标落在键盘上,「丢掉」没点中、反倒打进一个字母。
   await settleViewport();
   step("B-问着的时候层还开着", await evalJs(editOpen));
-  step("B-稿还在", await evalJs(`document.getElementById("edit-text").value.endsWith("q")`));
+  step("B-稿还在", await evalJs(`document.getElementById("edit-text").value.endsWith("7")`));
   await tapSel("#confirmbar-yes");
   step("B-点丢掉收层", await until(`!(${editOpen})`, 3000));
   step("B-丢掉后确认条也收了", await until(`!(${cbOpen})`, 2000));
@@ -279,7 +279,7 @@ const main = async () => {
   // ── E. 加入空间空框 ───────────────────────────────────────────────────────
   // ⚠ 面与表单都得真摊开:藏着的输入框 focus() 不生效,「光标进空着的那格」会假红。
   await clearBar();
-  await evalJs(`(()=>{document.getElementById("sync-spaces-btn").click();return 1})()`);
+  await evalJs(`(()=>{document.getElementById("settings-spaces-btn").click();return 1})()`);
   step("E-前置-空间面开着", await until(`!document.getElementById("spaces").hidden&&document.body.classList.contains("pane-open")`, 3000));
   await evalJs(`(()=>{if(document.getElementById("join-form").hidden)document.getElementById("join-alt-btn").click();return 1})()`);
   step("E-前置-输码表单摊开", await until(`!document.getElementById("join-form").hidden`, 2000));
@@ -299,7 +299,7 @@ const main = async () => {
   step("E-地址框有占位字", er.ph.length > 0, er.ph);
   step("E-原值放回", er.restored);
   await dropIme();
-  await evalJs(`(()=>{document.getElementById("join-alt-btn").click();document.getElementById("sync-spaces-btn").click();return 1})()`); // 收表单、收面(toggle)
+  await evalJs(`(()=>{document.getElementById("join-alt-btn").click();document.getElementById("settings-spaces-btn").click();return 1})()`); // 收表单、收面(toggle)
   await sleep(400);
 
   // ── F. 筛选钮 halo ────────────────────────────────────────────────────────

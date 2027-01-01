@@ -275,7 +275,7 @@ describe("应用评审取舍 · 桌面 E 组", () => {
     });
   });
 
-  it("E6:同步浮层在「创建账户」/「用配对码加入」页上按 Esc ⇒ 先回首页、浮层还在;首页上再按才关,焦点回侧栏那枚钮", async () => {
+  it("E6:同步浮层在「创建账户」/ 加入 两页上按 Esc ⇒ 先回首页、浮层还在;首页上再按才关,焦点回侧栏那枚钮", async () => {
     await goNotebook("inbox");
     const clickIn = (label) =>
       browser.execute((l) => {
@@ -285,7 +285,7 @@ describe("应用评审取舍 · 桌面 E 组", () => {
       }, label);
     // 二级页的记号:左上那枚「‹ 返回」(909 E10;首页没有)。创建账户页的地址框默认收着(F 组 F6),不能再拿输入框个数认页。
     const onSub = () => browser.execute(() => !!document.querySelector(".sync-panel .sync-back"));
-    for (const entry of ["创建账户", "用配对码加入"]) {
+    for (const entry of ["这是第一台", "已经在别的设备上用了"]) {
       await (await $("#sync-entry")).click();
       await $(".sync-panel").waitForExist({ timeout: 5000 });
       await clickIn(entry);
@@ -294,7 +294,7 @@ describe("应用评审取舍 · 桌面 E 组", () => {
       await esc();
       await browser.waitUntil(async () => !(await onSub()), { timeout: 5000, timeoutMsg: `「${entry}」页上按 Esc 没回首页` });
       expect(await $(".sync-panel").isExisting()).toBe(true);
-      expect(await (await $(".sync-panel")).getText()).toContain("创建账户"); // 首页那两枚入口又在了
+      expect(await (await $(".sync-panel")).getText()).toContain("这是第一台"); // 首页那两枚入口又在了
       expect(await browser.execute(() => document.querySelector(".sync-panel").contains(document.activeElement))).toBe(true);
       await esc();
       await $(".sync-panel").waitForExist({ timeout: 5000, reverse: true });

@@ -11,7 +11,7 @@
 //   T10 操作回执是深墨底(暗档翻面成浅底深字)、「撤销」可辨;出错的红条不变。
 //   T11 各面顶上没有虚线;页标题 ≥ 17px 墨色加粗;设置首页节标题仍是小灰字。
 //   T12 标签面:行右边只写总数 + 「›」(0 只留「›」),读屏名是完整说法;长名字一行省略。
-//   T13 ① 空间 / 诊断两页有「‹ 设置」页头;② 搜索结果的标签带色点(同时间轴卡脚);③ 设置首页「说明」到入口列表的间距;
+//   T13 ① 空间 / 诊断两页有「‹ 设置」页头;② 搜索结果的标签带色点(同时间轴卡脚);
 //       ④ 看大图层两钮等高、同中线;⑤ 关于页各行同一节奏。
 // 驱动形(真点、真按返回键;CDP 摆前置、读状态、量几何)。
 //
@@ -25,7 +25,7 @@
 //     ⇒ 名字里带「〔刀〕」的格应当全红(「〔刀〕」= 这一格的判据吃得到那把刀;不带的是行为格 / 前置 / 自证)。
 //       不带「〔刀〕」的里头有五格会被连带打红,是刀的后果、不是判据松:T10「撤销钮可辨」(bar 那把把条身换回绿)、
 //       T13②「对照」(dots)、T13①「真点 ‹ 设置回首页 / 同步 → 空间 / 点它回同步」(sub 那把把钮藏了,点不着)。
-//     也可以单下一把:PICKST_KNIFE=sheets|sticky|focus|lines|props|back|shape|bar|head|topics|sub|dots|gap|viewer|about
+//     也可以单下一把:PICKST_KNIFE=sheets|sticky|focus|lines|props|back|shape|bar|head|topics|sub|dots|viewer|about
 //
 // 前置:devtools 包、app 在前台、首启告知已同意、界面语言中文、竖屏、没开任何面。⚠ 从**刚拉起**的 app 上跑(905:真返回键那几格)。
 // 会写库:只写**默认空间**(main)—— 10 枚标签、13 张待办、4 条随记(一条改过、一条进回收站),名字 / 正文都带 `PICKST` 记号;
@@ -36,7 +36,7 @@
 //     那一格自带一趟反证:把那一排手动滚回开头 ⇒ 判据当场不成立,再重画 ⇒ 又成立。
 //  ② T13④ 看大图层是把层临时摆出来量两枚钮(不真开一张图:播种不带图);层的开合手势不在本支(cdp-acceptance-android-viewer-close.js)。
 //  ③ T4 判的是 `:focus` 那一刻的计算样式;暗档只换令牌、不换规则,没另跑一遍。
-//  ④ T8「移动」子面要 ≥ 2 个空间、「挪到看板」要 ≥ 2 块看板才出得来:这台没有就记 SKIPPED(同形同一个 backBtn)。长文阅读页那两枚不在本支。
+//  ④ T8「移动」子面要 ≥ 2 个空间、「移到看板」要 ≥ 2 块看板才出得来:这台没有就记 SKIPPED(同形同一个 backBtn)。长文阅读页那两枚不在本支。
 //  ⑤ 横放 / 平板的样子不在本支(board-wide / wide-engine 在截图台上守)。
 // @cdp-run driver
 import { execFile } from "node:child_process";
@@ -76,7 +76,6 @@ const KNIVES = {
   topics: ".tname{white-space:normal!important;overflow-wrap:anywhere!important}.tcount::after{content:none!important}",
   sub: "[data-sub-back]{display:none!important}",
   dots: "#search-results .chip::before{content:none!important}",
-  gap: "details.notes:not([open])+.set-list{margin-top:22px!important}",
   viewer: ".viewer-del,.viewer-close{display:inline-block!important;min-height:0!important;line-height:normal!important}.viewer-close{min-height:40px!important}",
   about: "#about>.k,#about>.v{min-height:0!important}",
 };
@@ -407,7 +406,7 @@ const main = async () => {
       await clearBar();
       if (await evalJs(`document.querySelector("#timeline .panel")!==null`)) await back();
 
-      // 历史 / 移动 / 挪到看板(走「更多…」菜单进)
+      // 历史 / 移动 / 移到看板(走「更多…」菜单进)
       await mode("ideas");
       const viaMore = async (id, label, name, shot) => {
         if (!(await openPanel(id))) return step(`T8 ${name}(操作面没开成)`, false);
@@ -427,7 +426,7 @@ const main = async () => {
         return step(`T8 ${name}点「‹」⇒ 回主面`, await evalJs(mainPanel));
       };
       await viaMore(revId, "历史", "「历史」子面", "T8-sub-history");
-      await viaMore(revId, "移动", "「移动」子面", null);
+      await viaMore(revId, "移到别的空间", "「移动」子面", null);
       await viaMore(revId, "放进看板", "「放进看板」子面", null);
       if (await evalJs(`document.querySelector("#timeline .panel")!==null`)) await back();
     }
@@ -532,6 +531,9 @@ const main = async () => {
       await openPaneBy("#sync-toggle", "sync");
       const hy = await P(HEAD("sync"));
       step("T11〔刀〕同步面:没有虚线,页标题达标", headOk(hy), hy);
+      // 没开同步的空间先是两枚大选择(#165,不是药丸)⇒ 点进「已经在别的设备上用了」再量那几枚钮
+      await evalJs(`(()=>{const b=document.getElementById("sync-alt-pair");if(b && b.offsetParent)b.click();return 1})()`);
+      await sleep(400);
       const syncBtns = await P(`return [...document.querySelectorAll("#sync .row button")].filter(vis).map(b=>({text:b.textContent.trim().slice(0,14),h:R(b).h,w:R(b).w,radius:parseFloat(getComputedStyle(b).borderTopLeftRadius)}))`);
       step("T9〔刀〕同步面上看得见的钮都是全圆药丸(高 ≥ 44)", syncBtns.length >= 1 && syncBtns.every((b) => pill(b) && b.h >= 44), syncBtns);
       await snap("T9-sync");
@@ -560,9 +562,6 @@ const main = async () => {
       const sec = await P(`const hs=[...document.querySelectorAll("#settings-pane > h2")].filter(vis);const t=getComputedStyle(hs[0]),n=getComputedStyle(hs[1]);
         return {title:hs[0].textContent,sec:hs[1].textContent,tfs:parseFloat(t.fontSize),sfs:parseFloat(n.fontSize),tc:t.color,sc:n.color,soft:tok("--ink-soft"),ink:tok("--ink"),gap:R(hs[1]).t-R(hs[0]).b}`);
       step("T11〔刀〕「设置」与「外观」分出主次:节标题仍是小灰字(≤ 13px、--ink-soft),页标题比它大 ≥ 4px", sec.sec === "外观" && sec.sfs <= 13.5 && sec.sc === sec.soft && sec.tfs - sec.sfs >= 4 && sec.tc === sec.ink, sec);
-      const g = await P(`const d=document.querySelector("#settings-pane details.notes");const l=document.getElementById("settings-entries");const s=d.querySelector("summary");
-        return {open:d.open,gap:R(l).t-R(d).b,sumH:R(s).h,secGap:parseFloat(getComputedStyle(document.querySelectorAll("#settings-pane > h2")[1]).marginTop)}`);
-      step("T13③〔刀〕收着的「说明」到入口列表的缝 ≤ 12(钮自己那 44 的行高里字下面还空着十来像素,合起来 ≈ 别处的节距 22)", !g.open && g.gap <= 12 && g.gap >= 4 && g.sumH >= 44, g);
       await snap("T11-settings-home");
       await tap(`document.querySelector('#settings-pane [data-set-page="set-feedback"]')`, `!document.getElementById("set-feedback").hidden`);
       await sleep(400);
@@ -619,7 +618,7 @@ const main = async () => {
 
       // 从同步面进空间:页头写的是「同步」;从顶栏徽章直接开:没有那枚钮
       await openPaneBy("#sync-toggle", "sync");
-      if (!(await evalJs(`(()=>{const b=document.getElementById("sync-spaces-btn");return !!b&&b.getClientRects().length>0})()`))) step("T13① 同步 → 空间(这台同步面上没有「空间…」那枚 ⇒ 不判)", "skip");
+      if (!(await evalJs(`(()=>{const b=document.getElementById("sync-spaces-btn");return !!b&&b.getClientRects().length>0})()`))) step("T13① 同步 → 空间(#165 起只有非默认空间、没开同步时才有去「空间」的那行 ⇒ 不判)", "skip");
       else {
         await evalJs(`(()=>{document.getElementById("sync-spaces-btn").scrollIntoView({block:"center"});return 1})()`);
         await sleep(300);

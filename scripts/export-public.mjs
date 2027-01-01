@@ -141,6 +141,8 @@ const DENY = [
   "scripts/deploy-site-app.mjs",
   // #154:收反馈、回信那支。写着境外服务器的 root 地址和两边放反馈的目录(第一类),公开了也没法用。
   "scripts/feedback.mjs",
+  // 按账户号开通那支。同样写着境外服务器的 root 地址和令牌放在哪。
+  "scripts/grant.mjs",
 ];
 
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot })

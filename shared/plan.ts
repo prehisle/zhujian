@@ -47,7 +47,7 @@ export function dayText(iso: string, lang: "zh" | "en", withYear: boolean): stri
 }
 
 /** 官网开卖了没有。没开卖就不给「去付款」:那一页虽然写着还不能付,带着账户号打开却真能走到收银台。
- *  ⛔ 开卖那天翻成 true,连同 e2e/specs/account-140 的五处断言(#160)。 */
+ *  ⛔ 开卖那天翻成 true,连同 e2e/specs/account-140 英文那例的断言(#160)。 */
 const SELLING = false;
 
 /** 能不能自己付款:开卖了、没付过、到期了、或付的就是网页上卖的那一档(带到期日)。人手工设的、还没到期的不给:付款小服务不动那种
@@ -61,6 +61,11 @@ export function payable(a: AccountFace): boolean {
 export function payMatters(a: AccountFace): boolean {
   const due = expiryOf(a);
   return due === null || due.past || due.notice;
+}
+
+/** 到上限了:设备连满了、本月用超了、有效期快到或过了。中文界面这时才说「加客服微信」。`devices` = 名册里几台,没连着时不知道。 */
+export function atLimit(a: AccountFace, devices: number | null): boolean {
+  return (devices !== null && devices >= a.seat_quota) || overQuota(a) || (a.expires_at !== null && payMatters(a));
 }
 
 /** 付款的网页。账户号放在 `#` 后面:浏览器不会把它发给网站的服务器,由页面自己读。 */

@@ -2,7 +2,7 @@ import { $, expect, browser } from "@wdio/globals";
 import { boardGo, invoke, goNotebook, inboxShow } from "./support.js";
 
 // W3 走查修复(backlog 用户面 159)桌面第二波 · 搜索 / 筛选 / 回收站时刻 —— 走真后端(单空间就够)的那几条:
-//   A4   只在改过的旧版本里命中:结果卡标「命中改过的旧版本」、落点卡写一句去「历史」里看(WD-02)
+//   A4   只在改过的旧版本里命中:结果卡标「在以前改过的版本里」、落点卡写一句去「历史」里看(WD-02)
 //   A5   时间轴滚到深处再筛 / 打过滤词 = 回到筛出来那一串的最新那条(顶上);清掉筛选仍回原处(WD-03)
 //   A17  从搜索结果点进去、再点侧栏「搜索」回来,词、结果、滚动位置都还在(WD-28)
 //   Q8   随记页筛着时写「筛出 N 条」、看板写「筛出 N 张」(#116,在标题旁那排小块后面)、过滤词标红(WD-20)
@@ -44,11 +44,11 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
         box.value = "";
         box.dispatchEvent(new Event("input", { bubbles: true }));
       }
-      [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((p) => p.textContent.startsWith("所有"))?.click();
+      [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((p) => p.textContent.startsWith("全部"))?.click();
     });
   });
 
-  it("A4:只在旧版本里命中 → 结果卡标「命中改过的旧版本」,落点卡写一句去「历史」里看;当前命中不标", async () => {
+  it("A4:只在旧版本里命中 → 结果卡标「在以前改过的版本里」,落点卡写一句去「历史」里看;当前命中不标", async () => {
     const old = await invoke("capture_note", { content: `${TOK}-A4 青柠旧词 原来这么写` });
     await invoke("edit_note", { id: old, content: `${TOK}-A4 改过了,新版本里没那个词` });
     await invoke("capture_note", { content: `${TOK}-A4 现在就有 青柠旧词` });
@@ -56,7 +56,7 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
     await goNotebook("search");
     await search("青柠旧词");
     const badges = { old: await hitBadges("改过了"), now: await hitBadges("现在就有") };
-    expect(badges).toEqual({ old: [["随记", "命中改过的旧版本"]], now: [["随记"]] });
+    expect(badges).toEqual({ old: [["随记", "在以前改过的版本里"]], now: [["随记"]] });
 
     // 点旧版本那条:落点卡带常亮高亮,并写着那句旁注
     await browser.execute(() =>
@@ -322,7 +322,7 @@ describe("W3 159 · 搜索 / 筛选 / 回收站时刻(桌面第二波)", () => {
       box.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await browser.waitUntil(async () => browser.execute(() => document.querySelectorAll(".v-inbox mark.filter-hit").length === 0), { timeout: 8000 });
-    await browser.execute(() => [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((p) => p.textContent.startsWith("所有")).click());
+    await browser.execute(() => [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((p) => p.textContent.startsWith("全部")).click());
     await browser.waitUntil(async () => browser.execute(() => document.getElementById("idea-filter-count").hidden), { timeout: 8000 });
     await browser.waitUntil(async () => Math.abs((await listTop()) - deep) <= 2, {
       timeout: 5000,

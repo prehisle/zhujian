@@ -339,7 +339,7 @@ try {
   // ⑥ 乙的长文移到丙(目标配了、没看过)
   await reloadInto(B);
   await openReaderMore(b1id);
-  await clickDocsText("移动");
+  await clickDocsText("移到别的空间");
   await waitFor(`[...document.querySelectorAll("#docs-body button")].some((b) => b.textContent.trim() === "${PREFIX}丙")`, "目标空间那一枚");
   m = await mark();
   await clickDocsText(`${PREFIX}丙`);

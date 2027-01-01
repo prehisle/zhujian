@@ -142,6 +142,29 @@ jobs:
           echo "更新说明:$notes"
           node scripts/gen-android-update-manifest.mjs "$notes"
 
+      - name: 摆好要发布的那几个文件
+        run: |
+          ver=$(node -p "require('./android/package.json').version")
+          rel=android/src-tauri/gen/android/app/build/outputs/apk/universal/release
+          # 上传器要「这个目录里的文件恰好就是要发布的那几个」,而构建产物叫
+          # app-universal-release.apk、发布名要带版本号 ⇒ 在这儿改名一次,别让上传器去猜。
+          rm -rf upload-android && mkdir upload-android
+          cp "$rel/app-universal-release.apk" "upload-android/zhujian_${ver}_aarch64.apk"
+          cp "$rel/android.json" upload-android/android.json
+          # 官网「核对安装包」那枚链接指的就是这份(固定名、不带版本号,换名时盖掉上一版);
+          # 同 release.yml 那一步,⚠ 只防下载坏了、不防服务器被改。
+          (cd upload-android && sha256sum "zhujian_${ver}_aarch64.apk" > SHA256SUMS-android.txt)
+          cat upload-android/SHA256SUMS-android.txt
+
+      # #164:上传可能连不上服务器。先存一份,真传不上去就拿它从别处传,不用重编(重编出来就不是同一只包了)。
+      - name: 先存一份(传不上去时从别处传)
+        uses: actions/upload-artifact@v7
+        with:
+          name: upload-android
+          overwrite: true
+          if-no-files-found: error
+          path: upload-android
+
       - name: 配置 SSH(受限 deploy key)
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -158,17 +181,6 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          ver=$(node -p "require('./android/package.json').version")
-          rel=android/src-tauri/gen/android/app/build/outputs/apk/universal/release
-          # 上传器要「这个目录里的文件恰好就是要发布的那几个」,而构建产物叫
-          # app-universal-release.apk、发布名要带版本号 ⇒ 在这儿改名一次,别让上传器去猜。
-          rm -rf upload-android && mkdir upload-android
-          cp "$rel/app-universal-release.apk" "upload-android/zhujian_${ver}_aarch64.apk"
-          cp "$rel/android.json" upload-android/android.json
-          # 官网「核对安装包」那枚链接指的就是这份(固定名、不带版本号,换名时盖掉上一版);
-          # 同 release.yml 那一步,⚠ 只防下载坏了、不防服务器被改。
-          (cd upload-android && sha256sum "zhujian_${ver}_aarch64.apk" > SHA256SUMS-android.txt)
-          cat upload-android/SHA256SUMS-android.txt
           export ZJ_SSH_KEY="$HOME/.ssh/id_ed25519"
           export ZJ_UPLOAD_HOST="zjci@$(printf '%s' "$VPS_HOST" | tr -d '\r\n')"
           export ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates

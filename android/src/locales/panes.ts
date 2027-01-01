@@ -14,11 +14,11 @@ export const panes = defineMessages({
   "panes.trashLoadFailed": { zh: "没能读出回收站:{error}", en: "Could not load Trash: {error}" },
   "panes.trashEmpty": { zh: "回收站是空的。", en: "Trash is empty." },
   // 回收站里的「已删配图」一节(用户面 149)。
-  "panes.imagesTitle": { zh: "已删配图", en: "Deleted images" },
+  "panes.imagesTitle": { zh: "删掉的图片", en: "Deleted images" },
   "panes.imageRow": { zh: "图{n} · 删于 {when}", en: "Image {n} · deleted {when}" },
   "panes.imageNoText": { zh: "(没有文字)", en: "(no text)" },
   "panes.purgeImageQ": { zh: "彻底删除这张图?删了就找不回来了", en: "Delete this image forever? It cannot be recovered" },
-  "panes.restoredImage": { zh: "已还原到原编号", en: "Restored to its original number" },
+  "panes.restoredImage": { zh: "已还原,编号没变", en: "Restored with its original number" },
   "panes.emptyTrashYes": { zh: "清空", en: "Empty" },
   // 159(W3 走查 Q1):回收站一页分「随记」「任务」两段,各数各的、各自清空;确认句说清清的是哪一段、几条、几张配图。
   "panes.secIdeas": { zh: "随记", en: "Notes" },
@@ -29,7 +29,7 @@ export const panes = defineMessages({
   "panes.emptyTasks": { zh: "清空卡片回收站", en: "Empty cards trash" },
   "panes.whatNotes": { zh: "{n} 条", en: "{n} {n|item|items}" },
   "panes.whatTasks": { zh: "{n} 张卡片", en: "{n} {n|card|cards}" },
-  "panes.whatImages": { zh: "{m} 张配图", en: "{m} {m|image|images}" },
+  "panes.whatImages": { zh: "{m} 张图片", en: "{m} {m|image|images}" },
   "panes.whatBoth": { zh: "{items}和 {images}", en: "{items} and {images}" },
   "panes.emptyIdeasQ": { zh: "清空随记回收站?这一段的 {what}会彻底删掉,找不回来(卡片那段不动)", en: "Empty the notes trash? {what} here will be deleted forever (the cards section stays)" },
   "panes.emptyTasksQ": { zh: "清空卡片回收站?这一段的 {what}会彻底删掉,找不回来(随记那段不动)", en: "Empty the cards trash? {what} here will be deleted forever (the notes section stays)" },
@@ -65,9 +65,9 @@ export const panes = defineMessages({
   // 159 / W3 Q12:回收站里的命中说清原来是什么(同桌面 search.statusTrashKind)。
   "panes.hitTrashKind": { zh: "回收站 · {kind}", en: "Trash · {kind}" },
   // 159 / W3 A4(WM-06):只在改过的旧版本里命中(同桌面 search.oldVersionHit)。
-  "panes.oldVersionHit": { zh: "命中改过的旧版本", en: "Matched an earlier version" },
+  "panes.oldVersionHit": { zh: "在以前改过的版本里", en: "In an earlier version" },
   // 159 / W3 Q8(WM-15):结果头上写条数(同桌面 search.matchCount)。
-  "panes.searchCount": { zh: "{n} 条匹配", en: "{n} {n|match|matches}" },
+  "panes.searchCount": { zh: "找到 {n} 条", en: "{n} found" },
   // 159 / W3 A20:范围补上长文与任务(同桌面 search.idleHint)。有结果时也挂在条数后面(A4)。
   "panes.searchPrompt": { zh: "随记、长文、卡片、归档、回收站,还有改过的旧版本,都会一起搜。", en: "Notes, long-form, cards, the archive, the trash and past versions are all searched." },
   // 159 / W3 A14:从搜索点进回收站 / 归档,那一条在读的这一会儿不在了。
@@ -76,5 +76,5 @@ export const panes = defineMessages({
   // 901(用户拍板的原话,⛔ 一个字别改):没结果时多说一句怎么办;有多个空间时再接 searchOtherSpaces 那句(独立的键)。
   "panes.searchNoHit": { zh: "没有找到「{q}」。换个词,或者少打几个字试试。", en: "Nothing found for “{q}”. Try another word, or a shorter one." },
   "panes.searchOtherSpaces": { zh: "这里只搜现在这个空间。想搜别的空间,先切过去。", en: "Only the current space is searched; switch spaces to search the others." },
-  "panes.searchFailed": { zh: "搜索失败:{error}", en: "Search failed: {error}" },
+  "panes.searchFailed": { zh: "这次没搜成:{error}", en: "The search didn't work: {error}" },
 });

@@ -28,8 +28,8 @@ export const chrome = defineMessages({
   "notebook.joinPreparing": { zh: "准备中…", en: "Preparing…" },
   "notebook.joinPairing": { zh: "正在配对…", en: "Pairing…" },
   "notebook.joinBooting": { zh: "正在取回账户里的内容…", en: "Fetching account data…" },
-  "notebook.joinPublishing": { zh: "正在落成空间…", en: "Setting up the space…" },
-  "notebook.joinIntegrating": { zh: "正在装入空间列表…", en: "Adding to the space list…" },
+  "notebook.joinPublishing": { zh: "正在建这个空间…", en: "Setting up the space…" },
+  "notebook.joinIntegrating": { zh: "快好了,正在放进空间列表…", en: "Adding to the space list…" },
   "notebook.joinBootingProgress": { zh: "正在取回账户里的内容 {received} / {total} MB", en: "Fetching account data {received} / {total} MB" },
   "notebook.joinWarnSuffix": { zh: "(注意:{warnings})", en: " (note: {warnings})" },
   "notebook.joinedStay": { zh: "已加入空间「{name}」{warn}。先把正在写的保存好,再从空间菜单切过去", en: "Joined space “{name}”{warn}; save or clear what you are editing, then switch over from the space menu" },
@@ -37,9 +37,9 @@ export const chrome = defineMessages({
   // 161 / W4 Q13 ★①:加入回执旁那枚「改名」(没起过名 / 和这台某本同名时),直达空间菜单的改名那一行。
   "notebook.renameGo": { zh: "改名", en: "Rename" },
   "notebook.joinSpace": { zh: "加入空间(输入配对码)…", en: "Join a space (enter a pairing code)…" },
-  "notebook.joinHint": { zh: "对方账户里的那一本会加到这台电脑上,变成一个新空间,现在这个空间不受影响。要是想让现在这一本和对方的合成一本,就用侧栏「同步」里的「用配对码加入」。", en: "This adds the other account's notebook to this computer as a new space; the current space is not affected. To merge the notebook you are in now with that account (contents from both sides combined), use “Join with a pairing code” under Sync in the sidebar instead." },
+  "notebook.joinHint": { zh: "这台上会多一个空间,你现在这个不受影响。想合成一个,去「同步」点「已经在别的设备上用了」。", en: "This adds a new space on this computer; the one you are in now isn't affected. To merge them into one, use “I already use it on another device” under Sync." },
   // W4 A22(WD-13):「用配对码加入」那枚钮只在主空间、还没开同步时才有 —— 别的时候不再叫人去找它。
-  "notebook.joinHintNoMerge": { zh: "对方账户里的那一本会加到这台电脑上,变成一个新空间。现在这个空间不受影响,两本各是各的,不会合到一起。", en: "This adds the other account's notebook to this computer as a new space; the current space is not affected, and the two stay separate." },
+  "notebook.joinHintNoMerge": { zh: "这台上会多一个空间。你现在这个不受影响,两个不会合到一起。", en: "This adds a new space on this computer. The one you are in now isn't affected, and the two stay separate." },
   "notebook.join": { zh: "加入", en: "Join" },
   "notebook.cancel": { zh: "取消", en: "Cancel" },
   "notebook.resetSpace": { zh: "重置当前空间…", en: "Reset current space…" },
@@ -53,7 +53,7 @@ export const chrome = defineMessages({
   "notebook.newSpace": { zh: "+ 新建空间", en: "+ New space" },
   "notebook.newSpacePh": { zh: "空间名,比如「家庭」", en: "Space name (e.g. “Family”)" },
   "notebook.spaceCreated": { zh: "空间建好了,现在就能记。想在几台设备上同步,到「同步」里创建账户。", en: "Space created. You can start noting right away. To sync across devices, create an account under Sync." },
-  "notebook.renameSpace": { zh: "重命名当前空间", en: "Rename current space" },
+  "notebook.renameSpace": { zh: "给当前空间改名", en: "Rename current space" },
   "notebook.renameSpacePh": { zh: "新名字", en: "New name" },
   // W3 159 / Q6(WD-17):切空间、改空间名做完都说一声(此前只有新建空间说话)。
   "notebook.switchedTo": { zh: "已切到「{name}」", en: "Switched to “{name}”" },
@@ -91,7 +91,7 @@ export const chrome = defineMessages({
   "main.tagUnsynced": { zh: "已不再同步", en: "No longer syncing" },
   // 161 / W4 Q13 ★① = A44(WP-07 / X-01):主空间从没起过名时屏上叫「默认空间」,可这个名字不跟着走 —— 别的设备加入后叫「未命名空间 · XXXX」。空间菜单里标出来;⛔ 不落名字(space-entry-plan §3.6)。
   "notebook.unnamedMark": { zh: "(未起名)", en: " (no name yet)" },
-  "notebook.unnamedMarkTitle": { zh: "这一本还没起过名。「默认空间」只是这台上的叫法,别的设备加入后,看到的是「未命名空间 · 四位码」。想在哪儿都叫同一个名,点「重命名当前空间」起一个。", en: "This notebook has never been named: “Default” is only what this computer calls it; on a device that joins it, it shows as “Unnamed space · code”. To have one name everywhere, use “Rename current space”." },
+  "notebook.unnamedMarkTitle": { zh: "这个空间还没起名,别的设备上会显示「未命名空间 · 四位码」。点「重命名当前空间」给它起一个。", en: "This space has no name yet; other devices show it as “Unnamed space · code”. Use “Rename current space” to give it one." },
   "hotkeyMenu.actionsTitle": { zh: "操作(点开,或悬停卡片按 / 键)", en: "Actions (click to open, or hover the card and press /)" },
   "zoom.badge": { zh: "界面字号 {percent}%{limit}", en: "Text size {percent}%{limit}" },
   // 621:半角括号是本仓家风(zh 值里紧贴汉字的括号 171 处半角、全角只有这两条),收齐。

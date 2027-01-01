@@ -2,7 +2,7 @@ import { browser, $, expect } from "@wdio/globals";
 import { boardAction, boardGo, boardMenuHas, cornerMenuHas, goNotebook, inboxAction, invoke, openCompose, tryInvoke, boardMore } from "./support.js";
 
 // 多看板第 3 段(multiboard-plan §6 / §9 格 3):桌面侧栏看板组、新建看板、列管理里的两个角色、
-// 挪到看板、收容区、归档册按看板筛。
+// 移到看板、收容区、归档册按看板筛。
 //
 // ⭐ 断言口径**落库为准**(`list_boards` / `list_board_columns` / `list_tasks` 是 core 的读模型,DOM 只是投影);
 // DOM 那半只断「这一面长成了用户拍的样子」(渐进式披露:单看板时侧栏不展开,用户 2026-11-11 拍)。
@@ -101,7 +101,7 @@ describe("多看板 · 桌面", () => {
     await browser.execute((name) => {
       document.querySelector(".bn-new input").value = name;
       document.querySelector('.bn-tpl[data-tpl="one"]').click();
-      [...document.querySelectorAll(".bn-new .bcm-btn")].find((x) => x.textContent.trim() === "建好").click();
+      [...document.querySelectorAll(".bn-new .bcm-btn")].find((x) => x.textContent.trim() === "新建").click();
     }, READ);
     await browser.waitUntil(async () => (await boards()).some((b) => b.title === READ), { timeout: 8000 });
     const b = (await boards()).find((x) => x.title === READ);
@@ -121,7 +121,7 @@ describe("多看板 · 桌面", () => {
     expect(st).toEqual({ cols: 1, single: true, parentSubOn: true, activeSub: READ });
   });
 
-  it("纯分类看板:新卡落它的那一列;卡上没有「完成 / 归档」,有「挪到看板」;列头没有「全部归档」", async () => {
+  it("纯分类看板:新卡落它的那一列;卡上没有「完成 / 归档」,有「移到看板」;列头没有「全部归档」", async () => {
     await openCompose();
     await browser.execute((v) => {
       document.querySelector("#compose-input").value = v;
@@ -132,15 +132,15 @@ describe("多看板 · 桌面", () => {
     await browser.waitUntil(async () => browser.execute((c) => [...document.querySelectorAll(".tcard")].some((x) => x.textContent.includes(c)), CARD), { timeout: 8000 });
     expect(await boardMenuHas(CARD, "完成")).toBe(false);
     expect(await boardMenuHas(CARD, "归档")).toBe(false);
-    expect(await boardMenuHas(CARD, "挪到看板")).toBe(true);
+    expect(await boardMenuHas(CARD, "移到看板")).toBe(true);
     await expect($(".seal-all-slot")).not.toExist();
     // core 同拒:这块看板没有完成列
     const r = await tryInvoke("seal_done_tasks", { boardId: b.id });
     expect(r.ok).toBe(false);
   });
 
-  it("⋯「挪到看板 ▸ 任务」→ 落「任务」的落点列首", async () => {
-    await boardAction(CARD, ["挪到看板", "任务"]);
+  it("⋯「移到看板 ▸ 任务」→ 落「任务」的落点列首", async () => {
+    await boardAction(CARD, ["移到看板", "任务"]);
     await browser.waitUntil(async () => (await taskByTitle(CARD))?.status === "todo", { timeout: 8000 });
     const order = (await tasks()).filter((t) => t.status === "todo").map((t) => t.title);
     expect(order[0]).toBe(CARD);
@@ -257,7 +257,7 @@ describe("多看板 · 桌面", () => {
     expect(grp).toContain("列已删除");
     // 收容卡没有完成 / 归档,只有挪出去与删除
     expect(await boardMenuHas(HELD, "完成")).toBe(false);
-    await boardAction(HELD, ["挪到看板", "任务"]);
+    await boardAction(HELD, ["移到看板", "任务"]);
     await browser.waitUntil(async () => (await taskByTitle(HELD))?.status === "todo", { timeout: 8000 });
     await browser.waitUntil(async () => !(await $("#board-nav .bn-holding").isExisting()), { timeout: 8000 });
   });

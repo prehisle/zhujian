@@ -13,8 +13,10 @@ import { listen } from "@tauri-apps/api/event";
 import { cancelScan, HAS_SCANNER, scanQrContent, writeClipboard } from "./platform";
 // 渠道接缝(651):加入 / 建账户的地址框从没连上过时预填哪台(161 / W4 Q3)。
 import { ASK_OTHER_SERVER, PAY_ON_SITE, SITE_URL, SYNC_DEFAULT_URL, SYNC_SERVERS } from "./channel";
+import { encodeQR } from "qr";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type AccountFace, dayText, expiryOf, overQuota, payable, payMatters, payPage, sizeText } from "../../shared/plan";
+import { WECHAT } from "../../shared/feedback";
+import { type AccountFace, atLimit, dayText, expiryOf, overQuota, payable, payMatters, payPage, sizeText } from "../../shared/plan";
 import {
   getCurrentSpace,
   sinvoke,
@@ -85,6 +87,8 @@ type Deps = {
   hasDirtyDraft: () => boolean;
   /** 当前空间进 / 出初始同步(122):时间轴空态要换话术,main 借此重投影一次。 */
   onBootingChange: () => void;
+  /** 开空间页(同步页的子页,返回键回到这里)。 */
+  openSpaces: () => void;
   /** 「这台已不在这个账户里」变了(161 / W4 Q12):随记页顶那一条、空间页那一行的标、同步面底下那枚「空间…」由 main 重画。 */
   onGoneChange: () => void;
   /** 「已加入空间」回执上那枚「改名」(161 / W4 Q13):开空间页、当前那一行进改名态(main 的 renamingSpace 住那边)。 */
@@ -344,7 +348,9 @@ export function renderSync(s: SyncStatus) {
   } else {
     const err = s.error ? `<div class="err">${errHtml(s.error)}</div>` : "";
     const peers = s.state === "online" ? esc(t("sync.peersOnline", { n: s.peers_online })) : "";
-    const plan = s.account ? planNotices(s.account).map((x) => `<p class="fine">${esc(x)}</p>`).join("") : "";
+    const lines = s.account ? planNotices(s.account) : [];
+    if (lines.length > 0 && byWechat(s)) lines.push(t("plan.homeMore"));
+    const plan = lines.map((x) => `<p class="fine">${esc(x)}</p>`).join("");
     $("sync-state").innerHTML = `<b>${esc(STATE_LABEL[s.state] ?? s.state)}</b>${peers}${err}${warns}${plan}`;
   }
   $("sync-gone").hidden = gone === null;
@@ -358,25 +364,12 @@ export function renderSync(s: SyncStatus) {
   $("sync-reconnect-row").hidden = !(reconnectable || (s.state === "connecting" && offlineSeenIn === space && gone === null));
   ($("sync-reconnect-btn") as HTMLButtonElement).disabled = !reconnectable;
   $("sync-join").hidden = s.configured;
-  // 未配置态的路数按空间分(space-entry-plan §4):main 保留「一主两辅」(装机
-  // onboarding:扫码/输码把本机并进已有账户);**非 main 只有创号一条路**——
-  // 「把别处的账户带过来」的入口是空间面板的「加入空间」,不在这里。
+  // 两条路按空间分(space-entry-plan §4):第二条「已经在别的设备上用了」只在 main(装机 onboarding,把这台并进已有账户);
+  // **非 main 只有创号一条路**——「把别处的账户带过来」是空间页的「加入空间」,底下那行指过去。
   const isMain = getCurrentSpace() === "main";
-  // ⚠ 两个条件**都要**:非 main 空间没有这条路(space-entry-plan §4),
-  // 而没有扫码器的端(658 之前的鸿蒙;今天两端都有)连 main 上也没有 —— 那时只剩「输码」那半。
-  (($("sync-scan-btn").parentElement) as HTMLElement).hidden = !isMain || !HAS_SCANNER;
   $("sync-alt-pair").hidden = !isMain;
-  $("sync-get-desktop").hidden = !isMain; // 124:电脑版去哪儿下(只在「连接电脑」这条路在的时候说)
-  $("sync-get-desktop").textContent = t("shell.syncGetDesktop", { site: new URL(SITE_URL).host });
-  // 471(用户面 33 第③格):`ghost` 是「这是辅路」的视觉记号。没有扫码器的端(658 前的鸿蒙)
-  // 主路整行已经摘掉,输码**就是**这一屏唯一的配对入口 —— 还长着辅路的样子就是排版在
-  // 说另一件事(主按钮位置空着、剩两条像文字链)。⇒ 那时它按主按钮画。
-  // ⛔ 刻意**不**顺手把输码表单也自动摊开(那是空间面「加入空间」的形,那一屏的
-  //   「输码加入」按钮整个不在;这一屏两条辅路互斥折叠,摊开一条 = 得替用户先选一条)。
-  $("sync-alt-pair").classList.toggle("ghost", HAS_SCANNER);
-  const altCreate = $("sync-alt-create") as HTMLButtonElement;
-  altCreate.textContent = isMain ? t("sync.altCreateMain") : t("sync.altCreateOther");
-  altCreate.classList.toggle("ghost", isMain);
+  $("sync-from-other").hidden = isMain;
+  ($("sync-alt-create").firstElementChild as HTMLElement).textContent = isMain ? t("sync.pickFirst") : t("sync.pickFirstHere");
   $("sync-boot").hidden = s.state !== "booting";
   // 还没收到本空间这一轮的进度事件 ⇒ 进度字显等待句、条归零(用户面 131;与桌面 paintBoot 同口径)。
   // 按空间记:切到另一个也在引导的空间时,上一个空间的进度不许留在块里;离开 booting 即清。
@@ -455,6 +448,7 @@ function renderAccount(s: SyncStatus, gone: GoneWhy | null): void {
     $("sync-pay-btn").classList.toggle("ghost", !payMatters(a));
     $("sync-pay-btn").dataset.url = url;
   }
+  $("sync-more").hidden = !(a && gone === null && byWechat(s) && atLimit(a, s.roster?.length ?? null));
   // 注销只有管理设备能做(服务器照样把关)。做不了时不给钮、说为什么(同设备名单 A7 那一行)。
   const why =
     s.roster === null
@@ -468,10 +462,15 @@ function renderAccount(s: SyncStatus, gone: GoneWhy | null): void {
   closePaid = a?.tier === "plus" && expiryOf(a)?.past === false;
 }
 
-/** 这个账户去哪付款;`null` = 不给付款钮。只有官方那两台服务器上的账户、官网下载的那一份才给。 */
+/** 中文界面不提付款:想多连几台就加客服微信,由我们开通。自己搭的服务器不归我们开,不说。 */
+function byWechat(s: SyncStatus): boolean {
+  return currentLang() === "zh" && findServer(s.server_url ?? "") !== undefined;
+}
+
+/** 这个账户去哪付款;`null` = 不给付款钮。只有英文界面、官方那两台服务器上的账户、官网下载的那一份才给。 */
 function payUrl(s: SyncStatus, a: AccountFace): string | null {
   const official = findServer(s.server_url ?? "");
-  if (!PAY_ON_SITE || !official || !payable(a) || s.account_id === null) return null;
+  if (!PAY_ON_SITE || !official || currentLang() === "zh" || !payable(a) || s.account_id === null) return null;
   return payPage(SITE_URL, currentLang(), s.account_id, official.kind === "site" ? "app" : "cool");
 }
 
@@ -508,26 +507,52 @@ type SecondaryMode = null | "pair" | "create";
 let secondary: SecondaryMode = null;
 
 function renderSecondary() {
-  $("sync-manual").hidden = secondary !== "pair";
+  $("sync-join-step").hidden = secondary !== "pair";
   $("sync-create").hidden = secondary !== "create";
-  $("sync-server-row").hidden = secondary === null;
+  $("sync-alt-pair").setAttribute("aria-expanded", String(secondary === "pair"));
+  $("sync-alt-create").setAttribute("aria-expanded", String(secondary === "create"));
+  renderServerRow();
 }
 
-/** 点一条辅路:同一条再点 = 收起(连码带上次那句失败一起清,161 / W4 A50);从收着到展开 = 地址框照 Q3 重新预填。 */
+/** 服务器那一组只有一份,跟着摊开的那条路走。建账户:默认收成一行「服务器:官方(…)」,点「更改…」才摊开(同桌面 902 F6;
+ *  预选的不是官方那两台就直接摊开,别把「连的是别处」藏起来)。输码:得照老设备显示的选,一直摊着;扫码用不着(码里带着)。 */
+let serverOpen = false;
+function renderServerRow(): void {
+  const row = $("sync-server-row");
+  const input = $("sync-server") as HTMLInputElement;
+  const typing = secondary === "pair" && !$("sync-manual").hidden;
+  const official = findServer(input.value);
+  const line = secondary === "create" && !serverOpen && official !== undefined;
+  $("sync-server-line").hidden = !line;
+  if (line) $("sync-server-official").textContent = t("sync.serverOfficialLine", { host: new URL(official.url).host });
+  row.hidden = !(typing || (secondary === "create" && !line));
+  if (typing) $("sync-manual").prepend(row);
+  else if (secondary === "create") $("sync-server-line").after(row);
+}
+
+/** 输码那张小表开不开。 */
+function showTyping(on: boolean): void {
+  $("sync-manual").hidden = !on;
+  $("sync-type-btn").setAttribute("aria-expanded", String(on));
+  renderServerRow();
+}
+
+/** 点一条路:同一条再点 = 收起(连码带上次那句失败一起清,161 / W4 A50);从收着到展开 = 地址框照 Q3 重新预填。 */
 function toggleSecondary(mode: "pair" | "create"): void {
-  if (secondary === mode) {
-    resetSecondary();
-    return;
-  }
-  if (secondary === null) prefillServer($("sync-server") as HTMLInputElement);
+  const again = secondary === mode;
+  resetSecondary();
+  if (again) return;
+  prefillServer($("sync-server") as HTMLInputElement);
   secondary = mode;
   renderSecondary();
 }
 
 function resetSecondary() {
   secondary = null;
+  serverOpen = false;
   ($("sync-code") as HTMLInputElement).value = "";
   clearFormErr();
+  showTyping(!HAS_SCANNER); // 没有扫码器的端输码就是唯一那条路,直接摊着
   renderSecondary();
 }
 
@@ -820,8 +845,11 @@ async function doCreateAccount() {
 // 出码区走到哪一步(#146,同桌面 renderPair)。码活着(live)= 只有码、没有钮:那一场配对在 core 里,再点只会被拒「已有配对在进行中」。
 // 配成了 / 没成 = 这串码用掉了 / 作废了 ⇒ 码收起、只留那句话,钮回来(没成叫「重新出码」:另一台的报错就让人来找它,A42)。
 // ⚠ asking(要码那一问还在路上)也要记:码刚交出来连接就断的话,「没成」的事件可能比码先到这一页 —— 那时的码到手就是死的,不许再画。
-type PairStage = "none" | "asking" | "live" | "failed" | "done";
+type PairStage = "none" | "pick" | "asking" | "live" | "failed" | "done";
 let pairStage: PairStage = "none";
+/** 新设备是手机还是电脑:手机扫码、电脑输码。同一串码,只是这一页怎么说(同桌面)。 */
+type NewKind = "phone" | "pc";
+let pairKind: NewKind = "phone";
 
 function paintPair(stage: PairStage, note = "") {
   pairStage = stage;
@@ -829,13 +857,21 @@ function paintPair(stage: PairStage, note = "") {
   btn.hidden = stage === "live";
   btn.disabled = stage === "asking";
   btn.textContent = stage === "asking" ? t("sync.requestingCode") : stage === "failed" ? t("sync.pairAgain") : t("sync.addDevice");
-  $("sync-pair-out").hidden = stage === "none" || stage === "asking";
+  $("sync-pair-pick").hidden = stage !== "pick";
+  $("sync-pair-out").hidden = stage === "none" || stage === "pick" || stage === "asking";
   $("sync-pair-live").hidden = stage !== "live";
   $("sync-pair-note").textContent = note;
 }
 
-async function doInviteDevice() {
+/** 手机给二维码,码收在「扫不了?看配对码」后面;电脑直接给服务器和码。 */
+function showTypedCode(on: boolean): void {
+  $("sync-pair-typed").hidden = !on;
+  $("sync-pair-show").hidden = on;
+}
+
+async function doInviteDevice(kind: NewKind) {
   const target = getCurrentSpace();
+  pairKind = kind;
   paintPair("asking");
   try {
     // 码与服务器地址由后端同 runtime 原子取(实现审 M3),不从状态缓存拼。
@@ -845,6 +881,17 @@ async function doInviteDevice() {
     // 161 / W4 Q16(WP-25):写几点失效,不只写「10 分钟内有效」。从回执到手这一刻起算(服务器开槽比这一刻早一点 ⇒
     // 时刻只到分钟、秒数舍掉,宁早不晚)。⛔ 不另加「复制配对码」那类钮(码加地址就能进账户,别鼓励往聊天里贴)。
     const until = fmtTimeOfDay(new Date(Date.now() + PAIR_TTL_MS).toISOString());
+    const site = new URL(SITE_URL).host;
+    const steps =
+      kind === "phone"
+        ? [t("sync.stepPhone", { site }), t("sync.stepOpen"), t("sync.stepScan")]
+        : [t("sync.stepPc", { site }), t("sync.stepOpen"), t("sync.stepType")];
+    $("sync-pair-steps").innerHTML = steps.map((x) => `<li>${esc(x)}</li>`).join("");
+    const qr = $("sync-pair-qr");
+    qr.hidden = kind !== "phone";
+    // 载荷同桌面出的那枚(parsePairQr 认的就是它):扫到即自动加入,一个字不用输。
+    qr.innerHTML = kind === "phone" ? encodeQR(JSON.stringify({ zhujian: "pair", v: 1, server, code }), "svg") : "";
+    showTypedCode(kind === "pc");
     $("sync-pair-kv").innerHTML = (
       [
         [t("sync.pairServer"), serverText(server)],
@@ -857,7 +904,8 @@ async function doInviteDevice() {
       )
       .join("");
     $("sync-pair-copy").dataset.copy = t("sync.pairCopyText", { server, code });
-    paintPair("live", t("sync.pairNote", { until }));
+    $("sync-pair-keep").textContent = t("sync.pairKeep", { until });
+    paintPair("live");
   } catch (err) {
     showErr(err);
     paintPair("none");
@@ -918,6 +966,13 @@ export function initSync(d: Deps): void {
       doJoinSpace(p.server, p.code);
     }).catch((e) => showError(errMsg(e))),
   );
+  // 同步页那条路:没有扫码器的端摘掉扫码那两枚,输码那张表直接摊着(resetSecondary)。
+  if (!HAS_SCANNER) {
+    ($("sync-scan-btn").parentElement as HTMLElement).hidden = true;
+    ($("sync-type-btn").parentElement as HTMLElement).hidden = true;
+    $("sync-join-note").textContent = t("sync.joinNoteNoScan");
+  }
+  resetSecondary();
   // OH-d/D3:没有扫码器的端(658 前的鸿蒙;今天没有这样的端,路留着)—— 那一行两枚按钮(「扫码加入」+ 切换用的「输码加入」)
   // 整个不渲染,输码表单**直接摊开**。⛔ 别只禁用扫码钮:那样这一端会剩一个点不动的
   // 主按钮和一个用来展开表单的次按钮,而表单本来就该是唯一那条路。
@@ -951,6 +1006,13 @@ export function initSync(d: Deps): void {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !$("sync-info").hidden) askAccount();
   });
+  ($("more-wechat") as HTMLInputElement).value = WECHAT;
+  $("more-wechat-copy").addEventListener("click", () => {
+    writeClipboard(WECHAT).then(
+      () => showBar(t("feedback.wechatCopied"), true),
+      () => showError(t("feedback.copyFailed")),
+    );
+  });
   $("sync-pay-btn").addEventListener("click", () => {
     void openUrl($("sync-pay-btn").dataset.url!).catch((err) => showErr(err));
   });
@@ -979,7 +1041,24 @@ export function initSync(d: Deps): void {
   // 换了服务器 = 上一次那句失败说的已经不是这台了(Q4)。
   $("sync-server").addEventListener("input", clearFormErr);
   $("sync-server-pick").addEventListener("click", clearFormErr);
-  $("sync-invite-btn").addEventListener("click", () => void doInviteDevice());
+  $("sync-server-change").addEventListener("click", () => {
+    serverOpen = true;
+    renderServerRow();
+  });
+  $("sync-type-btn").addEventListener("click", () => {
+    showTyping(!!$("sync-manual").hidden);
+    if (!$("sync-manual").hidden) $("sync-join-btn").scrollIntoView({ block: "nearest" }); // 摊开的框和「加入」常在屏外
+  });
+  $("sync-from-other").addEventListener("click", () => deps.openSpaces());
+  $("sync-pair-reverse").addEventListener("click", () => deps.openSpaces());
+  // 「添加设备」先问是手机还是电脑,再点一次收起;没成之后这枚叫「重新出码」,接着刚才那一种。
+  $("sync-invite-btn").addEventListener("click", () => {
+    if (pairStage === "failed") void doInviteDevice(pairKind);
+    else paintPair(pairStage === "pick" ? "none" : "pick");
+  });
+  $("sync-kind-phone").addEventListener("click", () => void doInviteDevice("phone"));
+  $("sync-kind-pc").addEventListener("click", () => void doInviteDevice("pc"));
+  $("sync-pair-show").addEventListener("click", () => showTypedCode(true));
   $("sync-pair-copy").addEventListener("click", () => {
     const text = $("sync-pair-copy").dataset.copy ?? "";
     // 696:改走平台接缝 —— 安卓 WebView 的 `navigator.clipboard` 恒拒(判据在 platform.ts)。

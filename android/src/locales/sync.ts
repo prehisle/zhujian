@@ -2,7 +2,7 @@
 import { defineMessages } from "./entry";
 
 export const sync = defineMessages({
-  "sync.stateOff": { zh: "还没开启", en: "Off" },
+  "sync.stateOff": { zh: "还没打开", en: "Off" },
   "sync.stateConnecting": { zh: "连接中…", en: "Connecting…" },
   "sync.stateBooting": { zh: "初始同步中…", en: "Initial sync…" },
   // 161 / W4 Q15(WP-16 / X-08):在线 / 离线取电脑现有的叫法,两端逐字同;在线时后面接 sync.peersOnline。
@@ -22,14 +22,41 @@ export const sync = defineMessages({
   "sync.turnOff": { zh: "关掉同步", en: "Turn sync off" },
   "sync.turnedOff": { zh: "同步关掉了,笔记都还在这台上", en: "Sync is off; your notes are still on this device" },
   "sync.goneKeep": { zh: "这台上的内容都还在。以后在这台记的,也只留在这台。", en: "Everything on this device is still here; what you note from now on stays only on this device." },
-  "sync.goneRejoin": { zh: "想重新加入的话,先把只有这台上才有的那几条复制出来,再到「空间」里给这一本点「⋯」→「重置」,然后输入配对码加入。", en: "To rejoin: first copy out the entries that exist only on this device, then in Spaces tap “⋯” on this notebook → Reset, and join again with a pairing code." },
-  // 161 / W4 Q2(WM-14 / WM-17):没开同步时第一屏那几句(指南原话搬过来)。
-  // 165 / W5 A34(WM-07):「这台手机」→「这台设备」(平板上也是这几句;安卓平板同病)。
-  "sync.introOff": { zh: "平时你记的东西只存在这台设备上,卸载了就没了;想留一份,去 设置 → 备份。想在别的设备上也看到,就打开同步:内容会先在这台上加密再发出去,服务器看不到你写了什么。", en: "Your notes normally live only on this device and are gone if you uninstall; to keep a copy, use Settings → Backup. To see them on your other devices too, turn on sync: everything is encrypted here before it leaves, and the server can't see what you wrote." },
-  // 同上,没有备份这条路的端(鸿蒙,HAS_SAF_BRIDGE = false)那一句:⛔ 别指去「设置 → 备份」(那一节在这一端只说「这一端还没有备份」)。
-  "sync.introOffNoBackup": { zh: "平时你记的东西只存在这台设备上,卸载了就没了,这个版本还不能备份。想在别的设备上也看到,就打开同步:内容会先在这台上加密再发出去,服务器看不到你写了什么。", en: "Your notes normally live only on this device and are gone if you uninstall; this build can't make backups yet. To see them on your other devices too, turn on sync: everything is encrypted here before it leaves, and the server can't see what you wrote." },
+  "sync.goneRejoin": { zh: "想重新加入的话,先把只有这台上才有的那几条复制出来,再到「空间」里给它点「⋯」→「重置」,然后输入配对码加入。", en: "To rejoin: first copy out the entries that exist only on this device, then in Spaces tap “⋯” → Reset on this space, and join again with a pairing code." },
   // Q2 / Q3:地址框下那一行,跟着框里的值说(预填的是这台最近一次连上的那台,从没连过才是官方那台)。
   // 115:选服务器那一组(几选一 + 下面一行说明;选「其他」才露地址框)。{host} 从代码里来 ⇒ 国内渠道的包里没有境外那台的地址。
+  // #165:没打开同步、添加设备这几屏,两端同一个摆法、同一句话(登记在 check-i18n-drift 的 CROSS_END_KEYS)。⛔ 改一边就改两边。
+  "sync.intro": { zh: "打开同步,手机和电脑上看到的就是同一份。内容会先在这台上加密再发出去,服务器看不到你写了什么。", en: "Turn on sync and your phone and computer show the same notes. Everything is encrypted on this device before it leaves; the server can't read what you write." },
+  "sync.pickFirst": { zh: "这是第一台", en: "This is my first device" },
+  "sync.pickFirstHere": { zh: "给这个空间打开同步", en: "Turn on sync for this space" },
+  "sync.pickFirstSub": { zh: "建一个账户,别的设备之后再加进来", en: "Create an account; add your other devices afterwards" },
+  "sync.pickJoin": { zh: "已经在别的设备上用了", en: "I already use it on another device" },
+  "sync.pickJoinSub": { zh: "把这台加进去,两边的内容会合到一起", en: "Add this device; what's on both gets merged" },
+  "sync.fromOther": { zh: "想把别的设备上的空间加到这台?去「空间」", en: "Want a space from another device on this one? Go to Spaces" },
+  "sync.createNote": { zh: "账户的钥匙只在你自己的设备上,服务器那边没有。要是这台丢了,又没有别的设备和备份,账户就找不回来了。所以建好以后,尽快再加一台。", en: "The account key exists only on your devices, never on the server. If this device is lost and you have no other device and no backup, the account can't be recovered, so add a second device soon." },
+  "sync.serverOfficialLine": { zh: "服务器:官方({host})", en: "Server: official ({host})" },
+  "sync.serverChange": { zh: "更改…", en: "Change…" },
+  "sync.createAccount": { zh: "创建账户", en: "Create account" },
+  "sync.pickKind": { zh: "新设备是手机还是电脑?", en: "Is the new device a phone or a computer?" },
+  "sync.kindPhone": { zh: "手机或平板", en: "Phone or tablet" },
+  "sync.kindPhoneSub": { zh: "用它扫一下二维码", en: "Scan a QR code with it" },
+  "sync.kindPc": { zh: "电脑", en: "Computer" },
+  "sync.kindPcSub": { zh: "在那台上输一串配对码", en: "Enter a pairing code on it" },
+  "sync.stepPhone": { zh: "装好朱简:安卓去 {site},鸿蒙去应用市场", en: "Install Zhujian: Android from {site}, HarmonyOS from AppGallery" },
+  "sync.stepPc": { zh: "装好朱简,下载在 {site}", en: "Install Zhujian from {site}" },
+  "sync.stepOpen": { zh: "打开「同步」,点「已经在别的设备上用了」", en: "Open Sync and choose “I already use it on another device”" },
+  "sync.stepScan": { zh: "扫下面的二维码", en: "Scan the QR code below" },
+  "sync.stepType": { zh: "照下面的选好服务器,填上配对码", en: "Choose the server and enter the pairing code shown below" },
+  "sync.cantScan": { zh: "扫不了?看配对码", en: "Can't scan? Show the pairing code" },
+  // 这几句说的是这一端自己的事,和另一端有意不同。
+  "sync.introOff": { zh: "不打开的话,内容只存在这台上,卸载了就没了。想留一份,去「设置 → 备份」。", en: "Without sync, your notes live only on this device and go when you uninstall. To keep a copy, go to Settings → Backup." },
+  "sync.introOffNoBackup": { zh: "不打开的话,内容只存在这台上,卸载了就没了,这个版本还不能备份。", en: "Without sync, your notes live only on this device and go when you uninstall; this version has no backup yet." },
+  "sync.joinNote": { zh: "在那台上打开「同步」,点「添加设备」,再点「手机或平板」,用这台扫它显示的二维码。这台上原来的内容会留着,两边合到一起。", en: "On that device, open Sync, choose “Add device”, then “Phone or tablet”, and scan the QR code it shows. What's already on this device is kept, and the two get merged." },
+  "sync.joinNoteNoScan": { zh: "在那台上打开「同步」,点「添加设备」,照它显示的填在这里。这台上原来的内容会留着,两边合到一起。", en: "On that device, open Sync, choose “Add device”, and copy what it shows here. What's already on this device is kept, and the two get merged." },
+  "sync.scan": { zh: "扫二维码", en: "Scan QR code" },
+  "sync.typeCode": { zh: "扫不了?输入配对码", en: "Can't scan? Enter the pairing code" },
+  "sync.pairKeep": { zh: "{until} 前有效,只能用一次。那台取完内容之前,先停在这一页,别熄屏。", en: "Valid until {until}, one use only. Stay on this page with the screen on until the other device has fetched everything." },
+  "sync.pairDone": { zh: "新设备加入了,正在从这台取回全部内容。那台上出现「初始同步完成」或「已加入空间…」就好了,在那之前先别离开这一页。", en: "The new device has joined and is fetching everything from this one. It is done once it shows “Initial sync complete” or “Joined space…”; stay on this page until then." },
   "sync.serverSite": { zh: "官网版", en: "Website" },
   "sync.serverStore": { zh: "应用商店版", en: "App store" },
   "sync.serverOther": { zh: "其他", en: "Other" },
@@ -43,8 +70,6 @@ export const sync = defineMessages({
   "sync.frozen": { zh: "有设备的同步记录和这边对不上,已经先停下和它的同步:{list}。这种情况要人工处理,请到「反馈」里告诉我。", en: "Some devices' sync history doesn't match this one, so syncing with them has been stopped: {list}. This needs to be sorted out by hand: please tell me through Feedback." },
   // 878:对端版本较新(core `status.skew`,sync-protocol §5.3 许诺的那句);同桌面 sync.skewWarn,两端逐字同。
   "sync.skewWarn": { zh: "另一台设备装的朱简比这台新。把这台也更新一下,就能接着同步。", en: "Another device has a newer Zhujian. Update this one too and syncing will continue." },
-  "sync.altCreateMain": { zh: "没有其他设备?创建新账户", en: "No other device? Create an account" },
-  "sync.altCreateOther": { zh: "开启多端同步(创建账户)", en: "Turn on sync (create an account)" },
   "sync.infoAccount": { zh: "账户号", en: "Account ID" },
   "sync.copyAccount": { zh: "复制账户号", en: "Copy account ID" },
   "sync.accountCopied": { zh: "账户号已复制", en: "Account ID copied" },
@@ -69,20 +94,23 @@ export const sync = defineMessages({
   "plan.payAgain": { zh: "再付一年,台数和每月流量就回来。", en: "Pay for another year to get the devices and monthly data back." },
   "plan.goPay": { zh: "去付款", en: "Go to payment" },
   "plan.goPayMore": { zh: "再付一年", en: "Pay for another year" },
+  // 中文界面不显示价格也不给付款钮(用户 2026-12-31 定):到上限了才说一句加客服微信,由我们按账户号开通。英文值不会显示。
+  "plan.more": { zh: "想多连几台,或者每月用量不够,就加我的客服微信,把账户号发给我,我帮你开。", en: "Need more devices or data? Send me your account number and I will set it up." },
+  "plan.homeMore": { zh: "想多连几台、多一些用量,到「账户」里加客服微信找我。", en: "For more devices or data, see Account." },
   "plan.close": { zh: "注销账户…", en: "Delete account…" },
   "plan.closeOffline": { zh: "想注销账户,得先连着服务器。", en: "To delete the account, this device has to be connected to the server first." },
   "plan.closeNotAdmin": { zh: "想注销账户,去带「管理」徽章的那台上做(「设备名单」里看得到是哪台)。", en: "To delete the account, do it on a device with the “Admin” badge (see Devices)." },
   "plan.closeQ": { zh: "注销这个账户?", en: "Delete this account?" },
   "plan.closeL1": { zh: "服务器上这个账户的登记、设备名单、还没送到的加密内容都会删掉,找不回来,账户号也不能再用。", en: "The server deletes this account's record, its device list, and any encrypted content not yet delivered. This cannot be undone, and the account ID can't be used again." },
   "plan.closeL2": { zh: "笔记一条不少,都留在各台设备上;只是它们之后不再互相同步。所以先等几台都同步完,再来注销。", en: "Your notes all stay on each device, but the devices stop syncing with each other. So let them finish syncing first." },
-  "plan.closePaid": { zh: "付过的剩余时间也一起没了;付款还不到 14 天的,会全额退给你。", en: "The paid time you have left goes too; if you paid less than 14 days ago, you get a full refund." },
+  "plan.closePaid": { zh: "剩下的有效期也一起没了;付过款、还不到 14 天的,会全额退给你。", en: "The time you have left goes too; if you paid less than 14 days ago, you get a full refund." },
   "plan.closeYes": { zh: "注销账户", en: "Delete account" },
   "plan.closed": { zh: "账户已注销,笔记都还在这台上", en: "Account deleted; your notes are still on this device" },
   "sync.needServer": { zh: "先填服务器地址", en: "Enter the server address first" },
   "sync.needCode": { zh: "先填配对码", en: "Enter the pairing code first" },
   "sync.joining": { zh: "加入中…", en: "Joining…" },
   "sync.join": { zh: "加入", en: "Join" },
-  "sync.connectedNameHint": { zh: "连上了,正在初始同步…(到「空间」里可以给这一本起个名字)", en: "Connected, initial sync running… (you can name this space in the Spaces panel)" },
+  "sync.connectedNameHint": { zh: "连上了,正在初始同步…(到「空间」里可以给它起个名字)", en: "Connected, initial sync running… (you can name this space in the Spaces panel)" },
   "sync.connected": { zh: "连上了,正在初始同步…", en: "Connected, initial sync running…" },
   "sync.noCamera": { zh: "朱简还不能用相机,所以扫不了码。可以手动输入配对码,或者到系统设置里允许朱简用相机。", en: "No camera permission, so scanning is unavailable. Enter the pairing code by hand, or grant Zhujian camera access in system settings." },
   // 125:没有相机 / 被别的应用占着 / 扫到一半断了。{why} 是系统的原话。
@@ -101,22 +129,13 @@ export const sync = defineMessages({
   "sync.joined": { zh: "已加入空间「{name}」{warn}", en: "Joined space “{name}”{warn}" },
   // 161 / W4 Q13 ★①(A44):回执写明这一本在这台叫什么(名字怎么来的不动,space-entry-plan §3.6);旁边一枚「改名」。
   "sync.joinedUnnamed": { zh: "已加入空间。对方没给它起过名字,这里先叫「{name}」{warn}", en: "Joined the space. The other side never named it, so here it is called “{name}” for now{warn}" },
-  "sync.joinedTwin": { zh: "已加入空间「{name}」,这台上原来也有一本叫这个名字{warn}", en: "Joined space “{name}”, which has the same name as a notebook already on this device{warn}" },
+  "sync.joinedTwin": { zh: "已加入空间「{name}」,这台上原来也有一个空间叫这个名字{warn}", en: "Joined space “{name}”, which has the same name as a space already on this device{warn}" },
   "sync.joinedStay": { zh: "已加入空间「{name}」。先把正在写的保存好,再到「空间」里切过去{warn}", en: "Joined space “{name}”; save what you are editing, then switch over from the Spaces list{warn}" },
   "sync.creating": { zh: "创建中…", en: "Creating…" },
-  "sync.createAccount": { zh: "创建新账户", en: "Create an account" },
   "sync.requestingCode": { zh: "申请配对码…", en: "Requesting a code…" },
   "sync.pairServer": { zh: "服务器", en: "Server" },
   "sync.pairCode": { zh: "配对码", en: "Pairing code" },
   "sync.pairCopyText": { zh: "服务器地址:{server}\n配对码:{code}", en: "Server: {server}\nPairing code: {code}" },
-  // ⚠ 这句给的是**电脑端**的路,措辞与桌面可见文案逐字对齐(「同步」= 侧栏那枚钮、
-  // 「用配对码加入」= 桌面 sync.joinLink 那一行的后半句、「空间…」= shell.spacesEntry、「加入空间」=
-  // notebook.joinSpace)。⛔ 别写成「点左上角的「空间」」—— 那枚徽章**只有一个空间时
-  // 整个藏起**(notebook.ts::refreshSpaceEntry),而那正是收到配对码那台电脑的常态。
-  // ⚠ 这句给的是**另一台**的路,措辞与桌面可见文案逐字对齐(「同步」= 侧栏 / 顶栏那枚钮、
-  // 「用配对码加入」= 桌面 sync.joinLink 那一行的后半句与本端 shell.syncAltPair、「加入空间(输入配对码)」= 桌面 notebook.joinSpace 与本端
-  // shell.joinAlt)。161 / W4(WM-15 / N-3):此前只写电脑那条路,对方是另一部手机时对不上;Q16:写几点失效。
-  "sync.pairNote": { zh: "在另一台设备上打开朱简的「同步」。它没开过同步,就点「用配对码加入」;已经有自己的账户了,就走「空间」→「加入空间(输入配对码)」。服务器和配对码照上面两行填。对方加入并完成初始同步之前,先别切换空间,别点「全部同步」,也别让这台熄屏或退到后台。配对码 {until} 前有效,只能用一次。", en: "On the other device, open Sync in Zhujian: if it has never set up sync, choose “Join with a pairing code”; if it already has its own account, go to its Spaces → “Join a space (enter a pairing code)” instead. Fill in both the server and the pairing code as shown above. While the code is out and the other side is doing its initial sync, do not switch spaces or run Sync all, and keep this device awake in the foreground. The code expires at {until} and can be used once." },
   "sync.pairAgain": { zh: "重新出码", en: "Issue a new code" },
   "sync.addDevice": { zh: "添加设备", en: "Add device" },
   "sync.bootProgress": { zh: "正在取回账户里的内容 {received} / {total}", en: "Fetching account data {received} / {total}" },
@@ -127,7 +146,6 @@ export const sync = defineMessages({
   "sync.bootWaiting": { zh: "正在等另一台设备把内容发过来…", en: "Waiting for another device to send your content…" },
   "sync.snapshotDone": { zh: "内容收齐了({total}),正在检查并存进来…", en: "Everything received ({total}), checking and saving…" },
   "sync.snapshotProgress": { zh: "正在接收内容 {received} / {total}({pct}%)", en: "Receiving content {received} / {total} ({pct}%)" },
-  "sync.pairDone": { zh: "新设备加入了,正在取回全部内容。这台看不到它取到哪儿了,等那边的同步状态不再是「初始同步中…」,就可以离开这一页。", en: "The new device has joined the account and is now fetching everything; this device can't see its progress. Once its sync status no longer says “Initial sync…”, you can leave this page." },
   "sync.pairFailed": { zh: "配对没成:{detail}", en: "Pairing didn't go through: {detail}" },
   // 设备管理面(identity-plan §5.8/§5.9;android/src/devices.ts)。⚠ 两端各一份独立字典、
   // 键空间独立;这一族与桌面同名的键**刻意不进** CROSS_END_KEYS —— 端间措辞可以各自随
@@ -144,12 +162,12 @@ export const sync = defineMessages({
   // 服务器那条「至少留一台」照旧,这里只是不让人下了决心再被拒)。
   "devices.lastAdminNoLeave": { zh: "账户里只有这一台管理设备,还不能退出。先把另一台设成管理设备,再来退。", en: "This is the account's only admin device, so it can't leave; to leave, first make another device an admin." },
   // 161 / W4 Q16(WP-15 后半):没起名的设备只有一串编号,认不出哪台是哪台 ⇒ 那一行下面说一句去哪儿起名。
-  "devices.unnamedHint": { zh: "在那台的 设置 → 本机别名 起个名就好认了", en: "Give it a name under Settings → Device alias on that device to tell it apart" },
-  "devices.unnamedHintSelf": { zh: "在 设置 → 本机别名 给这台起个名就好认了", en: "Give this device a name under Settings → Device alias to tell it apart" },
+  "devices.unnamedHint": { zh: "在那台的 设置 → 设备名 起个名就好认了", en: "Give it a name under Settings → Device name on that device to tell it apart" },
+  "devices.unnamedHintSelf": { zh: "在 设置 → 设备名 给这台起个名就好认了", en: "Give this device a name under Settings → Device name to tell it apart" },
   // 权限差别此前只在行上表达(没权限的按钮不显示)—— 非管理设备看到的是一张什么都点不了
   // 的名单,不知道是自己没权限还是功能没做(用户面 121;与桌面同句)。
   "devices.whoCanRemove": { zh: "只有带「管理」徽章的设备能移除别的设备,其他设备只能自己退出。", en: "Only devices with the “Admin” badge can remove other devices; any other device can only leave on its own." },
-  "devices.badgeThis": { zh: "本机", en: "This device" },
+  "devices.badgeThis": { zh: "这台", en: "This device" },
   "devices.badgeAdmin": { zh: "管理", en: "Admin" },
   // 161 / W4 A30(WM-22):照指南叫「完整编号」。
   "devices.copyId": { zh: "复制完整编号", en: "Copy full ID" },
@@ -166,7 +184,7 @@ export const sync = defineMessages({
   "devices.removeL2": { zh: "它上面已经有的内容还在,不会被删掉。", en: "Everything already on that device stays there." },
   // 161 / W4 A38(WP-02):移除确认照指南一句不省 —— 与桌面同键同句(CROSS_END_KEYS);此前两端都漏了第三条与「移除不够」。
   "devices.removeKeys": { zh: "配对时给它的账户密钥,还有它手里那份完整的内容,都收不回来。", en: "The account key it received when pairing, and the complete copy it holds, cannot be taken back either." },
-  "devices.removeL3": { zh: "如果它和你的设备连着同一个 wifi:名单里的其他设备从服务器取到新名单后,就会断开和它的直连。一般马上就断,网络不好可能要几分钟;哪台一直取不到名单,就可能还和它直接同步着。", en: "If it is on the same wifi: every device still on the list drops its direct local-network link to it as soon as that device can fetch the current list from the server; usually at once, or a few minutes later on a poor connection; a device that cannot fetch the list may keep syncing with it directly." },
+  "devices.removeL3": { zh: "在同一个 Wi-Fi 下,其他设备取到新名单才会和它断开。一般马上就断,网络不好可能要几分钟;一直取不到,就可能还和它同步着。", en: "On the same Wi-Fi, each remaining device disconnects from it once it fetches the new list: usually at once, a few minutes on a poor connection. A device that can't fetch the list may keep syncing with it." },
   "devices.removeL4": { zh: "它要是还有没同步出来的内容,先让它联网同步完,再移除。以后想重新加入,得先清空它那边的数据,只有它才有的内容就找不回来了。", en: "If it still holds unsynced content, let it come online and finish syncing first; rejoining requires wiping its data, and anything only it had will be lost." },
   "devices.removeIsolate": { zh: "要是设备丢了,或者有人要彻底离开,光移除不够,因为它手里还有密钥。这时得把整个账户重置,所有设备重新配对、换一把新密钥。需要这么做,写信告诉我:", en: "To cut it off completely (a lost device, or someone leaving for good), removing is not enough: it already holds the key, so the whole account has to be reset (every device pairs again with a new account key). To do that, write to me:" },
   "devices.removeIsolateGo": { zh: "反馈", en: "Feedback" },

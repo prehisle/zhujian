@@ -304,7 +304,7 @@ const main = async () => {
       const a = await evalJs(SHEET);
       step("S2 真点「更多…」⇒ 屏底升起菜单层、遮罩在", n > 0 && a.open && a.scrim, { tapTry: n, open: a.open });
       step("S2 卡片里的操作面原样是第一层(没有「返回」、没有删除)", !!a.panel && a.panel.join() === "edit,tags,promote,more" && a.panelCard === noteId, a.panel);
-      const want = ["留言", "转成长文", "复制", "复制链接", "历史", ...(spaceN >= 2 ? ["移动"] : []), "删除"];
+      const want = ["留言", "转成长文", "复制", "复制链接", "历史", ...(spaceN >= 2 ? ["移到别的空间"] : []), "删除"];
       const got = a.labels.filter((l) => l !== "放进看板"); // 看板那一枚按库里有几块放得进卡的看板出,不在本支的播种里
       step("S2 随记(改过)的菜单:项目与次序同原来那一面,没有「返回」", J(got) === J(want), { got: a.labels, want });
       step("S2 一行一项、左对齐、行高 ≥ 48、行间有细线", a.minH >= 48 && a.lefts.length === 1 && a.align.join() === "left" && a.lines, a);
@@ -353,8 +353,8 @@ const main = async () => {
       await openMore();
       const t = await evalJs(SHEET);
       // S4:有「完成」那一枚的待办,「留言」让进这张菜单的最上面(第一层四枚封顶)
-      const wantT = ["留言", "复制", "复制链接", ...(spaceN >= 2 ? ["移动"] : []), "撤回为随记", "删除"];
-      step("S2 待办(没改过、在落点列)的菜单:「留言」在最上面,没有「转成长文 / 历史 / 归档」,有「撤回为随记」", J(t.labels.filter((l) => l !== "挪到看板")) === J(wantT), { got: t.labels, want: wantT });
+      const wantT = ["留言", "复制", "复制链接", ...(spaceN >= 2 ? ["移到别的空间"] : []), "撤回为随记", "删除"];
+      step("S2 待办(没改过、在落点列)的菜单:「留言」在最上面,没有「转成长文 / 历史 / 归档」,有「撤回为随记」", J(t.labels.filter((l) => l !== "移到看板")) === J(wantT), { got: t.labels, want: wantT });
       step("S2 只有「删除」是危险色的字(「撤回为随记」能反悔,和别的一样墨色)", J(t.warn) === J(["删除"]), t.warn);
       await snap("S2-sheet-task");
       await tap(`[...document.querySelectorAll("#more-list .ms-item")].find(b=>b.textContent==="撤回为随记")`, closed);
@@ -459,9 +459,9 @@ const main = async () => {
       await openSettings();
       const h = await evalJs(HOME);
       const wantH2 = ["设置", "外观", "配色", "界面字号", "语言"];
-      const wantRows = ["反馈", "空间", "压缩大图", "截止提醒", "本机别名", "备份", "关于", "诊断"];
+      const wantRows = ["反馈", "空间", "压缩大图", "截止提醒", "设备名", "备份", "关于", "诊断"];
       step("S3 首页只剩这几节:设置 / 外观 / 配色 / 界面字号 / 语言", J(h.h2) === J(wantH2), h.h2);
-      step("S3 其余各收成一行入口,次序:反馈 / 空间 / 压缩大图 / 截止提醒 / 本机别名 / 备份 / 关于 / 诊断", J(h.rows) === J(wantRows), h.rows);
+      step("S3 其余各收成一行入口,次序:反馈 / 空间 / 压缩大图 / 截止提醒 / 设备名 / 备份 / 关于 / 诊断", J(h.rows) === J(wantRows), h.rows);
       step("S3 入口行高 ≥ 48", h.rowH >= 48, { rowH: h.rowH });
       step("S3 「反馈」那一行在页最上面、不用划就看得见(⛔ 国内安卓商店的硬门槛)", h.feedback, h);
       step("S3 重的那几节不在首页上(压缩 / 提醒 / 别名 / 备份 / 关于 / 检查更新)", h.heavy.length === 0 && h.pages.length === 0, h);

@@ -27,7 +27,7 @@ pub struct DeviceEntry {
 }
 
 /// 全量设备名册,按 device_id 排序(跨端收敛,不用问服务器)。
-/// 同时喂三处:本机别名设置、条目署名翻译、将来的成员列表 UI。
+/// 同时喂三处:设备名设置、条目署名翻译、将来的成员列表 UI。
 pub fn device_roster(conn: &Connection) -> Result<Vec<DeviceEntry>, String> {
     let mut stmt = conn
         .prepare("SELECT device_id, alias FROM device_profile ORDER BY device_id")

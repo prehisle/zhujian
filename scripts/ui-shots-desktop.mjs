@@ -55,7 +55,7 @@ const argv = process.argv.slice(2);
 const outDir = argv.find((a) => !a.startsWith("--"));
 if (!outDir) {
   console.error(
-    "用法: node scripts/ui-shots-desktop.mjs <产物目录> [--only <子串[,子串…]>] [--seed-lang zh|en] [--scale N] [--port N]\n" +
+    "用法: node scripts/ui-shots-desktop.mjs <产物目录> [--only <子串[,子串…]>] [--seed-lang zh|en] [--scale N] [--tz 时区] [--port N]\n" +
       "  例: node scripts/ui-shots-desktop.mjs .zjshots/619/desktop",
   );
   process.exit(1);
@@ -77,6 +77,8 @@ const empty = argv.includes("--empty");
 const SEED_LANG = flag("--seed-lang", "zh");
 const SCALE = Number(flag("--scale", "1"));
 if (!(SCALE > 0 && SCALE <= 4)) throw new Error(`--scale 要在 (0, 4] 之间:${SCALE}`);
+// --tz Asia/Shanghai:页面按这个时区显示钟点。给别人看的图用它(半夜拍出来的「02:04」不好看);默认跟这台电脑。
+const TZ = flag("--tz", null);
 if (!["zh", "en"].includes(SEED_LANG)) throw new Error(`--seed-lang 只认 zh / en:${SEED_LANG}`);
 // 默认 9224 而不是 desktop-cdp.mjs 那个 9223:两支同时跑时不抢口。
 const PORT = Number(flag("--port", "9224"));
@@ -192,6 +194,7 @@ class Cdp {
       if (this.ws === ws) this.ws = null; // 下一条命令自动重连(reload 偶尔会断)
     });
     this.ws = ws;
+    if (TZ) await this.send("Emulation.setTimezoneOverride", { timezoneId: TZ });
   }
   async send(method, params = {}) {
     if (!this.ws) await this.connect();

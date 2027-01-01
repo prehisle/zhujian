@@ -4,7 +4,7 @@ import { defineMessages } from "./entry";
 
 export const importing = defineMessages({
   "import.title": { zh: "从别的软件导入", en: "Import from another app" },
-  "import.sub": { zh: "把文字贴进来,或者选一个别的软件导出来的文件(CSV、JSON、文本)。会先给你看清单,没问题再导入,导错了也能撤回。", en: "Paste text, or choose a file exported from another app (CSV, JSON or text). You see the list before anything is added, and you can undo it." },
+  "import.sub": { zh: "贴文字,或者选别的软件导出来的文件。会先给你看清单,导错了也能撤回。", en: "Paste text, or choose a file exported from another app (CSV, JSON or text). You see the list before anything is added, and you can undo it." },
   "import.open": { zh: "导入…", en: "Import…" },
   "import.lead": { zh: "可以直接贴文字,一行算一条;也可以选一个别的软件导出来的文件(CSV、JSON、文本)。", en: "Paste text, one item per line, or choose a file exported from another app (CSV, JSON or text)." },
   "import.guide": { zh: "各家怎么导出来", en: "How to export from each app" },
@@ -32,13 +32,13 @@ export const importing = defineMessages({
   "import.withTags": { zh: "带上原来的清单和标签({names})", en: "Keep the original lists and tags ({names})" },
   "import.names": { zh: "{names},还有 {n} 个", en: "{names} and {n} more" },
   "import.listSep": { zh: "、", en: ", " },
-  "import.tagAll": { zh: "都挂上标签", en: "Tag them all" },
+  "import.tagAll": { zh: "都打上标签", en: "Tag them all" },
   "import.tagAllPh": { zh: "可以不填", en: "Optional" },
 
   // 照实说的几行(没有的不写)
   "import.tooMany": { zh: "一次最多导入 {n} 条,先把文件分成几份吧", en: "At most {n} items at a time; split the file first" },
   "import.have": { zh: "{n} 条已经有了,跳过", en: "{n} already here, skipped" },
-  "import.long": { zh: "{n} 条太长,不搬", en: "{n} too long, left out" },
+  "import.long": { zh: "{n} 条太长,没有导入", en: "{n} too long, left out" },
   "import.newTags": { zh: "会新建 {n} 个标签:{names}", en: "{n} new {n|tag|tags}: {names}" },
   "import.readMdy": { zh: "「3/4/2026」读成 3 月 4 日", en: "“3/4/2026” is read as March 4" },
   "import.readDmy": { zh: "「3/4/2026」读成 4 月 3 日", en: "“3/4/2026” is read as April 3" },

@@ -5,7 +5,7 @@ export const docs = defineMessages({
   "docs.title": { zh: "长文", en: "Long-form" },
   // 165 / W5 Q14:同「+ 新建任务」带加号(两端同句)。
   "docs.new": { zh: "+ 新建长文", en: "+ New long-form" },
-  "docs.loadFailed": { zh: "读取失败", en: "Failed to load" },
+  "docs.loadFailed": { zh: "没能读出来", en: "Couldn't load this" },
   // 165 / W5 Q15(WD-27):长文页头的「回收站」,开的是随记那只(长文删了进的就是它)。
   "docs.trash": { zh: "回收站", en: "Trash" },
   "docs.trashTitle": { zh: "删掉的随记、长文和图片都在这里", en: "Deleted notes, long-form and images are all in this trash" },
@@ -26,7 +26,7 @@ export const docs = defineMessages({
   "docs.actCopyLink": { zh: "复制链接", en: "Copy link" },
   "docs.actMove": { zh: "移到别的空间", en: "Move to another space" },
   "docs.actDelete": { zh: "删除", en: "Delete" },
-  "docs.movePartialDone": { zh: "我已处理,解除", en: "Handled, dismiss" },
+  "docs.movePartialDone": { zh: "我处理好了", en: "I've handled it" },
   "docs.copied": { zh: "已复制", en: "Copied" },
   "docs.copiedLink": { zh: "已复制链接", en: "Link copied" },
   // 165 / W5 Q14:回收站只一个叫法(此前这句叫「随记回收站」,别处都叫「回收站」)。同随记删除那句(inbox.undoDeleted)。
@@ -56,7 +56,7 @@ export const docs = defineMessages({
   "docs.askDelNo": { zh: "不删", en: "Keep them" },
   "docs.emptyNotSaved": { zh: "一个字也没写,就没有建这篇", en: "Nothing written, so no doc was created" },
   "docs.imgGone": { zh: "图{n} 不在了(删掉了,或者本来就没有这张)", en: "Image {n} no longer exists (deleted, or never added)" },
-  "docs.imageNoDoc":{ zh: "这篇还没建成,图没挂上;先保存一次再贴", en: "This doc isn't created yet, so the image wasn't attached. Save once, then paste again." },
+  "docs.imageNoDoc":{ zh: "这篇还没建成,图没加上;先保存一次再贴", en: "This doc isn't created yet, so the image wasn't attached. Save once, then paste again." },
   "docs.modeEdit": { zh: "编辑", en: "Write" },
   "docs.modePreview": { zh: "预览", en: "Preview" },
   // 宽屏两栏中间那道能拖的缝(悬停提示 + 读屏名,同一句)

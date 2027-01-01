@@ -55,7 +55,7 @@
   // ---- 名单渲染 ----
   check("列出了设备", list.length >= 1, `${list.length} 行`);
   const badgeOf = (r) => [...r.querySelectorAll(".dev-badge")].map(txt);
-  const thisCount = list.filter((r) => badgeOf(r).includes("本机")).length;
+  const thisCount = list.filter((r) => badgeOf(r).includes("这台")).length;
   check("恰有一行带「本机」徽章", thisCount === 1, `${thisCount} 行`);
   const adminRows = list.filter((r) => badgeOf(r).includes("管理"));
   check("「管理」徽章只落在管理设备上(≤ 总行数)", adminRows.length <= list.length,
@@ -79,7 +79,7 @@
 
   // ---- 操作显隐(§5.3 三句话)+ §5.9 话术 ----
   const btns = [...opened.querySelectorAll(".row button")].map(txt);
-  const isThis = badgeOf(opened).includes("本机");
+  const isThis = badgeOf(opened).includes("这台");
   const anyAdmin = adminRows.length > 0;
   if (!anyAdmin) {
     // 存量账户未回填:整条用户面 fail-closed,**含自助退出**。
@@ -111,7 +111,7 @@
     check("第一拍升起底部固定确认条", !$("confirmbar").hidden, txt($("confirmbar-q")));
     check("确认条问句点名了是哪一台",
       txt($("confirmbar-q")).includes(sids[0]) ||
-        txt($("confirmbar-q")).includes("本机"),
+        txt($("confirmbar-q")).includes("这台"),
       txt($("confirmbar-q")));
     $("confirmbar-no").click(); // ⛔ 绝不按「确认」
     await sleep(250);

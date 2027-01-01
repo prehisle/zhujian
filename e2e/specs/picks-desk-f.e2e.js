@@ -9,14 +9,14 @@ import { boardAction, boardGo, clearInbox, goNotebook, inboxAction, inboxShow, i
 //     ⛔ 默认套件不碰真剪贴板:劫持 `navigator.clipboard.writeText` 让它拒(同 inbox-copy / deeplink 的形)。
 //  F5 随记页标签行两行折叠:「更多 N ▾」/「收起 ▴」、选中的不藏、记得住、拖卡片时自动展开、窗口变窄重算;
 //     不满两行时不出这枚钮。(看板的标签住在「筛选」弹层里,不折,#116。)
-//  F6 同步浮层:第一屏「创建账户」是唯一主钮、加入是一行淡字链接;创建屏两句常显、「平时你记的东西…」进「说明」折叠、
+//  F6 同步浮层(#165 重排):第一屏两枚一样大的选择;创建屏只剩一段话、没有折叠、
 //     服务器地址收成一行 +「更改…」。⛔ 这支绝不在地址框收着(= 官方地址)时点「创建」。
 //  F7 从备份恢复:三步(① 备份文件 ② 备份码 ③ 开始前要知道)、两只框有真 <label>、第 2 / 3 句在折叠「恢复之后会怎样」里。
 //  F8 归档册:库里 ≥ 2 块看板时筛选排恒出现、进册恒选当前看板(没有归档就是那句空态)、切「全部看板」挂来处名;
 //     册内重载不改选择;只有一块看板的库不出筛选排。
 // F2(自动备份钮改名)锚在 zz-backup-auto.e2e.js;F4(删卡片不再先问)锚在 board-revert / kbd-walk165-d1 / critique-desk-b。
 // 阴性对照(各拔一处,对应那一例红;读数在回报):F1 拔 inbox.ts / board.ts 的 editHint;F3 把 hotkey-menu.ts 的拒绝支
-// 换回不报 / 拔 toast.ts 的 `undoEl === null`(④ 红);F5 拔 filter-bar.ts 的 hideLast / 拖起展开;F6 把 renderCreate 的 noteFold 换回常显段落;F7 把 after 折叠拆回
+// 换回不报 / 拔 toast.ts 的 `undoEl === null`(④ 红);F5 拔 filter-bar.ts 的 hideLast / 拖起展开;F7 把 after 折叠拆回
 // 两段常显;F8 把 renderSealed 的 homeId 换回 null。
 
 const P = "取舍F-";
@@ -148,7 +148,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     await invoke("capture_note", { content: `${P}删掉的那条` });
     await inboxShow("ideas");
     await $(`.note*=${P}复制失败`).waitForExist({ timeout: 8000 });
-    const FULL = "复制失败:Error: 这次不让写";
+    const FULL = "没复制成:Error: 这次不让写";
     // 这句原话朱简不认识 ⇒ 全句那条后面跟着一枚「去反馈」(#154),所以是带钮的那种条
     const toasts = () => browser.execute(() => [...document.querySelectorAll(".undo-toast .undo-text, .copy-toast")].map((n) => n.textContent));
     const buttons = () => browser.execute(() => [...document.querySelectorAll(".undo-toast .undo-btn")].map((n) => n.textContent));
@@ -177,7 +177,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     });
     // ① 钮(顶栏「复制随记」):钮上是短的,全句在屏底
     await browser.execute(() => document.querySelector("#inbox-copy-slot .hbtn").click());
-    await browser.waitUntil(async () => (await browser.execute(() => document.querySelector("#inbox-copy-slot .hbtn").textContent)) === "复制失败", {
+    await browser.waitUntil(async () => (await browser.execute(() => document.querySelector("#inbox-copy-slot .hbtn").textContent)) === "没复制成", {
       timeout: 5000,
       interval: 100, // 钮上那句 1.2 秒后就还原
       timeoutMsg: "钮上没闪「复制失败」",
@@ -187,7 +187,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     await clearToasts();
     // ② ⋯ 菜单里点「复制」:那一行闪短的,全句在屏底
     await inboxAction(`${P}复制失败`, "复制");
-    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".hk-menu .hk-label")].some((l) => l.textContent === "复制失败"))) === true, {
+    await browser.waitUntil(async () => (await browser.execute(() => [...document.querySelectorAll(".hk-menu .hk-label")].some((l) => l.textContent === "没复制成"))) === true, {
       timeout: 5000,
       interval: 50, // 闪 0.9 秒菜单就收
       timeoutMsg: "菜单行里没闪「复制失败」",
@@ -198,7 +198,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     // ③ 单键 C(菜单没开):直接全句
     await press("复制失败", "c");
     await waitFull("单键 C");
-    expect(await toasts()).not.toContain("复制失败"); // 没有另出一条光秃秃的
+    expect(await toasts()).not.toContain("没复制成"); // 没有另出一条光秃秃的
     await clearToasts();
     // ④ 刚删了一条、【撤销】还在屏上时又复制失败:全句照出,⛔ 不许把那枚【撤销】顶掉(带钮的条全屏只有一条)
     await press("删掉的那条", "d");
@@ -297,7 +297,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
       expect(s.activeShown).toEqual([true]); // 选中的不藏
       expect(s.rows).toBeLessThanOrEqual(2);
       expect(s.stored).toBe("0");
-      // 清筛选(点「所有」)
+      // 清筛选(点「全部」)
       await browser.execute((sel) => document.querySelector(`${sel} .tf-pill`).click(), bar);
       await waitSt((s2) => s2.activeShown.length === 1 && s2.folded > 0, "清筛选后没回到收起态");
     });
@@ -352,7 +352,7 @@ describe("应用评审取舍 · 桌面 F 组", () => {
   });
 
   // ---------------------------------------------------------------- F6
-  it("F6:同步第一屏 —— 「创建账户」是唯一主钮,加入是一行淡字链接(整句可点、是真按钮)", async () => {
+  it("F6:同步第一屏 —— 两枚一样大的选择「这是第一台」「已经在别的设备上用了」,没有主钮、没有「空间…」", async () => {
     await goNotebook("inbox");
     expect((await invoke("sync_status")).configured).toBe(false); // 前置:未配置态才有这两屏
     await browser.execute(() => {
@@ -361,57 +361,46 @@ describe("应用评审取舍 · 桌面 F 组", () => {
     });
     await $(".sync-panel").waitForExist({ timeout: 5000 });
     const g = await browser.execute(() => {
-      const prim = [...document.querySelectorAll(".sync-panel .hbtn.primary")];
-      const link = document.querySelector(".sync-panel .sync-join-link");
-      const create = prim[0];
+      const picks = [...document.querySelectorAll(".sync-panel .sync-picks > button")];
+      const h = picks.map((b) => Math.round(b.getBoundingClientRect().height));
       return {
-        primary: prim.map((b) => b.textContent),
-        link: link ? { tag: link.tagName, text: link.textContent, isHbtn: link.classList.contains("hbtn"), below: link.getBoundingClientRect().top >= create.getBoundingClientRect().bottom } : null,
-        plainJoin: [...document.querySelectorAll(".sync-panel .hbtn")].some((b) => b.textContent === "用配对码加入"),
+        names: picks.map((b) => b.querySelector("b").textContent),
+        same: Math.abs(h[0] - h[1]) <= 1,
+        others: [...document.querySelectorAll(".sync-body button")].filter((b) => !picks.includes(b)).map((b) => b.textContent),
       };
     });
-    expect(g).toEqual({
-      primary: ["创建账户(第一台设备)"],
-      link: { tag: "BUTTON", text: "已有账户?用配对码加入", isHbtn: false, below: true },
-      plainJoin: false,
-    });
-    await browser.execute(() => document.querySelector(".sync-panel .sync-join-link").click());
-    await browser.waitUntil(async () => (await $$(".sync-panel .sync-input")).length === 2, { timeout: 5000, timeoutMsg: "点那行链接没进「用配对码加入」页" });
+    expect(g).toEqual({ names: ["这是第一台", "已经在别的设备上用了"], same: true, others: [] });
+    await browser.execute(() => document.querySelector('.sync-panel [data-pick="join"]').click());
+    await browser.waitUntil(async () => (await $$(".sync-panel .sync-input")).length === 2, { timeout: 5000, timeoutMsg: "点「已经在别的设备上用了」没进加入那一页" });
     await esc(); // 回首页
     await browser.waitUntil(async () => (await $$(".sync-panel .sync-input")).length === 0, { timeout: 5000 });
   });
 
-  it("F6:创建屏 —— 两句常显、「平时你记的东西…」在「说明」折叠里、服务器收成一行 +「更改…」,点了才摊开几选一;「创建」是主钮", async () => {
+  it("F6:创建屏 —— 只剩一段话、没有折叠;服务器收成一行 +「更改…」,点了才摊开几选一;「创建账户」是主钮", async () => {
     // 接着上一例:浮层开着、在首页;预填 = 官方地址(上一例清过 last-server)
-    await browser.execute(() => [...document.querySelectorAll(".sync-panel .hbtn.primary")].find((b) => b.textContent.startsWith("创建账户")).click());
+    await browser.execute(() => document.querySelector('.sync-panel [data-pick="first"]').click());
     await $(".sync-panel .sync-server-line").waitForExist({ timeout: 5000 });
     const g = await browser.execute(() => {
       const body = document.querySelector(".sync-panel .sync-body");
-      const notes = [...body.querySelectorAll(":scope > .sync-note")].map((p) => p.textContent);
-      const fold = body.querySelector(":scope > details.settings-notes");
       const line = body.querySelector(".sync-server-line");
-      const acts = [...body.querySelectorAll(".sync-actions button")].map((b) => ({ t: b.textContent, primary: b.classList.contains("primary") }));
       return {
-        notes,
-        fold: fold ? { open: fold.open, summary: fold.querySelector("summary").textContent, text: [...fold.querySelectorAll("p")].map((p) => p.textContent).join("") } : null,
+        notes: [...body.querySelectorAll(":scope > .sync-note")].map((p) => p.textContent),
+        folds: body.querySelectorAll("details").length,
         line: line.querySelector("span").textContent,
         change: { tag: line.querySelector(".sync-server-change").tagName, text: line.querySelector(".sync-server-change").textContent },
         inputs: body.querySelectorAll("input").length,
-        acts,
+        acts: [...body.querySelectorAll(".sync-actions button")].map((b) => ({ t: b.textContent, primary: b.classList.contains("primary") })),
       };
     });
-    expect(g.notes).toEqual([
-      "这台会是账户里的第一台设备,别的设备之后用配对码加入。",
-      "账户的钥匙只在你自己的设备上,服务器那边没有。要是这台丢了,又没有别的设备和备份,账户就找不回来了。",
-    ]);
-    expect(g.fold.open).toBe(false);
-    expect(g.fold.summary).toBe("说明");
-    expect(g.fold.text).toMatch(/^平时你记的东西只存在这台电脑上。/); // 一句没删,只是收着
+    expect(g.notes.length).toBe(1);
+    expect(g.notes[0]).toContain("账户的钥匙只在你自己的设备上");
+    expect(g.notes[0]).toContain("账户就找不回来了");
+    expect(g.folds).toBe(0);
     expect(g.line).toBe("服务器:官方(sync.zhujian.app)");
     expect(g.change).toEqual({ tag: "BUTTON", text: "更改…" });
     expect(g.inputs).toBe(0);
     // 909 E10:「返回」搬到页面左上(.sync-back),页底只剩主钮
-    expect(g.acts).toEqual([{ t: "创建", primary: true }]);
+    expect(g.acts).toEqual([{ t: "创建账户", primary: true }]);
     // 点「更改…」:那一组摊开(标签 + 几选一 + 下面一行),焦点落在选中的那枚上,那一行收走;地址框只在选「其他」时才露(115)
     await browser.execute(() => document.querySelector(".sync-panel .sync-server-change").click());
     await $(".sync-panel .sync-field .seg").waitForExist({ timeout: 5000 });

@@ -1,7 +1,7 @@
 // @cdp-run single
 // 133 同步 UI 简化验收 —— 单空间藏空间概念、已配置态收「账户」折叠、
 // 「添加设备」改名、折叠里「复制账户号」带着显示的账户号(盈利准备 C4)、**已配置态没有任何恢复码痕迹**(用户面 125 拆掉:钮 / 码 / 警示三件都不在 DOM 里);
-// 未配置态(若在)一主两辅互斥折叠。
+// 未配置态(若在)两枚选择,互斥摊开(#165)。
 //   node scripts/android-cdp.mjs evalfile scripts/cdp-acceptance-sync-ui.js
 (async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,12 +20,8 @@
   check("同步面已开", visible($("sync")));
 
   const single = $("space-chip").hidden;
-  // 161 / W4 Q12:这台已不在账户里时,同步面那一块自带一枚「空间…」,底下这枚兜底就收起(不摆两枚)。
-  // 161 / W4 Q6 ★①:不在那一态时,底下这枚不管几个空间都在(此前多空间时藏起、「徽章即入口」)。
-  const gone = !$("sync-gone").hidden;
-  check("同步面「空间…」:平时不管几个空间都在;已不在账户里时换成那一块自带的一枚",
-    gone ? $("sync-spaces-btn").hidden && !$("sync-gone-spaces").hidden : !$("sync-spaces-btn").hidden,
-    `chipHidden=${$("space-chip").hidden} spacesBtnHidden=${$("sync-spaces-btn").hidden}`);
+  // #165:同步面平时不摆「空间…」(去处 = 顶栏徽章 / 设置 → 空间);只有这台已不在账户里时那一块自带一枚(要去那儿重置)。
+  check("同步面平时没有「空间…」", !$("sync-spaces-btn") && visible($("sync-gone-spaces")) === visible($("sync-gone")));
   if (single) {
     check("单空间: 同步标题不带空间名", $("sync-title").textContent === "同步",
       $("sync-title").textContent);
@@ -59,28 +55,31 @@
     check("同步面文字不含「恢复码」", !$("sync-online").textContent.includes("恢复码"));
   }
 
-  // 148 起「一主两辅」只对 main 成立:非 main 未配置=创号单路(扫码/手输藏),
+  // 两枚选择只对 main 成立:非 main 未配置=创号单路(148),
   // 归 cdp-acceptance-space-entry.js 验;这里守卫住,别在测试空间里点隐藏钮误判。
   const curSpace = document.querySelector("#space-list .space-row.current")?.dataset?.space
     ?? "main";
   if (visible($("sync-join")) && curSpace === "main") {
-    // ---- 未配置态(main):一主两辅互斥折叠 ----
-    check("主按钮「扫码连接电脑」", $("sync-scan-btn").textContent === "扫码连接电脑",
-      $("sync-scan-btn").textContent);
-    check("辅路初始全收起(含服务器行)",
-      $("sync-manual").hidden && $("sync-create").hidden && $("sync-server-row").hidden);
+    // ---- 未配置态(main):两枚选择,互斥摊开 ----
+    const shut = () => $("sync-join-step").hidden && $("sync-create").hidden && $("sync-server-row").hidden;
+    check("初始两条路都收着", shut());
     $("sync-alt-pair").click();
     await sleep(100);
-    check("点手输码: 手输开+创号收+服务器行显",
-      !$("sync-manual").hidden && $("sync-create").hidden && !$("sync-server-row").hidden);
+    const canScan = visible($("sync-scan-btn"));
+    check("点「已经在别的设备上用了」: 那条路摊开,能扫码的端先给扫码、码框收着",
+      !$("sync-join-step").hidden && $("sync-create").hidden && $("sync-manual").hidden === canScan);
+    if (canScan) {
+      $("sync-type-btn").click();
+      await sleep(100);
+      check("点「扫不了?」: 码框与选服务器都出来", visible($("sync-code")) && !$("sync-server-row").hidden);
+    }
     $("sync-alt-create").click();
     await sleep(100);
-    check("点创号: 互斥切换(手输收+创号开)",
-      $("sync-manual").hidden && !$("sync-create").hidden && !$("sync-server-row").hidden);
+    check("点「这是第一台」: 互斥切换",
+      $("sync-join-step").hidden && !$("sync-create").hidden && (visible($("sync-server-line")) || !$("sync-server-row").hidden));
     $("sync-alt-create").click();
     await sleep(100);
-    check("重复点当前项: 全收起", $("sync-manual").hidden && $("sync-create").hidden &&
-      $("sync-server-row").hidden);
+    check("再点一次: 全收起", shut());
   }
 
   // 关面收尾

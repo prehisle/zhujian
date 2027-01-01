@@ -54,7 +54,7 @@ describe("搜索(按内容跨状态查找想法)", () => {
     // Read the count via textContent (WebDriver getText can report "" for this
     // element depending on render state; textContent is the reliable signal).
     const countText = await browser.execute(() => document.querySelector(".count")?.textContent ?? "");
-    expect(countText).toBe("3 条匹配");
+    expect(countText).toBe("找到 3 条");
 
     // Each status badge is present (the item lives in a different place in each case):
     // 未归类灵感 / 任务看板 / 回收站.

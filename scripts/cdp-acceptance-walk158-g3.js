@@ -10,7 +10,7 @@
 //      长按拖(页内合成 PointerEvent 驱动 carddrag 的逻辑半;真手势见原生半截):拿起态、落点线、
 //      跨列落在指定那张之前、回执 + 撤销回原位;只看到期时长按说一句、不拿起;
 //  Q2  已完成卡上的勾点得动 = 回待办(回执「已移到「待办」」+ 撤销);撤销 = 回已完成原位置;
-//  Q3  单张归档不问、回执带撤销;「已完成」节头「全部归档」问一次、回执「已归档 N 条」带撤销 + 去看看,撤销 = 全部回来;
+//  Q3  单张归档不问、回执带撤销;「已完成」节头「全部归档」问一次、回执「已归档 N 张」带撤销 + 去看看,撤销 = 全部回来;
 //      取消归档回执带「去看看」,点了 = 收归档页、卡进视野;
 //  Q4  已完成卡的截止只写 M/D、不带逾期色;Q13 逾期一天写「逾期 1 天」、归档卡写日期;
 //  Q5  「列 ▾」那排叫「列」、底下灰字「列在电脑上管理」;筛选条上那排列念作「列」(#161 起轴标不再画出来,念给读屏);
@@ -18,6 +18,7 @@
 //  Q9  竖屏节头带计数;选一枚标签后列 chip 的计数跟着筛;
 //  Q10 点通知(zhujian-notif-tap 事件,真通知见原生半截)= 进任务面、只看到期;提醒正文带「3 天内」;
 //  Q11 「更多…」里有「复制」,点了回执「已复制这张卡的文字」。
+// 前置:main 里的卡别太多(几十张起,屏外的卡只有空壳,按字找不到 ⇒ 头一格就红;测试机就这样,改在 ui-shots-wide --keep 那只隔离的手机壳上跑);
 // 前置:界面语言中文;没开任何面板;竖屏(视口 < 720 宽);测试机库里没有别的已完成任务(Q3 全部归档按条数断)。
 // 原生半截(每轮真机发,截图进 .zjshots/158-g3/phone/):`adb shell input draganddrop` 长按拖一张卡到屏底边 → 自动滚、
 //   落进下一节;看板根上筛着标签按 `keyevent 4` → 筛选清掉、app 仍在前台,再按 → 离开;设置「试一条」→ 下拉通知栏
@@ -255,7 +256,7 @@
       click(sa);
       ok("Q3 全部归档问一次(带条数)", !!(await until(() => !$("confirmbar").hidden && $("confirmbar-q").textContent.includes(`${doneCount0} 张`), 2000)), $("confirmbar-q").textContent);
       click($("confirmbar-yes"));
-      ok(`Q3 回执「已归档 ${doneCount0} 条」带「撤销」「去看看」`, !!(await until(() => $("error").textContent.includes(`已归档 ${doneCount0} 条`) && barTexts().join() === "撤销,去看看", 4000)), { t: $("error").textContent, a: barTexts() });
+      ok(`Q3 回执「已归档 ${doneCount0} 张」带「撤销」「去看看」`, !!(await until(() => $("error").textContent.includes(`已归档 ${doneCount0} 张`) && barTexts().join() === "撤销,去看看", 4000)), { t: $("error").textContent, a: barTexts() });
       ok("Q3 …已完成那节没了", (await colIds("done")).length === 0);
       click(barActs()[0]);
       ok("Q3 撤销 = 全都回已完成", !!(await until(async () => (await colIds("done")).length === doneCount0, 6000)));
@@ -337,7 +338,7 @@
     }, 3000);
     const tc = await colIds("todo");
     ok("Q7 列内拖:丙落在甲之前", tc.includes(ids.bing) && tc.indexOf(ids.bing) === tc.indexOf(ids.jia) - 1, tc.slice(0, 4));
-    ok("Q7 列内拖回执「已挪到这里」带撤销", !!(await until(() => $("error").textContent.includes("已挪到这里") && barTexts()[0] === "撤销", 3000)), $("error").textContent);
+    ok("Q7 列内拖回执「已移到这里」带撤销", !!(await until(() => $("error").textContent.includes("已移到这里") && barTexts()[0] === "撤销", 3000)), $("error").textContent);
     click(barActs()[0]);
     ok("Q7 列内拖撤销 = 回原位", !!(await until(async () => JSON.stringify(await colIds("todo")) === JSON.stringify(todoBefore), 3000)));
     clearBar();

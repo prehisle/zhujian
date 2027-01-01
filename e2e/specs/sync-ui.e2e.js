@@ -2,11 +2,11 @@ import { $, $$, expect, browser } from "@wdio/globals";
 import { invoke, goNotebook, openSyncServerField } from "./support.js";
 
 // P2-g 同步 UI 最小面。e2e 库从不配置同步账户,这里钉死的是「未配置=零打扰」契约:
-// 侧栏只有一枚安静入口(灰点),面板给两条入路(创建账户/用配对码加入),Esc 即走。
+// 侧栏只有一枚安静入口(灰点),面板给两条入路(这是第一台 / 已经在别的设备上用了),Esc 即走。
 // 联网链路(建账户/配对/引导/互通)在 cargo 集成测里对真服务器全链跑过,不在 e2e 重复。
 // 已配置态那一页照 devices.e2e.js 的形**经真事件总线喂一份状态**画出来(生产里它的唯一输入
-// 通道就是 `sync-status`),钉的是用户面 125:恢复码整个拆掉之后,那一页只剩「添加设备 /
-// 设备名单」两枚入口,**任何地方都不再出现「恢复码」三个字**。
+// 通道就是 `sync-status`),钉的是用户面 125:恢复码整个拆掉之后,那一页只有「添加设备 /
+// 设备名单 / 账户」三枚入口,**任何地方都不再出现「恢复码」三个字**。
 
 const CONFIGURED = {
   configured: true,
@@ -45,15 +45,15 @@ describe("P2-g 同步 UI(未配置=零打扰)", () => {
     const panel = await $(".sync-panel");
     await panel.waitForExist({ timeout: 3000 });
     const text = await panel.getText();
-    expect(text).toContain("创建账户");
-    expect(text).toContain("用配对码加入");
+    expect(text).toContain("这是第一台");
+    expect(text).toContain("已经在别的设备上用了");
     // 「创建账户」页只有服务器地址一个输入框(open-signup 155:无感创号,邀请码
     // 输入与文案连根不存在),「返回」能回到首页。
     await browser.execute(() => {
       for (const b of document.querySelectorAll(".sync-panel button")) {
-        if (b.textContent.includes("创建账户")) return b.click();
+        if (b.textContent.includes("这是第一台")) return b.click();
       }
-      throw new Error("面板里没有「创建账户」按钮");
+      throw new Error("面板里没有「这是第一台」");
     });
     // 902 F6:地址默认收成一行「服务器:官方(…)」+「更改…」;点开才是那一个输入框。
     // ⚠ Linux runner 上这台「最近连上的服务器」可能不是官方(903 公开 CI 实红:那一行不出、框直接摊着;推断是前面的 spec 留下的预填)
@@ -95,9 +95,9 @@ describe("P2-g 同步 UI(未配置=零打扰)", () => {
     await $(".sync-panel").waitForExist({ timeout: 3000 });
     await browser.execute(() => {
       for (const b of document.querySelectorAll(".sync-panel button")) {
-        if (b.textContent.includes("创建账户")) return b.click();
+        if (b.textContent.includes("这是第一台")) return b.click();
       }
-      throw new Error("面板里没有「创建账户」按钮");
+      throw new Error("面板里没有「这是第一台」");
     });
     await openSyncServerField();
     // 本机 1 号口没人听 ⇒ 拨号当场被拒,落「连不上」一类(settings-shell 那例同一个地址)。
@@ -128,7 +128,7 @@ describe("P2-g 同步 UI(未配置=零打扰)", () => {
     await browser.waitUntil(async () => !(await $(".sync-overlay").isExisting()), { timeout: 3000 });
   });
 
-  it("已配置态首页:添加设备 + 设备名单,没有「查看恢复码」(用户面 125)", async () => {
+  it("已配置态首页:添加设备 / 设备名单 / 账户,没有「查看恢复码」(用户面 125)", async () => {
     await goNotebook("inbox");
     await browser.execute(() => document.getElementById("sync-entry").click());
     const panel = await $(".sync-panel");
@@ -150,14 +150,14 @@ describe("P2-g 同步 UI(未配置=零打扰)", () => {
     expect(text).toContain("已连接");
     expect(text).toContain("添加设备");
     expect(text).toContain("设备名单");
-    expect(text).not.toContain("创建账户");
+    expect(text).not.toContain("这是第一台");
     expect(text).not.toContain("恢复码");
-    // 已配置态的动作钮恰两枚(添加设备 / 设备名单)—— 数目钉死,免得将来谁把「查看恢复码」加回来
+    // 已配置态的动作钮恰三枚—— 数目钉死,免得将来谁把「查看恢复码」加回来
     // 而文字换了名。
     const acts = await browser.execute(() =>
       Array.from(document.querySelectorAll(".sync-panel .sync-actions button")).map((b) => b.textContent),
     );
-    expect(acts).toEqual(["添加设备", "设备名单"]);
+    expect(acts).toEqual(["添加设备", "设备名单", "账户"]);
   });
 
   it("初始同步中:状态页画进度条,sync-boot 事件推进它;core 写进 error 的「没有在线设备」照样显出来(用户面 121)", async () => {

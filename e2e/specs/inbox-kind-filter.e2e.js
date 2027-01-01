@@ -71,7 +71,7 @@ describe("灵感 · 按标签类型筛选", () => {
   // 筛选态是模块态、跨视图存活:归还「全部类型/所有」再清光造的一切,别泄漏给后续 spec。
   after(async () => {
     await clickKind("全部类型");
-    await clickTopic("所有");
+    await clickTopic("全部");
     await clearInbox();
     await invoke("delete_topic", { id: idP1 });
     await invoke("delete_topic", { id: idP2 });
@@ -95,7 +95,7 @@ describe("灵感 · 按标签类型筛选", () => {
     });
     expect(await shows(IDEA_B)).toBe(true);
     const labels = await topicPillLabels();
-    expect(labels.some((l) => l.includes("所有"))).toBe(true);
+    expect(labels.some((l) => l.includes("全部"))).toBe(true);
     expect(labels.some((l) => l.includes(P1))).toBe(true);
     expect(labels.some((l) => l.includes(P2))).toBe(true);
     expect(labels.some((l) => l.includes("无标签"))).toBe(false);

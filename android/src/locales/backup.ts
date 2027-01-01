@@ -15,46 +15,47 @@ import { defineMessages } from "./entry";
 
 export const backup = defineMessages({
   "backup.title": { zh: "备份", en: "Backup" },
+  "backup.runLast": { zh: "上次 {when}。", en: "Last: {when}. " },
   "backup.loading": { zh: "读取中…", en: "Loading…" },
 
   // ---- ① 还没设置 ----
-  "backup.notSet": { zh: "还没设置。备份文件是加密的,要先生成一串「备份码」。", en: "Not set up yet. Backups are encrypted, so you need a backup code first." },
+  "backup.notSet": { zh: "把每个空间加密成一个文件,放进你挑的文件夹。", en: "Encrypts each space into one file and puts it in a folder you pick." },
   "backup.setUp": { zh: "设置备份", en: "Set up" },
+  "backup.runNever": { zh: "还没有备份。", en: "No backup yet. " },
 
   // ---- ② 仪式 ----
   // 161 / W4 Q11(X-06):两端一个说法 ——「每台设备各一串;拿哪台的备份去恢复,就填哪台的码」(此前这里说「唯一钥匙」,
   // 读成全账户只有一串)。
-  "backup.ceremonyIntro": { zh: "把下面这串码抄在纸上,或者存进密码管理器,再原样输一遍。每台设备的码都不一样,拿哪台的备份去恢复,就填哪台的码。", en: "Copy the code below onto paper (or into a password manager), then type it back exactly. Each device has its own code; to restore a backup, use the code of the device that made it." },
-  "backup.ceremonyWarn": { zh: "这串码只存在这台设备上。卸载朱简,或者在系统设置里「清除数据」,它就没了。到那时要是没抄下来,这台设备做的备份就永远打不开了,哪怕文件还在。", en: "This code is stored only on this device. Uninstalling the app or clearing its data erases it; after that, backups made on this device can never be opened unless you wrote the code down (the backup files in your folder stay where they are)." },
+  "backup.ceremonyIntro": { zh: "这是备份码,恢复时要用。抄在纸上,或者存进密码管理器,再在下面输一遍。每台设备的码都不一样,拿哪台的备份去恢复,就填哪台的码。", en: "This is the backup code, needed for restoring. Write it on paper or keep it in a password manager, then type it below. Each device has its own code; to restore a backup, use the code of the device that made it." },
+  "backup.ceremonyWarn": { zh: "码只存在这台设备上,没有加密,卸载朱简或清除数据就没了,文件夹里的备份文件还在。到时要是没抄下来,备份就再也打不开。备份文件和备份码要分开收好:谁两样都拿到,就能看到全部内容;开过同步的话,还能改这个账户里的内容。", en: "The code is stored only on this device, unencrypted, and goes when you uninstall or clear data; the backup files in your folder stay. Without a written copy they can never be opened. Keep the backup files and the code apart: anyone with both can read everything, and if sync is on, change what's in the account too." },
   "backup.ceremonyConfirmPh": { zh: "把上面那串码输在这里", en: "Type the code here" },
   "backup.ceremonyConfirm": { zh: "我抄好了,核对", en: "Check what I typed" },
   "backup.ceremonyCancel": { zh: "取消", en: "Cancel" },
   "backup.ceremonyDone": { zh: "备份码存好了。接下来挑一个放备份的文件夹。", en: "Backup code saved. Next, pick a folder to keep backups in." },
 
   // ---- ③ 落点 ----
-  "backup.dirName": { zh: "备份放哪儿", en: "Backup folder" },
-  "backup.dirNone": { zh: "还没挑文件夹。", en: "No folder picked yet." },
+  "backup.dirNone": { zh: "还没挑放备份的文件夹。", en: "No backup folder picked yet." },
   "backup.dirPick": { zh: "挑一个文件夹", en: "Pick a folder" },
-  "backup.dirChange": { zh: "换一个", en: "Change" },
-  "backup.dirAt": { zh: "在「{name}」", en: "In “{name}”" },
+  "backup.dirChange": { zh: "更改…", en: "Change…" },
+  "backup.dirAt": { zh: "存在「{name}」", en: "Kept in “{name}”" },
   "backup.dirGone": { zh: "找不到放备份的文件夹了。可能是文件夹删了、授权取消了,或者 U 盘 / SD 卡拔掉了。请重新挑一个。", en: "The folder is gone (permission revoked, folder deleted, or the drive was removed). Please pick one again." },
   "backup.dirCancelled": { zh: "没有挑文件夹。", en: "No folder was picked." },
-  "backup.dirAdvice": { zh: "最好挑网盘的同步文件夹或 U 盘。放在这台设备自己的文件夹里,误删时能找回来,但设备丢了或坏了,备份也跟着没了。", en: "A cloud-sync folder or a USB drive is best. A folder on the device itself protects against accidental deletion, but not against losing or breaking the device." },
+  "backup.dirAdvice": { zh: "放在这台设备自己的文件夹里,设备丢了,备份也跟着没了。最好挑网盘的文件夹或 U 盘。", en: "In a folder on this device, losing the device loses the backups too. A cloud-drive folder or USB drive is safer." },
   // iPhone:不用挑,固定在「文件」应用里那一个文件夹(别的几句换个说法的在 `ios/src/locales.ts`)。⛔「删掉朱简它也跟着没」这句别省 —— 安卓那边的文件夹卸了还在。
   "backup.dirFiles": { zh: "在系统的「文件」应用里能找到:我的 iPhone(iPad)› 朱简。", en: "In the Files app: On My iPhone (or iPad) › Zhujian." },
   "backup.dirFilesAdvice": { zh: "删掉朱简,这个文件夹也会一起删掉;设备丢了或坏了,里面的备份也没了。最好在「文件」里把它们拷一份到 iCloud 云盘,或者拷到电脑上。", en: "Deleting Zhujian deletes this folder too, and losing or breaking the device loses the backups in it. To be safer, copy them to iCloud Drive or a computer from the Files app." },
 
   // ---- ④ 立即备份 ----
-  "backup.runName": { zh: "立即备份", en: "Back up now" },
-  "backup.run": { zh: "备份", en: "Back up" },
+  "backup.run": { zh: "现在备份", en: "Back up now" },
   "backup.running": { zh: "正在备份…先别离开这一页", en: "Backing up… (encrypting the whole library; stay on this page)" },
+  "backup.runScope": { zh: "点一次,每个空间各备一份;这台不会自动备。", en: "One tap backs up every space; nothing is automatic on this device." },
   "backup.moving": { zh: "正在放进你的文件夹…", en: "Copying into your folder…" },
   "backup.madeNone": { zh: "这一趟一份也没做成。", en: "Nothing was backed up this time." },
   "backup.made": { zh: "做好了 {n} 份。", en: "Made {n} {n|backup|backups}." },
   // 161 / W4 A15(WM-09):文件名不在这一句里重说一遍 —— 下面「文件夹里的备份」那一行就是它(此前同一个长名字一屏三遍)。
   "backup.movedOk": { zh: "已放进你的文件夹", en: "Saved into your folder" },
   "backup.movedFail": { zh: "备份做好了,但没能放进你选的文件夹:{why}", en: "The backup was made, but could not be put into your folder: {why}" },
-  "backup.moveRetry": { zh: "再试一次", en: "Try again" },
+  "backup.moveRetry": { zh: "重试", en: "Try again" },
   "backup.moveUnknown": { zh: "不确定这次有没有放好。请下拉刷新这一页,看看文件夹里有没有它。", en: "The outcome of that attempt is unknown. Reopen this page and check your folder." },
   "backup.reportFailed": { zh: "有 {n} 个空间没备成:", en: "{n} {n|space|spaces} failed:" },
   "backup.reportFatal": { zh: "整批停下了:", en: "The whole run stopped: " },
@@ -104,11 +105,7 @@ export const backup = defineMessages({
   "backup.notDone": { zh: "这一趟没跑成。", en: "That attempt did not complete." },
 
   // ---- 诚实边界(⛔ 原样进 UI,别在文案里软化,§17.12)----
-  "backup.footRestore": { zh: "在这台设备上可以备份,但不能恢复。真要恢复时,把 .zjbak 文件拿到电脑上的朱简里。", en: "You can create backups on this device but cannot restore from them here; if something goes wrong, restore the .zjbak file in Zhujian on a computer." },
+  "backup.footRestore": { zh: "这里只能备份。要恢复的话,把 .zjbak 文件拿到电脑上的朱简里。", en: "This device can only make backups. To restore, take the .zjbak file to Zhujian on a computer." },
   // 161 / W4 Q11(WM-34):卸载后没的只是手机上存的那份码,文件夹里的备份文件还在(复核实测 pm clear 前后都在)。
-  "backup.footCode": { zh: "备份码就存在这台设备上,没有加密。卸载或清除数据以后它就没了,只剩你抄下来的那份。已经放进文件夹的备份文件还在。", en: "The backup code is stored on this device in plain text and is erased if you uninstall or clear app data, leaving your written copy as the only one; backup files already in your folder are not deleted." },
   // 161 / W4 Q11(WM-34 / X-12):点一次备的是哪些空间、手机上没有自动备份、备份文件加码等于什么。
-  "backup.footScope": { zh: "点「备份」,会把这台设备上的每个空间各备一份。这台设备不会自动备份,想备份就回这里点一次。", en: "Back up makes one backup of every space on this device. There is no automatic backup on this device: come back here and tap it whenever you want one." },
-  "backup.footSecret": { zh: "谁同时拿到备份文件和备份码,就能看到里面的全部内容;开过同步的空间,还能看和改这个账户里的内容。两样都要收好。", en: "A backup file plus its code opens everything in it; for a space with sync turned on, it also gives read and write access to that account. Keep both secret." },
-  "backup.footValid": { zh: "验证过的才算「有效」。光看文件名和扩展名,说明不了什么。", en: "“Valid” only means verified. A file name or extension proves nothing." },
 });

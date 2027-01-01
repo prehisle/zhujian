@@ -7,7 +7,7 @@
 //  P12 缩略图按比例定宽(宽图 160、长图 36);
 //  P10 筛着一枚标签时卡上那枚胶囊照常显示;P11 清掉筛选回到原阅读位置;
 //  P8  已在随记面再点「随记」= 回顶;
-//  P4  留言「销毁」收在 ⋯ 后面;
+//  P4  留言「彻底删除」收在 ⋯ 后面;
 //  P1  编辑层:返回 = 保存;「取消」改过了先问一句,确认才丢;
 //  P2  删随记一点即删(不弹确认条)+ 撤销;
 //  P3  转待办回执带「撤销」与「去看看」,去看看落到任务面、新待办在「待办」那一节最上。
@@ -125,7 +125,7 @@
       click(pill);
       await until(() => !card("W157G4-长"));
       ok("P10 筛着它时卡上那枚胶囊照常显示", [...card("W157G4-挂标签").querySelectorAll(".chip.topic")].some((c) => c.textContent === TAG));
-      const all = [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.startsWith("所有"));
+      const all = [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.startsWith("全部"));
       click(all);
       await until(() => card("W157G4-长"));
       await sleep(100);
@@ -143,9 +143,9 @@
     if (ok("P4 前置:留言徽章在", !!badge)) {
       click(badge);
       const del = await until(() => $("cm-list").querySelector(".cm-del"), 4000);
-      ok("P4 「销毁」平时藏着", !!del && getComputedStyle(del).display === "none");
+      ok("P4 「彻底删除」平时藏着", !!del && getComputedStyle(del).display === "none");
       click($("cm-list").querySelector(".cm-opt"));
-      ok("P4 点 ⋯ 才露出「销毁」", !!del && getComputedStyle(del).display !== "none" && del.textContent === "销毁");
+      ok("P4 点 ⋯ 才露出「彻底删除」", !!del && getComputedStyle(del).display !== "none" && del.textContent === "彻底删除");
       window.__zhujianHandleBack();
       await until(() => document.querySelector(".cmsheet")?.getBoundingClientRect().top >= innerHeight - 1 || !document.body.classList.contains("cm-open"), 3000);
       await sleep(400);

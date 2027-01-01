@@ -53,38 +53,14 @@ describe("设置面板壳:定高 · ✕ · 说明折叠", () => {
     });
   });
 
-  it("「说明」折叠:设置过备份默认收起、还没设置默认摊开;摊开后 §9 那几段边界逐字还在", async () => {
-    // 库是全套 spec 累积的(backup.e2e 会把备份设上)⇒ 照此刻的真状态判哪一态;两态各自的断言都在下面。
+  it("备份页没有折叠的说明;设置过以后,「卸载不删密钥」那句常显", async () => {
+    // 库是全套 spec 累积的(backup.e2e 会把备份设上)⇒ 照此刻的真状态判哪一态。备份码那一步的几条后果在 backup.e2e 里核。
     const st = await invoke("backup_status");
-    const wantOpen = !st.configured && !st.problem && !st.blocked;
     await openPanel();
     await browser.execute(() => document.querySelector('.settings-cat[data-cat="backup"]').click());
-    const notes = await $(".settings-pane[data-cat='backup'] .settings-notes");
-    await notes.waitForExist({ timeout: 5000 });
-    // 开不开是读到备份状态那一刻定的 ⇒ 等那一节画完(「读取中…」换成真内容)再看。
     await $(".settings-pane[data-cat='backup'] .bkup-body .hkset-row").waitForExist({ timeout: 8000 });
-    const para = await $(".settings-pane[data-cat='backup'] .settings-notes .settings-sub");
-    expect(await para.isExisting()).toBe(true); // 收纳不删:段落恒在 DOM
-    expect(await browser.execute(() => document.querySelector(".settings-pane[data-cat='backup'] .settings-notes").open)).toBe(wantOpen);
-    expect(await para.isDisplayed()).toBe(wantOpen);
-    // 收着就点 summary 摊开:三段全可见,且 §9 那两段边界的关键词逐字在(⛔ 这三格是「收纳
-    // 不删」的网 —— 谁哪天把段落真删了,这里先红)。
-    if (!wantOpen) {
-      await browser.execute(() =>
-        document.querySelector(".settings-pane[data-cat='backup'] .settings-notes summary").click(),
-      );
-    }
-    await browser.waitUntil(async () => para.isDisplayed(), { timeout: 3000 });
-    const texts = await browser.execute(() =>
-      [...document.querySelectorAll(".settings-pane[data-cat='backup'] .settings-notes .settings-sub")].map((n) =>
-        n.textContent.trim(),
-      ),
-    );
-    expect(texts.some((x) => x.includes("要靠你自己保管好"))).toBe(true);
-    // W4 Q11 / WD-38 换了白话(「同步身份与账户密钥」→「登录同步账户用的钥匙」、「备份钥」→「备份密钥」),边界一句没少。
-    expect(texts.some((x) => x.includes("登录同步账户用的钥匙"))).toBe(true);
-    expect(texts.some((x) => x.includes("能看、也能改这个账户里的全部内容"))).toBe(true);
-    expect(texts.some((x) => x.includes("备份密钥和数据文件夹还留在电脑上"))).toBe(true);
+    expect(await $(".settings-pane[data-cat='backup'] .settings-notes").isExisting()).toBe(false);
+    if (st.configured) expect(await $(".bkup-foot").getProperty("textContent")).toContain("不会删掉电脑上的备份密钥和笔记");
     await closeByOverlay();
   });
 

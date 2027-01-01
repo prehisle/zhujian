@@ -89,12 +89,12 @@ describe("灵感 · 标签筛选与文本过滤", () => {
   });
 
   // 筛选态(topic/text)是模块态、跨视图切换存活,所有 spec 共享一个 app 进程——
-  // 离开时归还「所有」+清词,再清光本 spec 造的一切:clearInbox 清活跃想法(A/C 与
+  // 离开时归还「全部」+清词,再清光本 spec 造的一切:clearInbox 清活跃想法(A/C 与
   // 两条 NEW),B 已被最后一例软删进回收站、clearInbox 不管回收站,得单独 purge;
   // 标签最后删(先条目后标签)。别把筛选/条目/标签泄漏给后续 spec。
   after(async () => {
     await setFilter("");
-    await pickPill("所有");
+    await pickPill("全部");
     await clearInbox();
     // B 只有在最后一例真跑到软删时才在回收站;中途失败时它还活跃、已被 clearInbox
     // 清掉——按实际归宿清,teardown 对非全绿路径也稳。
@@ -117,7 +117,7 @@ describe("灵感 · 标签筛选与文本过滤", () => {
       { timeout: 8000 },
     );
 
-    await pickPill("所有");
+    await pickPill("全部");
     await browser.waitUntil(
       async () => (await exists(A)) && (await exists(B)) && (await exists(C)),
       { timeout: 8000 },
@@ -151,7 +151,7 @@ describe("灵感 · 标签筛选与文本过滤", () => {
   });
 
   it("标签+词叠着筛空 → 空态提示点名还开着的标签那层(157 G3 / WD-19)", async () => {
-    await pickPill("所有");
+    await pickPill("全部");
     await pickPill(T1);
     await setFilter("绝无此词xyzq");
     await waitScene(
@@ -163,7 +163,7 @@ describe("灵感 · 标签筛选与文本过滤", () => {
     );
     expect(hint).toContain(`另外还筛着:标签「${T1}」`);
     // 只剩词这一层时不说「另外还筛着」。
-    await pickPill("所有");
+    await pickPill("全部");
     await waitScene(
       async () => !(await browser.execute(() => document.querySelector(".v-inbox .center")?.textContent ?? "")).includes("另外还筛着"),
       "清掉标签后提示不再点名标签",
@@ -193,8 +193,8 @@ describe("灵感 · 标签筛选与文本过滤", () => {
     const D = "E2EF-无标买粮";
     await invoke("capture_note", { content: D });
     // 桌面单选惯例下,单击 T1 就把选集替换成只 T1;但上一例可能残留别的选态,先归
-    // 「所有」再单击 T1,保证这里只筛 T1(不依赖前例的残留选态)。
-    await pickPill("所有");
+    // 「全部」再单击 T1,保证这里只筛 T1(不依赖前例的残留选态)。
+    await pickPill("全部");
     await pickPill(T1);
     await browser.waitUntil(async () => (await exists(A)) && (await exists(NEW)), {
       timeout: 8000,
@@ -220,7 +220,7 @@ describe("灵感 · 标签筛选与文本过滤", () => {
 
   it("文本过滤着记灵感 → 过滤词自动清空,新卡可见", async () => {
     const NEW = "E2EF-又一记";
-    await pickPill("所有");
+    await pickPill("全部");
     await setFilter("紫砂");
     await browser.waitUntil(async () => !(await exists(A)), { timeout: 8000 });
 

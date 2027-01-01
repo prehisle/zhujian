@@ -159,7 +159,7 @@
           const b = document.getElementById("search-results");
           if (b.querySelector("[data-hit]")) return "hits";
           if (b.textContent.includes("没有找到")) return "empty";
-          if (b.textContent.includes("搜索失败")) return "failed";
+          if (b.textContent.includes("这次没搜成")) return "failed";
           return null;
         }, 3000);
         out.searchVerdict = verdict ?? "timeout";

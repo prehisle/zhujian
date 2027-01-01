@@ -223,6 +223,8 @@
 .acct-rows .hbtn { justify-content: center; } /* 两枚同列、一样宽,字少的那枚也居中 */
 /* 账户号等宽(同设备编号):要人照着念 / 抄;也只有这样一行放得下 26 个字。 */
 .acct-id { font-family: Consolas, "Courier New", monospace; }
+.acct-wechat { display: flex; align-items: center; gap: 8px; margin: 0; }
+.acct-wechat b { font-weight: 500; color: var(--ink); user-select: text; }
 .acct-pay {
   display: flex;
   flex-direction: column;
@@ -299,8 +301,37 @@
   color: var(--ink-soft);
 }
 .sync-server-line .sync-link { align-self: center; }
-/* 「说明」折叠(settings.css 的 .settings-notes)放进同步浮层:浮层自己有 10px 的行距,不要它那 14px 的下外边距。 */
-.sync-body .settings-notes { margin: 0; }
+/* 两枚二选一(#165;手机 #sync-picks 同形):整块可点,名字一行、会怎样一行,一样大。 */
+.sync-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sync-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--btn);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s;
+}
+.sync-choice:hover { background: color-mix(in srgb, var(--ink) 9%, var(--raised)); }
+.sync-choice b { font-size: var(--fs-14); font-weight: 600; }
+.sync-choice span { font-size: var(--fs-12); color: var(--ink-soft); }
+/* 出码页的步骤。 */
+.sync-steps {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.8;
+}
+.sync-link.sync-center { align-self: center; }
 /* A8(WD-10):「创建」/「加入」等的那两秒写在钮后面(不挪钮)。 */
 .sync-busy {
   align-self: center;

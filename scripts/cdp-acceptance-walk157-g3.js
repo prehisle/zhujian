@@ -143,7 +143,7 @@
     ok("空态点名标签那层", et.includes(`「${LONG}」下没有找到带「zzq绝无此词」的随记`), { et });
     ft.value = "";
     ft.dispatchEvent(new Event("input", { bubbles: true }));
-    const allPill = [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.startsWith("所有"));
+    const allPill = [...document.querySelectorAll("#filter-topics .fpill")].find((b) => b.textContent.startsWith("全部"));
     if (allPill) click(allPill);
     await until(() => card("W157G3-清单"));
 

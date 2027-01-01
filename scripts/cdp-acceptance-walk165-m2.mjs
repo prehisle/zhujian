@@ -18,7 +18,7 @@
 //  A25  长文写到一半(键盘起着)转横再转回:`kb-up` 还在、页头照旧吸着(应用评审二轮 M5 起竖放键盘起着也吸;此前这一格判「不吸」)、
 //       底栏没浮到键盘上沿,三段照旧露着。
 //  A26  ①横放打长文:顶栏不吸、只留「← 回到正文 / 保存」那排吸在屏顶,保存钮在屏上;②横放开记一笔(键盘起):层顶不进状态栏;
-//       ③设置「本机别名」打着字转横:那一行(框 + 保存)整个在可见区。
+//       ③设置「设备名」打着字转横:那一行(框 + 保存)整个在可见区。
 //  A28  随记转横再转回:转之前最上面露着的那张,转过去、转回来都在原来那个偏移(±6)。
 //  A29  竖着开着任务操作面转横:面上的钮在屏上(页面跟过去了)。
 //  A36  看板(横放任务页)点「设置」:整页换(时间轴 display:none,设置标题在顶栏下)。
@@ -457,7 +457,7 @@ const main = async () => {
         await clearBar();
         await touch(p2.x, p2.y, p2.x, below.y, 16, 700);
         const idx1 = await until(`(()=>{const i=[...document.querySelectorAll('#timeline > .tl-group[data-col="todo"] > article.card[data-id]')].findIndex(c=>c.dataset.id===${J(todo)});return i!==${idx0}?i:0})()`, 4000);
-        step("A37 看板上长按在同一列里往下拖:换了位置、回执「已挪到这里」", idx1 > idx0 && !!(await barIs(/^已挪到这里$/.toString(), 3000)), { idx0, idx1, bar: await barText() });
+        step("A37 看板上长按在同一列里往下拖:换了位置、回执「已移到这里」", idx1 > idx0 && !!(await barIs(/^已移到这里$/.toString(), 3000)), { idx0, idx1, bar: await barText() });
         await clickBarAct("撤销");
         step("A37 撤销:回到原位", !!(await until(`[...document.querySelectorAll('#timeline > .tl-group[data-col="todo"] > article.card[data-id]')].findIndex(c=>c.dataset.id===${J(todo)})===${idx0}`, 4000)), { idx0 });
       }
@@ -494,11 +494,11 @@ const main = async () => {
     }
     await rotate(false);
 
-    // A26③:设置「本机别名」打着字转横
+    // A26③:设置「设备名」打着字转横
     await closePanes();
     await click("#settings-toggle");
     await until(`!document.getElementById("settings-pane").hidden`, 3000);
-    // 906:「本机别名」住进了设置的二级页 ⇒ 先从首页那一行进去(进页才读身份、框才解禁)
+    // 906:「设备名」住进了设置的二级页 ⇒ 先从首页那一行进去(进页才读身份、框才解禁)
     await click(`#settings-pane [data-set-page="set-alias"]`);
     await until(`!document.getElementById("set-alias").hidden&&!document.getElementById("alias-input").disabled`, 4000);
     await evalJs(`(()=>{document.getElementById("alias-input").scrollIntoView({block:"center"});return 1})()`);
@@ -509,7 +509,7 @@ const main = async () => {
       await rotate(true);
       await sleep(500);
       const a26 = await evalJs(`(()=>{const r=document.getElementById("alias-input").closest(".row").getBoundingClientRect();const head=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--head-h"));return {top:r.top,bottom:r.bottom,head,ih:innerHeight,kb:document.documentElement.classList.contains("kb-up"),focus:document.activeElement.id}})()`);
-      step("A26「本机别名」打着字转横:框和「保存」那一行整个在可见区", a26.kb && a26.focus === "alias-input" && a26.top >= a26.head - 1 && a26.bottom <= a26.ih + 1, a26);
+      step("A26「设备名」打着字转横:框和「保存」那一行整个在可见区", a26.kb && a26.focus === "alias-input" && a26.top >= a26.head - 1 && a26.bottom <= a26.ih + 1, a26);
       await snap("A26-alias-landscape");
       await dropIme();
       await rotate(false);

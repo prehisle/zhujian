@@ -142,7 +142,7 @@ describe("367 片⑤ 设备管理面", () => {
       ),
     );
     // 本机置顶,其余按 device_id 升序。
-    expect(badges[0]).toEqual(["本机", "管理"]);
+    expect(badges[0]).toEqual(["这台", "管理"]);
     expect(badges[1]).toEqual([]);
     expect(badges[2]).toEqual(["管理"]);
     // 最短唯一前缀:撞前缀的两台涨到 11 位,不撞的那台停在下限 6 位。
@@ -220,7 +220,7 @@ describe("367 片⑤ 设备管理面", () => {
     expect(box).toContain("不会被删掉");
     // ⚠ 367 第②笔(名册闸)起这一句**翻面**了:从「可能仍在同步」改成「会断开」,
     // 且判据是「还在册的每台设备各自取没取到名单」(§5.9;文案与代码同轮出)。
-    expect(box).toContain("断开和它的直连");
+    expect(box).toContain("才会和它断开");
     expect(box).toContain("得先清空它那边的数据");
     // 破坏性确认面必须给出能唯一定位那台设备的东西(§5.8 ⛔)。
     expect(box).toContain(B);

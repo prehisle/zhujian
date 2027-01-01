@@ -113,13 +113,13 @@ describe("W3 159 · 标签(桌面第一波)", () => {
     expect(await rowInView(T)).toBe(true);
 
     // Esc 关重命名面板
-    await clickTopicAction(T, "重命名");
+    await clickTopicAction(T, "改名");
     await $(".te-title").waitForDisplayed({ timeout: 5000 });
     await keyOn(".te-title", "Escape");
     await $(".topic-edit").waitForExist({ reverse: true, timeout: 5000 });
 
     // 改名
-    await clickTopicAction(T, "重命名");
+    await clickTopicAction(T, "改名");
     await $(".te-title").waitForDisplayed({ timeout: 5000 });
     await setField(".te-title", "W159-改名后");
     await keyOn(".te-title", "Enter");
@@ -151,7 +151,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
         };
       }, MID);
     const before15 = await snap();
-    await clickTopicAction(MID, "重命名");
+    await clickTopicAction(MID, "改名");
     await $(".te-title").waitForDisplayed({ timeout: 5000 });
     await setField(".te-title", "W159-凑数-15改");
     await keyOn(".te-title", "Enter");
@@ -190,7 +190,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
       return { headClipped: h.top < l.top - 1, nameInView: n.top >= l.top && n.bottom <= l.bottom };
     }, CLIP);
     expect(pre).toEqual({ headClipped: true, nameInView: true });
-    await clickTopicAction(CLIP, "重命名");
+    await clickTopicAction(CLIP, "改名");
     await $(".te-title").waitForDisplayed({ timeout: 5000 });
     await setField(".te-title", "W159-凑数-10改");
     await keyOn(".te-title", "Enter");
@@ -256,7 +256,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
     expect((await invoke("list_topics")).filter((x) => x.title.toLowerCase() === lower)).toHaveLength(1);
     await keyOn("#nt-title", "Escape");
 
-    await clickTopicAction("W159-将被改名", "重命名");
+    await clickTopicAction("W159-将被改名", "改名");
     await $(".te-title").waitForDisplayed({ timeout: 5000 });
     await setField(".te-title", T);
     await keyOn(".te-title", "Enter");
@@ -342,7 +342,7 @@ describe("W3 159 · 标签(桌面第一波)", () => {
     expect(r.disabled).toBe(true);
     expect(r.confirm).toBe(true);
     expect(r.apart).toBe(true);
-    expect(r.q).toBe(`把「${GONE}」并进「${KEEP}」?1 条会改挂「${KEEP}」,「${GONE}」会删掉`);
+    expect(r.q).toBe(`把「${GONE}」并进「${KEEP}」?1 条会改打「${KEEP}」,「${GONE}」会删掉`);
     expect((await invoke("list_topics")).some((x) => x.title === GONE)).toBe(true);
 
     await browser.execute(() => document.querySelector("#mb-yes").click());

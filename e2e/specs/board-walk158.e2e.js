@@ -159,11 +159,11 @@ describe("158 · 看板 W2 走查修的那批(桌面)", () => {
     await $(".col.done").$(`.tcard*=${D1}`).waitForExist({ timeout: 8000 });
     await browser.execute(() => document.querySelector('.col[data-col="done"] .seal-all-slot .act').click());
     const q = await browser.execute(() => document.querySelector('.col[data-col="done"] .seal-all-slot .confirm-q')?.textContent);
-    expect(q).toBe(`归档 ${doneAll} 条?`);
+    expect(q).toBe(`归档 ${doneAll} 张?`);
     // A18 → W5 Q3 ★①(D1 改):确认一出现,焦点停「取消」(此前停执行钮,回车即全部归档)
     expect(await browser.execute(() => document.activeElement?.textContent)).toBe("取消");
     await browser.execute(() => document.querySelector('.col[data-col="done"] .seal-all-slot .act.primary').click());
-    await waitToast(`已归档 ${doneAll} 条`);
+    await waitToast(`已归档 ${doneAll} 张`);
     await clickToast("撤销");
     await browser.waitUntil(async () => (await taskByTitle(D1))?.status === "done" && (await taskByTitle(D2))?.status === "done", {
       timeout: 8000,

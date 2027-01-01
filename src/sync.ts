@@ -27,9 +27,9 @@ import "./sync.css";
 import { elText as el, btn, focusables, holdKeyboard, segOn, type KeyboardHold } from "./dom";
 import { errDetail, errLine, errNode, setErrSpaceLabel } from "./err";
 import { copyButton } from "./clipboard";
-import { noteFold } from "./backup";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { type AccountFace, dayText, expiryOf, overQuota, payable, payMatters, payPage, sizeText } from "../shared/plan";
+import { WECHAT } from "../shared/feedback";
+import { type AccountFace, atLimit, dayText, expiryOf, overQuota, payable, payMatters, payPage, sizeText } from "../shared/plan";
 import { currentLang } from "./i18n";
 import { fromMsStore } from "./update";
 
@@ -129,6 +129,7 @@ type Mode =
   | "home"
   | "create"
   | "join"
+  | "pick"
   | "pair"
   | "server"
   | "advanced"
@@ -152,7 +153,14 @@ let hold: KeyboardHold | null = null;
 let mode: Mode = "home";
 // 出码那一页:每个空间各一场(#150)。配对是**活在 core 里**的东西(槽到码过期为止,10 分钟),每个空间各管各的,面板关了、
 // 人切到别的空间去了它都不消失 ⇒ done / failed 之前,关掉再开(716)、切走再回来,都仍是原来那串码。
+/** 新设备是手机还是电脑:手机扫码,电脑输码。同一串码,只是这一页怎么说。 */
+type NewKind = "phone" | "pc";
 type Pairing = {
+  kind: NewKind;
+  /** 几点前有效;码还没到 = ""。 */
+  until: string;
+  /** 手机扫不了、点开看配对码了。 */
+  typed: boolean;
   code: string;
   note: string;
   failed: boolean;
@@ -232,7 +240,7 @@ function cur(): SyncStatus | null {
 }
 
 /** 当前空间服务器名册里的设备编号;`null` = 不知道(没连上 / 名册没到;⛔ 别折成空数组,identity-plan §5.16.2-7)。
- *  设置「本机别名」那行按它算编号该显几位(161 / W4 A30:与设备名单同一个最短唯一前缀)。 */
+ *  设置「设备名」那行按它算编号该显几位(161 / W4 A30:与设备名单同一个最短唯一前缀)。 */
 export function rosterIds(): string[] | null {
   return cur()?.roster?.map((r) => r.device) ?? null;
 }
@@ -282,7 +290,7 @@ function nameOf(space: string): string {
 export function syncSpaceSwitched(): void {
   renderDot();
   if (!overlay) return;
-  if (mode === "pair" && !pairAlive()) mode = "home"; // 出码页是上一本自己的(#150)
+  if (mode === "pick" || (mode === "pair" && !pairAlive())) mode = "home"; // 出码页是上一个空间自己的(#150)
   if (mode === "home" || mode === "advanced" || mode === "pair") renderPanel();
 }
 
@@ -510,11 +518,12 @@ function closePanel(): void {
   resetDevicesPage();
 }
 
-/** 每一页按 Esc 退到哪(902 E6):与那一页自己的「返回」钮同一个去处;没有「返回」的两页(首页、出码页 —— 出码页自己
- *  那枚钮就叫「关闭」,配对活着时重开面板也直接回到它)= 关面板。⛔ 新增一页必须在这里登记(Record 穷尽,漏了编译不过)。 */
+/** 每一页按 Esc 退到哪(902 E6):与那一页自己的「返回」钮同一个去处;首页 = 关面板。
+ *  出码页退回「手机还是电脑」那一问,码还活着(选另一种还是同一串)。⛔ 新增一页必须在这里登记(Record 穷尽,漏了编译不过)。 */
 const ESC_BACK: Record<Mode, Mode | null> = {
   home: null,
-  pair: null,
+  pick: "home",
+  pair: "pick",
   create: "home",
   join: "home",
   advanced: "home",
@@ -587,6 +596,9 @@ function renderPanel(refocus: "first" | "keep" = "keep"): void {
     case "join":
       renderJoin(body);
       break;
+    case "pick":
+      renderPick(body);
+      break;
     case "pair":
       renderPair(body);
       break;
@@ -657,25 +669,16 @@ function renderHome(body: HTMLElement): void {
   if (!s || !s.configured) {
     // 未配置却带 error = 身份被停用(整库复制的同 device 等):先说明,别只给创号入口。
     if (s?.error) body.appendChild(errLine("sync-err", s.error));
-    body.appendChild(
-      el("p", "sync-note", t("sync.homeIntro")),
-    );
-    // 902 F6 ①:这一屏只有一枚主钮「创建账户」;「用配对码加入」降成它下面一行淡字链接(此前两枚并排同形,
-    // 第一次来的人看不出该点哪枚)。
-    const acts = el("div", "sync-actions");
-    acts.appendChild(btn(t("sync.createAccount"), "hbtn primary", () => goto("create")));
-    // 「用配对码加入」只在 main(装机 onboarding,本机数据保留并合并;space-entry-
-    // plan §4):非 main 空间同步唯一路 = 创号;「把别处的账户带过来」在空间菜单的
-    // 「加入空间」——那是独立入口,不背到这里。
+    body.append(el("p", "sync-note", t("sync.intro")), el("p", "sync-note", t("sync.introOff")));
+    // 两端同一屏(#165):只问「这台是第一台,还是已经有别的了」,两枚一样大 —— 该点哪枚由他的情况定,不由我们推。
+    // 第二条路只在 main(装机 onboarding,本机数据保留并合并;space-entry-plan §4):非 main 空间同步唯一路 = 创号,
+    // 「把别处的账户带过来」是空间菜单里的「加入空间」。
     const main = currentSpaceId() === MAIN_SPACE;
-    if (!main) {
-      body.appendChild(
-        el("p", "sync-dim", t("sync.nonMainHint")),
-      );
-    }
-    body.appendChild(acts);
-    if (main) body.appendChild(btn(t("sync.joinLink"), "sync-link sync-join-link", () => goto("join")));
-    body.appendChild(spacesEntryRow()); // 不管几个空间都在(W4 Q6 ★①),见该函数
+    const picks = el("div", "sync-picks");
+    picks.appendChild(choice(main ? t("sync.pickFirst") : t("sync.pickFirstHere"), t("sync.pickFirstSub"), "first", () => goto("create")));
+    if (main) picks.appendChild(choice(t("sync.pickJoin"), t("sync.pickJoinSub"), "join", () => goto("join")));
+    body.appendChild(picks);
+    if (!main) body.appendChild(spacesLink(t("sync.fromOther")));
     return;
   }
   const gone = goneOf(currentSpaceId());
@@ -709,16 +712,20 @@ function renderHome(body: HTMLElement): void {
     body.appendChild(errLine("sync-err", s.error));
   }
   if (disconnected(currentSpaceId(), s)) body.appendChild(reconnectRow(s));
-  if (s.account) for (const line of planNotices(s.account)) body.appendChild(el("p", "sync-note", line));
+  if (s.account) {
+    const lines = planNotices(s.account);
+    if (lines.length > 0 && byWechat(s)) lines.push(t("plan.homeMore"));
+    for (const line of lines) body.appendChild(el("p", "sync-note", line));
+  }
   const acts = el("div", "sync-actions");
-  acts.appendChild(btn(t("sync.addDevice"), "hbtn", () => startPair()));
+  // 716:这个空间还有一场活着的配对就直接回到出码页,不再问一遍。
+  acts.appendChild(btn(t("sync.addDevice"), "hbtn primary", () => goto(pairAlive() ? "pair" : "pick")));
   // 设备名单(identity-plan §5.8):「另有 N 台设备在线」那句话背后的真名单,连同
   // 移除设备与管理设备名单都在里头。入口恒显——权限差别在**行上**表达,不藏入口
   // (藏了就没人知道自己能不能退出账户)。
   acts.appendChild(btn(t("devices.entry"), "hbtn", () => gotoDevices()));
+  acts.appendChild(btn(t("sync.advanced"), "hbtn", () => gotoAccount()));
   body.appendChild(acts);
-  body.appendChild(spacesEntryRow()); // 不管几个空间都在(W4 Q6 ★①),见该函数
-  body.appendChild(advancedEntryRow());
 }
 
 /** 首页上关于账户的几句,平时一句没有:有效期快到 / 刚过、这个月用超了。 */
@@ -785,19 +792,22 @@ function renderGone(body: HTMLElement, s: SyncStatus, gone: GoneWhy): void {
   } else {
     body.appendChild(el("p", "sync-note", t("sync.goneRejoinDesk")));
   }
-  body.appendChild(spacesEntryRow());
-  body.appendChild(advancedEntryRow());
+  const acts = el("div", "sync-actions");
+  if (gone !== "closed") acts.appendChild(btn(t("shell.spacesEntry"), "hbtn", () => toSpaces())); // 上面那句叫人去空间菜单里重置
+  acts.appendChild(btn(t("sync.advanced"), "hbtn", () => gotoAccount()));
+  body.appendChild(acts);
 }
 
 /** 「添加设备」与失败页的「重新出码」共用这一条(用户面 121):向 core 要一枚配对码、进出码页。 */
-function startPair(): void {
-  // 716:活着的那场直接再显,不重新开槽(core 会拒「已有配对在进行中」)。
+function startPair(kind: NewKind): void {
+  const space = currentSpaceId();
+  // 716:活着的那场直接再显,不重新开槽(core 会拒「已有配对在进行中」)。选错了回来换一种,还是同一串码。
   if (pairAlive()) {
+    Object.assign(pairs.get(space)!, { kind, typed: false });
     goto("pair");
     return;
   }
-  const space = currentSpaceId();
-  const p: Pairing = { code: "", note: t("sync.pairRequesting"), failed: false, done: false, joined: null, peersBase: null };
+  const p: Pairing = { kind, until: "", typed: false, code: "", note: t("sync.pairRequesting"), failed: false, done: false, joined: null, peersBase: null };
   pairs.set(space, p);
   goto("pair");
   // 走 invokeInSpace(回话恒到达):码还没到就切走的,回来时它已经在那儿了。已经收了场、或又重出过一回的,迟到的回话不认。
@@ -805,7 +815,8 @@ function startPair(): void {
     .then((code) => {
       if (pairs.get(space) !== p || p.failed) return; // #146:「没成」的事件可能比码先到 ⇒ 码到手就是死的,别再画
       p.code = code;
-      p.note = t("sync.pairInstructions", { until: hhmm(Date.now() + PAIR_TTL_MS) });
+      p.until = hhmm(Date.now() + PAIR_TTL_MS);
+      p.note = "";
       pairChanged(space, p);
     })
     .catch((e: unknown) => {
@@ -853,28 +864,25 @@ function paintBoot(box: HTMLElement | null = overlay?.querySelector<HTMLElement>
       : t("sync.snapshotProgress", { received: fmtMb(p.received), total: fmtMb(p.total), pct });
 }
 
-/** 空间入口那一行(411/D2,与安卓 116 同源):单空间时侧栏徽章整个藏起,而新建 /
- *  加入空间的入口就在那枚徽章的菜单里 —— 这行把它接回来。
- *  ⭐ W4 Q6 ★①(WD-17 / WP-17 / X-14,用户拍板)**推翻了 411/D2 那条「两者互斥」**:此前多空间时这行随之
- *  收起,入口从同步浮层挪到左上角,人按指南「同步页里那个也在」去找就是空的。⇒ 不管几个空间都留着
- *  (设置「通用」里也有一行「空间…」,同手机)。菜单挂在哪由 notebook.ts 的 openSpaces 定。 */
-function spacesEntryRow(): HTMLElement {
-  const row = el("div", "sync-update-row");
-  row.appendChild(
-    btn(t("shell.spacesEntry"), "hbtn", () => {
-      if (!openSpaces) throw new Error("同步面板没接空间入口(initSync 漏传 openSpaces?)");
-      closePanel(); // 空间菜单是轻浮层,不与模态面板同屏
-      openSpaces();
-    }),
-  );
-  return row;
+/** 去空间菜单。菜单是轻浮层,不与模态面板同屏 ⇒ 先收面板。菜单挂在哪由 notebook.ts 的 openSpaces 定。
+ *  ⚠ 首页不再常摆一枚「空间…」(#165,用户定:它和同步没关系)。空间的入口 = 侧栏空间名(多于一个时)+ 设置「通用」那一行。 */
+function toSpaces(): void {
+  if (!openSpaces) throw new Error("同步面板没接空间入口(initSync 漏传 openSpaces?)");
+  closePanel();
+  openSpaces();
 }
 
-/** 「账户」入口(#140;此前叫「高级」,里头只有账户号和服务器)。 */
-function advancedEntryRow(): HTMLElement {
-  const row = el("div", "sync-update-row");
-  row.appendChild(btn(t("sync.advanced"), "hbtn", () => gotoAccount()));
-  return row;
+/** 一行淡字链接,点了去空间菜单。 */
+function spacesLink(text: string): HTMLElement {
+  return btn(text, "sync-link", () => toSpaces());
+}
+
+/** 一枚选择:一行名字 + 一行会怎样(「这是第一台」/「手机或平板」那几枚)。`pick` 只给 e2e 一个准头。 */
+function choice(name: string, sub: string, pick: string, run: () => void): HTMLElement {
+  const b = btn("", "sync-choice", run);
+  b.dataset.pick = pick;
+  b.append(el("b", "", name), el("span", "", sub));
+  return b;
 }
 
 function gotoAccount(): void {
@@ -927,6 +935,7 @@ function renderAdvanced(body: HTMLElement): void {
   if (gone !== null) return; // 已不在账户里:付款与注销都轮不到这台(账户已注销的那一形,首页上有「关掉同步」)。
   const url = a && payUrl(s, a);
   if (a && url) body.appendChild(payBlock(url, a));
+  if (a && byWechat(s) && atLimit(a, s.roster?.length ?? null)) body.appendChild(moreBlock());
   // 注销只有管理设备能做(服务器照样把关)。做不了时不给钮、说为什么(同设备名单 A7 那一行)。
   const foot = el("div", "sync-update-row");
   if (s.roster === null) foot.appendChild(el("p", "dev-hint", t("plan.closeOffline")));
@@ -935,10 +944,23 @@ function renderAdvanced(body: HTMLElement): void {
   body.appendChild(foot);
 }
 
-/** 这个账户去哪付款;`null` = 不给付款钮。只有官方那两台服务器上的账户、官网下载的这一份才给。 */
+/** 中文界面不提付款:想多连几台就加客服微信,由我们开通。自己搭的服务器不归我们开,不说。 */
+function byWechat(s: SyncStatus): boolean {
+  return currentLang() === "zh" && findOfficial(s.server_url ?? "") !== undefined;
+}
+
+function moreBlock(): HTMLElement {
+  const box = el("div", "acct-pay");
+  const line = el("p", "acct-wechat");
+  line.append(el("b", "", WECHAT), copyButton(WECHAT, "hbtn"));
+  box.append(el("p", "sync-note", t("plan.more")), line);
+  return box;
+}
+
+/** 这个账户去哪付款;`null` = 不给付款钮。只有英文界面、官方那两台服务器上的账户、官网下载的这一份才给。 */
 function payUrl(s: SyncStatus, a: AccountFace): string | null {
   const official = findOfficial(s.server_url ?? "");
-  if (msStore || !official || !payable(a) || s.account_id === null) return null;
+  if (msStore || !official || currentLang() === "zh" || !payable(a) || s.account_id === null) return null;
   return payPage(SITE, currentLang(), s.account_id, official.home);
 }
 
@@ -1025,15 +1047,11 @@ function submitRow(
 }
 
 function renderCreate(body: HTMLElement): void {
-  // 902 F6 ②(用户拍板;此前 W4 Q2 ★① 是三段说明全摊开 + 地址框常显,一屏字压着一枚钮):
-  //  · 「这是在做什么」与「钥匙丢了回不来」两句**常显**;
-  //  · 「同步是可选的…」那段在上一屏刚读过(同一个键),这里收进「说明」折叠 —— ⛔ 收纳不是删;
+  // 一段话(钥匙丢了回不来)+ 服务器 + 主钮,没有折叠(#165)。
   //  · 服务器收成一行「服务器:官方(sync.zhujian.app)」+「更改…」,点了才摊开那一组(标签 + 几选一 + 说明);
   //    预选的不是官方那两台(这台上次连的是自建那台)⇒ 一来就摊开,别把「连的是别处」藏在一枚链接后面。
   body.appendChild(backTop(() => goto("home")));
-  body.appendChild(el("p", "sync-note", t("sync.createIntro")));
-  body.appendChild(el("p", "sync-note", t("sync.createLoseNote")));
-  body.appendChild(noteFold(t("sync.homeIntro")));
+  body.appendChild(el("p", "sync-note", t("sync.createNote")));
   const server = serverField(prefillServerUrl());
   const official = findOfficial(server.input.value);
   if (official) {
@@ -1051,7 +1069,7 @@ function renderCreate(body: HTMLElement): void {
   }
   submitRow(
     body,
-    t("sync.createGo"),
+    t("sync.createAccount"),
     () => invoke<void>("sync_create_account", { serverUrl: server.input.value.trim() }),
     () => server.input.value.trim(),
     () => {
@@ -1066,7 +1084,7 @@ function renderCreate(body: HTMLElement): void {
 
 function renderJoin(body: HTMLElement): void {
   body.appendChild(backTop(() => goto("home")));
-  body.appendChild(el("p", "sync-note", t("sync.joinIntro")));
+  body.appendChild(el("p", "sync-note", t("sync.joinNote")));
   const server = serverField(prefillServerUrl());
   const code = codeField();
   body.appendChild(server.wrap);
@@ -1090,27 +1108,31 @@ function renderPair(body: HTMLElement): void {
   const space = currentSpaceId();
   const p = pairs.get(space);
   if (!p) throw new Error("出码页上没有这个空间的配对");
+  if (!p.done) body.appendChild(backTop(() => goto("pick")));
   // 码与二维码只在它还有效时显(用户面 121):done = 码已用掉、failed = 码已作废,
   // 再挂在页上就是引人去扫一枚死码。
   if (p.code && !p.done && !p.failed) {
-    // 手输路要两项(服务器 + 码),都在本页给全——首屏已不再常显服务器。
-    const srv = cur()?.server_url;
-    if (srv) body.appendChild(el("div", "sync-kv", t("sync.serverKv", { url: serverText(srv) })));
-    body.appendChild(el("div", "sync-code", p.code));
-    // 107 扫码配对:同一串码的二维码形态,载荷再带上服务器地址(手机扫到即自动加入,
-    // 一个字不用输)。安全面不变:码本来就是 10 分钟一次性,能看到这块屏幕就能抄码。
-    const server = cur()?.server_url;
-    if (server) {
-      const wrap = el("div", "sync-qr");
-      wrap.appendChild(
-        toSvg(generate(JSON.stringify({ zhujian: "pair", v: 1, server, code: p.code })), document, {
-          on: "#000000",
-          off: "#ffffff",
-          pad: 2,
+    const srv = cur()?.server_url ?? "";
+    const steps = el("ol", "sync-steps");
+    const site = hostOf(SITE);
+    for (const line of p.kind === "phone"
+      ? [t("sync.stepPhone", { site }), t("sync.stepOpen"), t("sync.stepScan")]
+      : [t("sync.stepPc", { site }), t("sync.stepOpen"), t("sync.stepType")]) steps.appendChild(el("li", "", line));
+    body.appendChild(steps);
+    if (p.kind === "phone") body.appendChild(qrBlock(srv, p.code));
+    if (p.kind === "phone" && !p.typed) {
+      body.appendChild(
+        btn(t("sync.cantScan"), "sync-link sync-center", () => {
+          p.typed = true;
+          renderPanel();
         }),
       );
-      body.appendChild(wrap);
+    } else {
+      // 手输要两项(服务器 + 码),都在这儿给全。
+      body.appendChild(el("div", "sync-kv", t("sync.serverKv", { url: serverText(srv) })));
+      body.appendChild(el("div", "sync-code", p.code));
     }
+    body.appendChild(el("p", "sync-note", t("sync.pairKeep", { until: p.until })));
   }
   if (p.done) {
     // 对方注册完成、正在取初始快照:说清「这台别关」,以及对面上真会出现的那两句(161 / W4 A43:此前叫人等对面那个
@@ -1119,13 +1141,12 @@ function renderPair(body: HTMLElement): void {
     // 能看见的只有「它用自己的身份连上来了」(`pairPeerArrived`),那一拍这一页收起、换成一条提示。
     body.appendChild(el("p", "sync-note", t("sync.pairDoneNote", { name: pairJoinedName(space, p.joined) })));
   } else {
-    body.appendChild(p.failed ? errLine("sync-err", p.note, "p") : el("p", "sync-note", p.note));
-    // 码在手上的这一页就把「保持在线」说出来 —— 手机做老设备时早有这句,桌面一直没有。
-    if (p.code && !p.failed) body.appendChild(el("p", "sync-note", t("sync.pairKeepOn")));
+    if (p.failed) body.appendChild(errLine("sync-err", p.note, "p"));
+    else if (p.note) body.appendChild(el("p", "sync-note", p.note)); // 码还没到 / 对方正在连
   }
   const acts = el("div", "sync-actions");
   // 失败页给一枚「重新出码」(用户面 121):此前只能关面板再点一次「添加设备」。
-  if (p.failed) acts.appendChild(btn(t("sync.pairAgain"), "hbtn", () => startPair()));
+  if (p.failed) acts.appendChild(btn(t("sync.pairAgain"), "hbtn primary", () => startPair(p.kind)));
   // 「席位已满:请先移除一台不用的设备」——那句话得点得进能移除设备的地方(§5.8 末)。
   // 判据是后端诊断串的一个片段(Rust 诊断不翻,i18n 边界);它是**匹配字面量不是文案**,
   // 已逐值登记在 scripts/check-i18n-drift.mjs,与 update.ts 剥版本噪音那两条同族。
@@ -1133,8 +1154,30 @@ function renderPair(body: HTMLElement): void {
     acts.appendChild(btn(t("devices.entry"), "hbtn", () => gotoDevices()));
     acts.appendChild(btn(t("sync.advanced"), "hbtn", () => gotoAccount())); // 最多几台、怎么多连几台写在那儿(#140)
   }
-  acts.appendChild(btn(t("sync.close"), "hbtn", () => closePanel()));
-  body.appendChild(acts);
+  if (acts.childElementCount > 0) body.appendChild(acts);
+}
+
+/** 新设备是手机还是电脑(#165):先问这一句,后面只说那一种的步骤。
+ *  底下那行给反着想的人:手里这台才是要加东西的那台(此前塞在老设备的出码说明里,说的是另一台的事)。 */
+function renderPick(body: HTMLElement): void {
+  body.appendChild(backTop(() => goto("home")));
+  body.appendChild(el("b", "", t("sync.pickKind")));
+  const picks = el("div", "sync-picks");
+  picks.append(
+    choice(t("sync.kindPhone"), t("sync.kindPhoneSub"), "phone", () => startPair("phone")),
+    choice(t("sync.kindPc"), t("sync.kindPcSub"), "pc", () => startPair("pc")),
+  );
+  body.append(picks, spacesLink(t("sync.fromOther")));
+}
+
+/** 107 扫码配对:同一串码的二维码形态,载荷再带上服务器地址(扫到即自动加入,一个字不用输)。
+ *  安全面不变:码本来就是 10 分钟一次性,能看到这块屏幕就能抄码。 */
+function qrBlock(server: string, code: string): HTMLElement {
+  const wrap = el("div", "sync-qr");
+  wrap.appendChild(
+    toSvg(generate(JSON.stringify({ zhujian: "pair", v: 1, server, code })), document, { on: "#000000", off: "#ffffff", pad: 2 }),
+  );
+  return wrap;
 }
 
 function renderServer(body: HTMLElement): void {

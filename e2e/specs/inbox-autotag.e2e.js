@@ -71,7 +71,7 @@ describe("灵感 · 筛着标签记灵感自动挂标签", () => {
   // 筛选态(类型/标签/文本)是模块态、跨视图存活:两根轴都归还,再清光造的一切。
   after(async () => {
     await clickKind("全部类型");
-    await inboxPickTopicPill("所有");
+    await inboxPickTopicPill("全部");
     await clearInbox();
     await invoke("delete_topic", { id: t1Id });
     await invoke("delete_topic", { id: t2Id });
@@ -108,7 +108,7 @@ describe("灵感 · 筛着标签记灵感自动挂标签", () => {
 
   it("只筛了类型(没钻到具体标签)记灵感 → 类型筛选让位,新灵感可见", async () => {
     const NEW = "E2EAT-只筛类型时记的";
-    await inboxPickTopicPill("所有"); // 先归还标签轴
+    await inboxPickTopicPill("全部"); // 先归还标签轴
     await clickKind("人名"); // 只筛类型,不钻到具体某人
     await browser.waitUntil(async () => (await exists(SEED_K)) && !(await exists(SEED_1)), {
       timeout: 8000,

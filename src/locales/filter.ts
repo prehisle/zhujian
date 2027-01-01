@@ -5,7 +5,7 @@
 import { defineMessages } from "./entry";
 
 export const filter = defineMessages({
-  "filter.all": { zh: "所有", en: "All" },
+  "filter.all": { zh: "全部", en: "All" },
   "filter.none": { zh: "无标签", en: "Untagged" },
   "filter.thatTag": { zh: "这个标签", en: "that tag" },
   "filter.kindAxis": { zh: "类型", en: "Kind" },

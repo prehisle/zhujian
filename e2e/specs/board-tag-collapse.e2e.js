@@ -84,9 +84,9 @@ describe("任务看板 · 筛选条父子标签折叠", () => {
         ),
       { timeout: 8000, timeoutMsg: "点父 pill 主体未筛选" },
     );
-    // 复位到「所有」,别把选态泄漏给后续 spec。⚠ 同 board-multitag 那处:475 补之前
+    // 复位到「全部」,别把选态泄漏给后续 spec。⚠ 同 board-multitag 那处:475 补之前
     // 这一句被时间轴截胡,静默没复位(共享件的头注记着整条判例)。
-    await boardPickTopicPill("所有");
+    await boardPickTopicPill("全部");
   });
 
   // 499:用户实报「看板上的标签层级怎么看不到了」。现场 = 父标签下有任务、子标签这阵子

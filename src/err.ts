@@ -116,6 +116,7 @@ const RULE_KINDS: Kind[] = [
   { test: /^已取消加入空间。若配对已完成/, text: () => t("err.joinCancelledPaired"), next: null, bare: true },
   // #140:注销账户 / 换服务器 / 服务器满了。
   { test: CLOSED, text: () => t("err.accountClosed"), next: null, bare: true },
+  { test: /^同步席位已满:/, text: () => t("err.seatLimit"), next: null, bare: true },
   { test: /^那台服务器上没有这个账户/, text: () => t("err.noAccountThere"), next: null, bare: true },
   { test: /^连不上服务器:它正忙/, text: () => t("err.serverBusy"), next: null, bare: true },
   { test: /^没等到结果,请再试一次$/, text: () => t("err.noAnswer"), next: null, bare: true },
@@ -180,6 +181,12 @@ const KINDS: Kind[] = [
   // 各说各的,下一步都是「点『重新出码』让对方输新码」。⚠ 「对方离开」**不是**「码不对」:被移出后没重置就来加入的那台,在它那边
   // 被账户闸拦下后关槽走人,这台收到的就是这一句 —— 原因看对方屏上怎么说(手机那句 err.accountInUse 写得清)。原话是内部说法
   // (「对端」),人话说全了 ⇒ 不挂原文。
+  {
+    test: /已有配对在进行中/,
+    text: () => t("err.pairBusy"),
+    next: null,
+    bare: true,
+  },
   {
     test: /配对码校验不过/,
     text: () => t("err.pairMismatch"),

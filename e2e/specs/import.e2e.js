@@ -220,7 +220,7 @@ describe("从别的软件导入", () => {
     const huge = "长".repeat(69_000); // 上限 200 KB,一个字 3 字节
     await type(`${P}没标签的\n# ${huge}\n${P}带着的`);
     const seen = await until((s) => !s.off, "认出来");
-    expect([seen.go, seen.rows, seen.notes]).toEqual(["导入 1 条", [`${P}没标签的`], ["1 条太长,不搬"]]);
+    expect([seen.go, seen.rows, seen.notes]).toEqual(["导入 1 条", [`${P}没标签的`], ["1 条太长,没有导入"]]);
     expect(await browser.execute(() => document.querySelector(".im-tags").textContent.length)).toBeLessThan(100); // 摆出来只给开头
     await browser.execute(() => document.querySelector(".im-tags input").click());
     const bare = await look();

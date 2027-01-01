@@ -18,17 +18,17 @@ export const docs = defineMessages({
   "docs.actTags": { zh: "标签", en: "Tags" },
   "docs.actComments": { zh: "留言", en: "Comments" },
   "docs.actCollapse": { zh: "收回随记", en: "Back to notes" },
-  "docs.actCopy": { zh: "复制全文", en: "Copy text" },
+  "docs.actCopy": { zh: "复制", en: "Copy" },
   "docs.actCopyLink": { zh: "复制链接", en: "Copy link" },
   "docs.linkCopied": { zh: "已复制链接", en: "Link copied" },
   "docs.actDelete": { zh: "删除", en: "Delete" },
-  "docs.actMove": { zh: "移动", en: "Move" },
+  "docs.actMove": { zh: "移到别的空间", en: "Move to another space" },
   "docs.copied": { zh: "已复制", en: "Copied" },
-  "docs.copyFailed": { zh: "复制失败:{error}", en: "Copy failed: {error}" },
+  "docs.copyFailed": { zh: "没复制成:{error}", en: "Couldn't copy: {error}" },
   // 165 / W5 Q4:删长文照随记,不问、给撤销(原先那道「删除这篇长文?」确认撤了)。
   "docs.deleted": { zh: "已移入回收站", en: "Moved to Trash" },
   // Q13 ★①:删的是最后一篇 ——「长文」那一格(底栏 / 平板顶栏)一离开就收起,先说一声、再写一篇从哪儿进。
-  "docs.deletedLast": { zh: "已移入回收站。「长文」这一格会收起来,想再写一篇,点 ＋ → 长文", en: "Moved to Trash. The Long-form tab will go away; to write another, tap ＋ → Long-form" },
+  "docs.deletedLast": { zh: "已移入回收站。「长文」这一格会收起来,想再写一篇,点 ＋ → 长文", en: "Moved to Trash. The Long-form tab will go away; to write another, tap + → Long-form" },
   "docs.collapsed": { zh: "已收回随记", en: "Moved back to notes" },
   // 878(混版提醒,skewask.ts):本机第一次往已配同步的空间发长文标记前问这一句;两端逐字同、键名同。
   // ⛔ 别写成让人声明「都升了」—— 设备名单不显示版本,答不准;点了只代表看过提醒。

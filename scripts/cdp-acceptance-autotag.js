@@ -41,7 +41,7 @@
   };
 
   // ---- 前置:界面语言 ------------------------------------------------------
-  // ⚠ **本资产靠中文文案认 pill**(「全部类型」「所有」「无标签」三枚,④⑤ 承重),而界面语言
+  // ⚠ **本资产靠中文文案认 pill**(「全部类型」「全部」「无标签」三枚,④⑤ 承重),而界面语言
   // 默认跟系统走(android/src/i18n.ts 的 resolve(navigator.language))。英文档的机器上那三枚
   // 恒 null ⇒ ④ 当场红、⑤ 的前提红并把它下面整段跳过(**22 格安静地缩成 17 格**),
   // 而红的理由与被测行为无关(559 实撞:MuMu 上 zhujian.lang 未设就是这个形)。
@@ -101,12 +101,12 @@
   const cardOf = (id) => document.querySelector(`#timeline [data-id="${id}"]`);
   const ta = () => document.getElementById("text");
 
-  // 「所有」= 标签轴的重置档;「全部类型」= 类型轴的。两枚都靠文字认(同 timeline-filter)。
+  // 「全部」= 标签轴的重置档;「全部类型」= 类型轴的。两枚都靠文字认(同 timeline-filter)。
   const resetAxes = async () => {
     const kAll = pillByText("全部类型");
     if (kAll && !isOn(kAll)) kAll.click();
     await sleep(120);
-    const tAll = pillByText("所有");
+    const tAll = pillByText("全部");
     if (tAll && !isOn(tAll)) tAll.click();
     await sleep(120);
   };

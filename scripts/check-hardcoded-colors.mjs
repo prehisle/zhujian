@@ -116,6 +116,7 @@ const REGISTERED = [
     color: "#000",
     why: "扫码层的底(125):相机还没出画面那一瞬的黑。这一层只有相机画面和压在它上面的白字,没有纸面;随明暗翻面的话,亮色档下会先闪一屏白、字也看不见",
   },
+  { file: "android/index.html#style", prop: "background", color: "#fff", why: "配对二维码的底(#165),同桌面 .sync-qr:恒白底黑码,跟着暗色档翻面会扫不出来" },
   { file: "android/index.html#style", prop: /^(border|box-shadow)$/, color: /^rgba\(255, 255, 255, [\d.]+\)$/, why: "同上那批深色蒙版上的描边 —— 底是照片,故用白而不是 --line" },
 ];
 

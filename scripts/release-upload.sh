@@ -42,10 +42,34 @@ GLOBS=("$@")
 
 H=${ZJ_UPLOAD_HOST:-}; [ -n "$H" ] || die "ZJ_UPLOAD_HOST 没设"
 D=${ZJ_UPLOAD_DIR:-}; [ -n "$D" ] || die "ZJ_UPLOAD_DIR 没设"
-SSH_I=(); SCP_I=()
-if [ -n "${ZJ_SSH_KEY:-}" ]; then SSH_I=(-i "$ZJ_SSH_KEY"); SCP_I=(-i "$ZJ_SSH_KEY"); fi
+# 去那台服务器的路时断时续(#164):连不上就多试几回,别让整趟发版红在一次断线上。
+SSH_I=(-o ConnectTimeout=20 -o ConnectionAttempts=2)
+if [ -n "${ZJ_SSH_KEY:-}" ]; then SSH_I+=(-i "$ZJ_SSH_KEY"); fi
+SCP_I=("${SSH_I[@]}")
+WAIT=${ZJ_RETRY_WAIT:-10}
 
-rsh() { ssh ${SSH_I[@]+"${SSH_I[@]}"} "$H" "$1"; }
+# 只在断线(ssh 自己的退出码 255)时重来,远端命令真失败照样当场红。
+# ⛔ 断线时不知道那条命令跑没跑过 ⇒ 交给它的命令都得是跑两遍也一样的。
+rsh() {
+  local i rc out
+  for i in 1 2 3 4 5; do
+    rc=0; out=$(ssh "${SSH_I[@]}" "$H" "$1") || rc=$?
+    # 攒着、成了才吐:断在半路的那一回可能已经回了半截话,接在一起会被读成别的数。
+    [ "$rc" = 255 ] || { [ -z "$out" ] || printf '%s\n' "$out"; return "$rc"; }
+    echo "  第 $i 回没连上" >&2; sleep "$WAIT"
+  done
+  return 255
+}
+# 换名,跑两遍也一样:临时件不在了 = 上一回已经换好(大小在前面逐个核过)。
+swap() { rsh "if [ -e $D/$1.uploading ]; then chmod 644 $D/$1.uploading && mv -f $D/$1.uploading $D/$1; else [ -e $D/$1 ]; fi"; }
+send() {
+  local i
+  for i in 1 2 3; do
+    scp "${SCP_I[@]}" "$LOCAL_DIR/$1" "$H:$D/$1.uploading" && return 0
+    echo "  $1 第 $i 回没传完" >&2; sleep "$WAIT"
+  done
+  return 1
+}
 
 # ── 本地这一份是什么 ────────────────────────────────────────────────────────
 [ -d "$LOCAL_DIR" ] || die "本地目录不存在:$LOCAL_DIR"
@@ -88,7 +112,7 @@ fi
 # ── ② 传临时名 ─────────────────────────────────────────────────────────────
 for n in "${NAMES[@]}"; do
   echo "  → $n.uploading"
-  scp ${SCP_I[@]+"${SCP_I[@]}"} "$LOCAL_DIR/$n" "$H:$D/$n.uploading" || {
+  send "$n" || {
     rsh "rm -f $D/*.uploading" || true
     die "传 $n 失败:线上原样未动(临时件已清)。"
   }
@@ -116,9 +140,9 @@ echo "  ${#NAMES[@]} 个文件逐个字节数对上"
 # ⛔ 清单必须最后:它是「有新版了」这句话本身,先落地就等于指着还没就位的包。
 for n in "${NAMES[@]}"; do
   [ "$n" = "$MANIFEST" ] && continue
-  rsh "chmod 644 $D/$n.uploading && mv -f $D/$n.uploading $D/$n" || die "换名 $n 失败(此刻线上仍是上一版清单 + 上一版包)"
+  swap "$n" || die "换名 $n 失败(此刻线上仍是上一版清单 + 上一版包)"
 done
-rsh "chmod 644 $D/$MANIFEST.uploading && mv -f $D/$MANIFEST.uploading $D/$MANIFEST" || die "换清单失败(线上仍是上一版清单 + 上一版包)"
+swap "$MANIFEST" || die "换清单失败(线上仍是上一版清单 + 上一版包)"
 echo "  已就位,清单最后换:$MANIFEST"
 
 # ── ⑤ 清旧产物 ─────────────────────────────────────────────────────────────

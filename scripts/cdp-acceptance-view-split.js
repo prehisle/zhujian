@@ -98,7 +98,7 @@
     if (!ok("任务面记下入列", !!cardT)) throw new Error("abort");
     const idT = cardT.dataset.id;
     created.push(idT);
-    ok("新卡落在四态分组里", !!cardT.closest(".tl-group"));
+    ok("新卡片放在四态分组里", !!cardT.closest(".tl-group"));
     ok("新卡 flash 回执", cardT.classList.contains("flash"));
 
     // ④ 灵感面记下 + 保存在飞追加(真 input 事件)不被成功回包清掉
@@ -259,7 +259,7 @@
       click(document.querySelector('#bottombar [data-pane="trash"]'));
       await until(() => !paneOpen(), 1000);
       // 终审:唯一前缀全局搜索(连未入 created[] 的漏网新卡一并现形)。三态判定:
-      // 只有明确等到「没有找到」终态才算清干净;有命中/搜索失败/超时都置假(fail-closed)。
+      // 只有明确等到「没有找到」终态才算清干净;有命中/这次没搜成/超时都置假(fail-closed)。
       click(document.getElementById("search-toggle"));
       await until(() => paneOpen(), 1000);
       document.getElementById("search-input").value = "【CDP验收146】";
@@ -268,7 +268,7 @@
         const b = document.getElementById("search-results");
         if (b.querySelector("[data-hit]")) return "hits";
         if (b.textContent.includes("没有找到")) return "empty";
-        if (b.textContent.includes("搜索失败")) return "failed";
+        if (b.textContent.includes("这次没搜成")) return "failed";
         return null;
       }, 3000);
       out.searchVerdict = verdict ?? "timeout";

@@ -29,7 +29,7 @@ describe("157 G4 · 随记页的折叠 / 回顶 / 筛选时胶囊", () => {
 
   after(async () => {
     await browser.execute(() => {
-      const p = [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((x) => x.textContent.startsWith("所有"));
+      const p = [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((x) => x.textContent.startsWith("全部"));
       p?.click();
     });
     await clearInbox();
@@ -122,7 +122,7 @@ describe("157 G4 · 随记页的折叠 / 回顶 / 筛选时胶囊", () => {
 
   it("P7:编辑态有「＋加图」钮", async () => {
     await browser.execute(() => {
-      const p = [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((x) => x.textContent.startsWith("所有"));
+      const p = [...document.querySelectorAll("#idea-topic-filter .tf-pill")].find((x) => x.textContent.startsWith("全部"));
       p?.click();
     });
     await (await card("E2EW4-长随记")).waitForExist({ timeout: 8000 }); // 筛选清掉、整列重画完

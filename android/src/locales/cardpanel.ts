@@ -9,7 +9,7 @@ export const cardpanel = defineMessages({
   "cardpanel.prioMid": { zh: "中", en: "Medium" },
   "cardpanel.prioHigh": { zh: "高", en: "High" },
   "cardpanel.draftDropped": { zh: "没保存的改动丢掉了", en: "Unsaved changes were discarded" },
-  "cardpanel.moveAck": { zh: "我已处理", en: "Handled" },
+  "cardpanel.moveAck": { zh: "我处理好了", en: "I've handled it" },
   "cardpanel.actEdit": { zh: "编辑", en: "Edit" },
   "cardpanel.actTags": { zh: "标签", en: "Tags" },
   "cardpanel.actHistory": { zh: "历史", en: "History" },
@@ -24,7 +24,7 @@ export const cardpanel = defineMessages({
   "cardpanel.actPromote": { zh: "转待办", en: "Make a task" },
   "cardpanel.actRevert": { zh: "撤回为随记", en: "Send back to Notes" },
   "cardpanel.actSeal": { zh: "归档", en: "Archive" },
-  "cardpanel.actMove": { zh: "移动", en: "Move" },
+  "cardpanel.actMove": { zh: "移到别的空间", en: "Move to another space" },
   "cardpanel.actDelete": { zh: "删除", en: "Delete" },
   // 706:动作行四枚封顶,低频那几件收在这枚后面。省略号是「还有一层」的记号(同顶栏
   // 「过滤…」「空间…」),⛔ 别改成「更多」两个字——那读起来像一个动作。
@@ -59,10 +59,10 @@ export const cardpanel = defineMessages({
   "cardpanel.movedKept": { zh: "已经复制到「{name}」了,这边的原来那条还留着", en: "Copied to “{name}”; the original was kept" },
   "cardpanel.movedUnconfirmed": { zh: "已经复制到「{name}」了,但不确定这边原来那条删掉没有,请两边都看一眼", en: "Copied to “{name}”, but deleting the original was not confirmed; check both sides" },
   "cardpanel.imagesPending": { zh: "还有 {n} 张图没同步过来,等一会儿再移", en: "{n} attached {n|image|images} {n|has|have} not fully synced yet, move it once they finish" },
-  "cardpanel.danglingRefs": { zh: "正文里提到的图已经删掉了,这条暂时不能移到别的空间", en: "The text references deleted images; moving across spaces is not supported yet" },
+  "cardpanel.danglingRefs": { zh: "正文里提到的图已经彻底删掉了。把「图N」换个写法,再来移。", en: "The text mentions an image that is permanently deleted. Reword that mention, then move it." },
   "cardpanel.topicsRefreshFailed": { zh: "标签没刷新出来,下次打开会再读一次", en: "Could not refresh the tag list (it will reload next time)" },
   "cardpanel.emptyContent": { zh: "内容不能为空", en: "Content cannot be empty" },
-  "cardpanel.imageReadFailed": { zh: "读取图片失败,请重试", en: "Could not read the image, try again" },
+  "cardpanel.imageReadFailed": { zh: "图片没读出来,再试一次", en: "Couldn't read the image, try again" },
   "cardpanel.imageAdded": { zh: "已加图", en: "Image added" },
   "cardpanel.imagesAdded": { zh: "已加 {n} 张图", en: "{n} images added" },
   "cardpanel.imagesPartial": { zh: "{ok} 张已加,{failed} 张没加上:", en: "{ok} added, {failed} failed:" },
@@ -78,7 +78,7 @@ export const cardpanel = defineMessages({
   "cardpanel.textCopied": { zh: "已复制这张卡的文字", en: "Card text copied" },
   "cardpanel.actCopyLink": { zh: "复制链接", en: "Copy link" },
   "cardpanel.linkCopied": { zh: "已复制链接", en: "Link copied" },
-  "cardpanel.copyLinkFailed": { zh: "复制失败:{error}", en: "Copy failed: {error}" },
+  "cardpanel.copyLinkFailed": { zh: "没复制成:{error}", en: "Couldn't copy: {error}" },
   "cardpanel.expandRefsFailed": { zh: "已转成长文,但没能把图的「图N」补进正文:{error}", en: "Now long-form, but couldn’t add the image mentions to the text: {error}" },
   // 165 / W5:回执不写「在底栏「长文」里」(平板 / 横放没有底栏);去向交给「去看看」(Q14:跳过去看的钮一律叫「去看看」,此前叫「打开」)。
   "cardpanel.expanded": { zh: "已转成长文", en: "Turned into long-form" },
@@ -101,8 +101,8 @@ export const cardpanel = defineMessages({
   "board.undoPriority": { zh: "已设优先级 {p}", en: "Priority set to {p}" },
   "board.undoPriorityCleared": { zh: "已清除优先级", en: "Priority cleared" },
   // 0043 多看板第 4 段:卡片「更多…」里的「挪到看板」/ 随记的「放进看板」(活看板 ≥ 2 块才出,渐进式披露同桌面)。
-  "cardpanel.actMoveBoard": { zh: "挪到看板", en: "Move to board" },
+  "cardpanel.actMoveBoard": { zh: "移到看板", en: "Move to board" },
   "cardpanel.actPromoteTo": { zh: "放进看板", en: "Add to board" },
-  "cardpanel.movedToBoard": { zh: "已挪到看板「{board}」", en: "Moved to board “{board}”" },
+  "cardpanel.movedToBoard": { zh: "已移到看板「{board}」", en: "Moved to board “{board}”" },
   "cardpanel.promotedTo": { zh: "已放进看板「{board}」", en: "Added to board “{board}”" },
 });

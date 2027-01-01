@@ -14,7 +14,7 @@
 //  ④ 改名落库 + DOM 跟上 + **卡片 chip 跟着变**(那是 refreshTimeline 那一步的唯一字据)。
 //  ⑤ 四条拒/退:**重名**被拒(core 说话)· **空名**被拒 · 取消不改 · Esc 不改。
 //     ⚠ 159(W3 走查 A13)起被拒时**留在改名态、刚打的字留在框里、红字在框下**(此前行一收就退回原名,
-//     话挂在顶部提示条上带「出错:」);空名改由前端说「标签名不能为空」(core 那句说的是内部名词「主题标题」)。
+//     话挂在顶部提示条上带「出错:」);空名改由前端说「先写标签名」(core 那句说的是内部名词「主题标题」)。
 //  ⑥ 「一个字没改」不发写 —— 直接退编辑态,也不弹「已改名」那句假消息。
 //  ⑦ Enter = 存(键盘那条路与点钮那条路是两条分支)。
 //
@@ -150,7 +150,7 @@
       return hit;
     };
     btns[0].closest(".trow").scrollIntoView({ block: "center" });
-    await sleep(120);
+    await sleep(600); // 键盘正在升:视口先缩、页面再滚过去,约 300 ms 才停稳
     const bh = btns[0].getBoundingClientRect();
     const bx = Math.round(bh.x + bh.width / 2), bcy = bh.y + bh.height / 2;
     const bspan = document.elementFromPoint(bx, bcy) === btns[0]
@@ -186,7 +186,7 @@
     input().dispatchEvent(new Event("input", { bubbles: true }));
     list().querySelector("[data-rename-save]").click();
     const tnErr = () => list().querySelector(".tn-err");
-    ok("重名 → 框下红字说话(core 的原文,不带「出错:」)", await until(() => /已存在|exists/.test(tnErr()?.textContent ?? ""), 3000) && !tnErr().textContent.includes("出错"),
+    ok("重名 → 框下红字说话(不带「出错:」)", await until(() => /已经有|already/.test(tnErr()?.textContent ?? ""), 3000) && !tnErr().textContent.includes("出错"),
       tnErr()?.textContent);
     ok("重名 → 库里没被改掉", (await titleOf(a)) === A0, await titleOf(a));
     ok("重名 → 留在改名态、刚打的字还在(没退回原名)", input()?.value === B0, input()?.value);
@@ -197,7 +197,7 @@
     input().dispatchEvent(new Event("input", { bubbles: true }));
     ok("一动笔上一回的红字就收", !tnErr());
     list().querySelector("[data-rename-save]").click();
-    ok("空名 → 框下说「标签名不能为空」", await until(() => tnErr()?.textContent === "标签名不能为空", 2000), tnErr()?.textContent);
+    ok("空名 → 框下说「先写标签名」", await until(() => tnErr()?.textContent === "先写标签名", 2000), tnErr()?.textContent);
     ok("空名 → 库里没被改掉", (await titleOf(a)) === A0, await titleOf(a));
     list().querySelector("[data-rename-cancel]").click();
     ok("取消 → 红字一起收", await until(() => !input() && !tnErr(), 2000));

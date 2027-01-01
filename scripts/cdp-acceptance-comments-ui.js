@@ -109,11 +109,11 @@
 
     // ---- ③ 两拍销毁(底部固定确认条) ----------------------------------------
     const cb = $("confirmbar");
-    // 157 G4 / P4:「销毁」收在 ⋯ 后面,不常驻。
+    // 157 G4 / P4:「彻底删除」收在 ⋯ 后面,不常驻。
     const delBtn = $("cm-list").querySelector(".cm-del");
-    check("「销毁」平时藏着", getComputedStyle(delBtn).display === "none");
+    check("「彻底删除」平时藏着", getComputedStyle(delBtn).display === "none");
     click($("cm-list").querySelector(".cm-opt"));
-    check("点 ⋯ 露出「销毁」", getComputedStyle(delBtn).display !== "none" && delBtn.textContent === "销毁");
+    check("点 ⋯ 露出「彻底删除」", getComputedStyle(delBtn).display !== "none" && delBtn.textContent === "彻底删除");
     click(delBtn);
     check("第一拍弹底部确认条", await until(() => !cb.hidden, 2000));
     check("话术明写不进回收站", $("confirmbar-q").textContent.includes("不进回收站"));

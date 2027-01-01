@@ -73,7 +73,7 @@ describe("加密备份(笔①-a):仪式 → 备份 → 产物在列", () => {
     expect(denied.err).toContain("还没设置备份");
 
     const body = await openBackupSection();
-    expect(await shownText(body.$(".hkset-desc"))).toBe("还没设置");
+    expect(await shownText(body.$(".hkset-desc"))).toBe("把每个空间加密成一个文件,放到 U 盘、网盘都行。");
 
     // ⭐ **这台还没配过备份,恢复那一节照样要在**(backup-plan §16.6):换了机器 / 重装
     // 系统之后 `.backup.json` 根本不存在,**而那正是恢复的主场景**。⛔ 把恢复放进
@@ -152,6 +152,10 @@ describe("加密备份(笔①-a):仪式 → 备份 → 产物在列", () => {
     expect(labels.length).toBeGreaterThan(0);
     expect(labels.some((l) => l.includes("复制"))).toBe(false);
 
+    // 诚实边界(backup-plan §9)只在这一步说一次(#165),四件一个不少:丢了谁也打不开 / 两样分开放 / 谁两样都拿到就能看 / 同步过的还能改。
+    const warn = await browser.execute(() => document.querySelector(".bkup-warn").textContent);
+    for (const w of ["再也打不开", "分开收好", "能看到全部内容", "还能改这个账户里的内容"]) expect(warn).toContain(w);
+
     // 显示码的这一刻钥只在进程内:后端还没写配置。
     expect((await invoke("backup_status")).configured).toBe(false);
     expect((await invoke("backup_status")).awaiting_ceremony).toBe(true);
@@ -189,39 +193,39 @@ describe("加密备份(笔①-a):仪式 → 备份 → 产物在列", () => {
       timeout: 10000,
       timeoutMsg: "回输对上之后应当写好配置",
     });
-    // W4 A4(WD-03):核对通过后**不说**「备份已设置好」—— 一份备份都还没有。「立即备份」那一行照实说。
+    // W4 A4(WD-03):核对通过后**不说**「备份已设置好」—— 一份备份都还没有。「现在备份」那一行照实说。
     const runDesc = () => browser.execute(() => document.querySelector(".bkup-run-desc")?.textContent.trim() ?? "");
     await browser.waitUntil(async () => (await runDesc()).includes("还没有备份"), {
       timeout: 5000,
-      timeoutMsg: "核对通过后「立即备份」那一行该照实说「码已核对,但还没有备份」",
+      timeoutMsg: "核对通过后「现在备份」那一行该照实说「码已核对,但还没有备份」",
     });
     expect(await runDesc()).toContain("备份码核对好了");
     expect(await browser.execute(() => document.querySelector(".bkup-body").textContent)).not.toContain("备份已设置好");
     void body;
   });
 
-  it("立即备份:结果写在那一行的说明格里、不推版面;「已有备份」当场跟着变(W4 A19 / A17)", async () => {
+  it("现在备份:结果写在那一行的说明格里、不推版面;「已有备份」当场跟着变(W4 A19 / A17)", async () => {
     await openBackupSection();
     // 重进这一节,列表空着时那一行照样说「还没有备份」(W4 A4:关掉设置再开,状态不能丢)。
     const runDesc = () => browser.execute(() => document.querySelector(".bkup-run-desc")?.textContent.trim() ?? "");
     await browser.waitUntil(async () => (await runDesc()).startsWith("还没有备份"), {
       timeout: 5000,
-      timeoutMsg: "列表空着时「立即备份」那一行该说「还没有备份」",
+      timeoutMsg: "列表空着时「现在备份」那一行该说「还没有备份」",
     });
-    // 下面那几行此刻在哪(⛔ 别量屏幕坐标的绝对值:量的是**相对「立即备份」那枚钮**的距离,滚动不影响)。
+    // 下面那几行此刻在哪(⛔ 别量屏幕坐标的绝对值:量的是**相对「现在备份」那枚钮**的距离,滚动不影响)。
     const gaps = () =>
       browser.execute(() => {
-        const run = [...document.querySelectorAll(".bkup-body button")].find((b) => b.textContent.trim() === "立即备份");
+        const run = [...document.querySelectorAll(".bkup-body button")].find((b) => b.textContent.trim() === "现在备份");
         const top = run.getBoundingClientRect().top;
         const sum = document.querySelector(".bkup-list-sum").getBoundingClientRect().top;
         const auto = document.querySelector(".bkup-auto-state").getBoundingClientRect().top;
         return [Math.round(sum - top), Math.round(auto - top)];
       });
     const before = await gaps();
-    await clickByText("立即备份");
+    await clickByText("现在备份");
     await browser.waitUntil(async () => (await runDesc()).includes("备好"), {
       timeout: 60000,
-      timeoutMsg: "「立即备份」跑完,结果该写在那一行的说明格里",
+      timeoutMsg: "「现在备份」跑完,结果该写在那一行的说明格里",
     });
     // 「HH:MM 备好 1 个空间:默认空间」—— 空间写显示名(W4 A15:不再是内部号 main),e2e 形只有主空间一个。
     expect(await runDesc()).toMatch(/备好 1 个空间:默认空间$/);

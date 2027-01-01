@@ -73,8 +73,8 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
     }
     // 换页(创建账户):焦点落在这一页第一个控件(此前掉到 body)。902 F6 起地址框默认收着,第一个控件是那枚「更改…」。
     await browser.execute(() => {
-      for (const b of document.querySelectorAll(".sync-panel button")) if (b.textContent.includes("创建账户")) return b.click();
-      throw new Error("面板里没有「创建账户」");
+      for (const b of document.querySelectorAll(".sync-panel button")) if (b.textContent.includes("这是第一台")) return b.click();
+      throw new Error("面板里没有「这是第一台」");
     });
     await browser.waitUntil(() => browser.execute(() => document.activeElement?.classList.contains("sync-server-change")), {
       timeout: 3000,
@@ -102,8 +102,8 @@ describe("W4 161 · D1 桌面壳与键盘", () => {
     await $("#sync-entry").click();
     await $(".sync-panel").waitForExist({ timeout: 5000 });
     await browser.execute(() => {
-      for (const b of document.querySelectorAll(".sync-panel button")) if (b.textContent.includes("创建账户")) return b.click();
-      throw new Error("面板里没有「创建账户」");
+      for (const b of document.querySelectorAll(".sync-panel button")) if (b.textContent.includes("这是第一台")) return b.click();
+      throw new Error("面板里没有「这是第一台」");
     });
     await openSyncServerField();
     await browser.execute(() => {

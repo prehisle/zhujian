@@ -29,16 +29,16 @@ export const main = defineMessages({
   "main.finishDraftFirst": { zh: "先保存或取消正在编辑的内容", en: "Save or cancel what you are editing first" },
   // 124:空页与第一条之后各说一句「记了能干什么」,话同桌面 inbox.emptyIdeasTitle / emptyIdeasHint / teachHint(只把操作换成手机的)。
   "main.emptyIdeas": { zh: "想到什么,先记在这儿", en: "Whatever comes to mind, note it here first" },
-  "main.emptyIdeasHint": { zh: "点右下角的 ＋ 就能记。想到要做的事也先记着,回头再转成待办,放进看板。", en: "Tap ＋ at the bottom right. Things to do can be turned into tasks on the board later." },
+  "main.emptyIdeasHint": { zh: "点右下角的 ＋ 就能记。想到要做的事也先记着,回头再转成待办,放进看板。", en: "Tap + at the bottom right. Things to do can be turned into tasks on the board later." },
   "main.teachHint": { zh: "点开一张卡片,可以给它打标签;要做的事,也从那儿转成待办,放进看板。", en: "Tap a card to tag it, or turn it into a task on the board." },
   "main.emptyBooting": { zh: "正在从你的其他设备取回内容…", en: "Fetching your entries from your other devices…" },
   // mbopt R4(用户 2026-11-11 拍):看板不一定管任务(书单 / 话术),卡片的统称一律「卡片」。⛔ 键名不动(命名铁律)。
   // mbopt R3:空态只说**这块看板**的事 ——「转待办」那半句只在默认看板上说(emptyTasksHintPromote;随记转待办落默认看板)。
   "main.emptyTasks": { zh: "还没有卡片。", en: "No cards yet." },
-  "main.emptyTasksHint": { zh: "点右下角的 ＋,加一张卡片", en: "Tap ＋ at the bottom right to add a card" },
+  "main.emptyTasksHint": { zh: "点右下角的 ＋,加一张卡片", en: "Tap + at the bottom right to add a card" },
   // 非默认看板:随记上的入口是「更多… → 放进看板」(有这块看板在 ⇒ 活看板 ≥ 2,那一枚是出的)。
-  "main.emptyTasksHintOther": { zh: "点右下角的 ＋ 加一张卡片;也可以打开一条随记,在「更多…」里点「放进看板」", en: "Tap ＋ at the bottom right to add a card, or open a note in Notes and tap “Add to board” under “More…”" },
-  "main.emptyTasksHintPromote": { zh: "点右下角的 ＋ 加一张卡片;也可以打开一条随记,点「转待办」", en: "Tap ＋ at the bottom right to add a card, or open a note in Notes and tap “Make a task”" },
+  "main.emptyTasksHintOther": { zh: "点右下角的 ＋ 加一张卡片;也可以打开一条随记,在「更多…」里点「放进看板」", en: "Tap + at the bottom right to add a card, or open a note in Notes and tap “Add to board” under “More…”" },
+  "main.emptyTasksHintPromote": { zh: "点右下角的 ＋ 加一张卡片;也可以打开一条随记,点「转待办」", en: "Tap + at the bottom right to add a card, or open a note in Notes and tap “Make a task”" },
   // 165 / W5 Q15(查到手机同病):这块看板一张都没有、它的归档里有 —— 空态补一句,别让唯一那张归档后像是没了(同桌面那句,手机不写「页头」)。
   "main.emptyTasksSealed": { zh: "有 {n} 张已经归档,在「归档」里能看到", en: "{n} {n|card|cards} archived, under Archive" },
   "main.listSep": { zh: "、", en: ", " },
@@ -52,14 +52,14 @@ export const main = defineMessages({
   "main.noneUnderKind": { zh: "「{kind}」类型下没有{noun}。", en: "No {noun} of kind “{kind}”." },
   "main.nounIdeas": { zh: "随记", en: "notes" },
   "main.nounTasks": { zh: "卡片", en: "cards" },
-  "main.noMatch": { zh: "没有匹配的{noun}。", en: "No {noun} match." },
+  "main.noMatch": { zh: "没有符合的{noun}。", en: "No {noun} match." },
   // 158 G3 / Q5:手机也叫「列」(同桌面看板的叫法;键名不动)
   "main.stageAxis": { zh: "列", en: "Column" },
   "main.sealAll": { zh: "全部归档", en: "Archive all" },
   // mbopt R4:{col} = 这块看板的完成列名(各块看板各叫各的,⛔ 别写死「已完成」)。
   "main.sealAllQ": { zh: "把「{col}」里的 {n} 张都归档?归档后还能看,但不能删", en: "Archive all {n} in “{col}”? Archived cards can be viewed but not deleted" },
   "main.sealAllYes": { zh: "全部归档", en: "Archive all" },
-  "main.sealedAll": { zh: "已归档 {n} 条", en: "Archived {n}" },
+  "main.sealedAll": { zh: "已归档 {n} 张", en: "Archived {n}" },
   "main.filtersClearedByBack": { zh: "筛选去掉了,再按一次返回就离开", en: "Filters cleared. Press back again to leave" },
   "main.stageAll": { zh: "全部", en: "All" },
   "main.noneUnderStage": { zh: "「{stage}」下没有卡片。", en: "No cards under “{stage}”." },
@@ -80,7 +80,7 @@ export const main = defineMessages({
   "main.noneDue": { zh: "到期和快到期的卡片,都不在现在的筛选里。", en: "No due or upcoming card matches the current filter." },
   "main.timelineLoadFailed": { zh: "没能读出内容:{error}", en: "Could not load the timeline: {error}" },
   "main.spaceSwitchedDraftDropped": { zh: "已经换了空间,刚才没保存的改动丢掉了", en: "Space switched, unsaved changes were discarded" },
-  "main.loading": { zh: "正在载入…", en: "Loading…" },
+  "main.loading": { zh: "读取中…", en: "Loading…" },
   "main.spaceNotOnDevice": { zh: "这条在另一个空间里,那个空间不在这台设备上", en: "The space this item belongs to is not on this device" },
   "main.nothingToSave": { zh: "还没写字呢,写点什么再记下", en: "Nothing to save yet, type something first" },
   "main.saved": { zh: "已记下", en: "Saved" },
@@ -100,7 +100,7 @@ export const main = defineMessages({
   "main.resetWarnLocalOnly": { zh: "这个空间没开同步,内容只有这台上这一份。重置就是把它们全部永久删掉,哪儿都找不回来。", en: "Sync is off for this space; this device holds the only copy. Resetting permanently deletes everything in this notebook, with no way to get it back." },
   "main.resetConfirm": { zh: "确认重置(删掉这台上的内容)", en: "Confirm reset (delete local data)" },
   "main.tagCurrent": { zh: "当前", en: "Current" },
-  "main.tagLocalOnly": { zh: "仅本机", en: "Local only" },
+  "main.tagLocalOnly": { zh: "只在这台", en: "Local only" },
   // Q12:这一本已不在账户里(被移出 / 自己退出 / 账户被停用)。
   "main.tagUnsynced": { zh: "已不再同步", en: "No longer syncing" },
   "main.rename": { zh: "改名", en: "Rename" },
@@ -108,10 +108,10 @@ export const main = defineMessages({
   "main.resetEntry": { zh: "重置(删掉这个空间在这台上的内容)…", en: "Reset (delete this space on this device)…" },
   "main.finishDraftBeforeSwitch": { zh: "先保存或取消正在编辑的内容,再切换空间", en: "Save or cancel what you are editing before switching spaces" },
   "main.composeIdeaPh": { zh: "随手记一笔…", en: "Jot something down…" },
-  "main.composeTaskPh": { zh: "记一张卡片…", en: "Add a card…" },
+  "main.composeTaskPh": { zh: "新卡片…", en: "New card…" },
   // 159 / W3 Q6(WM-17):有多个空间时灰字写上会记进哪个空间(只有一个空间时照旧;随记那句同桌面 inbox.composePlaceholderSpace)。
   "main.composeIdeaPhSpace": { zh: "随手记一笔,记进「{space}」…", en: "Jot something down — goes into “{space}”…" },
-  "main.composeTaskPhSpace": { zh: "记一张卡片,记进「{space}」…", en: "Add a card — goes into “{space}”…" },
+  "main.composeTaskPhSpace": { zh: "新卡片,放进「{space}」…", en: "New card in “{space}”…" },
   // 159 / W3 Q6:切空间、改空间名做完都说一声(同桌面 notebook.switchedTo / notebook.spaceRenamed)。
   "main.switchedTo": { zh: "已切到「{name}」", en: "Switched to “{name}”" },
   "main.spaceRenamed": { zh: "空间已改名为「{name}」", en: "Space renamed to “{name}”" },
@@ -130,7 +130,7 @@ export const main = defineMessages({
   "main.timelineRetry": { zh: "没能读出内容,等会儿再试试", en: "Could not load the timeline, try again shortly" },
   "main.itemGone": { zh: "这条不在这里了,可能进了回收站或归档", en: "That item is gone (it may be in Trash or Archive)" },
   "main.aliasUnnamed": { zh: "未命名 · {id}", en: "Unnamed · {id}" },
-  "main.aliasCleared": { zh: "已清除别名", en: "Alias cleared" },
+  "main.aliasCleared": { zh: "设备名清掉了", en: "Device name cleared" },
   "main.aliasSaved": { zh: "存好了,会同步到其他设备", en: "Saved, will sync to your other devices" },
   "main.spaceReset": { zh: "这个空间重置好了。想重新加入账户,用「空间」里的「加入空间」。", en: "This space was reset. To rejoin the account, use “Join a space” under Spaces." },
   "main.spaceResetLocalOnly": { zh: "这个空间重置好了,它在这台上的内容已经全部删掉。", en: "This space was reset; everything in it on this device has been deleted." },
@@ -144,14 +144,14 @@ export const main = defineMessages({
   "main.outcomeTimedOut": { zh: "超时", en: "Timed out" },
   "main.outcomeFailed": { zh: "失败", en: "Failed" },
   "main.outcomeCancelled": { zh: "被打断", en: "Interrupted" },
-  "main.syncAllRunning": { zh: "正在一本一本地同步…", en: "Syncing space by space…" },
+  "main.syncAllRunning": { zh: "正在逐个同步空间…", en: "Syncing space by space…" },
   // 161 / W4 A33 / Q11(WM-33 / N-1):「属预期」改大白话;走提示条,不留在页上。
-  "main.syncAllNoSpaces": { zh: "还没有哪一本开了同步。只在这台上的本子,不用「全部同步」。", en: "No notebook has sync turned on; notebooks that live only on this device are skipped." },
+  "main.syncAllNoSpaces": { zh: "还没有空间打开同步。只在这台上的空间,不用「全部同步」。", en: "No space has sync turned on. Spaces that live only on this device don't need it." },
   "main.syncAllProgressed": { zh: "(有新数据)", en: " (new data)" },
   "main.syncAllDetail": { zh: ":{detail}", en: ": {detail}" },
   "main.syncAllRestoreError": { zh: "{error}(重启朱简就能恢复)", en: "{error} (restarting the app recovers it)" },
   "main.syncAllSummary": { zh: "试了 {n} 个空间,{progressed} 个有新内容:", en: "Tried {n} {n|space|spaces}, {progressed} had new data:" },
-  "main.syncAllProgress": { zh: "正在一本一本地同步…({done}/{total})", en: "Syncing space by space… ({done}/{total})" },
+  "main.syncAllProgress": { zh: "正在逐个同步空间…({done}/{total})", en: "Syncing space by space… ({done}/{total})" },
   "main.diagMigration": { zh: "迁移版本", en: "Migration version" },
   "main.diagItems": { zh: "items 行数", en: "items rows" },
   "main.diagPath": { zh: "库路径", en: "Database path" },
@@ -198,5 +198,5 @@ export const main = defineMessages({
   // mbopt R2:任务面上要落的那块看板放不进卡(core 解析的落点 ⊥:只剩完成列 / 一列都没有)⇒ ＋ 与「记下」事前灰掉,点 ＋ / 灰字说这句。
   // 手机不建列(用户拍 ⑩),故指到电脑上去。
   "boards.noLanding": { zh: "「{board}」里没有能放新卡片的列了,在电脑上给它加一列再来记", en: "“{board}” has no column that takes new cards. Add one on a computer first" },
-  "boards.holdingBar": { zh: "这些卡片原来的看板或列已经删了,只能从这里挪出去:点卡片 → 更多… → 挪到看板。挪完这里就空了。", en: "These cards’ board or column was deleted. They can only be moved out: tap a card → More… → Move to board. Once moved, this view empties." },
+  "boards.holdingBar": { zh: "这些卡片原来的看板或列已经删了,只能从这里移出去:点卡片 → 更多… → 移到看板。移完这里就空了。", en: "These cards’ board or column was deleted. They can only be moved out: tap a card → More… → Move to board. Once moved, this view empties." },
 });

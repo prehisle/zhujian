@@ -3122,17 +3122,18 @@ fn activate_space(
     Ok(rt)
 }
 
-// 全局热键的平台默认分叉:Windows/Linux 用 Ctrl+Alt(桌面老惯例);macOS 用 Cmd+Alt
-// (用户肌肉记忆是 Cmd)。这两个串是「首装 / 无配置」时的默认,232 起用户可在设置里改;
+// 全局热键的平台默认分叉:Windows/Linux 用 Alt+X(X =「写」,左手一把就按到;#165,用户 2026-12-31 定);
+// macOS 仍是 Cmd+Alt。换掉的 Ctrl+Alt+N/M 要按三枚,撞 Code Runner,在有 AltGr 的键盘上还会吃掉字母。
+// 这两个串是「首装 / 无配置」时的默认(老用户见 `startup_hotkeys`),232 起用户可在设置里改;
 // 也是托盘菜单里显示的加速键提示。加速键串由 global_hotkey 的 FromStr 解析成真正的键。
 #[cfg(target_os = "macos")]
 const ACCEL_CAPTURE: &str = "Cmd+Alt+N";
 #[cfg(target_os = "macos")]
 const ACCEL_NOTEBOOK: &str = "Cmd+Alt+M";
 #[cfg(not(target_os = "macos"))]
-const ACCEL_CAPTURE: &str = "Ctrl+Alt+N";
+const ACCEL_CAPTURE: &str = "Alt+X";
 #[cfg(not(target_os = "macos"))]
-const ACCEL_NOTEBOOK: &str = "Ctrl+Alt+M";
+const ACCEL_NOTEBOOK: &str = "Alt+Shift+X";
 
 // ── 可改全局热键(232)────────────────────────────────────────────────
 // 键存 app 配置目录 `.hotkeys.json`,纯设备本地——不进 DB、不同步(热键是每台机器
@@ -3271,6 +3272,31 @@ fn load_hotkey_config(app: &AppHandle) -> HotkeyConfig {
         Ok(txt) => serde_json::from_str(&txt).unwrap_or_default(),
         Err(_) => HotkeyConfig::default(),
     }
+}
+
+/// 换默认键(#165)不动老用户按惯的那两枚:主库早就在、却没有配置文件 = 一直用着旧默认 ⇒ 把旧默认写成他自己的设置。
+/// 返回 None = 照常读配置(新装的、改过键的、mac)。
+fn pinned_old_hotkeys(had_main_db: bool, has_config: bool) -> Option<HotkeyConfig> {
+    if cfg!(target_os = "macos") || !had_main_db || has_config {
+        return None;
+    }
+    Some(HotkeyConfig {
+        capture: "Ctrl+Alt+N".to_string(),
+        notebook: "Ctrl+Alt+M".to_string(),
+    })
+}
+
+/// 启动时生效的两枚键。`had_main_db` 必须在**建库之前**看,否则新装的也会被当成老用户。
+fn startup_hotkeys(app: &AppHandle, had_main_db: bool) -> HotkeyConfig {
+    let has_config = hotkeys_path(app).is_some_and(|p| p.exists());
+    let Some(old) = pinned_old_hotkeys(had_main_db, has_config) else {
+        return load_hotkey_config(app);
+    };
+    // 没写成也照用旧键:下次启动再写。
+    if let Err(e) = save_hotkey_config(app, &old) {
+        log::error!("把旧默认热键写成设置失败,下次启动再写:{e}");
+    }
+    old
 }
 
 fn save_hotkey_config(app: &AppHandle, cfg: &HotkeyConfig) -> std::io::Result<()> {
@@ -4621,6 +4647,9 @@ pub fn run() {
                     (data_dir.join("notebook.sqlite3"), Some(data_dir))
                 }
             };
+            // 换默认热键要认得出老用户(`startup_hotkeys`):趁库还没建先看一眼。测试实例(e2e)的配置目录就是
+            // 用户日常那只的 ⇒ 一律当新装,⛔ 不往那儿写。
+            let had_main_db = scan_dir.is_some() && main_db.exists();
             // 单写者租约(multispace-plan §5,门 1):先于一切开库/transport。app 层
             // 单实例门只是 UX(e2e 模式还刻意不装),这把 OS 排他锁才是「同目录单
             // 写者」的硬闸——第二进程双写坏的是 HLC 回退 / origin_seq 争号的正确性,
@@ -4802,18 +4831,18 @@ pub fn run() {
                 });
             }
 
-            // Global hotkeys: Ctrl+Alt+N summons capture from anywhere; Ctrl+Alt+M
+            // Global hotkeys (ACCEL_*): one summons capture from anywhere; the other
             // summons the notebook on whatever view it was left on. (The tray still
             // opens the notebook too — these just add a from-anywhere shortcut.)
             //
             // 键从 `.hotkeys.json` 读(读不到 / 坏串=平台默认),注册,连同「注册上没有」装进
             // HotkeyState 供回调分派。改键走 set_hotkey 命令(只重注册改的那一枚 + 存盘 + 刷托盘)。
-            let cfg = load_hotkey_config(app.handle());
+            let cfg = startup_hotkeys(app.handle(), had_main_db);
             let (capture_sc, capture_accel) = parse_hotkey_or(&cfg.capture, ACCEL_CAPTURE);
             let (notebook_sc, notebook_accel) = parse_hotkey_or(&cfg.notebook, ACCEL_NOTEBOOK);
 
             // 注册失败一律不拖垮启动。热键只是「从任何地方唤起」的便利,托盘「打开朱简」和
-            // 窗口内入口都在;撞键(会议/输入法类软件常年占用 Ctrl+Alt+M/N)不该让整个 app
+            // 窗口内入口都在;撞键(会议/输入法类软件常占全局键)不该让整个 app
             // 进不去。此前 Win/mac 用 `?` fail-fast——撞键即弹「朱简无法启动」、连托盘都摸不到,
             // 是最坏结局;现对齐 Linux(progress-log 215)只记一笔、留退路(232 起并可去设置改键)。
             // 没注册上的那枚记成 `*_live = false`:Win/mac 上那是真键位冲突(第三方软件占着),
@@ -4978,7 +5007,7 @@ pub fn run() {
                 }
             });
 
-            // Tray: capture is the heartbeat (also Ctrl+Alt+N); the notebook
+            // Tray: capture is the heartbeat (also the capture hotkey); the notebook
             // holds everything else (inbox/tasks/topics/search), reached from
             // inside it.
             // The accelerator strings are DISPLAY-ONLY hints in the tray popup — the keys
@@ -5324,6 +5353,21 @@ mod tests {
         let cap: Shortcut = ACCEL_CAPTURE.parse().expect("ACCEL_CAPTURE 必可解析");
         let nb: Shortcut = ACCEL_NOTEBOOK.parse().expect("ACCEL_NOTEBOOK 必可解析");
         assert_ne!(cap, nb, "捕获/主窗默认键必须不同");
+    }
+
+    #[test]
+    #[cfg(not(target_os = "macos"))]
+    fn new_default_hotkeys_leave_existing_users_alone() {
+        // 新装:没有库 ⇒ 用新默认。
+        assert!(pinned_old_hotkeys(false, false).is_none());
+        // 老用户改过键:配置在 ⇒ 照他的。
+        assert!(pinned_old_hotkeys(true, true).is_none());
+        // 老用户没改过:旧默认写成他的设置,且真能解析。
+        let old = pinned_old_hotkeys(true, false).expect("老用户的旧键要留住");
+        assert_eq!((old.capture.as_str(), old.notebook.as_str()), ("Ctrl+Alt+N", "Ctrl+Alt+M"));
+        assert_eq!(parse_hotkey_or(&old.capture, ACCEL_CAPTURE).1, "Ctrl+Alt+N");
+        assert_eq!(parse_hotkey_or(&old.notebook, ACCEL_NOTEBOOK).1, "Ctrl+Alt+M");
+        assert_eq!(HotkeyConfig::default().capture, "Alt+X");
     }
 
     #[test]

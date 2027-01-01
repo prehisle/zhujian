@@ -133,7 +133,7 @@ try {
   if (single) {
     await openReader(id);
     await openMore();
-    ok(!(await hasBtn("移动")), "① 只有一个空间时「更多…」里没有「移动」");
+    ok(!(await hasBtn("移到别的空间")), "① 只有一个空间时「更多…」里没有「移动」");
     await ev(`window.__zhujianHandleBack(); window.__zhujianHandleBack(); window.__zhujianHandleBack()`);
   } else console.log("· ① 跳过:这台本来就不止一个空间");
 
@@ -142,12 +142,12 @@ try {
   await reload();
   await openReader(id);
   await openMore();
-  ok(await hasBtn("移动"), "② 有第二个空间后「更多…」里出现「移动」");
+  ok(await hasBtn("移到别的空间"), "② 有第二个空间后「更多…」里出现「移动」");
   const order = await ev(`[...document.querySelectorAll("#docs-body .doc-acts .acts:first-child button")].map((b) => b.textContent.trim())`);
-  ok(order[order.length - 1] === "删除" && order.indexOf("移动") === order.length - 2, "② 「移动」在「删除」前、删除仍在最后", order);
+  ok(order[order.length - 1] === "删除" && order.indexOf("移到别的空间") === order.length - 2, "② 「移动」在「删除」前、删除仍在最后", order);
 
   // ③ 选择器:警示在选之前、目标是测试空间、返回回「更多…」
-  await clickText("移动");
+  await clickText("移到别的空间");
   await waitFor(`!!document.querySelector("#docs-body .movewarn")`, "选择器");
   const warn = await ev(`document.querySelector("#docs-body .movewarn").textContent`);
   ok(/以前改过的旧版本也会永久删掉/.test(warn) && /这边就没有了/.test(warn), "③ 选择器先说编辑历史随移动永久删除、这边不留(159 Q4:与随记卡同一套话)", warn);
@@ -157,7 +157,7 @@ try {
   ok(await ev(`!document.querySelector("#docs-body .movewarn") && [...document.querySelectorAll("#docs-body button")].some((b) => b.textContent.trim() === "删除")`), "③ 返回键从选择器回到「更多…」");
 
   // ④ 结果分道:先假造(拦截自证),最后再真移
-  await clickText("移动");
+  await clickText("移到别的空间");
   await waitFor(`!!document.querySelector("#docs-body .movewarn")`, "选择器");
   const pick = async () => {
     await hideBar();
@@ -184,7 +184,7 @@ try {
   await ev(`document.querySelector('#docs-body [data-doc="${id}"]').click()`);
   await waitFor(`!!document.querySelector("#docs-body .doc-acts")`, "阅读页");
   await openMore();
-  await clickText("移动");
+  await clickText("移到别的空间");
   await armFake({ outcome: "copied_but_source_kept", new_id: "x", reason: "原条目有未同步的改动" });
   await pick();
   await waitFor(`!!document.querySelector("#docs-body .movenote")`, "常驻提示");
@@ -194,30 +194,30 @@ try {
   ok((await bar()) === `已经复制到「${SPACE_NAME}」了,这边的原来那条还留着`, "④b 回执", await bar());
   await shot("move-partial");
   await openMore();
-  ok(!(await hasBtn("移动")), "④b 登记在场时「更多…」里没有「移动」");
+  ok(!(await hasBtn("移到别的空间")), "④b 登记在场时「更多…」里没有「移动」");
   await ev(`window.__zhujianHandleBack()`);
-  ok(await clickText("我已处理"), "④b 点「我已处理」");
+  ok(await clickText("我处理好了"), "④b 点「我已处理」");
   await waitFor(`!document.querySelector("#docs-body .movenote")`, "提示消失");
   ok((await ev(`JSON.parse(localStorage.getItem("zhujian.move-partial") || "{}")[${JSON.stringify(`${sp}/${id}`)}] ?? null`)) === null, "④b 解除后登记清掉");
   await openMore();
-  ok(await hasBtn("移动"), "④b 解除后「移动」回来");
+  ok(await hasBtn("移到别的空间"), "④b 解除后「移动」回来");
 
   // ④c unconfirmed:同形,话术不谎报「保留」
-  await clickText("移动");
+  await clickText("移到别的空间");
   await armFake({ outcome: "copied_but_source_unconfirmed", new_id: "x", error: "超时" });
   await pick();
   await waitFor(`!!document.querySelector("#docs-body .movenote")`, "常驻提示");
   const n2 = await ev(`document.querySelector("#docs-body .movenote span").textContent`);
   ok(/不确定这边原来那条删掉没有/.test(n2) && !/没有删:/.test(n2), "④c unconfirmed → 提示说未确认、不说保留", n2);
-  await clickText("我已处理");
+  await clickText("我处理好了");
   await waitFor(`!document.querySelector("#docs-body .movenote")`, "提示消失");
 
   // ④d images_pending / dangling_refs:报错条、停在选择器、可再点
   await openMore();
-  await clickText("移动");
+  await clickText("移到别的空间");
   for (const [fake, want] of [
     [{ outcome: "images_pending", count: 2 }, "还有 2 张图没同步过来,等一会儿再移"],
-    [{ outcome: "dangling_refs", seqs: [3] }, "正文里提到的图已经删掉了,这条暂时不能移到别的空间"],
+    [{ outcome: "dangling_refs", seqs: [3] }, "正文里提到的图已经彻底删掉了。把「图N」换个写法,再来移。"],
   ]) {
     await armFake(fake);
     await pick();

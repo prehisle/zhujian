@@ -23,12 +23,12 @@ export const shell = defineMessages({
   "shell.spacesTitle": { zh: "空间", en: "Spaces" },
   "shell.newSpacePh": { zh: "新空间的名字,比如「家庭」", en: "Name, e.g. “Family”" },
   "shell.spaceCreate": { zh: "新建", en: "Create" },
-  "shell.joinScan": { zh: "加入空间(扫电脑二维码)", en: "Join a space (scan the computer's QR code)" },
+  "shell.joinScan": { zh: "加入空间(扫二维码)", en: "Join a space (scan the computer's QR code)" },
   // 161 / W4 Q15 / Q1:两端一个叫法 —— 另加一本 =「加入空间(输入配对码)」(= 桌面空间菜单那一项),把这台接进同一本 =「用配对码加入」。
   "shell.joinAlt": { zh: "加入空间(输入配对码)", en: "Join a space (enter a pairing code)" },
   // Q1 ★①(WM-01 / WM-15 / N-3):这一组是「另加一本」,说明第一句先说清(此前两组扫码 / 输码长得一样,选错的人以为同步没成、东西丢了)。
   // 165 / W5(O1 回报,与 A34 同一类):平板上也是这一句 ⇒ 不点名设备形,「这台设备」。
-  "shell.joinNote": { zh: "加入空间会多出一本,和这台上现在这本分开放。想和另一台设备看同一本,去「同步」。", en: "Joining a space adds a separate notebook; the one on this device now is not merged into it. To see the same notebook as another device, go to Sync." },
+  "shell.joinNote": { zh: "这台上会多一个空间,你现在这个不受影响。想和另一台看同一个空间,去「同步」。", en: "This adds a new space; the one you are in now isn't affected. To see the same space as another device, go to Sync." },
   "shell.serverPh": { zh: "服务器地址(wss://…)", en: "Server address (wss://…)" },
   // 161 / W4 Q2 / A50(WM-16 / WP-22):地址框与配对码框都有标签(此前只有灰字占位,框里一有字就看不出是什么)。
   "shell.serverLabel": { zh: "服务器", en: "Server" },
@@ -37,30 +37,25 @@ export const shell = defineMessages({
   "shell.codePh": { zh: "比如 123456789-XXXX-XXXX", en: "like 123456789-XXXX-XXXX" },
   "shell.joinCancel": { zh: "取消加入", en: "Cancel joining" },
   // 161 / W4 A33 / Q11(WM-33):「逐空间追赶一次」改大白话;降成白钮(index.html)。
-  "shell.syncAll": { zh: "全部同步(开了同步的每一本各连一次)", en: "Sync all (each synced notebook once)" },
+  "shell.syncAll": { zh: "全部同步(打开了同步的空间各连一次)", en: "Sync all (each synced space once)" },
   // 「并进当前空间 vs 另开一个空间」要讲清(用户面 121):旧句「要把别处的账户带到手机,用
   // 「加入空间」」把**全新手机**也往另开空间引 —— 它该走「同步」里的扫码,让主空间并进电脑的账户。
-  "shell.spacesNote": { zh: "每个空间是一本单独的本子,记东西时记进当前这本。想让哪一本在几台设备上同步,就到那一本的「同步」里创建账户。", en: "Each space is a separate notebook; new entries land in the current space. To sync a notebook across devices, create an account under that notebook's Sync." },
-  // 124:电脑版去哪儿下 —— 只装了手机的人此前在应用里找不到这句。{site} 从渠道接缝的 SITE_URL 来。
-  "shell.syncGetDesktop": { zh: "电脑上还没装?在电脑上打开 {site} 下载。", en: "Not on your computer yet? Open {site} there to download it." },
-  "shell.syncScan": { zh: "扫码连接电脑", en: "Scan to connect a computer" },
-  "shell.syncAltPair": { zh: "用配对码加入", en: "Join with a pairing code" },
+  "shell.spacesNote": { zh: "每个空间的内容是分开的,同步也各开各的。", en: "Each space keeps its own content and has its own sync." },
   "shell.syncManualNote": { zh: "在另一台设备上打开朱简的「同步」,点「添加设备」,照它显示的在上面选好服务器、填上配对码。", en: "On the other device, open Sync in Zhujian and tap Add device, then choose the server and enter the pairing code it shows above." },
-  "shell.syncCreateNote": { zh: "这台会是账户里的第一台设备。建好以后,尽快让另一台也加入;在那之前,内容只有这台上这一份。", en: "Make this device the first one in a new account. Have another device join soon after; until it does, the only copy lives here." },
   "shell.copyPair": { zh: "复制服务器地址和配对码", en: "Copy server address and pairing code" },
   "shell.connInfo": { zh: "账户", en: "Account" },
   "shell.bgNote": { zh: "放到后台时可能不会马上同步,回到朱简会接着补上。", en: "Background sync is not guaranteed to be live; it catches up when you come back to the app." },
   "shell.spacesEntry": { zh: "空间…", en: "Spaces…" },
   "shell.searchPh": { zh: "搜索…", en: "Search…" },
   "shell.searchGo": { zh: "搜", en: "Go" },
-  "shell.trashNote": { zh: "删掉的随记、长文、卡片和图片都先放在这儿。随记和卡片分成两段,各清各的。还原会放回原来的位置,图片还是原来的编号;彻底删除就找不回来了。", en: "Deleted notes (long-form included), cards and images land here first, in two sections that are emptied separately; restoring puts them back where they were (images keep their number); deleting forever cannot be undone." },
+  "shell.trashNote": { zh: "随记和卡片各清各的。还原会放回原来的位置,彻底删除就找不回来了。", en: "Notes and cards are emptied separately. Restoring puts things back where they were; deleting forever can’t be undone." },
   "shell.sealedNote": { zh: "归档的卡片都在这里,能看,不能删。", en: "Archived cards live here. You can look them up, not delete them." },
   // ⚠ 末句(点条数)刻意排在「都会同步」之后:那一条是**只读**的,不产生任何 op,
   //   混进前面那串会让人以为「看一眼」也会同步出去。
-  "shell.topicsNote": { zh: "点名字可以改名、删除、设类型;点色点换颜色;点条数看这个标签下有什么;拖 ⠿ 调顺序。改完会同步到你的其他设备。", en: "Tap a name to rename, delete or set its kind; tap the dot to change color; tap the count to see what’s under a tag; drag ⠿ to reorder. All of this syncs to your other devices." },
-  "shell.addImage": { zh: "＋ 加图", en: "＋ Image" },
-  "shell.takePhoto": { zh: "＋ 拍照", en: "＋ Photo" },
-  "shell.insertTodo": { zh: "＋ 清单", en: "＋ Checklist" },
+  "shell.topicsNote": { zh: "点名字可以改名、设类型或者删除,点色点换颜色,点数字看打了这个标签的内容,拖 ⠿ 调顺序。", en: "Tap a name to rename, set its kind or delete; tap the dot to change color; tap the count to see what’s tagged; drag ⠿ to reorder." },
+  "shell.addImage": { zh: "＋ 加图", en: "+ Image" },
+  "shell.takePhoto": { zh: "＋ 拍照", en: "+ Photo" },
+  "shell.insertTodo": { zh: "＋ 清单", en: "+ Checklist" },
   "shell.composeDoc": { zh: "长文", en: "Long-form" },
   "shell.saveIt": { zh: "记下", en: "Note it" },
   "shell.captureAria": { zh: "记一笔", en: "Note something" },
@@ -77,22 +72,16 @@ export const shell = defineMessages({
   "shell.themeAuto": { zh: "自动", en: "Auto" },
   "shell.themeLight": { zh: "亮", en: "Light" },
   "shell.themeDark": { zh: "暗", en: "Dark" },
-  "shell.appearanceNote": { zh: "「自动」会跟着系统变。只影响这台设备。", en: "Auto follows the system. This device only." },
   "shell.textSize": { zh: "界面字号", en: "Text size" },
   "shell.size90": { zh: "小", en: "Small" },
   "shell.size100": { zh: "标准", en: "Default" },
   "shell.size115": { zh: "大", en: "Large" },
   "shell.size130": { zh: "特大", en: "Largest" },
-  "shell.textSizeNote": { zh: "在系统字号的基础上再调。只影响这台设备。", en: "Applied on top of the system font size. This device only." },
-  "shell.aliasTitle": { zh: "本机别名", en: "Device alias" },
+  "shell.aliasTitle": { zh: "设备名", en: "Device name" },
   "shell.aliasUnnamed": { zh: "未命名", en: "Unnamed" },
   "shell.save": { zh: "保存", en: "Save" },
-  // 901:第一句常显(aliasSub),其余收进节下那只「说明」折叠 —— 原来那一段从第一个句号处切开,一个字没动。
-  "shell.aliasSub": { zh: "给这台设备起个名字,比如「娟娟的手机」。", en: "Name this device (e.g. “Juanjuan's phone”)." },
-  "shell.aliasNotePre": { zh: "它会", en: "The name " },
-  "shell.aliasNoteBold": { zh: "同步", en: "syncs" },
+  "shell.aliasSub": { zh: "比如「娟娟的手机」,别的设备上就能看出每条是谁记的。每个空间分开起。", en: "For example “Juanjuan's phone”, so other devices can tell who wrote each note. Each space has its own." },
   // 161 / W4 Q11(WM-36 / WP-21):别名按空间分别起,加入一个新空间后框是空的,像之前白起了 ⇒ 说明补一句。
-  "shell.aliasNotePost": { zh: "到这个空间里的其他设备,大家就能看出哪条是谁记的。每个空间分开起,不想起就空着。", en: " to the other devices in this space, so they can see who noted each item. Each space has its own; empty = unnamed." },
   "shell.aboutTitle": { zh: "关于", en: "About" },
   // 作者一句(用户 2026-09-25 拍板,两端逐字相同 —— 改措辞要两端一起改)。「反馈」是那一页的真名(feedback.title)。
   // 161 / W4 Q11(WM-32 前半):「反馈」做成开那一页的链接 ⇒ 拆成前 / 链 / 后三段(拼起来与原句逐字相同;
@@ -106,7 +95,7 @@ export const shell = defineMessages({
   // 161 / W4 Q10(WM-31):手机「关于」里的「检查更新」(只在有应用内更新的渠道上出现,见 channel.ts)。
   "shell.checkUpdate": { zh: "检查更新", en: "Check for updates" },
   "shell.diag": { zh: "诊断", en: "Diagnostics" },
-  "shell.diagDbTitle": { zh: "本机库(建库 + 全部迁移)", en: "Local database (creation + all migrations)" },
+  "shell.diagDbTitle": { zh: "这台上的数据库(建库 + 全部迁移)", en: "Local database (creation + all migrations)" },
   // 161 / W4 Q15:排障入口两端一个叫法 =「网络自检」(电脑那边一直这么叫)。进页就按当前账户的服务器跑一次(A10),这枚是「改了地址再测」。
   "shell.diagNetTitle": { zh: "网络自检", en: "Network check" },
   "shell.runProbe": { zh: "再测一次", en: "Run again" },
@@ -140,8 +129,8 @@ export const shell = defineMessages({
   "shell.gateRetryTitle": { zh: "这次没能打开", en: "Startup failed for now" },
   "shell.gateRetryBody": { zh: "你记的内容没事,是手机这边出了点状况,比如存储空间不够。请腾出一些空间,把朱简完全关掉,再重新打开。", en: "This is an environment problem (for example, low storage). Your records are fine: free up some space, close Zhujian completely, and open it again." },
   "shell.gateRetryFine": { zh: "别清除数据,重新打开就会恢复。", en: "Do not clear the app data. Retrying is enough." },
-  "shell.gateRepairTitle": { zh: "升级时出了问题", en: "The upgrade hit a problem" },
-  "shell.gateRepairPre": { zh: "你记的内容都还在,是这一版朱简升级数据时出了问题。请到官网", en: "Your records are intact; this build of Zhujian ran into trouble upgrading them. Get the latest from" },
+  "shell.gateRepairTitle": { zh: "更新时出了问题", en: "The update hit a problem" },
+  "shell.gateRepairPre": { zh: "你记的内容都还在,是这一版朱简更新数据时出了问题。请到官网", en: "Your records are intact; this build of Zhujian ran into trouble upgrading them. Get the latest from" },
   "shell.gateRepairPost": { zh: "下载最新版,重新装一次。", en: "and try again." },
   "shell.gateRepairFine": { zh: "别清除数据。毛病出在朱简,不在你记的内容。", en: "Do not clear the app data. The problem is in the program, not in your records." },
   "shell.gateResetTitle": { zh: "这台上的数据坏了", en: "The local space data is damaged" },

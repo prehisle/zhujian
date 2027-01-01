@@ -69,7 +69,7 @@
   if (!ok("读到播种 ids(seed.named)", !!seed?.named)) return JSON.stringify(out);
   const { home, kid1, kid2 } = seed.named;
   const byId = (id) => document.querySelector(`#filter-topics .fpill[data-topic-id="${id}"]`);
-  const findAll = () => topicPills().find((p) => p.textContent.includes("所有"));
+  const findAll = () => topicPills().find((p) => p.textContent.includes("全部"));
   const findNone = () => topicPills().find((p) => p.textContent.includes("无标签"));
 
   // ④ 多选并集:张三 + 李四 同时选中 → 两条都在、项目那条不在;两枚 pill 同时高亮。
@@ -82,7 +82,7 @@
     findTopic("FFV-张三")?.classList.contains("active") &&
       findTopic("FFV-李四")?.classList.contains("active"),
   );
-  ok("多选:「所有」不高亮", !findAll()?.classList.contains("active"));
+  ok("多选:「全部」不高亮", !findAll()?.classList.contains("active"));
   // 再点张三 = 切出选集(只剩李四)。
   click(findTopic("FFV-张三"));
   ok("再点张三:切出选集,只剩李四", shows("FFV-想到李四") && !shows("FFV-想到张三"));
@@ -94,7 +94,7 @@
   click(findTopic("FFV-李四"));
   ok("再选李四:无标签 pill 取消高亮", !findNone()?.classList.contains("active"));
   click(findAll());
-  ok("点「所有」:清空选集、恢复全量", findAll()?.classList.contains("active") && shows("FFV-想到项目"));
+  ok("点「全部」:清空选集、恢复全量", findAll()?.classList.contains("active") && shows("FFV-想到项目"));
 
   // ⑤b 157 G4 / P10 起反过来:筛着标签时卡上那枚胶囊**照常显示**(218 起藏掉它,用户读成「被摘了」)。
   //    单选、多选都一样。种子里 FFV-想到张三 挂两标签(张三+项目甲)、FFV-想到李四 只挂李四。
@@ -157,7 +157,7 @@
   ok("箭头命中盒 ≥26×28", cbox && cbox.width >= 26 && cbox.height >= 28, cbox && { w: +cbox.width.toFixed(1), h: +cbox.height.toFixed(1) });
   ok("箭头不外溢父 pill", cbox && pbox && cbox.right <= pbox.right + 0.5 && cbox.top >= pbox.top - 0.5 && cbox.bottom <= pbox.bottom + 0.5);
 
-  // ⑩ 收场:清回「所有」,别把筛选留在用户脸上。
+  // ⑩ 收场:清回「全部」,别把筛选留在用户脸上。
   click(findAll());
   ok("收场:回到不筛", findAll()?.classList.contains("active") && shows("FFV-想到项目"));
 

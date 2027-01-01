@@ -217,10 +217,8 @@ const main = async () => {
   if (await evalJs(`(()=>{const r=document.querySelector('#settings-pane [data-set-page="set-remind"]');return !!r&&!r.hidden})()`)) {
     await toSetPage("set-remind"); // 906:截止提醒那一节在它的二级页里(进页才画那两句)
     const sub = await evalJs(`document.getElementById("remind-sub").textContent`);
-    step("Q9 截止提醒说明第一句说要开在屏幕上", sub.startsWith("朱简要开在屏幕上才会提醒"), sub.slice(0, 40));
-    // 应用评审取舍题 N4 起:常显的只有第一句,带天数的那几句住进节下的「说明」折叠(#remind-more;收着也读得到 textContent)。
-    const more = await evalJs(`document.getElementById("remind-more").textContent`);
-    step("Q9 说明里的范围含「3 天内」(与任务面到期钮同一个数;在「说明」折叠里)", /逾期、今天到期与 3 天内到期/.test(more), more);
+    step("Q9 截止提醒说明先说要开在屏幕上", sub.startsWith("朱简开在屏幕上时"), sub);
+    step("Q9 说明里的范围含「3 天内」(与任务面到期钮同一个数)", sub.includes("3 天内到期"), sub);
   } else step("Q9 截止提醒说明", "skip", "这一端没有通知那一节");
   // A19:「复制」回执不推走下面那一节。906 起判「这一页的总高」—— 回执要是又插回页里,页面就长高;阈值照旧 < 1。
   // #154:邮箱搬进了反馈那一页(设置首页最上面那一行)。
@@ -426,13 +424,13 @@ const main = async () => {
   // ── A11 同步那一层 + Q4 + A35 同步页那排钮 ─────────────────────────────────────
   await tapSel("#sync-toggle");
   step("A11 同步开了、顶栏「同步」点亮", (await until(paneIs("sync"), 3000)) && (await evalJs(`document.getElementById("sync-toggle").classList.contains("on")`)));
-  if (await evalJs(`!document.getElementById("sync-spaces-btn").hidden`)) {
-    await tapSel("#sync-spaces-btn");
+  if (await evalJs(shown("sync-from-other"))) {
+    await tapSel("#sync-from-other");
     await until(paneIs("spaces"), 3000);
     await back();
     step("A11 同步 →「空间…」→ 返回 = 回同步", await until(paneIs("sync"), 3000));
     await ensurePane("sync", "#sync-toggle");
-  } else step("A11 同步 →「空间…」", "skip", "同步页那枚「空间…」此刻不在");
+  } else step("A11 同步 →「空间…」", "skip", "#165 起只有非默认空间、没开同步时才有去「空间」的那行");
   // 同步面上的一枚「网络自检」(红条 / 状态行里那枚同一个委托)→ 诊断 → 返回 = 回同步
   await evalJs(`(()=>{const b=document.createElement("button");b.type="button";b.className="err-next";b.id="w161-errnext";
     b.setAttribute("data-err-next","");b.setAttribute("data-err-url",${JSON.stringify(PROBE_URL)});b.textContent="网络自检";
@@ -445,13 +443,13 @@ const main = async () => {
   await ensurePane("sync", "#sync-toggle");
   await evalJs(`(()=>{document.getElementById("w161-errnext")?.remove();return 1})()`);
   if (!configured) {
-    // A35:标准字号下这排两枚都不在钮里折字
+    // A35:标准字号下那两枚选择的名字都不折行
     const wrapRow = JSON.parse(
-      await evalJs(`(()=>{const lines=(b)=>{if(b.hidden)return null;const r=document.createRange();r.selectNodeContents(b);return new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size};
+      await evalJs(`(()=>{const lines=(b)=>{if(b.hidden)return null;const r=document.createRange();r.selectNodeContents(b.querySelector("b"));return new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size};
         const a=document.getElementById("sync-alt-pair"),c=document.getElementById("sync-alt-create");return JSON.stringify({a:lines(a),c:lines(c)})})()`),
     );
     // 非默认空间里「手动输入配对码」那枚本来就不在(只有建账户一条路,sync.ts::renderSync)⇒ 只量在屏上的那几枚
-    step("A35 同步页那排钮(在屏上的)不在钮里折两行", [wrapRow.a, wrapRow.c].every((n) => n === null || n === 1) && wrapRow.c === 1, JSON.stringify(wrapRow));
+    step("A35 同步页那两枚选择(在屏上的)名字不折行", [wrapRow.a, wrapRow.c].every((n) => n === null || n === 1) && wrapRow.c === 1, JSON.stringify(wrapRow));
     // Q4
     if (await evalJs(`document.getElementById("sync-create").hidden`)) await tapSel("#sync-alt-create");
     await until(shown("sync-create"), 2000);

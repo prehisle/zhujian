@@ -121,7 +121,7 @@ describe("看板列管理 · 新建 / 改名 / 排序 / 删", () => {
     expect(ids).toContain("todo");
 
     const target = (await taskCols()).find((c) => c.title === "本周");
-    await rowButton(target.id, "重命名");
+    await rowButton(target.id, "改名");
     await browser.execute((v) => {
       const input = document.querySelector(".bcm-col-edit .bcm-col-input");
       input.value = v;
@@ -229,7 +229,7 @@ describe("看板列管理 · 新建 / 改名 / 排序 / 删", () => {
         const row = document.querySelector(`.bcm-col[data-col="${cid}"]`);
         return [...row.querySelectorAll(".bcm-btn")].map((x) => x.textContent.trim());
       }, id);
-      expect(has).toContain("重命名");
+      expect(has).toContain("改名");
       expect(has).not.toContain("删除");
       // 后端同判:命令层也拒(UI 不给钮**不是**那道闸)。
       const r = await tryInvoke("delete_board_column", { id });
@@ -239,7 +239,7 @@ describe("看板列管理 · 新建 / 改名 / 排序 / 删", () => {
 
     // 改名照旧合法:id 没变,挂在这一列上的语义一格都没动。改完立刻改回去
     // (`title` 与 canonical 相等 ⇒ `title_overridden` 翻回 false,列名回到本端字典那份)。
-    await rowButton("todo", "重命名");
+    await rowButton("todo", "改名");
     await browser.execute(() => {
       const input = document.querySelector(".bcm-col-edit .bcm-col-input");
       input.value = "本周待办";
@@ -248,7 +248,7 @@ describe("看板列管理 · 新建 / 改名 / 排序 / 删", () => {
     await browser.waitUntil(async () => (await colById("todo")).title_overridden === true, { timeout: 8000 });
     expect((await colById("todo")).title).toBe("本周待办");
 
-    await rowButton("todo", "重命名");
+    await rowButton("todo", "改名");
     await browser.execute(() => {
       const input = document.querySelector(".bcm-col-edit .bcm-col-input");
       input.value = "待办";

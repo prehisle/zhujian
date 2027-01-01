@@ -10,6 +10,6 @@ export const viewer = defineMessages({
   "viewer.pending": { zh: "还没记下", en: "Not saved yet" },
   "viewer.pendingOfN": { zh: "还没记下 · {i}/{total}", en: "Not saved yet · {i}/{total}" },
   "viewer.removeQ": { zh: "去掉这张图?它还没记下", en: "Remove this image from the draft? It hasn't been saved yet" },
-  "viewer.removeYes": { zh: "移除", en: "Remove" },
+  "viewer.removeYes": { zh: "去掉", en: "Remove" },
   "viewer.removed": { zh: "去掉了这张图", en: "Image removed" },
 });

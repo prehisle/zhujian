@@ -419,24 +419,24 @@ describe("任务看板 · 拖动排序", () => {
     }
   });
 
-  it("⋯ 菜单「移到列首」→ 卡落到整列最前,顺序落库", async () => {
+  it("⋯ 菜单「移到最上面」→ 卡落到整列最前,顺序落库", async () => {
     await goNotebook("board");
     await (await cardInColumn("todo", S3)).waitForExist({ timeout: 8000 });
     expect(await columnOrder("todo", [S1, S2, S3])).toEqual([S1, S2, S3]);
-    await boardAction(S3, "移到列首");
+    await boardAction(S3, "移到最上面");
     await browser.waitUntil(
       async () => JSON.stringify(await columnOrder("todo", [S1, S2, S3])) === JSON.stringify([S3, S1, S2]),
-      { timeout: 8000, timeoutMsg: "「移到列首」没有把丙挪到列首" },
+      { timeout: 8000, timeoutMsg: "「移到最上面」没有把丙挪到列首" },
     );
   });
 
-  it("⋯ 菜单「移到列尾」→ 卡落到整列最后", async () => {
+  it("⋯ 菜单「移到最下面」→ 卡落到整列最后", async () => {
     await goNotebook("board");
     await (await cardInColumn("todo", S3)).waitForExist({ timeout: 8000 });
-    await boardAction(S3, "移到列尾");
+    await boardAction(S3, "移到最下面");
     await browser.waitUntil(
       async () => JSON.stringify(await columnOrder("todo", [S1, S2, S3])) === JSON.stringify([S1, S2, S3]),
-      { timeout: 8000, timeoutMsg: "「移到列尾」没有把丙挪到列尾" },
+      { timeout: 8000, timeoutMsg: "「移到最下面」没有把丙挪到列尾" },
     );
   });
 });
@@ -491,8 +491,8 @@ describe("任务看板 · 列内排序轴", () => {
       timeoutMsg: "切到「最早在前」后顺序没变",
     });
     expect(await draggableOf(O1)).toBe(false);
-    // 时间序下 ⋯ 菜单里不该再有「移到列首」(它写 position,按了屏上不会动)
-    expect(await cornerMenuHas(".tcard", O1, "移到列首")).toBe(false);
+    // 时间序下 ⋯ 菜单里不该再有「移到最上面」(它写 position,按了屏上不会动)
+    expect(await cornerMenuHas(".tcard", O1, "移到最上面")).toBe(false);
   });
 
   it("切「最新在前」→ 反过来;切回「手动」→ position 序与拖动都回来", async () => {
@@ -506,7 +506,7 @@ describe("任务看板 · 列内排序轴", () => {
       timeout: 8000,
       timeoutMsg: "切回手动后卡片仍不可拖",
     });
-    expect(await cornerMenuHas(".tcard", O1, "移到列首")).toBe(true);
+    expect(await cornerMenuHas(".tcard", O1, "移到最上面")).toBe(true);
   });
 });
 
@@ -532,12 +532,12 @@ describe("任务看板 · 按主题筛选", () => {
   // scope), and all specs share one app process — so leaving this describe on a topic
   // filter would hide later specs' board cards. Reset to 所有 on the way out.
   after(async () => {
-    await clickPill("所有");
+    await clickPill("全部");
   });
 
   it("所有 / 无主题 / 主题 三种筛选各自只显对应任务", async () => {
     // 所有: both tagged and untagged are on the board.
-    await clickPill("所有");
+    await clickPill("全部");
     await browser.waitUntil(async () => (await exists(TAGGED)) && (await exists(UNTAGGED)), {
       timeout: 8000,
     });
@@ -555,7 +555,7 @@ describe("任务看板 · 按主题筛选", () => {
     });
 
     // Back to 所有.
-    await clickPill("所有");
+    await clickPill("全部");
     await browser.waitUntil(async () => (await exists(TAGGED)) && (await exists(UNTAGGED)), {
       timeout: 8000,
     });
@@ -1100,7 +1100,7 @@ describe("任务看板 · 顶栏恒一行,逐档只让该让的", () => {
         );
         await browser.waitUntil(() => browser.execute((x) => document.querySelector(`#topic-filter .tf-pill[data-topic-id="${x}"]`).classList.contains("active"), tid), { timeout: 5000 });
       }
-    } else await boardPickTopicPill("所有");
+    } else await boardPickTopicPill("全部");
     await browser.execute((v) => {
       const box = document.querySelector("#board-filter");
       box.value = v;

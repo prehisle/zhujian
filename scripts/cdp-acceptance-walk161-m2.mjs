@@ -11,7 +11,7 @@
 //        skill `zhujian-ohos-verify` 自己建。⚠ 鸿蒙上问不到「软键盘起着没有」⇒ dropIme 改成页内 blur(收键盘不经返回键)。
 //
 // 逐段(编号对 .zjshots/W4-walk/清单.md):
-//  S0  Q2 / Q1 / Q15 / A27 / A50 / A33:没开同步的同步页第一屏那几句、「用配对码加入」、地址框有标签 + 弹网址键盘 + 框下那行说明跟着值变;
+//  S0  Q2 / Q1 / Q15 / A27 / A50 / A33:没开同步的同步页第一屏那几句、地址框有标签 + 弹网址键盘 + 框下那行说明跟着值变;
 //      空间页「加入空间」两枚是白钮、钮名都以「加入空间」开头、说明第一句「另成一本」;配对码框占位给出长相;
 //      表单收起再展开码清掉、地址照 Q3 重填;「全部同步」是白钮、文字没有「逐空间追赶」;开空间页时上次那行结果收掉。
 //  S1  建一个测试空间(⛔ 全程不碰主空间与用户已有的空间;收尾把它连同 S9 加入的那本一起重置掉 = 删库文件)。
@@ -298,9 +298,9 @@ const main = async () => {
     await closePanes();
     if (!(await hid("space-chip"))) await tapSel("#space-chip");
     else {
-      await tapSel("#sync-toggle");
-      await until(paneIs("sync"), 3000);
-      await tapSel("#sync-spaces-btn");
+      await tapSel("#settings-toggle");
+      await until(paneIs("settings-pane"), 3000);
+      await tapSel("#settings-spaces-btn");
     }
     await until(paneIs("spaces"), 3000);
   };
@@ -339,9 +339,11 @@ const main = async () => {
     if (on("S0")) {
       await evalJs(`localStorage.removeItem("zhujian.last-server");1`);
       await openPaneVia("sync", "#sync-toggle");
-      const intro = await txt('[data-i18n="sync.introOff"]');
-      step("S0 Q2 第一屏:只在这台 / 卸载就没了 / 先在本机加密", !(await hid("sync-join")) && /只存在这台/.test(intro) && /卸载了就没了/.test(intro) && /加密/.test(intro), intro);
+      const intro = (await txt('[data-i18n="sync.intro"]')) + (await txt("#sync-intro"));
+      step("S0 Q2 第一屏:只在这台 / 卸载就没了 / 先在本机加密", !(await hid("sync-join")) && /只存在这台上/.test(intro) && /卸载了就没了/.test(intro) && /加密/.test(intro), intro);
       await tapSel("#sync-alt-create");
+      // #165:预选官方那台时收成一行,点「更改…」才摊开几选一。
+      if (await until(`!!document.getElementById("sync-server-line").offsetParent`, 1500)) await tapSel("#sync-server-change");
       await until(`!document.getElementById("sync-server-row").hidden`, 2000);
       await dropIme();
       // 115 起服务器几选一:境外包 = 官网版 / 应用商店版 / 其他,国内包 = 应用商店版 / 其他;选「其他」才露地址框。
@@ -367,7 +369,7 @@ const main = async () => {
           note:document.querySelector('[data-i18n="shell.joinNote"]').textContent,res:document.getElementById("sync-all-result").textContent}})()`);
       step("S0 Q1 加入那一组是白钮、钮名以「加入空间」开头", g.scanGhost && g.altGhost && /^加入空间/.test(g.scan) && g.alt === "加入空间(输入配对码)", JSON.stringify(g));
       // 165 M1 A34 起「手机」改说「这台设备」(同步第一屏那组同改)。
-      step("S0 Q1 说明第一句「会多出一本,和现在这本分开放」", /^加入空间会多出一本,和这台上现在这本分开放/.test(g.note), g.note);
+      step("S0 Q1 说明第一句「会多一个空间,现在这个不受影响」", /^这台上会多一个空间,你现在这个不受影响/.test(g.note), g.note);
       step("S0 A33 「全部同步」白钮、不说「逐空间追赶」;开页时没有上次那行", g.allGhost && !/逐空间|追赶/.test(g.allText) && g.res === "", JSON.stringify(g));
       await tapSel("#join-alt-btn");
       await until(`!document.getElementById("join-form").hidden`, 2000);
@@ -407,7 +409,7 @@ const main = async () => {
         await tapSel("#sync-all-btn");
         await sleep(1500);
         const b = await bars();
-        step("S0 A33 没开同步时点「全部同步」走提示条、页上不留", /没有哪一本开了同步/.test(b) && (await txt("#sync-all-result")) === "" && !/属预期/.test(b), b);
+        step("S0 A33 没开同步时点「全部同步」走提示条、页上不留", /没有空间打开同步/.test(b) && (await txt("#sync-all-result")) === "" && !/属预期/.test(b), b);
       }
     }
 
@@ -435,7 +437,7 @@ const main = async () => {
       await until(`!!document.querySelector("#sync-devices .dev-row[data-dev]")`, 6000);
       const c = await evalJs(`(()=>{const r=document.querySelector("#sync-devices .dev-row[data-dev]");return {txt:r.innerText,chev:!!r.querySelector(".dev-chev"),mono:!!r.querySelector(".dev-name.mono"),sid:!!r.querySelector(".dev-sid"),hint:r.querySelector(".dev-hint")?.textContent,head:document.getElementById("sync-devices").innerText}})()`);
       step("S3 A49 收着的行有箭头", c.chev, JSON.stringify(c));
-      step("S3 A30 / Q16 没起名的那行编号只写一遍、下面说去哪儿起名", c.mono && !c.sid && /设置 → 本机别名/.test(c.hint ?? ""), JSON.stringify(c));
+      step("S3 A30 / Q16 没起名的那行编号只写一遍、下面说去哪儿起名", c.mono && !c.sid && /设置 → 设备名/.test(c.hint ?? ""), JSON.stringify(c));
       step("S3 A49 不对唯一一台说「最好再设一台管理设备」(这台不在两台以上的名单里)", !/最好再设一台管理设备/.test(c.head), c.head);
       await tapSel("#sync-devices .dev-row[data-dev]");
       await until(`!!document.querySelector("#sync-devices .dev-row.open")`, 2000);
@@ -449,12 +451,14 @@ const main = async () => {
     if (on("S4") || on("S5")) {
       await openPaneVia("sync", "#sync-toggle");
       await tapSel("#sync-invite-btn");
+      await until(`!!document.getElementById("sync-kind-pc").offsetParent`, 3000);
+      await tapSel("#sync-kind-pc"); // #165:先问新设备是手机还是电脑;电脑那一种码直接显着
       const ok = await until(`!document.getElementById("sync-pair-out").hidden`, 10000);
-      const n = await txt("#sync-pair-note");
+      const n = await txt("#sync-pair-live");
       const btnGone = await hid("sync-invite-btn");
       ownCode = await evalJs(`(()=>{const v=[...document.querySelectorAll("#sync-pair-kv .v")];return v[1]?v[1].textContent:null})()`);
       step("S4 Q16 出码页写「HH:MM 前有效」、不写「10 分钟」", ok && /\d{2}:\d{2} 前有效/.test(n) && !/10 分钟/.test(n), n);
-      step("S4 N-3 出码页说明不只写电脑", /另一台设备/.test(n) && /用配对码加入/.test(n) && /加入空间\(输入配对码\)/.test(n), n);
+      step("S4 N-3 出码页的步骤说的是那台上真有的钮", /「已经在别的设备上用了」/.test(n) && /配对码/.test(n), n);
       step("S4 #146 码活着时那枚钮收起(只有码,没有会被拒的钮)", ok && btnGone, String(btnGone));
     }
 
@@ -474,10 +478,10 @@ const main = async () => {
       await until(`(window.__m2bars||[]).length>0`, 8000);
       await sleep(300);
       const b = await bars();
-      step("S5 A41 同一个账户再加入:人话指出这台已有那一本、先重置,不说「空间=账户」", b.includes(`这台上已经有这个账户的一本了(「${NAME}」)`) && /重置/.test(b) && !/^[^(]*空间=账户/.test(b), b);
+      step("S5 A41 同一个账户再加入:人话指出这台已有那一本、先重置,不说「空间=账户」", b.includes(`这个账户在这台上已经有一个空间了,叫「${NAME}」`) && /重置/.test(b) && !/^[^(]*空间=账户/.test(b), b);
       // 164:那句四五行的原话也留在加入那一块里(提示条几秒就走,而且换面就收)
       const je = await evalJs(`(()=>{const e=document.getElementById("join-err");return e.hidden?null:e.textContent})()`);
-      step("S5 164 加入失败的原话留在 #join-err", je !== null && je.includes(`这台上已经有这个账户的一本了(「${NAME}」)`), String(je));
+      step("S5 164 加入失败的原话留在 #join-err", je !== null && je.includes(`这个账户在这台上已经有一个空间了,叫「${NAME}」`), String(je));
       // #146:这一撞用掉了那串码 —— 出码那一面(同一台)不许再挂着它。这里只读、不换面:S11 要从「红条还挂着」那一刻真点过去。
       const dead = await until(`document.getElementById("sync-pair-live").hidden`, 5000);
       const say = await evalJs(`document.getElementById("sync-pair-note").textContent`);
@@ -497,6 +501,7 @@ const main = async () => {
         const barNow = await evalJs(`(()=>{const e=document.getElementById("error");return e.hidden?null:{cls:e.className,txt:e.textContent.slice(0,40)}})()`);
         step("S11 164 换到同步面时上一面的错误条已收", barNow === null || /notice|neutral|with-act/.test(barNow.cls), JSON.stringify(barNow));
         await tapSel("#sync-invite-btn");
+        if (await until(`!!document.getElementById("sync-kind-pc").offsetParent`, 1500)) await tapSel("#sync-kind-pc");
         const fresh = await until(`(${codeNow})!==null&&(${codeNow})!==${JSON.stringify(oldCode)}`, 10000);
         const code = await evalJs(codeNow);
         if (!step("S11 前置-出了一枚新码", fresh, `码=${code} 旧码=${oldCode} 钮=${await txt("#sync-invite-btn")} 提示条=${await bars()}`)) throw new Error("S11 前置不成");
