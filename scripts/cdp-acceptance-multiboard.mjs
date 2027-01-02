@@ -25,10 +25,10 @@
 //      「转待办」只在默认看板;来回切空看板一轮刷新只问一次成就册);⑭ M12 横放空看板画各列、空态在第一列,单列看板 ≤ 560 居中;
 //      ⑮ M4 横滚位置按看板记;⑯ M5 对照(⑦ 里那格判收容卡长按不拎起);⑰ 条上恰一排(#161;M9「过滤框不单占一行」随之作废);
 //      ⑱ 换看板的单子:一行一块、当前那块带 ✓、挑一块 = 收层 + 条上换名字(#161;M13「滚进视野」随之作废);⑲ M8 切看板清标签筛选;
-//      ⑳ M11 横放收起顶栏后屏顶细条写当前看板名。⑦ 另加:M10 说明的位置(竖放 = 时间轴首行、横放 = 筛选条一行)、M5。
+//      ⑳ 横放收起顶栏后,没筛着就没有那枚细条,看板顶到状态栏下。⑦ 另加:M10 说明的位置(竖放 = 时间轴首行、横放 = 筛选条一行)、M5。
 //   阴性对照(mbopt 当轮按 mutation-check「手工三步」逐把实跑过,红的就是写的那几格):候选改回 liveBoards ⇒ ⑪ 两格;
 //   landingBlocked 恒 null ⇒ ⑫ 四格;成就数不按看板滤 ⇒ ⑬「只数这块」;不缓存 ⇒ ⑬「不再重问」(3 → 5);横滚只按空间记 ⇒ ⑮;
-//   carddrag 不判收容 ⇒ ⑦ M5;emptyBoardCols 恒 false ⇒ ⑭;enterBoard 不清标签 ⇒ ⑲;细条不读看板名 ⇒ ⑳;heldNote 恒空 ⇒ ⑦(360)。
+//   carddrag 不判收容 ⇒ ⑦ M5;emptyBoardCols 恒 false ⇒ ⑭;enterBoard 不清标签 ⇒ ⑲;细条把看板名加回来 ⇒ ⑳;heldNote 恒空 ⇒ ⑦(360)。
 //   (⑰ ⑱ 是 #161 换的新判据,旧那三把刀随旧排法作废。)
 //   ㉑–㉕(多看板优化第二波,手机组 N1–N5;同要两块空看板 + --peer-*,在 ⑳ 之后、同一条 IPC 截口上):
 //   ㉑ N1 前端只认 core 的 `accepts_cards` / `held`:截 `list_board_columns` 把流程板中间那列的 accepts_cards 读成 false ⇒ 状态那排
@@ -653,7 +653,7 @@ async function mbopt() {
   ok(filtered && !r8.sum && r8.cards > 0 && !r8b.sum && !r8b.active, "⑲ (M8)切看板:标签筛选回「全部」(切回来也不再筛着)", { filtered, r8, r8b });
   await inv("delete_topic", { spaceId: space, id: topicId }).catch((e) => console.log("· 删标签失败", String(e)));
 
-  // ⑳ M11:横放收起顶栏后屏顶细条写当前看板名(空列上往上推 = 收,892 的手势兜底)
+  // ⑳ 横放收起顶栏:没筛着就不出细条、不让位(用户 2027-01 定;空列上往上推 = 收,892 的手势兜底)
   if (board) {
     await pickBoard(E.id);
     await sleep(500);
@@ -667,9 +667,9 @@ async function mbopt() {
     }
     await tp("touchEnd", 0, 0);
     await sleep(500);
-    const pk = await page(`const p = document.getElementById("chrome-peek"); return { hidden: document.body.classList.contains("chrome-hidden"), peek: p.hidden ? null : p.textContent };`);
-    ok(pk.hidden && pk.peek === nameE, "⑳ (M11)横放收起顶栏:屏顶细条写着当前看板名", pk);
-    await page(`const p = document.getElementById("chrome-peek"); if (!p.hidden) click(p); return true;`);
+    const pk = await page(`const p = document.getElementById("chrome-peek"); return { hidden: document.body.classList.contains("chrome-hidden"), peek: p.hidden ? null : p.textContent, top: Math.round(document.getElementById("timeline").getBoundingClientRect().top) };`);
+    ok(pk.hidden && pk.peek === null && pk.top === 8, "⑳ 横放收起顶栏:没筛着就没有细条,看板顶到状态栏下 8", pk);
+    await page(`document.getElementById("chrome-peek").click(); return true;`); // 叫回顶栏(藏着也接得到合成点击)
     await s.send("Emulation.setTouchEmulationEnabled", { enabled: false });
     await sleep(400);
   }

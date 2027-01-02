@@ -245,7 +245,7 @@ if (!FAKE) {
     const docs = readdirSync("site-app/docs").filter((f) => f.endsWith(".html") || f === "search.json").sort();
     if (!docs.includes("index.html")) bad("site-app/docs/ 里没有总览页 —— 这格的匹配面坏了,不是没东西要核");
     // 更新日志那页在 ①d 比;devlog.html 只剩一张跳走的小页
-    const names = [...subs, ...["index.html", ...subs].map((f) => `en/${f}`), ...docs.map((f) => `docs/${f}`), "devlog.html", "changelog.xml", "devlog.xml"];
+    const names = [...subs, ...["index.html", ...subs].map((f) => `en/${f}`), ...docs.map((f) => `docs/${f}`), "devlog.html", "changelog.xml"];
     for (const f of names) {
       const local = readFileSync(`site-app/${f}`);
       const live = curl(`https://zhujian.app/${f}`, { binary: true });

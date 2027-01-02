@@ -104,6 +104,23 @@ describe("长文(展开 → 编辑 → 保存 → 比对)", () => {
     expect(diff.ins).toContain("- 丙");
     expect(diff.hl).toBeGreaterThan(0);
     expect(diff.md).toBe(0); // 比对面显示原文,⛔ 不渲染 Markdown
+
+    // ⑥ 恢复到上一版:正文回到 v1、落一版新的(刚才那版留在历史里)、回到阅读页;页头换回那三枚钮
+    await browser.execute(() => document.querySelector(".v-docs .hv-restore").click());
+    await browser.waitUntil(async () => (await invoke("list_docs")).find((d) => d.id === id).content === v1, {
+      timeout: 8000,
+      timeoutMsg: "点了「恢复到…」,库里正文一直没回到上一版",
+    });
+    await $(".v-docs .doc-page .md").waitForExist({ timeout: 5000 });
+    expect(await browser.execute(() => document.querySelectorAll(".v-docs .doc-page .md ul > li").length)).toBe(2);
+    const after = await invoke("list_revisions", { id, before: null });
+    expect(after.total).toBe(2);
+
+    // ⑦ 那排钮住在页头里,顶替标题;回列表标题回来
+    expect(await browser.execute(() => [document.querySelectorAll(".v-docs > header .doc-bar").length, document.querySelectorAll(".v-docs > header h1").length])).toEqual([1, 0]);
+    await barBtn(0);
+    await $(".v-docs .doc-list").waitForExist({ timeout: 5000 });
+    expect(await browser.execute(() => [document.querySelectorAll(".v-docs > header .doc-bar").length, document.querySelectorAll(".v-docs > header h1").length])).toEqual([0, 1]);
   });
 
   it("草稿与正文不同:阅读页明说,「接着改」带着草稿进编辑器,「丢掉」清掉", async () => {

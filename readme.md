@@ -7,7 +7,7 @@
 ![朱简的任务看板:待办 / 进行中 / 待确认 / 已完成四列](site/shots/desktop-board.webp)
 
 - **下载**:Windows 与 Android 是正式版,在 [zhujian.app](https://zhujian.app);鸿蒙版在[华为应用市场](https://appgallery.huawei.com/app/detail?id=C6917614407069105862);macOS 与 Linux 是尝鲜版。
-- **免费使用 · 开源(MIT)** · 不用注册。
+- **两台设备以内不花钱 · 开源(MIT)** · 不用注册。
 - **没有 AI 功能,也不依赖大模型**:从记下到做完,每一步都由你自己动手。
 
 > 产品里没有 AI;产品是我和 AI 一起写的。
@@ -36,7 +36,7 @@
 - 记下的内容按天排成一条时间轴,今天、昨天、更早,一眼看到自己这几天在想什么。
 - 内容多了可以按标签筛、也可以打字过滤,两者能叠加。
 - 每一条都能编辑,改之前的旧版本会自动留一份,原文不会被覆盖掉。
-- 删除是软删,先进回收站,想找回来随时还原;真要销毁,在回收站里再确认一次。
+- 删除是软删,先进回收站,想找回来随时还原;真要彻底删除,在回收站里再确认一次。
 - 打过标签和没打标签的随记在同一个列表里,标签只是顺手的元数据。
 
 ### 转成待办 · 任务看板
@@ -56,7 +56,7 @@
 - 长文用 Markdown 写:标题、粗体、列表、引用、代码块、链接都认;Markdown 只在长文里生效,随记和任务照旧只认方框。
 - 编辑时边写边把草稿存在本机,点「保存」才算一版。
 - **每一版都在,还能对比着看**:任挑两版并排比,删掉的标红、加上的标绿,改到哪个字标到哪个字。
-- 多设备时有三条边界(后保存的赢、历史每台各留各的、旧版设备要先升级),写在[用户指南 · 长文](docs/user-guide.md#长文)。
+- 多设备时有三条边界(后保存的赢、历史每台各留各的、旧版设备要先更新),写在[用户指南 · 长文](docs/user-guide.md#长文)。
 
 ### 标签
 
@@ -72,7 +72,7 @@
 
 ### 多空间
 
-- 一个空间就是一本完全独立的册子:各自的随记、看板、标签、搜索,各自的同步账户。
+- 每个空间的内容是分开的:各自的随记、看板、标签、搜索,各自的同步账户。
 - 比如「个人」和「家庭」分开记,互不混排;记错地方的那一条可以「移动」到别的空间。
 
 ### 多设备同步(可选)
@@ -92,7 +92,7 @@
 
 诚实说清楚,免得你装了才发现:
 
-- 没有广告、没有开屏、没有推送通知、没有会员和内购。
+- 没有广告、没有开屏、没有推送通知。功能不分收费和免费,付钱只是能多连几台设备、每月多同步一些。
 - 不看你的位置、通讯录、短信、通话记录,也不读你的相册:手机上选图片走系统的选择器,只拿你点的那几张。
 - 不接第三方统计、不做用户画像、不做个性化推荐。
 - 从别的软件搬进来:电脑上贴一段字,或者选一个导出来的表格,先看清单再写,导错了能撤回([怎么搬](docs/user-guide.md#从别的软件搬过来))。也能把整个空间导成 Markdown 带走。
@@ -102,7 +102,7 @@
 
 ### 价格
 
-免费使用,含多设备同步,没有内购。
+所有功能都能免费用,两台设备以内互相同步也不花钱。想多连几台,就加我的客服微信 `zhujian-app`,我帮你开。自己搭同步服务器,连几台都由你定。
 
 ### 关于数据
 
@@ -159,7 +159,7 @@ e2e/ · site/                      真 GUI e2e(WebdriverIO)· zhujian.app 官网
 
 - **逻辑**:`cd core && cargo test`(全部后端测试在共享 crate `zhujian-core`,含历次数据迁移零丢失的折叠验证、同步引擎收敛 property test、对真同步服务器的双库端到端集成测)。另有独立 crate:`cd src-tauri && cargo test` / `cd sync-proto && cargo test` / `cd server && cargo test` / `cd android/src-tauri && cargo test`。
 - **真 GUI e2e**:`npm run test:e2e`,WebdriverIO → tauri-driver → msedgedriver → 真 WebView2,跑真点击 + 真 IPC + 真 SQLite。
-  - **fast(日常迭代)**:先在另一终端 `npm run dev`(**只起 vite,别用 `tauri dev`**,它会抢全局热键 `Ctrl+Alt+N` 致 e2e 的 app panic),再 `YS_E2E_FAST=1 npm run test:e2e`。
+  - **fast(日常迭代)**:先在另一终端 `npm run dev`(**只起 vite,别用 `tauri dev`**,它会抢全局热键 致 e2e 的 app panic),再 `YS_E2E_FAST=1 npm run test:e2e`。
   - **release(最终把关)**:`npm run tauri build -- --no-bundle` 出 release exe 后 `npm run test:e2e`(默认,自包含无需 vite);同样先停 dev。
   - 隔离:e2e 用临时库 `%TEMP%\ys-nb-e2e.sqlite3`(每次清空),**不碰真实笔记本**。
   - 依赖:`tauri-driver`(`cargo install tauri-driver`)、`e2e/drivers/msedgedriver.exe`(**仓库不含**,自行下载与本机 WebView2 运行时**同版本**的 Edge WebDriver 放到该路径)。

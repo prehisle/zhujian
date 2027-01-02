@@ -8,30 +8,7 @@
       <section class="page-head">
         <div class="wrap">
           <h1 class="section-title" data-i18n="page.securityTitle">你的数据在哪,谁看得到</h1>
-          <p class="section-lead" data-i18n="page.securityLead">朱简把数据存在你自己的设备上。先说几件你可能关心的事,再列清楚开了同步以后,服务器看得到什么。</p>
-        </div>
-      </section>
-
-      <!-- ───────── 事实表 ───────── -->
-      <section class="trust" id="facts">
-        <div class="wrap">
-          <!-- 一行一件事,六行不再多。⛔ 每一行都要能指到仓里的一处地面(哪个字段、
-               哪条代码路径),指不到的话就不许写在这儿 —— 这一节是「自述的事实」,
-               不是卖点(点名对比与极限词见 copy-plan §8)。 -->
-          <dl class="facts">
-            <dt data-i18n="facts.dataLabel">数据在哪</dt>
-            <dd data-i18n="facts.data">就在你自己的设备上,是一个 SQLite 数据库文件。没有网也照常用;开了同步的话,等连上网再把两边补齐。</dd>
-            <dt data-i18n="facts.accountLabel">账号</dt>
-            <dd data-i18n="facts.account">不用注册。想在几台设备上同步时,点「创建账户」就行,不要邮箱和手机号,也不用抄任何码。账户的钥匙只在你自己的设备上,服务器那边没有。</dd>
-            <dt data-i18n="facts.syncLabel">同步</dt>
-            <dd data-i18n="facts.sync">开不开由你,端到端加密。文字和图片在你的设备上加密以后才发出去,服务器读不到内容,也不替你做备份,所以想找回数据,要靠你自己的设备。连着同一个 Wi-Fi 时,两台设备直接互传,不经过服务器;同一个网里的人看不到内容,但能看出它们在同步。</dd>
-            <dt data-i18n="facts.trackLabel">统计</dt>
-            <dd data-i18n="facts.track">没有统计代码。不开同步时,从官网下载的朱简只会连 zhujian.app,看看有没有新版本;从应用商店装的由商店更新,哪儿都不连。你写了反馈、点了发送,我才会收到。</dd>
-            <dt data-i18n="facts.aiLabel">AI</dt>
-            <dd data-i18n="facts.ai">没有。不会替你归类,也不会改你写的字。早期做过一点,后来删掉了。</dd>
-            <dt data-i18n="facts.freeLabel">免费与开源</dt>
-            <dd data-i18n="facts.free">免费使用,含多设备同步。开源(MIT),源码在 GitHub。</dd>
-          </dl>
+          <p class="section-lead" data-i18n="page.securityLead">内容存在你自己的设备上。同步可以不开;开了以后,内容先在你的设备上加密,再经过服务器转给另一台。服务器不替你做备份。</p>
         </div>
       </section>
 
@@ -43,7 +20,7 @@
                落盘清单)写,协议变了这里跟着改。「看不到」那栏只许写在密文里的东西:HLC / op 类型 /
                图字节 / 设备别名都在内层;⛔ 别写「看不到你什么时候写的」—— 在线时存一下就发一帧,
                帧的时刻服务器看得到。 -->
-          <p class="seen-lead" data-i18n="seen.lead">开了同步,数据会经过服务器转一次。下面照同步协议,把它看得到和看不到的都列出来。</p>
+          <p class="seen-lead" data-i18n="seen.lead">下面照同步协议,把服务器看得到和看不到的都列出来。</p>
           <div class="two-cols">
             <div>
               <h3 data-i18n="seen.noTitle">看不到</h3>
@@ -65,7 +42,7 @@
               </ul>
             </div>
           </div>
-          <p class="seen-note" data-i18n="seen.stored">服务器硬盘上只存这几样:账户和设备的编号与公钥、哪台设备有管理权限、账户的设备额度、封禁名单、流量计量、不含内容的连接日志,还有你自己写来的反馈(办完就删,最多留 180 天)。设备离线时,发给它的密文在服务器内存里等它,72 小时没取走就丢掉,服务器重启也会清空;数据本身在你的设备上,回到网上会重新补齐。</p>
+          <p class="seen-note" data-i18n="seen.stored">服务器硬盘上只存这几样:账户和设备的编号与公钥、哪台设备有管理权限、账户的设备额度、封禁名单、流量计量、付款的时间和单号(付过的才有)、不含内容的连接日志,还有你自己写来的反馈(办完就删,最多留 180 天)。设备离线时,发给它的密文在服务器内存里等它,72 小时没取走就丢掉,服务器重启也会清空;数据本身在你的设备上,回到网上会重新补齐。</p>
           <p class="seen-note" data-i18n="seen.trust">有一件事协议管不了:你得相信,手上装的这个安装包,就是用 GitHub 上那份开源代码编出来的。不放心的话,可以自己编译。</p>
           <p class="seen-note"><a href="https://github.com/prehisle/zhujian/blob/main/docs/sync-protocol.md" data-i18n="seen.protocol">同步协议全文(写给开发者看的)</a></p>
         </div>

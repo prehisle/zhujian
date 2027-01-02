@@ -1,10 +1,11 @@
 name: android-release
 
-# 打 tag(android-vX.Y.Z)触发:构建签名 APK → gen android.json → scp 到 VPS。
+# 打 tag(android-vX.Y.Z)触发:构建签名 APK → gen android.json → 存成产物、挂到 GitHub 发布页
+# (传上服务器由 `release-push.mjs` 从开发机做,#164)。
 # 与桌面 release.yml(v* 触发)刻意分开:安卓版本 0.3.x 与桌面 0.2.x 不同步、发版
 # 节奏不绑;tag 前缀 android-v 不以 v 开头,与 v* 天然不撞、两 workflow 互不误触。
 # 分发落点=zhujian.app/updates/android.json(app 内比 versionCode 提示升级,§7.4)。
-# 构建步骤与 android-nightly.yml 同源(210 首跑全绿)、只多「版本校验 + 生成清单 + 发 VPS」。
+# 构建步骤与 android-nightly.yml 同源(210 首跑全绿)、只多「版本校验 + 生成清单 + 存产物」。
 # 首发前必读 docs/deploy.md §7.4。
 
 # 公开仓最小权限:自动 GITHUB_TOKEN 只读;只有末尾建发布页那一格单独开写(#117)
@@ -28,7 +29,7 @@ jobs:
 
   release:
     needs: preflight
-    name: build android APK + 发 VPS
+    name: build android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -111,7 +112,7 @@ jobs:
       # 那几道**安全闸**的纯逻辑(H-1 的四条校验 / 尺 4 / single-flight / 收尸分支),坏了是
       # 「私有区文件被搬进用户目录」那一档;而在此之前 `.github/workflows/` 里 `gradlew` 零出现
       # ⇒ 它只在有人手跑时才跑,红着和绿着对外一模一样。
-      # ⛔ **位置有讲究:排在 scp 之前** —— 它红了这趟就发不出去,这才叫闸。
+      # ⛔ **位置有讲究:排在存产物之前** —— 它红了这趟就发不出去,这才叫闸。
       #    (每晚那趟警报在 `android-nightly.yml`,同一步。只有闸没有警报 = 平时不跑、
       #     红的时候你正在发版。)
       # ⛔ **排不到构建前面去**:`gen/android` 在干净检出里编不了 —— `tauri.settings.gradle`、
@@ -156,43 +157,14 @@ jobs:
           (cd upload-android && sha256sum "zhujian_${ver}_aarch64.apk" > SHA256SUMS-android.txt)
           cat upload-android/SHA256SUMS-android.txt
 
-      # #164:上传可能连不上服务器。先存一份,真传不上去就拿它从别处传,不用重编(重编出来就不是同一只包了)。
-      - name: 先存一份(传不上去时从别处传)
+      # 传上服务器的就是这一份(#164)。
+      - name: 存产物(开发机从这儿取)
         uses: actions/upload-artifact@v7
         with:
           name: upload-android
           overwrite: true
           if-no-files-found: error
           path: upload-android
-
-      - name: 配置 SSH(受限 deploy key)
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-
-      # 只清旧 apk 与 android.json,绝不碰桌面 *-setup.exe / latest.json / *.dmg 等
-      #(两份清单刻意分开、两端发版节奏不绑,deploy §7.4)。APK 上传时改名带版本号。
-      # ⚠ 583 换掉了这一步的形(与 release.yml 同一支脚本、同一个理由,全文见那边的注释):
-      # 旧形是「先 `rm` 后 `scp`」,而满盘下 `rm` 照样成功 ⇒ 线上进入「旧包已删 / 新包是残骸 /
-      # android.json 被删成 404」态。⛔ 别改回去;阴性对照 = `node scripts/gate-sandbox-release-upload.mjs`。
-      - name: 上传 APK + android.json 到 VPS(空间闸前置 + 临时名换名)
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          export ZJ_SSH_KEY="$HOME/.ssh/id_ed25519"
-          export ZJ_UPLOAD_HOST="zjci@$(printf '%s' "$VPS_HOST" | tr -d '\r\n')"
-          export ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates
-          bash scripts/release-upload.sh upload-android android.json 'zhujian_*_aarch64.apk'
-
-      - name: 核验线上 android.json
-        run: |
-          # --retry-all-errors:688 一次 DNS 解析失败(退出码 6)就把已上传完的整趟发版记红;本步只读,重试安全。
-          curl -s --fail --retry 3 --retry-all-errors -o got.json "https://zhujian.app/updates/android.json"
-          node -e "const j=require('./got.json');const v=require('./android/package.json').version;console.log('线上 android.json 版本',j.version,'versionCode',j.versionCode);if(j.version!==v){console.error('::error::线上版本 '+j.version+' 与本版 '+v+' 不符');process.exit(1)}"
-          curl -s --fail --retry 3 --retry-all-errors -o got-sums.txt "https://zhujian.app/updates/SHA256SUMS-android.txt"
-          cmp got-sums.txt upload-android/SHA256SUMS-android.txt
 
       - name: 交给下一格挂到 GitHub 发布页
         uses: actions/upload-artifact@v7
@@ -204,8 +176,7 @@ jobs:
             upload-android/zhujian_*_aarch64.apk
             upload-android/SHA256SUMS-android.txt
 
-  # #117:同一批安装包也挂到 GitHub 发布页(那一页此前一个文件都没有)。单独一格:拿着 VPS 钥匙的那格不给写权限、
-  # 要写权限的这格不碰钥匙;它红了只重跑这一格,线上早已发完。标题与正文由脚本照 tag 注解搬。
+  # #117:同一批安装包也挂到 GitHub 发布页(那一页此前一个文件都没有)。单独一格:只有它有写权限;它红了只重跑这一格。标题与正文由脚本照 tag 注解搬。
   github-release:
     name: 安装包挂到 GitHub 发布页
     needs: release

@@ -1,6 +1,14 @@
 /* 视图标题 —— 各主视图的 h1,一处写。前面不挂小方块、不挂任何记号(#163:五页都挂 = 什么也没说)。
    钩子用 `.view` 类而不是壳的 `#view` id:后者特异性 (1,0,0),将来哪个视图想覆盖标题样式
    得写得比它还重;类是 (0,2,0),`.v-board header h1` (0,3,0) 就能压过它。 */
+/* 一页的左右留白。窗口很宽时正文封顶、整页居中,页头、筛选条、正文用同一条左边和右边(用户定,2027-01)。
+   随记 / 标签 / 搜索封顶 1160;长文和看板的回收站 / 归档册封顶 860。看板与并排写的长文用满整宽。
+   默认窗口大小一个像素不变:860 那几页到窗口比 1160 还宽时才开始往中间挪,挪到正中为止。
+   正文那层右边少让 10px = 滚动条占的宽(下面那条),不让的话卡片右缘比页头短一截。 */
+.view { --gut: max(30px, calc((100% - 1160px) / 2)); }
+.v-board { --gut: 30px; }
+.v-docs,
+.v-board:has(> .page-back-row:not([hidden])) { --gut: max(30px, min(calc(100% - 1190px), calc((100% - 860px) / 2))); }
 .view header h1 {
   flex: none;
   margin: 0;
@@ -92,7 +100,7 @@
   flex: none;
   position: relative;
   z-index: 1;
-  padding: 20px 30px 0;
+  padding: 20px var(--gut) 0;
 }
 .view > .page-back-row:not([hidden]) + main { padding-top: 16px; }
 

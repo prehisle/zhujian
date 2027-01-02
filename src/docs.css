@@ -13,7 +13,7 @@
 /* 顶栏同随记(右侧留出浮动窗控的死区) */
 .v-docs header {
   flex: none;
-  padding: 20px calc(var(--winctl-dead) + 30px) 12px 30px;
+  padding: 20px max(calc(var(--winctl-dead) + 30px), var(--gut)) 12px var(--gut);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -22,7 +22,7 @@
 .v-docs main {
   flex: 1;
   overflow-y: auto;
-  padding: 20px 30px 28px;
+  padding: 20px max(30px, calc(var(--gut) - 10px)) 28px var(--gut);
 }
 
 /* ---- 列表 ---- */
@@ -82,25 +82,18 @@
 .v-docs .tags:empty { display: none; }
 .v-docs .tag { display: inline-flex; align-items: center; gap: 6px; letter-spacing: 0.02em; } /* 其余声明(不套框、有颜色的那粒点)= 共享件(controls.css「卡上那一行小字」) */
 
-/* ---- 阅读页 / 编辑器 / 历史页共用的那一行工具条 ---- */
+/* ---- 阅读页 / 编辑器 / 历史页共用的那一行工具条(住在页头里,顶替标题;docs.ts setBar) ---- */
 .v-docs .doc-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: flex; /* 不折行:折成两排,正文会在打字打到一半时往下跳(窄窗口上「草稿存在这台上了」冒出来那一刻) */
   align-items: center;
   gap: 8px 10px;
-  margin-bottom: 8px; /* + 下内边距 8 = 原来的 16 */
-  /* 吸在滚动区顶上:阅读页读到文末也够得着「← 长文 / 编辑 / 历史」(153 走查 D-M20)。编辑器那页 main 不滚、这条不起作用。
-     负上边距 + 等量内边距 = 吸住时上方那截 main 内边距也由它的底色盖住,滚过去的字不从缝里露出来。 */
-  position: sticky;
-  top: -20px; /* = main 的上内边距 */
-  z-index: 2;
-  margin-top: -20px;
-  padding-top: 20px;
-  padding-bottom: 8px;
-  background: var(--paper);
+  flex: 1;
+  min-width: 0;
 }
-.v-docs .doc-bar.narrow { max-width: 860px; }
-.v-docs .doc-bar-gap { flex: 1; }
+.v-docs .doc-bar > * { flex: none; }
+.v-docs .doc-bar > .doc-bar-gap { flex: 1; }
+.v-docs .doc-bar > .hv-title { flex: 0 1 auto; min-width: 0; }
+.v-docs .doc-bar > .doc-status { flex: 0 1 auto; min-width: 0; line-height: 1.3; text-align: right; } /* 窄了在自己那格里折成两行 */
 .v-docs .segs {
   display: inline-flex;
   padding: 2px;
@@ -292,7 +285,6 @@
 .v-docs .doc-edit-page { flex: 1; min-height: 0; max-width: 860px; display: flex; flex-direction: column; gap: 10px; }
 /* 909 E5:单栏(下面那条并排媒体查询以下)时编辑框封顶 860,工具条却铺满 main ⇒ 「保存」比编辑框右缘多出一截
    (1120 窗 28px、110% 53px)。工具条跟编辑框同宽;并排时两样一起铺满(媒体查询里放开)。 */
-.v-docs main:has(> .doc-edit-page) > .doc-bar { max-width: 860px; }
 .v-docs .doc-editor { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr); gap: 16px; }
 /* 写字框 + 背后那层「图N」标注(docs.ts paintHl):白底给外框,写字框透明、叠在标注层上面 */
 .v-docs .doc-ed { position: relative; min-height: 0; height: 100%; background: var(--raised); border-radius: var(--radius-sm); }
@@ -347,8 +339,8 @@
 .v-docs .doc-editor.dragging * { cursor: col-resize; user-select: none; }
 /* 宽屏并排:左写右看,「编辑 / 预览」那组切换就用不着了 */
 @media (min-width: 1180px) {
+  .v-docs:has(.doc-edit-page) { --gut: 30px; }
   .v-docs .doc-edit-page { max-width: none; }
-  .v-docs main:has(> .doc-edit-page) > .doc-bar { max-width: none; }
   .v-docs .doc-editor {
     grid-template-columns: var(--doc-l) 16px var(--doc-r);
     gap: 0;
@@ -397,6 +389,8 @@
   white-space: nowrap;
   max-width: 420px;
 }
+/* 两栏比对要宽,别跟着正文收成 860 */
+.v-docs:has(.hv) { --gut: max(30px, calc((100% - 1160px) / 2)); }
 .v-docs .hv { display: grid; grid-template-columns: 1fr; gap: 18px; }
 @media (min-width: 1100px) {
   .v-docs .hv { grid-template-columns: 340px 1fr; align-items: start; }
@@ -462,7 +456,8 @@
 }
 .v-docs .hist-more[hidden] { display: none; }
 .v-docs .hv-diff { min-width: 0; }
-.v-docs .hv-head { margin-bottom: 8px; font-size: var(--fs-13); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.v-docs .hv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 8px; }
+.v-docs .hv-head { font-size: var(--fs-13); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 /* 差异块:正文原样(不渲染 Markdown),换行由 pre-wrap 显出来;相等的连续行合成一块(2b),
    ⛔ 别把「一个元素」当「一个物理行」加行为。删的标红(--bad)、加的标绿(--ok),行内命中再加深一档。
    157 G4 / P5 起随记的「历史」也用这一套(history-panel.ts),选择器并列一份 `.v-inbox`;

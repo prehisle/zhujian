@@ -15,7 +15,7 @@
    dead zone = --winctl-dead(theme.css,344 收成派生令牌),+12px 呼吸) ---- */
 .v-search header {
   flex: none;
-  padding: 20px calc(var(--winctl-dead) + 12px) 12px 30px;
+  padding: 20px max(calc(var(--winctl-dead) + 12px), var(--gut)) 12px var(--gut);
   display: flex;
   align-items: center; /* 908 D5:与另四页同一形(标题按行框居中、同一条基线) */
   gap: 14px;
@@ -25,7 +25,7 @@
 /* ---- search input row ---- */
 .v-search .searchbar {
   flex: none;
-  padding: 4px 30px 12px;
+  padding: 4px var(--gut) 12px;
 }
 .v-search .field {
   display: flex;
@@ -87,7 +87,7 @@
 .v-search main {
   flex: 1;
   overflow-y: auto;
-  padding: 6px 30px 28px;
+  padding: 6px max(30px, calc(var(--gut) - 10px)) 28px var(--gut);
 }
 /* 纸面滚动条住 controls.css(全应用一份,348 统一;新增可滚容器去那边登记)。 */
 
@@ -186,3 +186,6 @@
 .v-search .center > div:not(.big):not(.err-box) { max-width: 330px; font-size: var(--fs-13); line-height: 1.7; }
 .v-search .center .err-box { max-width: 460px; } /* 其余九条声明 = 共享件 .view .center .err-box(controls.css,345)。460 vs board 480 判「有意」:340/330 与 480/460 两对同向、自初始提交 da8d68f(㊶)成对存在,判据全文见 board.css 同位注释。 */
 /* @keyframes rise 住 controls.css(全文档一份)—— keyframes 是文档级全局名,四份同名副本只有最后加载的那份生效。 */
+
+/* 宽窗口封顶,同随记 */
+.v-search main > :not(.center) { max-width: 1160px; }

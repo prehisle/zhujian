@@ -46,15 +46,11 @@ export function dayText(iso: string, lang: "zh" | "en", withYear: boolean): stri
   return new Intl.DateTimeFormat(lang, opts).format(new Date(iso)).replace(/ /g, "\u00a0"); // 英文的「Jan 1」别拆成两行
 }
 
-/** 官网开卖了没有。没开卖就不给「去付款」:那一页虽然写着还不能付,带着账户号打开却真能走到收银台。
- *  ⛔ 开卖那天翻成 true,连同 e2e/specs/account-140 英文那例的断言(#160)。 */
-const SELLING = false;
-
-/** 能不能自己付款:开卖了、没付过、到期了、或付的就是网页上卖的那一档(带到期日)。人手工设的、还没到期的不给:付款小服务不动那种
+/** 能不能自己付款:没付过、到期了、或付的就是网页上卖的那一档(带到期日)。人手工设的、还没到期的不给:付款小服务不动那种
  *  (pay/src/work.rs),付了也不生效。 */
 export function payable(a: AccountFace): boolean {
   const due = expiryOf(a);
-  return SELLING && (a.tier === null || due?.past === true || (a.tier === "plus" && due !== null));
+  return a.tier === null || due?.past === true || (a.tier === "plus" && due !== null);
 }
 
 /** 此刻付款有没有用处:没付过、快到期、到期了。离到期还早时也能付(往后加一年),只是那枚钮不用显眼。 */

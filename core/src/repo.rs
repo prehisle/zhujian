@@ -527,10 +527,14 @@ pub fn live_ideas(conn: &Connection) -> rusqlite::Result<Vec<OrganizedRow>> {
     organized_rows(conn, &format!("{} = 'idea'", item_kind_sql("i")), "i.created_at DESC")
 }
 
-/// 全部长文(主归属 = `doc`,longform-plan §1),最近成为长文的在前。stage 仍在 inbox / filed
+/// 长文列表的排序:最近动过的在最前(用户 2027-01 定;此前按成为长文的时刻,反复改的那篇越沉越底):「改于」与成为长文两个时刻取晚的。
+const DOC_ORDER: &str = "max(i.doc_at, coalesce((SELECT r.archived_at FROM item_revisions r WHERE r.item_id = i.id \
+     ORDER BY r.revision_id DESC LIMIT 1), i.doc_at)) DESC, i.id DESC";
+
+/// 全部长文(主归属 = `doc`,longform-plan §1),排序见 [`DOC_ORDER`]。stage 仍在 inbox / filed
 /// (标签照旧挂),归属判定见 [`item_kind_sql`]。
 pub fn doc_items(conn: &Connection) -> rusqlite::Result<Vec<OrganizedRow>> {
-    organized_rows(conn, &format!("{} = 'doc'", item_kind_sql("i")), "i.doc_at DESC, i.id DESC")
+    organized_rows(conn, &format!("{} = 'doc'", item_kind_sql("i")), DOC_ORDER)
 }
 
 /// 灵感流转统计的原料(全是派生数,只算不存;见 0018)。
@@ -2803,6 +2807,16 @@ mod tests {
         let newest = crate::history::catalog(&conn, &twice, None).unwrap().entries[0].archived_at.clone();
         assert_eq!(at(&twice), Some(newest));
         assert!(docs.iter().all(|r| r.revised == r.revised_at.is_some()));
+        // 排序:最近动过的在前。改过的(三月)排在新成为长文的(二月)前;再晚成为长文的(四月)又在它前。
+        let at_doc = |text: &str, at: &str| {
+            let id = mk(text);
+            conn.execute("UPDATE items SET doc_at = ?2 WHERE id = ?1", [id.as_str(), at]).unwrap();
+            id
+        };
+        let feb = at_doc("二月那篇", "2026-02-20T00:00:00Z");
+        let apr = at_doc("四月那篇", "2026-04-04T00:00:00Z");
+        let order: Vec<String> = doc_items(&conn).unwrap().into_iter().map(|r| r.id).collect();
+        assert_eq!(order, [apr, twice, feb, fresh]);
     }
 
     #[test]

@@ -3,19 +3,17 @@
      这里的中文与首页同一套规矩:只许写在挂了 data-i18n 的元素里,字典住 site/index.html。 -->
 <!-- 这两行由生成器挪进 <head>:换掉首页的 <title> 与描述(分享卡片的标题 / 描述也跟着用这两枚键)。 -->
 <title data-i18n="page.helpMeta">帮助 · 朱简</title>
-<meta name="description" data-i18n-content="page.helpDesc" content="朱简的常见问题:同步不动了、手机丢了、换设备怎么搬、要不要花钱,还有数据文件在哪、快捷键和源码。" />
+<meta name="description" data-i18n-content="page.helpDesc" content="朱简的常见问题:装的时候被拦下来、同步不动了、手机丢了、换设备怎么搬、要不要花钱、数据文件在哪。" />
 
       <section class="page-head">
         <div class="wrap">
           <h1 class="section-title" data-i18n="page.helpTitle">帮助</h1>
-          <p class="section-lead" data-i18n="page.helpLead">常见的问题都在这里。爱折腾的话,后面还有数据文件、快捷键和源码。</p>
         </div>
       </section>
 
       <!-- ───────── 常见问题 ───────── -->
-      <!-- 每一句都要能在 app 里照着走到(菜单名照两端字典原文);价格一个字不写(161「不预告收费」)。
-           ⚠ faq.costA 那句「现在免费使用,包括多设备同步」与 facts.free 同一个口径:开闸收钱那笔
-           (profit-readiness D5)要连它一起改。 -->
+      <!-- 每一句都要能在 app 里照着走到(菜单名照两端字典原文);多少钱一个字不写,只指到价格页;
+           那一行带着价格页的链接,生成器替境内站摘掉。⚠ faq.costA 与 readme 的「价格」是同一个口径,要改一起改。 -->
       <section class="faq" id="faq">
         <div class="wrap">
           <h2 class="section-title" data-i18n="faq.title">常见问题</h2>
@@ -27,7 +25,7 @@
               <p data-i18n="faq.blockedA5">要是弹窗里写的是「智能应用控制」,就没有「仍要运行」可以点了。有些 Windows 11 打开了这道更严的检查,没有签名的新软件都不让运行,也没法只放行某一个。碰到这种情况,先别装电脑版,等朱简上了微软商店,从那里装就没有这个问题。</p>
               <p data-i18n="faq.blockedA2">macOS 版还没做苹果公证,第一次打开会说无法验证。先点「完成」,别点显眼的「移到废纸篓」。再到「系统设置 → 隐私与安全性」,拉到最下面点「仍要打开」。它会再问一次,还是点「仍要打开」,然后输一次电脑的密码。这个按钮只在你试着打开以后的一小时里有。</p>
               <p data-i18n="faq.blockedA3">安卓要先允许「未知来源」。有些国产手机还会说没备案或没验证,勾上「已了解」那一行,再点「继续安装」就行,可能还要输一次手机账号的密码。</p>
-              <p data-i18n="faq.blockedA4">在 Linux 上双击下载来的 AppImage,可能会说没有能打开它的应用,这是因为系统还没允许它运行。右键点它 →「属性」,打开最下面的「作为程序执行」,再双击就好了。Ubuntu 22.04 上这一项在「权限」那一页,叫「允许执行文件」。装 .deb 的不用做这一步。</p>
+              <p data-i18n="faq.blockedA4">在 Linux 上双击下载来的 AppImage,可能会说没有能打开它的应用,这是因为系统还没允许它运行。右键点它 →「属性」,打开最下面的「作为程序执行」,再双击就好了。Ubuntu 22.04 上这一项在「权限」那一页,叫「允许执行文件」。装 .deb 的不用做这一步。用 Wayland 桌面的,全局快捷键还要自己到系统里加一次,朱简的设置里写了怎么加。</p>
             </details>
             <details>
               <summary data-i18n="faq.syncQ">同步好像不动了?</summary>
@@ -42,64 +40,36 @@
             </details>
             <details>
               <summary data-i18n="faq.moveQ">换了新手机或新电脑,数据怎么搬过去?</summary>
-              <p data-i18n="faq.moveA1">旧设备还在的话,不用自己搬。在旧设备的「同步」里点「添加设备」,新设备装好朱简以后,在「同步」里扫码或者输入配对码加入,全部内容会自动传过来。传的时候旧设备要开着;要是手机,得亮着屏、停在朱简里。</p>
-              <p data-i18n="faq.moveA2">以前没开过同步也一样:先在旧设备的「同步」里创建账户(不要邮箱和手机号),然后照上面的步骤加新设备。</p>
+              <p data-i18n="faq.moveA1">旧设备还在的话,不用自己搬。在旧设备的「同步」里点「添加设备」,新设备装好朱简以后,在「同步」里点「已经在别的设备上用了」,照着加进来,全部内容会自动传过来。传的时候旧设备要开着;要是手机,得亮着屏、停在朱简里。</p>
+              <p data-i18n="faq.moveA2">以前没开过同步也一样:先在旧设备的「同步」里点「这是第一台」建一个账户(不要邮箱和手机号),然后照上面的步骤加新设备。</p>
               <p data-i18n="faq.moveA3">先在新设备上看看内容是不是都齐了,再到设备名单里把旧的那台移除。在手机上卸载朱简会把内容一起删掉,所以旧手机先别急着卸。</p>
             </details>
             <!-- 115:「应用商店版」= 选服务器那一组里的那枚钮(src/locales/sync.ts 的 sync.serverStore),⛔ 改钮名要连这里一起改。 -->
             <details>
               <summary data-i18n="faq.pairQ">鸿蒙手机和电脑,怎么连到一起?</summary>
-              <p data-i18n="faq.pairA1">电脑上先打开过同步的:在电脑的「同步」里点「添加设备」,再用手机上朱简的「同步」扫一下电脑屏幕上的二维码,就加进来了。</p>
-              <p data-i18n="faq.pairA2">手机上先打开过同步的:在手机的「同步」里点「添加设备」,会显示服务器和一串配对码。回到电脑,在「同步」里点「已有账户?用配对码加入」,服务器选「应用商店版」,再填上配对码。</p>
+              <p data-i18n="faq.pairA1">电脑上先打开过同步的:在电脑的「同步」里点「添加设备」,再点「手机或平板」。手机上打开朱简的「同步」,点「已经在别的设备上用了」,扫一下电脑屏幕上的二维码,就加进来了。</p>
+              <p data-i18n="faq.pairA2">手机上先打开过同步的:在手机的「同步」里点「添加设备」,再点「电脑」,会显示服务器和一串配对码。回到电脑,在「同步」里点「已经在别的设备上用了」,服务器选「应用商店版」,再填上配对码。</p>
               <p data-i18n="faq.pairA3">从官网下载的朱简,和从国内手机应用商店装的朱简,默认连的是两台服务器,账户不通用。加入时选对是哪一台,两边看到的就是同一份。</p>
             </details>
+            <!-- ⛔ 路径 = Tauri `app_data_dir()` + identifier `app.zhujian.notebook`(src-tauri/tauri.conf.json)+ 主库名
+                 `notebook.sqlite3`(src-tauri/src/lib.rs 开库那段)。pre 里是路径,不进字典。 -->
             <details>
-              <summary data-i18n="faq.costQ">要花钱吗?</summary>
-              <p data-i18n="faq.costA">现在免费使用,包括多设备同步。你的数据存在你自己设备上的一个 SQLite 文件里,代码也开源(MIT)。哪天不想用了,东西都还在你手上。</p>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      <!-- ───────── 给爱折腾的人 ───────── -->
-      <section class="tinker" id="tinker">
-        <div class="wrap">
-          <h2 class="section-title" data-i18n="tinker.title">数据、键盘和源码</h2>
-          <!-- ⛔ 路径 = Tauri `app_data_dir()` + identifier `app.zhujian.notebook`(src-tauri/tauri.conf.json)+ 主库名
-               `notebook.sqlite3`(src-tauri/src/lib.rs 开库那段);查询按 0036 之后的表形写:`items.stage` 指 `board_column.id`,
-               自定义列的 id 是 ULID ⇒ 按 `kind = 'idea'` 过滤,⛔ 别写成 `stage in ('inbox','filed')`。
-               键位抄 readme「功能」节,改键位 / 表结构时这里同改。pre 里是命令与路径,不进字典。 -->
-          <div class="tinker-grid">
-            <div>
-              <h3 data-i18n="tinker.dataTitle">数据就是一个 SQLite 文件</h3>
-              <p data-i18n="tinker.dataP1">电脑上,主空间的文件在这里。别的空间也在同一个文件夹里,文件名是一串编号:</p>
+              <summary data-i18n="faq.fileQ">数据文件在哪?想拿出来怎么办?</summary>
+              <p data-i18n="faq.fileA1">电脑上,主空间的文件在这里。别的空间也在同一个文件夹里,文件名是一串编号:</p>
               <pre class="code">Windows  %APPDATA%&#92;app.zhujian.notebook&#92;notebook.sqlite3
 macOS    ~/Library/Application Support/app.zhujian.notebook/notebook.sqlite3
 Linux    ~/.local/share/app.zhujian.notebook/notebook.sqlite3</pre>
-              <p data-i18n="tinker.dataP2">随记和待办都在 items 这张表里,看它在哪一列就能分清。想看最近五条随记:</p>
-              <pre class="code">sqlite3 notebook.sqlite3 "select i.created_at, i.content
-  from items i join board_column c on c.id = i.stage
-  where c.kind = 'idea' and i.archived_at is null
-  order by i.created_at desc limit 5;"</pre>
-              <p data-i18n="tinker.dataP3">建议只读不改。直接改文件,改坏了我也不好帮你救。手机上的文件在应用自己的私有目录里,拿不出来。</p>
-              <p data-i18n="tinker.dataP4">不想碰数据库也行。在电脑版的设置 →「备份与恢复」→「导出为 Markdown」,能把整个空间连图片带留言导成几份 .md,什么编辑器都能打开。</p>
-            </div>
-            <div>
-              <h3 data-i18n="tinker.keysTitle">快捷键</h3>
-              <ul class="marks">
-                <li data-i18n="tinker.k1">Alt+X 打开小窗口随手记,Alt+Shift+X 打开主窗口,两个都能改。Mac 上是 Cmd+Alt+N 和 Cmd+Alt+M。</li>
-                <li data-i18n="tinker.k2">在小窗口里,一行开头打 / 就有几个命令:/task 直接记成待办,/tag 加名字打标签,/space 换一个空间。</li>
-                <li data-i18n="tinker.k3">卡片右上角的 ⋯ 里,每一项都标着按哪个键:E 编辑、C 复制、L 标签、S 截止、P 优先级、B 撤回、D 删除,] 和 [ 往后、往前挪一列。</li>
-                <li data-i18n="tinker.k4">一行开头写 - [ ],就变成一个能打勾的方框。</li>
-              </ul>
-              <h3 class="tinker-sub" data-i18n="tinker.srcTitle">源码与设计</h3>
-              <ul class="marks">
-                <li><a href="https://github.com/prehisle/zhujian" data-i18n="tinker.srcRepo">源码(MIT),Rust + TypeScript + Tauri</a></li>
-                <li><a href="https://github.com/prehisle/zhujian/blob/main/docs/why-no-framework.md" data-i18n="tinker.srcNoFw">为什么前端不用框架</a></li>
-                <li><a href="/devlog.html" data-i18n="tinker.srcDevlog">开发手记:做它的时候踩过的坑</a></li>
-                <li><a href="/docs/self-host.html" data-i18n="tinker.srcSelfHost">自己搭一台同步服务器</a></li>
-              </ul>
-            </div>
+              <p data-i18n="faq.fileA2">建议只读不改。直接改文件,改坏了我也不好帮你救。手机上的文件在应用自己的私有目录里,拿不出来。</p>
+              <p data-i18n="faq.fileA3">不想碰数据库也行。在电脑版的设置 →「备份与恢复」→「导出为 Markdown」,能把整个空间连图片带留言导成几份 .md,什么编辑器都能打开。</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.costQ">要花钱吗?</summary>
+              <p data-i18n="faq.costA">所有功能都能免费用,两台设备以内互相同步也不花钱。你的数据存在你自己设备上的一个 SQLite 文件里,代码也开源(MIT)。哪天不想用了,东西都还在你手上。</p>
+              <p><a href="/pricing.html" data-i18n="faq.costMore">想连更多设备,看价格这一页</a></p>
+              <p data-only="zh" data-i18n="faq.costAsk">想多连几台,就加我的客服微信 zhujian-app,我帮你开。</p>
+            </details>
           </div>
+          <p class="seen-note"><a href="/docs/" data-i18n="faq.more">更细的写在用户指南里</a></p>
         </div>
       </section>
+

@@ -21,7 +21,7 @@
 //       ③设置「设备名」打着字转横:那一行(框 + 保存)整个在可见区。
 //  A28  随记转横再转回:转之前最上面露着的那张,转过去、转回来都在原来那个偏移(±6)。
 //  A29  竖着开着任务操作面转横:面上的钮在屏上(页面跟过去了)。
-//  A36  看板(横放任务页)点「设置」:整页换(时间轴 display:none,设置标题在顶栏下)。
+//  A36  看板(横放任务页)点「设置」:整页换(时间轴 display:none,设置第一行在顶栏下;横放时页名不再说一遍)。
 //  A30  横放看大图:图顶在状态栏之下、「图N · n/9」那行在视口里。
 //  A49  横放 2×2 看板:「进行中」往右划进下一排的「待确认」(链上的下一列)、撤销;「已完成」往右划:卡不动、说「已是最后一列」。
 //  A37  看板上长按拿卡(按住 700ms 再拖)拖进另一列 ⇒ 写库 + 回执「已移到「…」」;拖回原处。
@@ -466,8 +466,8 @@ const main = async () => {
     await click("#settings-toggle");
     await until(`!document.getElementById("settings-pane").hidden`, 3000);
     await sleep(400);
-    const s36 = await evalJs(`(()=>{const h=document.querySelector("#settings-pane h2").getBoundingClientRect();return {board:document.body.classList.contains("board"),tl:getComputedStyle(document.getElementById("timeline")).display,h2:h.top,head:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--head-h"))}})()`);
-    step("A36 看板上点「设置」:整页换(时间轴收起、设置标题在顶栏下)", s36.tl === "none" && s36.h2 >= s36.head && s36.h2 < s36.head + 60, s36);
+    const s36 = await evalJs(`(()=>{const h=document.querySelector("#settings-pane .set-row").getBoundingClientRect();return {board:document.body.classList.contains("board"),tl:getComputedStyle(document.getElementById("timeline")).display,row:h.top,head:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--head-h"))}})()`);
+    step("A36 看板上点「设置」:整页换(时间轴收起、设置第一行在顶栏下)", s36.tl === "none" && s36.row >= s36.head && s36.row < s36.head + 60, s36);
     await snap("A36-settings-from-board");
     await closePanes();
 

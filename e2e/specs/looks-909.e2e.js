@@ -213,7 +213,7 @@ describe("909 电脑版观感补看", () => {
     expect(r.ir).toEqual(["8px"]);
   });
 
-  it("E5:长文编辑单栏(窗 1120)时「保存」右缘 = 编辑框右缘", async () => {
+  it("E5:长文编辑单栏(窗 1120):那排钮在页头里,左缘 = 编辑框左缘,「保存」停在窗口三枚钮左边;打字冒出草稿那句也不折行", async () => {
     await goNotebook("docs");
     const card = await $(`.doc-card*=${P}长文`);
     await card.waitForExist({ timeout: 8000 });
@@ -226,15 +226,28 @@ describe("909 电脑版观感补看", () => {
       const r = await browser.execute(() => {
         const btns = [...document.querySelectorAll(".v-docs .doc-bar button")].filter((b) => b.offsetParent !== null);
         const save = btns[btns.length - 1];
+        const ed = document.querySelector(".v-docs .doc-ed").getBoundingClientRect();
         return {
           single: getComputedStyle(document.querySelector(".v-docs .doc-preview")).display === "none", // 前置:真在单栏那一档
           saveText: save.textContent.trim(),
-          dx: Math.round((save.getBoundingClientRect().right - document.querySelector(".v-docs .doc-ed").getBoundingClientRect().right) * 10) / 10,
+          left: Math.round((btns[0].getBoundingClientRect().left - ed.left) * 10) / 10,
+          hit: document.elementFromPoint(save.getBoundingClientRect().right - 4, save.getBoundingClientRect().top + 10) === save, // 没被窗口钮盖住
         };
       });
       expect(r.single).toBe(true);
       expect(r.saveText).toBe("保存");
-      expect(Math.abs(r.dx)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(r.left)).toBeLessThanOrEqual(0.5);
+      expect(r.hit).toBe(true);
+      const headH = () => browser.execute(() => document.querySelector(".v-docs > header").offsetHeight);
+      await setWin(900);
+      const before = await headH();
+      await browser.execute(() => {
+        const a = document.querySelector(".v-docs .doc-area");
+        a.value += "字";
+        a.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      await browser.waitUntil(() => browser.execute(() => document.querySelector(".v-docs .doc-status").textContent !== ""), { timeout: 5000, timeoutMsg: "停笔之后那句草稿提示一直没出来" });
+      expect(await headH()).toBe(before);
     } finally {
       await setWin(1260);
     }

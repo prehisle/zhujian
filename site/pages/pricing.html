@@ -50,7 +50,6 @@
                 <li data-i18n="pay.paid4">付一次管一年,到期不自动扣钱</li>
                 <li data-i18n="pay.paid5">14 天内可以全额退款</li>
               </ul>
-              <p class="plan-soon" data-i18n="pay.soon">现在还不能付款,很快开放。</p>
               <a class="btn btn-primary" id="pay-how" href="#how" data-i18n="pay.how">怎么买</a>
               <div id="pay-box" hidden>
                 <button class="btn btn-primary" id="pay-go" type="button" data-i18n="pay.go">去付款</button>
@@ -60,7 +59,7 @@
               <div class="plan-say" id="pay-say" role="status">
                 <p data-pay="opening" data-i18n="pay.opening" hidden>正在打开付款页…</p>
                 <p data-pay="later" data-i18n="pay.later" hidden>这会儿打不开付款页,过几分钟再试。一直不行就写信到 support@zhujian.app。</p>
-                <p data-pay="lost" data-i18n="pay.lost" hidden>没认出是哪个账户。请回到朱简,重新点一次「去付款」。</p>
+                <p data-pay="lost" data-i18n="pay.lost" hidden>没认出是哪个账户。请重新打开我发给你的那个链接。</p>
                 <p data-pay="enough" data-i18n="pay.enough" hidden>这个账户已经付到十年以后了,不用再付。</p>
               </div>
               <p class="plan-fine" data-i18n="pay.usd">由 Creem 收款,按 5.25 美元收,含税。合成人民币跟着汇率走,会差几毛。</p>
@@ -76,8 +75,8 @@
           <div class="faq-list">
             <details id="how" open>
               <summary data-i18n="pay.buyQ">怎么买?</summary>
-              <p data-i18n="pay.buyA1">在朱简的「同步」里找到「账户」,点「去付款」。它会带着你的账户号打开这一页,付完几秒钟就开通,什么码都不用抄。</p>
-              <p data-i18n="pay.buyA2">没看到「账户」的话,先把朱简更新到最新版。从应用商店装的朱简里没有「去付款」,到连着同一个账户的电脑上点就行。</p>
+              <p data-i18n="pay.buyA1">加我的客服微信 zhujian-app,把账户号发给我(在朱简的「同步」里点「账户」就看得到)。我发你一个链接,打开就是这一页,付完几秒钟就开通,什么码都不用抄。</p>
+              <p data-i18n="pay.buyA2">没看到「账户」的话,先把朱简更新到最新版。</p>
             </details>
             <details>
               <summary data-i18n="pay.wayQ">能用什么付?</summary>
@@ -86,7 +85,7 @@
             </details>
             <details>
               <summary data-i18n="pay.coverQ">付一次管多少?</summary>
-              <p data-i18n="pay.coverA1">管一本空间一年。连着这本空间的设备加起来最多 8 台,不用每台都付。另一本空间也要连到 8 台,就再付一份。</p>
+              <p data-i18n="pay.coverA1">管一个空间一年。连着这个空间的设备加起来最多 8 台,不用每台都付。另一个空间也要连到 8 台,就再付一份。</p>
               <p data-i18n="pay.coverA2">一年按 366 天算。没到期就又付了一次的,从原来的到期日往后加。</p>
             </details>
             <details>
@@ -116,7 +115,7 @@
             <details>
               <summary data-i18n="pay.selfQ">自己搭同步服务器,要付钱吗?</summary>
               <p data-i18n="pay.selfA">不用。能连几台由你自己设。</p>
-              <p><a href="/docs/self-host.html" data-i18n="tinker.srcSelfHost">自己搭一台同步服务器</a></p>
+              <p><a href="https://github.com/prehisle/zhujian/blob/main/docs/user-guide.md" data-i18n="pay.selfHost">自己搭一台同步服务器</a></p>
             </details>
           </div>
           <p class="seen-note" data-i18n="pay.mail">还有别的问题,写信到 support@zhujian.app。</p>

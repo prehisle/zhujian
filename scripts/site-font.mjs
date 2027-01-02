@@ -35,8 +35,8 @@ import { execFileSync } from "node:child_process";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITE = join(ROOT, "site", "index.html");
 const GUIDE = join(ROOT, "docs", "user-guide.md");
-// 更新日志与开发手记(改版 3b):页标题与手记每篇的标题也用标题字体
-const LOG_SRCS = [join(ROOT, "site", "changelog.md"), join(ROOT, "site", "devlog.md")];
+// 更新日志(改版 3b)的页标题也用标题字体
+const LOG_SRCS = [join(ROOT, "site", "changelog.md")];
 const STORE = join(ROOT, "store-assets", "harmonyos", "make-portrait.mjs");
 const OUT_DIR = join(ROOT, "site", "fonts");
 const WOFF2 = join(OUT_DIR, "zhujian-wenkai.woff2");

@@ -66,7 +66,7 @@ describe("应用评审取舍 · 桌面 E 组", () => {
     await purgeMine();
   });
 
-  it("E1:宽屏上随记内容区封顶、靠左,页头与筛选条通栏;默认窗宽下不咬(侧栏收起也不咬)", async () => {
+  it("E1:宽屏上随记内容区封顶、居中,标题与筛选条左右边对齐;默认窗宽下不咬(侧栏收起也不咬)", async () => {
     await clearInbox();
     await invoke("capture_note", { content: `${P}宽屏上这一条不该一行拉到底` });
     await inboxShow("ideas");
@@ -80,9 +80,11 @@ describe("应用评审取舍 · 桌面 E 组", () => {
           room: main.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
           compose: w(".v-inbox .compose").width,
           timeline: w(".v-inbox .timeline").width,
-          left: w(".v-inbox .timeline").left - main.getBoundingClientRect().left,
-          header: w(".v-inbox header").width,
-          filter: w("#filter-row").width,
+          left: w(".v-inbox .timeline").left - w(".v-inbox").left,
+          right: w(".v-inbox").right - w(".v-inbox .compose").right,
+          title: w(".v-inbox header h1").left - w(".v-inbox").left,
+          filterLeft: w("#filter-row .time-filter").left - w(".v-inbox").left,
+          filterRight: w(".v-inbox").right - w("#filter-row .filter-main").right,
           view: w(".v-inbox").width,
         };
       });
@@ -93,20 +95,20 @@ describe("应用评审取舍 · 桌面 E 组", () => {
     let r = await read();
     expect(r.timeline).toBe(r.room);
     expect(r.compose).toBe(r.room);
+    expect(r.left).toBe(30);
     await setCollapsed(true);
     r = await read();
     expect(r.timeline).toBe(r.room);
     await setCollapsed(false);
 
-    // 宽屏:内容区封顶(比可用宽窄得多)、仍贴左;页头与筛选条照旧通栏
+    // 宽屏:内容区封顶、整页居中,标题 / 筛选条 / 正文左右边对齐
     await setSize(1920, 700);
     r = await read();
-    expect(r.room).toBeGreaterThan(1600); // 自证:这一态真有那么宽的地方可铺
-    expect(r.timeline).toBeLessThanOrEqual(1160);
+    expect(r.view).toBeGreaterThan(1600); // 自证:这一态真有那么宽的地方可铺
+    expect(r.timeline).toBeCloseTo(1160, 0);
     expect(r.compose).toBe(r.timeline);
-    expect(r.left).toBe(30);
-    expect(r.header).toBe(r.view);
-    expect(r.filter).toBe(r.view);
+    expect(r.left).toBeCloseTo((r.view - 1160) / 2, 0);
+    for (const x of [r.right, r.title, r.filterLeft, r.filterRight]) expect(Math.abs(x - r.left)).toBeLessThanOrEqual(1);
     await setSize(1260, 700);
   });
 

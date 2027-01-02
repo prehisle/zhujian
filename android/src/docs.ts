@@ -117,7 +117,7 @@ function show(...nodes: Node[]): void {
     listY = window.scrollY;
     lazy.reset(root());
   }
-  ($("docs-new") as HTMLButtonElement).hidden = page.kind !== "list"; // ⚠ 排在记位置之后:它一收,整页往上挪一截
+  $("docs-new").hidden = $("docs-phead").hidden = page.kind !== "list"; // ⚠ 排在记位置之后:它一收,整页往上挪一截
   root().replaceChildren(...nodes);
   if (fromList && page.kind !== "list") window.scrollTo(0, 0); // 从列表深处点进来的,也从顶上读起
 }
@@ -1598,6 +1598,9 @@ function renderHistory(d: IdeaItem): void {
   const more = btn(t("docs.histMore"), () => {}, "hv-more");
   more.hidden = true;
   const head = el("p", "hv-head");
+  const backTo = btn("", () => {}, "ghost");
+  const backRow = el("div", "row hv-restore", [backTo]);
+  backRow.hidden = true;
   const note = el("p", "doc-note");
   note.hidden = true;
   const out = el("div", "hv-out", [el("p", "muted", [t("docs.loading")])]);
@@ -1605,6 +1608,7 @@ function renderHistory(d: IdeaItem): void {
     bar([btn(t("docs.backToDoc"), () => go({ kind: "doc", id: d.id }), "ghost")], [el("span", "hv-title", [docTitle(d.content) || t("docs.untitled")])]),
     el("div", "hv-side", [listEl, more]),
     head,
+    backRow,
     note,
     out,
   );
@@ -1631,10 +1635,37 @@ function renderHistory(d: IdeaItem): void {
       r.newBtn.classList.toggle("on", same(r.pick, neu));
     }
   }
+  /** 恢复到这一版(同桌面):把那一版的字当作新的一版存上,现在这版照样留在历史里 ⇒ 不问。配图不跟着回去(图不分版本)。 */
+  let restoring = false;
+  async function restore(target: { rev: number }): Promise<void> {
+    if (restoring) return;
+    restoring = true;
+    try {
+      const pair = await revisionTexts(sp, d.id, target, "current");
+      if (pair.a.content === pair.b.content) {
+        showBar(t("docs.histNoChange"), true);
+        return;
+      }
+      await editNote(sp, d.id, pair.a.content);
+      showBar(t("docs.histRestored", { when: label(target) }), true);
+      void deps.refreshTimeline();
+      if (out.isConnected) go({ kind: "doc", id: d.id });
+    } catch (e) {
+      showErr(e);
+    } finally {
+      restoring = false;
+    }
+  }
   async function compare(): Promise<void> {
     paintMarks();
     const mine = ++seq;
     head.textContent = t("docs.histPair", { old: label(old), new: label(neu) });
+    const target = old !== "current" ? old : neu;
+    backRow.hidden = target === "current";
+    if (target !== "current") {
+      backTo.textContent = t("docs.histRestore", { when: label(target) });
+      backTo.onclick = () => void restore(target);
+    }
     note.hidden = true;
     if (same(old, neu)) {
       out.replaceChildren(el("p", "doc-note", [t("docs.histSame")]));

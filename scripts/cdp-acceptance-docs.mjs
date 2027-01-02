@@ -205,6 +205,16 @@ try {
   await waitFor(`(() => { const rows = [...document.querySelectorAll("#docs-body .hv-row")]; return rows[rows.length - 1].querySelector(".hv-pick").classList.contains("on") && !!document.querySelector("#docs-body .diff"); })()`, "换选择后重比");
   ok(await ev(`document.querySelector("#docs-body .diff").textContent.includes("**粗体**")`), "⑥ 换一对再比:差异里是原文(带 ** 记号)");
   await shot("04-history");
+  // 恢复到旧版:挑回「上一版」再点那枚钮 ⇒ 正文回去、多落一版、回到阅读页
+  await ev(`(() => { document.querySelectorAll("#docs-body .hv-row")[1].querySelector(".hv-pick").click(); return true; })()`);
+  await waitFor(`(() => { const r = document.querySelectorAll("#docs-body .hv-row")[1]; return r.querySelector(".hv-pick").classList.contains("on") && !!document.querySelector("#docs-body .hv-restore button"); })()`, "挑回上一版");
+  const before6 = await revs();
+  await click("#docs-body .hv-restore button");
+  await waitFor(`(document.querySelector("#docs-body .doc-page blockquote") || {}).textContent === "引用一句"`, "恢复之后阅读页显示旧版那句");
+  ok((await revs()) === before6 + 1, "⑥ 恢复旧版 = 多落一版(刚才那版还在历史里)");
+  ok(await ev(`document.getElementById("docs-phead").hidden`), "⑥ 进了一篇:页名那一行收着");
+  ok(await clickText("#docs-body .doc-bar", "历史"), "⑥ 再进历史");
+  await waitFor(`!!document.querySelector("#docs-body .diff")`, "再画出差异");
 
   // ---- ⑦ 返回键逐层回退:历史 → 阅读 → 列表 → 关面 ------------------------------------------------------
   ok((await back()) === true, "⑦ 返回键(历史页)被页面消费");

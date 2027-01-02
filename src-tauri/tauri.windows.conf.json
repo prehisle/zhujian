@@ -1,0 +1,11 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "bundle": {
+    "resources": {
+      "licenses/NotoSerifSC-OFL.txt": "licenses/NotoSerifSC-OFL.txt",
+      "icons/tile/app.VisualElementsManifest.xml": "app.VisualElementsManifest.xml",
+      "icons/tile/small.png": "tile/small.png",
+      "icons/tile/medium.png": "tile/medium.png"
+    }
+  }
+}

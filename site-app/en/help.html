@@ -8,7 +8,7 @@
          字典与运行期在页面末尾的那段内联 script 里(⚠ 注释里别写闭合标签的字面量:
          按标签切文件的工具会先命中这里,360 当场栽过一次)。 -->
     <title data-i18n="page.helpMeta">Help · Zhujian</title>
-    <meta name="description" data-i18n-content="page.helpDesc" content="Zhujian FAQ: sync stuck, lost phone, moving to a new device, cost; plus where the data file lives, the keys and the source." />
+    <meta name="description" data-i18n-content="page.helpDesc" content="Zhujian FAQ: installer blocked, sync stuck, lost phone, moving to a new device, cost, and where the data file lives." />
 
     <!-- ───────── 分享卡片、canonical 与语言版本(生成器写的)───────── -->
     <link rel="canonical" href="https://zhujian.app/en/help.html" />
@@ -18,7 +18,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://zhujian.app/en/help.html" />
     <meta property="og:title" data-i18n-content="page.helpMeta" content="Help · Zhujian" />
-    <meta property="og:description" data-i18n-content="page.helpDesc" content="Zhujian FAQ: sync stuck, lost phone, moving to a new device, cost; plus where the data file lives, the keys and the source." />
+    <meta property="og:description" data-i18n-content="page.helpDesc" content="Zhujian FAQ: installer blocked, sync stuck, lost phone, moving to a new device, cost, and where the data file lives." />
     <meta property="og:image" content="https://zhujian.app/og/en-help.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -173,7 +173,7 @@
          墨字加一条淡下划线,悬停加深。⛔ 别摘掉下划线:主色就是墨,摘了就和正文分不出。
          一列一列的导航(顶栏、页脚、文档目录)不用它,摆在那儿就看得出是链接。 */
       .tile p a, .facts dt a, .marks li a, .seen-note a, .faq-list p a, .plan-fine a, .lang-hint a,
-      .dl-trial a, .dl-log a, .dl-verify a, .log-feed a, .docs-prose a, .docs-feedback a {
+      .dl-trial a, .log-feed a, .docs-prose a, .docs-feedback a {
         color: var(--ink);
         text-decoration: underline;
         text-decoration-color: var(--ink-faint);
@@ -181,7 +181,7 @@
         text-underline-offset: 3px;
       }
       .tile p a:hover, .facts dt a:hover, .marks li a:hover, .seen-note a:hover, .faq-list p a:hover, .plan-fine a:hover, .lang-hint a:hover,
-      .dl-trial a:hover, .dl-log a:hover, .dl-verify a:hover, .log-feed a:hover, .docs-prose a:hover, .docs-feedback a:hover { text-decoration-color: currentColor; }
+      .dl-trial a:hover, .log-feed a:hover, .docs-prose a:hover, .docs-feedback a:hover { text-decoration-color: currentColor; }
 
       .seal-mark { display: block; }
 
@@ -222,8 +222,6 @@
       }
       .nav a:hover { color: var(--ink); }
       .nav a { white-space: nowrap; }
-      /* 文档中心只有中文(改版 3a):英文页的顶栏不放这一项(否则 800 宽就挤成两行),页脚那条写明 (Chinese) */
-      :root:lang(en) .nav a[href="/docs/"] { display: none; }
       .nav a.ghost-btn {
         color: var(--ink);
         background: var(--raised);
@@ -243,8 +241,17 @@
       @media (max-width: 720px) {
         .nav a.hide-sm { display: none; }
         .nav { gap: 16px; }
-        /* 窄屏顶栏只剩「下载 / EN」两枚,都够 44px 高(ui-guidelines §2.3;progress-log 896) */
-        .nav a.ghost-btn, .nav a.lang { display: inline-flex; align-items: center; min-height: 44px; }
+        /* 窄屏顶栏每一枚都够 44px 高(ui-guidelines §2.3;progress-log 896) */
+        .nav a { display: inline-flex; align-items: center; min-height: 44px; }
+      }
+
+      /* 英文的词长,手机竖放装不下四枚:隐私那枚让位,页脚里还有 */
+      @media (max-width: 480px) {
+        .nav { gap: 12px; }
+        .topbar .wrap { gap: 8px; }
+        :root:lang(en) .brand { gap: 7px; letter-spacing: 0; }
+        :root:lang(en) .nav a.ghost-btn { padding: 8px 12px; }
+        :root:lang(en) .nav a.nav-privacy { display: none; }
       }
 
       /* 另一种语言的提示条(改版 2c)。⚠ `[hidden]` 显式写死:哪天有人给 .lang-hint 加 display,
@@ -295,7 +302,7 @@
          780 的栏、折成三行,把产品图挤出首屏(progress-log 899)⇒ 字号降一档、字距归零,桌面宽两行排完。 */
       :root:lang(en) .hero h1 { font-size: clamp(36px, 5.6vw, 64px); letter-spacing: 0; }
       /* 同一个因:给汉字配的标题字距落在拉丁字上显得散 ⇒ 英文档的标题字距一律归零。 */
-      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3, .post-title) { letter-spacing: 0; }
+      :root:lang(en) :is(.section-title, .row-copy h3, .tile h3) { letter-spacing: 0; }
       .hero-lead {
         margin: 22px auto 0;
         max-width: 36em;
@@ -333,29 +340,6 @@
       /* 次要的那枚:压在纸上是一块白,压在白卡里换成一层淡墨(见价格页与鸿蒙那张卡);都不描边,悬停才描一圈细线 */
       .btn-ghost { background: var(--raised); color: var(--ink); }
       .btn-ghost:hover { box-shadow: inset 0 0 0 1px var(--seal-line); }
-      /* 平台一行:**每项自己不折行、整行按项换行**(777 记下的「菱形挂在两行中间」就是旧版
-         一整串文字在手机上从中间断开)。项间的点是 ::before 的记号,窄了换行时跟着项走。 */
-      .platforms {
-        list-style: none;
-        margin: 20px auto 0;
-        padding: 0;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 4px 16px;
-        font-size: var(--fs-13);
-        /* 小字要读得清 ⇒ --ink-soft(progress-log 896);分隔点仍淡 */
-        color: var(--ink-soft);
-      }
-      /* 第二行 = 信任点(不用注册 / 开源 / 加密同步):全页最能打的三件事,字用 ink、紧贴平台行 */
-      .platforms.pf-trust { margin-top: 6px; color: var(--ink); }
-      .platforms li { white-space: nowrap; }
-      .platforms li + li::before { content: "·"; margin-right: 16px; color: var(--ink-faint); }
-      /* 新版本那一行。版本号留在 markup 里(bump-version 认 `v<版本>`),字典只装那几个词 */
-      .hero-news { margin: 20px 0 0; font-size: var(--fs-13); }
-      .hero-news a { color: var(--ink-soft); text-decoration: none; }
-      .hero-news a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-
       /* 合成图:电脑看板居中,手机压在右下角。两张都是真截图,不是示意。 */
       .stage {
         position: relative;
@@ -696,17 +680,7 @@
       .ver b { font-family: var(--font-sans); font-weight: 400; font-size: var(--fs-12); margin-right: 10px; }
       .ver.now { color: var(--ink); outline: 1px solid var(--seal-line); outline-offset: -1px; }
       .ver.now::before { background: var(--seal); outline: 0; }
-      .keys { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: var(--fs-14); color: var(--ink-soft); }
-      .keys > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-      .keys kbd {
-        font-family: var(--font-sans);
-        min-width: 30px;
-        text-align: center;
-        padding: 3px 8px;
-        border-radius: var(--radius-xs);
-        background: var(--seal-tint);
-        color: var(--ink);
-      }
+      .feat-more { margin: 24px 0 0; color: var(--ink-soft); font-size: var(--fs-15); }
       .tile code {
         font-family: Consolas, "SF Mono", Menlo, monospace;
         font-size: var(--fs-13);
@@ -734,7 +708,7 @@
          页面由 scripts/build-site-cool.mjs 从 site/changelog.md、site/devlog.md 生成,只用首页这一份样式;
          手记正文借文档中心的 .docs-prose(同一种长文排版,别另写一份)。 */
       .log { padding: 8px 0 clamp(52px, 7vw, 90px); }
-      .log-day, .log-tail, .post-index, .post { max-width: 860px; }
+      .log-day, .log-tail { max-width: 860px; }
       .log-feed { margin: 18px 0 0; font-size: var(--fs-14); }
       .log-day { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 8px 32px; padding: 26px 0; border-top: 1px solid var(--line); scroll-margin-top: 80px; }
       .log-date { margin: 0; font-size: var(--fs-15); font-weight: 600; color: var(--ink-soft); line-height: 1.8; }
@@ -755,19 +729,8 @@
       }
       .log-tag.android { color: var(--ink-soft); background: var(--raised); }
       .log-tail { margin: 0; padding-top: 26px; border-top: 1px solid var(--line); color: var(--ink-soft); font-size: var(--fs-14); }
-      .post-index { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid var(--line); }
-      .post-index li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-15); }
-      .post-index a { color: var(--ink); text-decoration: none; }
-      .post-index a:hover { text-decoration: underline; text-underline-offset: 3px; }
-      .post-index time { color: var(--ink-soft); font-size: var(--fs-13); white-space: nowrap; }
-      .post { padding: 44px 0 8px; scroll-margin-top: 62px; }
-      .post + .post { border-top: 1px solid var(--line); margin-top: 36px; }
-      .post-date { margin: 0; color: var(--ink-soft); font-size: var(--fs-14); }
-      .post-title { margin: 6px 0 0; font-family: var(--font-display); font-weight: 700; font-size: var(--fs-30); line-height: 1.3; letter-spacing: 0.02em; }
-      .post .docs-prose { margin-top: 18px; }
       @media (max-width: 640px) {
         .log-day { grid-template-columns: minmax(0, 1fr); }
-        .post-index li { flex-direction: column; gap: 2px; }
       }
 
       /* ── 文档中心(改版 3a):左目录 / 正文 / 右本页目录 ──────────────
@@ -871,6 +834,8 @@
         font-size: var(--fs-24);
         scroll-margin-top: 80px;
       }
+      .docs-prose > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+      .docs-prose h3 { margin: 30px 0 0; font-weight: 700; font-size: var(--fs-18); scroll-margin-top: 80px; }
       .docs-prose p, .docs-prose li { font-size: var(--fs-16); line-height: 1.8; }
       .docs-prose p { margin: 14px 0 0; }
       .docs-prose ul { margin: 14px 0 0; padding-left: 1.3em; }
@@ -969,13 +934,9 @@
       /* 鸿蒙那张是去商店、不是直接下安装包 ⇒ 按钮退成次要的那种,一眼分得出「这张点了不是下载」。
          按 href 认,不另加类名:境内站生成器换下载区时自带同一张鸿蒙卡,两站同一条规则都认得。 */
       .dl-card[href*="appgallery"] .btn-primary { color: var(--ink); background: var(--seal-tint); }
-      .dl-foot { margin-top: 30px; font-size: var(--fs-14); color: var(--ink-soft); }
       .dl-mail { margin: 8px 0 0; font-size: var(--fs-14); color: var(--ink-soft); }
       /* 装的时候会撞到的那一句,写在各自那张卡的按钮下面(progress-log 896):此前四件事串在页面最底一段淡字里。
          境内站没有分平台的卡 ⇒ 生成器把同两句排成按钮行下面的两行(.dl-notes)。 */
-      .dl-hint { margin-top: 14px; font-size: var(--fs-13); line-height: 1.65; color: var(--ink-soft); text-align: center; }
-      .dl-notes { list-style: none; margin: 22px auto 0; padding: 0; max-width: 620px; font-size: var(--fs-13); line-height: 1.8; color: var(--ink-soft); }
-      .dl-notes b { color: var(--ink); font-weight: 600; margin-right: 8px; }
 
       /* 尝鲜版:mac/Linux 链路已通但未正式发布 —— 一行文字链。
          此前是两张与正式版并列的卡,半屏面积只装了两句 caveat;降成一行之后
@@ -999,10 +960,7 @@
       }
       .dl-trial a { margin-left: 14px; white-space: nowrap; }
       /* 更新日志入口(profit F2)。 */
-      .dl-log { margin: 14px 0 0; font-size: var(--fs-14); }
       /* 核对安装包:与尝鲜版那一行同一身小字,排在更新日志之下、页脚说明之上。 */
-      .dl-verify { margin: 10px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
-      .dl-verify a { margin-left: 10px; white-space: nowrap; }
 
       /* ── 常见问题(profit-readiness F3)───────────────────────── */
       /* 原生 <details>:不要脚本、键盘与读屏天然可用。答案按段各成一键(data-i18n 只覆写
@@ -1062,7 +1020,6 @@
       .plan .marks { width: 100%; margin: 14px 0 22px; border-top: 1px solid var(--line); }
       .plan .btn-primary { border: 0; }
       .plan .btn:disabled { opacity: 0.6; cursor: default; }
-      .plan-soon { margin: 0 0 14px; font-size: var(--fs-15); }
       .plan-say p { margin: 14px 0 0; font-size: var(--fs-15); }
       .plan-fine { margin: 14px 0 0; font-size: var(--fs-13); color: var(--ink-soft); }
       .plan-fine code { font-family: Consolas, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
@@ -1080,7 +1037,7 @@
       .seen, .limits { padding: clamp(52px, 7vw, 90px) 0; border-top: 1px solid var(--line); }
       .seen-lead { color: var(--ink-soft); font-size: var(--fs-16); margin: 18px 0 0; max-width: 60ch; }
       .two-cols { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 48px; max-width: 920px; }
-      .two-cols h3, .tinker-grid h3 {
+      .two-cols h3 {
         font-family: var(--font-display);
         font-size: var(--fs-17);
         font-weight: 600;
@@ -1108,11 +1065,6 @@
       .page-go { margin: 30px 0 0; }
       .seen-note { color: var(--ink-soft); font-size: var(--fs-15); margin: 18px 0 0; max-width: 64ch; }
 
-      .tinker { padding: clamp(52px, 7vw, 90px) 0; border-top: 1px solid var(--line); }
-      .tinker-grid { margin-top: 30px; display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px 48px; }
-      .tinker-grid > div { min-width: 0; }
-      .tinker-grid p { color: var(--ink-soft); font-size: var(--fs-15); margin: 14px 0 0; }
-      .tinker-sub { margin-top: 30px !important; }
       .code {
         margin: 12px 0 0;
         padding: 12px 14px;
@@ -1141,10 +1093,7 @@
       .foot-sign { display: flex; align-items: center; gap: 18px; }
       .foot-sign svg { width: 44px; height: 44px; }
       .foot-sign b { font-family: var(--font-display); font-size: var(--fs-24); font-weight: 700; letter-spacing: 0.08em; }
-      /* 四栏(改版 2b)。窄屏两栏,由下面响应式那段收。 */
-      .foot-links { display: grid; grid-template-columns: repeat(4, minmax(0, max-content)); gap: 20px 48px; font-size: var(--fs-14); }
-      .foot-col { display: flex; flex-direction: column; gap: 8px; }
-      .foot-h { margin: 0 0 4px; font-size: var(--fs-13); font-weight: 600; letter-spacing: 0.08em; color: var(--ink); }
+      .foot-links { display: grid; grid-template-columns: repeat(5, max-content); gap: 12px 32px; font-size: var(--fs-14); }
       .foot-links a { color: var(--ink-soft); text-decoration: none; }
       .foot-links a:hover { color: var(--ink); }
       .foot-copy { width: 100%; font-size: var(--fs-13); color: var(--ink-soft); margin-top: 8px; }
@@ -1166,8 +1115,6 @@
            不写的话 h1 那三行会各自按自己的宽度排、参差不齐。 */
         .bento { grid-template-columns: 1fr 1fr; }
         .foot-links { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-        /* 平台一行折成两行时,行首会挂一个孤零零的点 ⇒ 窄屏干脆不要点,只靠间距分开 */
-        .platforms li + li::before { content: none; }
         /* 三步收成一列:图在字下面,左右交替那一翻只在两栏时有意义 */
         .row, .row.flip { grid-template-columns: 1fr; }
         .row.flip .row-copy { order: 0; }
@@ -1179,7 +1126,6 @@
         .facts dt { padding-bottom: 4px; }
         .facts dd { padding-top: 0; border-top: 0; }
         .two-cols { grid-template-columns: 1fr; gap: 28px; }
-        .tinker-grid { grid-template-columns: 1fr; }
       }
 
       @media (max-width: 600px) {
@@ -1228,12 +1174,9 @@
           <span data-i18n="nav.brand">Zhujian</span>
         </a>
         <nav class="nav">
-          <a href="/en/#flow" class="hide-sm" data-i18n="nav.flow">How it works</a>
           <a href="/en/pricing.html" class="hide-sm" data-i18n="nav.pricing">Pricing</a>
-          <a href="/en/security.html" class="hide-sm" data-i18n="nav.security">Privacy</a>
-          <a href="/docs/" class="hide-sm" data-i18n="nav.docs">Guide (Chinese)</a>
-          <a href="/en/help.html" class="hide-sm" data-i18n="nav.help">Help</a>
-          <a href="/en/about.html" class="hide-sm" data-i18n="nav.ethos">About</a>
+          <a href="/en/help.html" data-i18n="nav.help">Help</a>
+          <a href="/en/security.html" class="nav-privacy" data-i18n="nav.security">Privacy</a>
           <a href="/en/#download" class="ghost-btn" data-i18n="nav.download">Download</a>
           <a id="lang-toggle" href="/help.html" class="lang" data-i18n="nav.langToggle">中文</a>
         </nav>
@@ -1246,14 +1189,12 @@
       <section class="page-head">
         <div class="wrap">
           <h1 class="section-title" data-i18n="page.helpTitle">Help</h1>
-          <p class="section-lead" data-i18n="page.helpLead">Common questions, plus the data file, keys and source for people who like to tinker.</p>
         </div>
       </section>
 
       <!-- ───────── 常见问题 ───────── -->
-      <!-- 每一句都要能在 app 里照着走到(菜单名照两端字典原文);价格一个字不写(161「不预告收费」)。
-           ⚠ faq.costA 那句「现在免费使用,包括多设备同步」与 facts.free 同一个口径:开闸收钱那笔
-           (profit-readiness D5)要连它一起改。 -->
+      <!-- 每一句都要能在 app 里照着走到(菜单名照两端字典原文);多少钱一个字不写,只指到价格页;
+           那一行带着价格页的链接,生成器替境内站摘掉。⚠ faq.costA 与 readme 的「价格」是同一个口径,要改一起改。 -->
       <section class="faq" id="faq">
         <div class="wrap">
           <h2 class="section-title" data-i18n="faq.title">Common questions</h2>
@@ -1265,7 +1206,7 @@
               <p data-i18n="faq.blockedA5">If the message says “Smart App Control”, there is no “Run anyway”. Some Windows 11 PCs have this stricter check turned on: it blocks new apps that aren't signed, and there is no way to let just one through. In that case, wait until Zhujian is in the Microsoft Store and install it from there; apps in the Store are signed by Microsoft.</p>
               <p data-i18n="faq.blockedA2">The macOS build is not notarized by Apple, so the first launch says it could not be verified. Click “Done”, not the highlighted “Move to Trash”. Then go to System Settings → Privacy &amp; Security, scroll to the bottom and click “Open Anyway”. It asks once more: click “Open Anyway” again and enter your Mac password. That button is only there for an hour after you try to open the app.</p>
               <p data-i18n="faq.blockedA3">On Android, allow “unknown sources” first. Some phones sold in mainland China also say the app is not registered or not verified: tick the line saying you understand, tap to continue, and you may have to enter the password of your phone account once.</p>
-              <p data-i18n="faq.blockedA4">On Linux, double-clicking the AppImage you just downloaded says there is no app installed for it, because the system hasn't allowed it to run yet. Right-click it → Properties, turn on “Executable as Program” at the bottom, then double-click again. On Ubuntu 22.04 that switch is on the Permissions tab instead. The .deb doesn't need this.</p>
+              <p data-i18n="faq.blockedA4">On Linux, double-clicking the AppImage you just downloaded says there is no app installed for it, because the system hasn't allowed it to run yet. Right-click it → Properties, turn on “Executable as Program” at the bottom, then double-click again. On Ubuntu 22.04 that switch is on the Permissions tab instead. The .deb doesn't need this. On Wayland desktops you also add the global shortcut in the system yourself; Zhujian's Settings shows how.</p>
             </details>
             <details>
               <summary data-i18n="faq.syncQ">Sync seems to have stopped?</summary>
@@ -1280,65 +1221,35 @@
             </details>
             <details>
               <summary data-i18n="faq.moveQ">Got a new phone (or computer)? How do I move my data?</summary>
-              <p data-i18n="faq.moveA1">If the old device is still around, there is nothing to move by hand. On the old device, open Sync and choose Add device; on the new one, install Zhujian, open Sync, and scan the code or enter the pairing code. All your data comes over by itself. While it does, keep the old device open; if it is a phone, keep the screen on with Zhujian in front.</p>
-              <p data-i18n="faq.moveA2">The same works if you never turned on sync: first create an account under Sync on the old device (no email or phone number needed), then add the new device as above.</p>
+              <p data-i18n="faq.moveA1">If the old device is still around, there is nothing to move by hand. On the old device, open Sync and choose Add device; on the new one, install Zhujian, open Sync, choose “I already use it on another device”, and follow along. All your data comes over by itself. While it does, keep the old device open; if it is a phone, keep the screen on with Zhujian in front.</p>
+              <p data-i18n="faq.moveA2">The same works if you never turned on sync: first open Sync on the old device, choose “This is my first device” and create an account (no email or phone number needed), then add the new device as above.</p>
               <p data-i18n="faq.moveA3">Once everything is on the new device, remove the old one from the device list. Uninstalling Zhujian on a phone deletes its data too, so don't rush to uninstall it from the old phone.</p>
             </details>
             <!-- 115:「应用商店版」= 选服务器那一组里的那枚钮(src/locales/sync.ts 的 sync.serverStore),⛔ 改钮名要连这里一起改。 -->
             <details>
               <summary data-i18n="faq.pairQ">How do I pair a HarmonyOS phone with my computer?</summary>
-              <p data-i18n="faq.pairA1">If sync was set up on the computer first: on the computer, open Sync and click “Add device”, then open Sync in Zhujian on the phone and scan the QR code on the computer's screen.</p>
-              <p data-i18n="faq.pairA2">If sync was set up on the phone first: on the phone, open Sync and tap “Add device”; it shows a server and a pairing code. On the computer, open Sync, choose “Already have an account? Join with a pairing code”, set the server to “App store”, and enter the code.</p>
+              <p data-i18n="faq.pairA1">If sync was set up on the computer first: on the computer, open Sync, click “Add device”, then “Phone or tablet”. On the phone, open Sync in Zhujian, choose “I already use it on another device”, and scan the QR code on the computer's screen.</p>
+              <p data-i18n="faq.pairA2">If sync was set up on the phone first: on the phone, open Sync, tap “Add device”, then “Computer”; it shows a server and a pairing code. On the computer, open Sync, choose “I already use it on another device”, set the server to “App store”, and enter the code.</p>
               <p data-i18n="faq.pairA3">Zhujian from the website and Zhujian from a phone app store in mainland China use two different servers by default, and accounts are not shared between them. Choose the right server when you join, and both devices show the same notes.</p>
             </details>
+            <!-- ⛔ 路径 = Tauri `app_data_dir()` + identifier `app.zhujian.notebook`(src-tauri/tauri.conf.json)+ 主库名
+                 `notebook.sqlite3`(src-tauri/src/lib.rs 开库那段)。pre 里是路径,不进字典。 -->
             <details>
-              <summary data-i18n="faq.costQ">Does it cost anything?</summary>
-              <p data-i18n="faq.costA">It is free to use today, multi-device sync included. Your data sits in a SQLite file on your own device, and the code is open source (MIT). If you ever stop using it, everything is still in your hands.</p>
-            </details>
-          </div>
-        </div>
-      </section>
-
-      <!-- ───────── 给爱折腾的人 ───────── -->
-      <section class="tinker" id="tinker">
-        <div class="wrap">
-          <h2 class="section-title" data-i18n="tinker.title">Data, keyboard, and source</h2>
-          <!-- ⛔ 路径 = Tauri `app_data_dir()` + identifier `app.zhujian.notebook`(src-tauri/tauri.conf.json)+ 主库名
-               `notebook.sqlite3`(src-tauri/src/lib.rs 开库那段);查询按 0036 之后的表形写:`items.stage` 指 `board_column.id`,
-               自定义列的 id 是 ULID ⇒ 按 `kind = 'idea'` 过滤,⛔ 别写成 `stage in ('inbox','filed')`。
-               键位抄 readme「功能」节,改键位 / 表结构时这里同改。pre 里是命令与路径,不进字典。 -->
-          <div class="tinker-grid">
-            <div>
-              <h3 data-i18n="tinker.dataTitle">Your data is one SQLite file</h3>
-              <p data-i18n="tinker.dataP1">On a computer the main space lives here; other spaces are files named by an ID in the same folder:</p>
+              <summary data-i18n="faq.fileQ">Where is the data file, and how do I get things out?</summary>
+              <p data-i18n="faq.fileA1">On a computer the main space lives here; other spaces are files named by an ID in the same folder:</p>
               <pre class="code">Windows  %APPDATA%&#92;app.zhujian.notebook&#92;notebook.sqlite3
 macOS    ~/Library/Application Support/app.zhujian.notebook/notebook.sqlite3
 Linux    ~/.local/share/app.zhujian.notebook/notebook.sqlite3</pre>
-              <p data-i18n="tinker.dataP2">Notes and tasks share one items table; which column a row sits in tells them apart. The five latest notes:</p>
-              <pre class="code">sqlite3 notebook.sqlite3 "select i.created_at, i.content
-  from items i join board_column c on c.id = i.stage
-  where c.kind = 'idea' and i.archived_at is null
-  order by i.created_at desc limit 5;"</pre>
-              <p data-i18n="tinker.dataP3">Read it, but I would not edit it. Changes made outside the app are not something it looks after, and if it breaks I may not be able to help you recover. On phones the database sits in the app's private folder and is not reachable.</p>
-              <p data-i18n="tinker.dataP4">Or skip the database: on a computer, Settings → Backup &amp; restore → Export as Markdown writes the whole space, images and comments included, as plain .md files any editor can open.</p>
-            </div>
-            <div>
-              <h3 data-i18n="tinker.keysTitle">Hands on the keyboard</h3>
-              <ul class="marks">
-                <li data-i18n="tinker.k1">Alt+X brings up the quick note, Alt+Shift+X opens the main window; both can be changed. On a Mac they are Cmd+Alt+N and Cmd+Alt+M.</li>
-                <li data-i18n="tinker.k2">In the quick note, start a line with /: /task saves it as a task, /tag name adds a tag, /space picks another space.</li>
-                <li data-i18n="tinker.k3">Every item in a card's ⋯ menu shows a single key: E edit, C copy, L tags, S due date, P priority, B send back, D delete, ] and [ move a column right or left.</li>
-                <li data-i18n="tinker.k4">Start a line with - [ ] and it becomes a box you can tick.</li>
-              </ul>
-              <h3 class="tinker-sub" data-i18n="tinker.srcTitle">Source and design</h3>
-              <ul class="marks">
-                <li><a href="https://github.com/prehisle/zhujian" data-i18n="tinker.srcRepo">Source code (MIT): Rust, TypeScript, Tauri</a></li>
-                <li><a href="https://github.com/prehisle/zhujian/blob/main/docs/why-no-framework.md" data-i18n="tinker.srcNoFw">Why the front end uses no framework (in Chinese)</a></li>
-                <li><a href="/devlog.html" data-i18n="tinker.srcDevlog">Dev notes: mistakes made along the way (in Chinese)</a></li>
-                <li><a href="/docs/self-host.html" data-i18n="tinker.srcSelfHost">Run your own sync server (in Chinese)</a></li>
-              </ul>
-            </div>
+              <p data-i18n="faq.fileA2">Read it, but I would not edit it. Changes made outside the app are not something it looks after, and if it breaks I may not be able to help you recover. On phones the database sits in the app's private folder and is not reachable.</p>
+              <p data-i18n="faq.fileA3">Or skip the database: on a computer, Settings → Backup &amp; restore → Export as Markdown writes the whole space, images and comments included, as plain .md files any editor can open.</p>
+            </details>
+            <details>
+              <summary data-i18n="faq.costQ">Does it cost anything?</summary>
+              <p data-i18n="faq.costA">Every feature is free, and so is sync between two devices. Your data sits in a SQLite file on your own device, and the code is open source (MIT). If you ever stop using it, everything is still in your hands.</p>
+              <p><a href="/en/pricing.html" data-i18n="faq.costMore">To connect more devices, see Pricing</a></p>
+            </details>
           </div>
+          <p class="seen-note"><a href="/docs/" data-i18n="faq.more">More in the user guide (Chinese)</a></p>
         </div>
       </section>
     </main>
@@ -1350,35 +1261,17 @@ Linux    ~/.local/share/app.zhujian.notebook/notebook.sqlite3</pre>
           <svg class="seal-mark" viewBox="0 0 24 24" aria-hidden="true"><use href="#seal" /></svg>
           <b data-i18n="nav.brand">Zhujian</b>
         </div>
-        <!-- 四栏。两站同一份(境内站的首页下载区也有 #download),生成器不再换它。 -->
+        <!-- 两站同一份,生成器不换它。英文页手机上顶栏放不下的(价格、隐私)这里都有。 -->
         <nav class="foot-links">
-          <div class="foot-col">
-            <p class="foot-h" data-i18n="foot.colProduct">Product</p>
-            <a href="/en/#flow" data-i18n="nav.flow">How it works</a>
-            <a href="/en/#download" data-i18n="nav.download">Download</a>
-            <a href="/en/pricing.html" data-i18n="nav.pricing">Pricing</a>
-            <a href="/changelog.html" data-i18n="foot.changelog">Changelog (Chinese)</a>
-            <a href="https://github.com/prehisle/zhujian" data-i18n="nav.source">Source</a>
-          </div>
-          <div class="foot-col">
-            <p class="foot-h" data-i18n="foot.colHelp">Help</p>
-            <a href="/docs/" data-i18n="foot.docs">User guide (Chinese)</a>
-            <a href="/en/help.html#faq" data-i18n="nav.faq">FAQ</a>
-            <a href="/en/help.html#tinker" data-i18n="foot.tinker">Data, keys and source</a>
-          </div>
-          <div class="foot-col">
-            <p class="foot-h" data-i18n="foot.colAbout">About</p>
-            <a href="/en/about.html" data-i18n="foot.why">Why it exists</a>
-            <a href="/en/about.html#limits" data-i18n="foot.limits">What it can't do yet</a>
-            <a href="/devlog.html" data-i18n="foot.devlog">Dev notes (Chinese)</a>
-          </div>
-          <div class="foot-col">
-            <p class="foot-h" data-i18n="foot.colTerms">Privacy &amp; terms</p>
-            <a href="/en/security.html" data-i18n="foot.security">Privacy &amp; security</a>
-            <a href="/privacy.html" data-i18n="foot.privacy">Privacy</a>
-            <a href="/privacy-rights.html" data-i18n="foot.rights">Your rights</a>
-            <a href="/terms.html" data-i18n="foot.terms">Terms</a>
-          </div>
+          <a href="/en/help.html" data-i18n="nav.help">Help</a>
+          <a href="/docs/" data-i18n="foot.docs">User guide (Chinese)</a>
+          <a href="/en/pricing.html" data-i18n="nav.pricing">Pricing</a>
+          <a href="/changelog.html" data-i18n="foot.changelog">Changelog (Chinese)</a>
+          <a href="/en/about.html" data-i18n="nav.ethos">About</a>
+          <a href="/en/security.html" data-i18n="foot.security">Privacy &amp; security</a>
+          <a href="/privacy.html" data-i18n="foot.privacy">Privacy</a>
+          <a href="/privacy-rights.html" data-i18n="foot.rights">Your rights</a>
+          <a href="/terms.html" data-i18n="foot.terms">Terms</a>
         </nav>
         <p class="foot-copy" data-i18n="foot.copy">© 2026 Zhujian</p>
       </div>

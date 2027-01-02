@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 发版上传到 VPS —— 两条 release workflow 共用这一支(583 立,= 582 那次事故的修)。
+# 发版上传到 VPS —— 两端共用这一支,由 `release-push.mjs` 在开发机上调(#164 起不在 GitHub 的机器上跑;583 立,= 582 那次事故的修)。
 #
 # **它替掉的是什么**:此前两条 workflow 各写一段
 #     ssh "$H" "rm -f $D/<旧产物> $D/<清单>"

@@ -1,0 +1,8 @@
+<Application xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <VisualElements
+      BackgroundColor="#34312E"
+      ForegroundText="light"
+      ShowNameOnSquare150x150Logo="on"
+      Square150x150Logo="tile\medium.png"
+      Square70x70Logo="tile\small.png"/>
+</Application>

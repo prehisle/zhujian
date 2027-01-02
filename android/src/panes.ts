@@ -266,7 +266,7 @@ function renderTrash() {
     const rows = rowsOf(sec);
     const m = imgCount(sec);
     const cards = rows.map((r) => slotHtml(trashLazy, i++, "data-trash", r.id, () => trashCardHtml(r), r.id === trashOpenId));
-    const head = `<h3 class="tl-sec">${sec === "ideas" ? t("panes.secIdeas") : t("panes.secTasks")}<span class="tl-count">${rows.length}</span></h3>`;
+    const head = `<h3 class="tl-sec"><span>${sec === "ideas" ? t("panes.secIdeas") : t("panes.secTasks")}</span><span class="tl-count">${rows.length}</span></h3>`;
     const inner =
       rows.length === 0 && m === 0
         ? `<p class="tl-empty">${sec === "ideas" ? t("panes.secIdeasEmpty") : t("panes.secTasksEmpty")}</p>`

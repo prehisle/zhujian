@@ -143,6 +143,8 @@ const DENY = [
   "scripts/feedback.mjs",
   // 按账户号开通那支。同样写着境外服务器的 root 地址和令牌放在哪。
   "scripts/grant.mjs",
+  // 发版最后一段、从开发机传安装包那支(#164)。同样写着境外服务器的 root 地址。
+  "scripts/release-push.mjs",
 ];
 
 const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot })

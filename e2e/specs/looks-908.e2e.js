@@ -158,24 +158,25 @@ describe("908 桌面观感:顶栏 / 药丸 / 候选 / 返回 / 回收站计数",
     expect(board.k).toBe("R");
   });
 
-  it("D10:长文阅读页「‹ 长文」在页面左上、与页头标题左缘对齐;Esc 回列表照旧", async () => {
+  it("D10:长文阅读页「‹ 长文」在页头里顶替标题、左缘就在标题原来那儿;Esc 回列表标题回来", async () => {
     await goNotebook("docs");
     const card = await $(`.doc-card*=${P}长文`);
     await card.waitForExist({ timeout: 8000 });
+    const h1Left = await browser.execute(() => document.querySelector(".v-docs header h1").getBoundingClientRect().left);
     await browser.execute((c) => c.click(), card);
     await $(".v-docs .doc-page .md").waitForExist({ timeout: 8000 });
-    const r = await browser.execute(() => {
+    const r = await browser.execute((h1Left) => {
       const back = document.querySelector(".v-docs .page-back");
       const b = back.getBoundingClientRect();
-      const h1 = document.querySelector(".v-docs header h1").getBoundingClientRect();
       const others = [...document.querySelectorAll(".v-docs .doc-bar .hbtn")].filter((x) => x !== back).map((x) => x.getBoundingClientRect().left);
-      return { text: back.textContent, dx: Math.abs(b.left - h1.left), leftmost: others.every((l) => l > b.left), belowHeader: b.top >= document.querySelector(".v-docs header").getBoundingClientRect().bottom };
-    });
-    expect(r).toEqual({ text: "‹ 长文", dx: r.dx, leftmost: true, belowHeader: true });
+      return { text: back.textContent, dx: Math.abs(b.left - h1Left), leftmost: others.every((l) => l > b.left), inHeader: back.closest("header") !== null, h1: document.querySelectorAll(".v-docs header h1").length };
+    }, h1Left);
+    expect(r).toEqual({ text: "‹ 长文", dx: r.dx, leftmost: true, inHeader: true, h1: 0 });
     expect(r.dx).toBeLessThanOrEqual(1);
     await browser.execute(() => document.activeElement?.blur());
     await browser.keys("Escape");
     await $(".v-docs .doc-list").waitForExist({ timeout: 5000 });
+    expect(await browser.execute(() => document.querySelectorAll(".v-docs header h1").length)).toBe(1);
   });
 
   it("D9:设置面板的钮是圆头药丸;同一行里输入框、钮、分段选择器同高", async () => {

@@ -212,7 +212,8 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     openInboxTrashNext();
     ctx.navigate("inbox");
   });
-  const header = el("header", {}, [el("h1", { textContent: t("docs.title") }), el("span", { className: "head-tools" }, [newBtn, trashBtn])]);
+  const listHead = [el("h1", { textContent: t("docs.title") }), el("span", { className: "head-tools" }, [newBtn, trashBtn])];
+  const header = el("header", {}, listHead);
   header.setAttribute("data-tauri-drag-region", "");
   const main = el("main", { className: "docs-main" });
   view.append(header, main);
@@ -254,6 +255,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     if (main.querySelector(".doc-list")) savedScroll = main.scrollTop;
     lazy.reset(main);
     hk.reset();
+    header.replaceChildren(...listHead);
   }
 
   // 可移入的其他空间(同 inbox.ts):挂载时取一次 —— 空间集变了必经切换 / 新建,视图随之重挂。
@@ -533,9 +535,13 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
   }
 
   // ---- 阅读页 ----------------------------------------------------------------------
-  /** `narrow` = 阅读页那条:与正文同宽(编辑器 / 历史页在宽屏是两栏铺满,工具条跟着铺满)。 */
-  function bar(left: HTMLElement[], right: HTMLElement[], narrow = false): HTMLElement {
-    return el("div", { className: narrow ? "doc-bar narrow" : "doc-bar" }, [...left, el("span", { className: "doc-bar-gap" }), ...right]);
+  /** 阅读页 / 编辑器 / 历史页的那排钮:住进页头,顶替「长文」标题那一行(「‹ 长文」已经说了在哪;用户 2027-01 嫌重复、占地方)。
+   *  回列表时 clearPage 把标题换回来。空当照旧能拖动窗口。 */
+  function setBar(left: HTMLElement[], right: HTMLElement[]): void {
+    const gap = el("span", { className: "doc-bar-gap" });
+    const row = el("div", { className: "doc-bar" }, [...left, gap, ...right]);
+    for (const x of [row, gap]) x.setAttribute("data-tauri-drag-region", "");
+    header.replaceChildren(row);
   }
   // 908 D10:`page-back` = 页面左上那枚「‹ 上一页名」(同随记回收站「‹ 随记」、看板回收站 / 归档册「‹ 看板」,controls.css)。
   function backBtn(label: string, run: () => void): HTMLElement {
@@ -678,9 +684,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       let a = anchors[0];
       for (const x of anchors) if (x.line <= pinTo) a = x;
       if (a === undefined) return;
-      const barEl = main.querySelector<HTMLElement>(".doc-bar");
-      const under = barEl !== null ? barEl.getBoundingClientRect().bottom : main.getBoundingClientRect().top;
-      main.scrollTop += a.el.getBoundingClientRect().top - under - 8;
+      main.scrollTop += a.el.getBoundingClientRect().top - main.getBoundingClientRect().top - 8;
     };
     pinReader = pin;
     if (pinTo !== null) {
@@ -694,8 +698,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
      *  上次在这篇里离开编辑器时的光标正落在这一块里,就回到它。 */
     const startCaret = (from?: EventTarget | null): number => {
       const key = `${mountSpace}/${d.id}`;
-      const barEl = main.querySelector<HTMLElement>(".doc-bar");
-      const band = barEl !== null ? barEl.getBoundingClientRect().bottom : 0;
+      const band = main.getBoundingClientRect().top;
       const picked = from instanceof Node ? anchors.findIndex((x) => x.el.contains(from)) : -1;
       const i = picked >= 0 ? picked : anchors.findIndex((x) => x.el.getBoundingClientRect().bottom > band);
       const memo = caretMemo.get(key);
@@ -818,8 +821,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
       openEditor(d, null, startCaret(e.target));
     });
 
-    main.replaceChildren(
-      bar(
+    setBar(
         [backBtn(t("docs.back"), () => go({ kind: "list" }))],
         [
           el("button", { className: "hbtn", type: "button", onclick: () => openEditor(d, null, startCaret()) }, [
@@ -831,10 +833,8 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
             el("kbd", { className: "k", textContent: DOC_CARD_KEYS.history }),
           ]),
         ],
-        true,
-      ),
-      art,
     );
+    main.replaceChildren(art);
     // 重画前开着的留言:原样重挂(草稿 / 已读水位 / 焦点一起带回)
     const r = restoreComment;
     restoreComment = null;
@@ -1446,14 +1446,12 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     });
 
     if (id !== null) mountStrip(id); // 已存过的篇:缩略图条(乐观首帧会同步画一次预览,故放在全部声明之后)
-    main.replaceChildren(
-      bar(
+    setBar(
         // 165 / W5 Q1:新篇左上那枚也叫「← 回到正文」—— 它本来就落在这篇的阅读页(此前叫「← 长文」,却不回长文列表;两端同句)。
         [backBtn(t("docs.backToDoc"), () => leave(done)), el("span", { className: "segs" }, [modeEdit, modePrev]), addImgBtn, filePick],
         [status, saveBtn],
-      ),
-      el("div", { className: "doc-edit-page" }, [askHost, edWrap, imgRow, err]),
     );
+    main.replaceChildren(el("div", { className: "doc-edit-page" }, [askHost, edWrap, imgRow, err]));
     if (previewVisible()) paintPreview();
     area.focus();
     const caret = Math.min(at ?? area.value.length, area.value.length);
@@ -1473,11 +1471,10 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
     const head = el("div", { className: "hv-head" });
     const note = el("p", { className: "doc-note", hidden: true });
     const out = el("div", { className: "hv-out" });
-    const diffCol = el("div", { className: "hv-diff" }, [head, note, out]);
-    main.replaceChildren(
-      bar([backBtn(t("docs.backToDoc"), () => go({ kind: "doc", id: d.id }))], [el("span", { className: "hv-title", textContent: t("docs.histTitle", { title: docTitle(d.content) || t("docs.untitled") }) })]),
-      el("div", { className: "hv" }, [el("div", { className: "hv-side" }, [listEl, more]), diffCol]),
-    );
+    const backTo = el("button", { className: "hbtn hv-restore", type: "button", hidden: true });
+    const diffCol = el("div", { className: "hv-diff" }, [el("div", { className: "hv-top" }, [head, backTo]), note, out]);
+    setBar([backBtn(t("docs.backToDoc"), () => go({ kind: "doc", id: d.id }))], [el("span", { className: "hv-title", textContent: t("docs.histTitle", { title: docTitle(d.content) || t("docs.untitled") }) })]);
+    main.replaceChildren(el("div", { className: "hv" }, [el("div", { className: "hv-side" }, [listEl, more]), diffCol]));
 
     let old: Pick = "current";
     let neu: Pick = "current";
@@ -1510,10 +1507,37 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         r.newBtn.classList.toggle("on", same(r.pick, neu));
       }
     }
+    /** 恢复到这一版(用户 2027-01 定):把那一版的字当作新的一版存上 —— 走的就是编辑保存那条路,现在这版照样留在历史里。
+     *  没什么可丢的 ⇒ 不问。配图不跟着回去(图不分版本)。 */
+    let restoring = false;
+    async function restore(target: { rev: number }): Promise<void> {
+      if (restoring) return;
+      restoring = true;
+      try {
+        const pair = await invokeInSpace<VersionPair>(mountSpace, "revision_texts", { id: d.id, a: target, b: "current" });
+        if (pair.a.content === pair.b.content) {
+          toastAction(t("docs.histNoChange"));
+          return;
+        }
+        await invokeInSpace(mountSpace, "edit_note", { id: d.id, content: pair.a.content });
+        toastAction(t("docs.histRestored", { when: label(target) }));
+        if (backTo.isConnected) go({ kind: "doc", id: d.id });
+      } catch (e) {
+        toastError(errText(e));
+      } finally {
+        restoring = false;
+      }
+    }
     async function compare(): Promise<void> {
       paintMarks();
       const mine = ++seq;
       head.textContent = t("docs.histPair", { old: label(old), new: label(neu) });
+      const target = old !== "current" ? old : neu;
+      backTo.hidden = target === "current";
+      if (target !== "current") {
+        backTo.textContent = t("docs.histRestore", { when: label(target) });
+        backTo.onclick = () => void restore(target);
+      }
       note.hidden = true;
       if (same(old, neu)) {
         out.replaceChildren(el("p", { className: "doc-note", textContent: t("docs.histSame") }));
@@ -1562,7 +1586,7 @@ export function mount(root: HTMLElement, ctx: ViewCtx): View {
         void compare();
       };
       // 「复制这一版」(898 B4):把这一版的原文(Markdown 源)放进剪贴板 —— 想拿回旧版里的一段,此前只能从比对里一行行抠。
-      // ⛔ 历史仍然只读(longform-plan §4 末):这里不恢复、不落新版、不碰数据层,取文走的就是比对那条只读命令
+      // 整篇换回去走比对上头那枚「恢复到…」;这里不落新版,取文走的就是比对那条只读命令
       // (当前版也向库要,不拿进历史页那一刻手里的 `d.content` 当数:别台改了它,比对那边读到的是新的)。
       const copyBtn = el("button", { className: "hv-copy", type: "button", textContent: t("docs.histCopy") });
       copyBtn.onclick = async () => {

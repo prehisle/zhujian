@@ -1458,8 +1458,9 @@
          41.14 / 41.86 / 43 / 44,而 CSS 里明明写着 44。⭐ 这是 514 那条判例的同族:
          **halo 判据必须真打点**,读 CSS 里写没写会把这一格判成过。12px 之后四档恒 44.28。 */
       .phead { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+      .phead[hidden] { display: none; }
       .phead h2 { margin: 0; flex: 1; }
-      #topics-new, #topics-merge {
+      #topics-new, #topics-merge, #docs-new {
         font-size: var(--fs-12); padding: 4px 12px; border-radius: var(--radius-pill);
         border: 1px solid transparent; background: var(--btn); color: var(--ink-soft);
         position: relative;
@@ -1469,7 +1470,7 @@
          ⛔ 635 起与同面那五枚药丸(`.tk-add` 那条规则)、与 `.ghost` 全族共用**同一形**:
          以宿主中心对称的 44 定高盒。此前是 ±10,而 632 判例已把「算出来的 44」否掉 ——
          这两枚正是那一轮**同一个面上没跟上的**两枚。全文在 `.tk-add` 那条规则头上。 */
-      #topics-new::before, #topics-merge::before {
+      #topics-new::before, #topics-merge::before, #docs-new::before {
         content: ""; position: absolute; left: 0; right: 0;
         top: 50%; height: 44px; transform: translateY(-50%);
       }
@@ -1970,6 +1971,21 @@
       html.kb-up body.doc-editing.widescreen:not(.tallscreen) > header { position: static; }
       html.kb-up body.doc-editing.widescreen:not(.tallscreen) .doc-head { position: sticky; top: 0; }
       html.kb-up body.doc-editing.widescreen:not(.tallscreen) .doc-tools { display: none; }
+      /* 宽屏上编辑器那两排钮并成一排(用户 2027-01 横屏嫌占地方):返回 · 编辑 / 预览 · 加图 · 拍照 —— 状态 · 保存。 */
+      body.widescreen .doc-head { display: flex; flex-wrap: wrap; align-items: center; }
+      body.widescreen .doc-head > .doc-bar { flex: 1 1 100%; }
+      body.widescreen.doc-editing .doc-head { flex-wrap: nowrap; padding-bottom: 8px; }
+      body.widescreen.doc-editing .doc-head > .doc-bar { display: contents; }
+      body.widescreen.doc-editing .doc-head .doc-tools { order: 1; flex: none; margin: 0 8px; }
+      body.widescreen.doc-editing .doc-head .doc-gap { order: 2; }
+      body.widescreen.doc-editing .doc-head .doc-status { order: 3; margin-right: 8px; }
+      body.widescreen.doc-editing .doc-head .doc-bar > button:last-child { order: 4; }
+      /* 手机横放:顶栏已经标着在哪一页,页名不再占一行(标签、长文的页名旁边有钮,那一行照留;空间不在顶栏里,照留)。 */
+      body.widescreen:not(.tallscreen) #search-pane > h2,
+      body.widescreen:not(.tallscreen) #trash-pane > h2,
+      body.widescreen:not(.tallscreen) #sealed-pane > h2,
+      body.widescreen:not(.tallscreen) #sync-title,
+      body.widescreen:not(.tallscreen) #settings-pane > h2:first-child { display: none; }
       .doc-bar { align-items: center; }
       .doc-bar .doc-gap { flex: 1; }
       .doc-bar .doc-status, .hv-title { font-size: var(--fs-12); color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1977,6 +1993,16 @@
          被压到在钮里折字(「保 / 存」竖排),那半句又被省略号吃掉(要紧的正是它)。⇒ 钮按自己的字宽、不跟着缩;这行字吃剩下的宽、
          最多折三行(界面字号 130% 时要三行;还放不下才省略)。⛔ 别给钮加 nowrap(§3.6 那条:那类钮是共用的 .row button)—— flex:none 只管这一排。 */
       .doc-bar > button { flex: none; }
+      /* 这几枚是页头上的小钮,不是面板里独占一行的动作:字与「+ 新建长文」、顶栏那几枚同一档(用户 2027-01:「长文 / 编辑 / 历史」大了一号)。
+         触区靠盒外 halo 撑到 44(同 #topics-new 那形);这一排自己定高 44 ⇒ halo 恒在排内,不与上下相叠,排下也不用再留边距。 */
+      .row.doc-bar { min-height: 44px; margin-bottom: 0; }
+      .row.doc-bar > button, .doc-tools .row button {
+        min-height: 0; min-width: 0; padding: 4px 12px; font-size: var(--fs-12); position: relative;
+      }
+      .row.doc-bar > button::before, .doc-tools .row button::before {
+        content: ""; position: absolute; left: 0; right: 0;
+        top: 50%; height: 44px; transform: translateY(-50%);
+      }
       .doc-bar .doc-status { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; line-height: 1.35; }
       .doc-bar .doc-status.bad { color: var(--bad-ink); }
       .doc-draft { flex-wrap: wrap; align-items: center; font-size: var(--fs-13); color: var(--ink-soft); }
@@ -2011,6 +2037,9 @@
       .doc-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
       .doc-tools .doc-seg { flex: 1; margin-bottom: 0; }
       .doc-tools .row { margin-bottom: 0; }
+      /* 「编辑 / 预览」跟同排那两枚小钮一档:格子 30,上下各探出 7 仍是 44 */
+      .doc-tools .doc-seg button { height: 30px; font-size: var(--fs-12); }
+      .doc-tools .doc-seg button::before { top: -7px; bottom: -7px; }
       .doc-imgs .thumbs, .doc-imgs .cthumbs { margin: 10px 0 0; }
       .doc-imgs .thumb-del { display: grid; }
       /* 标了删的图正文里提到几处(154 G4):条下面那一行 */
@@ -2083,6 +2112,7 @@
       }
       .hv-pick.on { color: var(--seal-ink-on-seal-tint); background: var(--seal-tint); font-weight: 500; }
       .hv-more { display: block; margin: 6px auto 0; min-height: 44px; border: 0; background: none; color: var(--ink-soft); font-size: var(--fs-13); font-family: var(--font-sans); }
+      .hv-restore { margin: 0 0 10px; }
       .hv-head { margin: 0 0 8px; font-size: var(--fs-13); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
       /* 差异块:原文(不渲染 Markdown),相等的连续行合成一块(2b),⛔ 别把「一个元素」当「一个物理行」加行为。
          删的标危险那一族的浅底、加的标绿,行内命中再加深一档。 */
@@ -2975,9 +3005,10 @@
     <!-- 长文面(longform-plan 第 4 格,android/src/docs.ts):列表 → 阅读 → 编辑 / 历史比对,四种页都画在
          #docs-body 里;正文与差异只经 shared/ 那两份共用渲染器建 DOM(createElement + 文本节点)。 -->
     <section id="docs-pane" class="sync" hidden>
-      <h2 data-i18n="shell.navDocs">长文</h2>
-      <div class="row">
-        <button id="docs-new" class="ghost grow" data-i18n="docs.new">+ 新建长文</button>
+      <!-- 只在列表页:进了一篇,「‹ 长文」那排钮就够说明在哪了 -->
+      <div class="phead" id="docs-phead">
+        <h2 data-i18n="shell.navDocs">长文</h2>
+        <button id="docs-new" data-i18n="docs.new">+ 新建长文</button>
       </div>
       <div id="docs-body"></div>
     </section>

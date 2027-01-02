@@ -18,7 +18,7 @@
 .v-board header {
   flex: none;
   /* 908 D5:下内边距 16 → 12、baseline → center,与随记 / 长文 / 标签 / 搜索四页同一形(切视图顶栏底线不跳;controls.css `.hbtn .k` 那段)。 */
-  padding: 20px calc(var(--winctl-dead) + 30px) 12px 30px;
+  padding: 20px max(calc(var(--winctl-dead) + 30px), var(--gut)) 12px var(--gut);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -679,10 +679,10 @@
 .hd-err { margin: 0; font-size: var(--fs-13); color: var(--bad-ink); }
 
 /* ---- trash view: a single scrolling list + an empty/clear bar ---- */
-/* 908 D13(用户拍):回收站 / 归档册 / 收容区这一栏**靠左、最宽 860**,与长文列表(docs.css `.doc-list`)同一个版心 ——
+/* 908 D13(用户拍):回收站 / 归档册 / 收容区这一栏**最宽 860**(宽窗口居中,--gut),与长文列表(docs.css `.doc-list`)同一个版心 ——
    此前是居中 560,三种列表三种版心(随记通栏、长文靠左 860、这里居中 560)。左右内边距 30 与页头标题、随记 / 长文的内容区对齐
    (此前 24)。栏里各件(工具条 / 确认区 / 列表 / 已删配图 / 空筛提示 / 看板筛选排)同宽同靠左。 */
-.v-board main.trash { display: block; overflow-y: auto; padding: 20px 30px 28px; }
+.v-board main.trash { display: block; overflow-y: auto; padding: 20px max(30px, calc(var(--gut) - 10px)) 28px var(--gut); }
 .v-board main.trash .trash-list { max-width: 860px; }
 /* 清空回收站的确认区(trash-purge.css)跟工具条、条目列表同一栏宽(W3 159 / A19「全宽」= 这一栏的全宽)。 */
 .v-board main.trash .purge-panel { max-width: 860px; margin: 0 0 14px; }
@@ -922,7 +922,7 @@
 /* 归档册:每条写着来自哪块看板(用户拍 ⑦;只有一块看板时不挂)+ 顶上一排按看板筛的药丸。 */
 .v-board .done-at .board-tag::after { content: " · "; }
 .v-board .sealed-boards {
-  max-width: 860px; /* 908 D13:同 main.trash 那一栏(靠左) */
+  max-width: 860px; /* 908 D13:同 main.trash 那一栏 */
   margin: 0 0 10px;
   display: flex;
   flex-wrap: wrap;

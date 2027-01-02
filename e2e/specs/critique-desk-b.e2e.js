@@ -378,10 +378,9 @@ describe("应用评审 B · 长文历史「复制这一版」", () => {
         timeoutMsg: "复制完没有那句回执",
       });
     }
-    // 只读:版本数没变、正文没变,页上没有「恢复」
+    // 复制不落新版:版本数没变、正文没变
     expect((await invoke("list_revisions", { id, before: null })).total).toBe(1);
     expect((await invoke("list_docs")).find((d) => d.id === id).content).toBe(V2);
-    expect(await browser.execute(() => document.querySelector(".v-docs .hv").innerText.includes("恢复"))).toBe(false);
   });
 
   it("B4:写剪贴板失败 ⇒ 说「复制失败:原因」,不说已复制", async () => {

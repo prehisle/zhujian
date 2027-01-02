@@ -70,6 +70,8 @@ export const docs = defineMessages({
   "docs.emptyNotSaved": { zh: "一个字也没写,就没有建这篇", en: "Nothing written, so no doc was created" },
   "docs.imgGone": { zh: "图{n} 不在了(删掉了,或者本来就没有这张)", en: "Image {n} no longer exists (deleted, or never added)" },
   "docs.imagesBusy": { zh: "图还没加完,等一下再离开", en: "Images are still being added; wait for them to finish" },
+  "docs.histRestore": { zh: "恢复到 {when} 这一版", en: "Restore the version from {when}" },
+  "docs.histRestored": { zh: "已恢复到 {when} 那一版,刚才那版也在历史里", en: "Restored the version from {when}. The one you had is still in the history." },
   "docs.histNone": { zh: "还没有旧版本。以后每次保存,上一版都会留在这里。", en: "No earlier versions yet. Each save keeps the previous one here." },
   "docs.histCurrent": { zh: "当前", en: "Current" },
   "docs.histOld": { zh: "旧", en: "Old" },

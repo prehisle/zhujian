@@ -250,6 +250,12 @@ unset 之后顶栏是**字叠字**,同屏最大色差 208/255(2x 设备像素)�
 (判据分析见 progress-log 344)",
   },
   {
+    name: "--gut",
+    in: ["桌面"],
+    dark: false,
+    why: "一页的左右留白:页头、筛选条、正文共用一份,宽窗口居中时各页在 controls.css 里改它。布局尺寸不是颜色令牌,同 --winctl-dead",
+  },
+  {
     name: "--nav-clear",
     in: ["安卓"],
     dark: false,

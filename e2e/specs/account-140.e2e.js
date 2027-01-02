@@ -142,7 +142,7 @@ describe("「账户」页(#140)", () => {
     expect(own.wechat).toBe(null);
   });
 
-  it("英文界面:没开卖时哪一档都不给付款钮(shared/plan.ts 的 SELLING);不说客服微信", async () => {
+  it("英文界面才给付款钮:官方服务器上、自己付得了的账户;不说客服微信", async () => {
     const was = await browser.execute(() => localStorage.getItem("zhujian.lang"));
     const reopen = async (lang) => {
       await browser.execute((l) => {
@@ -160,12 +160,12 @@ describe("「账户」页(#140)", () => {
       await see({ account: FREE }, (g) => g.buttons.includes("Account"), "首页");
       await click("Account");
       const free = await see({ account: FREE }, (g) => g.rows["Devices"] === "2, up to 2", "没付过");
-      expect(free.buttons.join()).not.toMatch(/pay/i); // 开卖后:toContain("Go to payment*")
+      expect(free.buttons).toContain("Go to payment*");
       expect(free.wechat).toBe(null);
       const plus = await see({ account: PLUS }, (g) => g.rows["Devices"] === "2, up to 8", "付过");
-      expect(plus.buttons.join()).not.toMatch(/pay/i); // 开卖后:toContain("Pay for another year"),能付,但不是主钮
+      expect(plus.buttons).toContain("Pay for another year"); // 能付,但不是主钮
       const past = await see({ account: { ...PLUS, expires_at: inDays(-5), seat_quota: 2 } }, (g) => g.rows["Devices"] === "2, up to 2", "已到期");
-      expect(past.buttons.join()).not.toMatch(/pay/i); // 开卖后:toContain("Pay for another year*")
+      expect(past.buttons).toContain("Pay for another year*");
       // 自建服务器:不收钱。
       const own = await see({ account: FREE, server_url: "wss://sync.example.invalid" }, (g) => Object.values(g.rows).includes("wss://sync.example.invalid"), "自建服务器");
       expect(own.buttons.join()).not.toMatch(/pay/i);
@@ -174,7 +174,7 @@ describe("「账户」页(#140)", () => {
       expect(hand.buttons.join()).not.toMatch(/pay/i);
       // 国内那台官方服务器上的账户照样能在网页上付。
       const cool = await see({ account: FREE, server_url: "wss://sync.zhujian.cool" }, (g) => Object.values(g.rows).some((v) => v.includes("sync.zhujian.cool")), "国内那台");
-      expect(cool.buttons.join()).not.toMatch(/pay/i); // 开卖后:toContain("Go to payment*")
+      expect(cool.buttons).toContain("Go to payment*");
     } finally {
       await reopen(was);
       await see({ account: FREE }, (g) => g.buttons.includes("账户"), "换回中文");

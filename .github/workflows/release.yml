@@ -1,7 +1,8 @@
 name: release
 
-# 打 tag(vX.Y.Z)触发:三平台构建签名 → 合并一份三平台 latest.json → scp 到 VPS
-# (zjci 受限用户,只能写 /var/www/zhujian-app/updates/)→ 核验。分发落点=zhujian.app,
+# 打 tag(vX.Y.Z)触发:三平台构建签名 → 合并一份三平台 latest.json、验签、存成产物
+# 并挂到 GitHub 发布页。**传上服务器不在这儿**:GitHub 的机器连不稳那台(#164),由 `release-push.mjs` 从开发机传。
+# 分发落点=zhujian.app,
 # updater endpoint 不变、老用户无感。安卓走 android.json 另发(build-android.mjs)。
 # 首发前必读 docs/deploy.md §7。
 
@@ -122,7 +123,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: 合并清单并发到 VPS
+    name: 合并清单、验签、存产物
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -160,49 +161,14 @@ jobs:
       - name: 验签(上传前,只认本地产物)
         run: node scripts/verify-update-signature.mjs --manifest upload/latest.json --artifacts upload
 
-      # #164:上传可能连不上服务器。验过签的这一套先存一份,真传不上去就拿它从别处传。
-      - name: 先存一份(传不上去时从别处传)
+      # 传上服务器的就是这一份(#164)。
+      - name: 存产物(开发机从这儿取)
         uses: actions/upload-artifact@v7
         with:
           name: upload-desktop
           overwrite: true
           if-no-files-found: error
           path: upload
-
-      - name: 配置 SSH(受限 deploy key)
-        run: |
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "${{ secrets.VPS_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-
-      # ⚠ 583 换掉了这一步的形,别改回去。此前是「`ssh rm -f 旧包+latest.json` 然后 `scp upload/*`」
-      # —— 582 实测:磁盘满时那个 `rm` **照样成功**,`scp` 每个文件只写进 261,120 字节就断
-      # ⇒ 线上进入「旧包已删 / 新包是残骸 / latest.json 完整且指着这些坏包」态。存量用户看到
-      # 有新版 → 下载 → **验签必失败装不上**,而官网下载卡指着的旧包也没了 ⇒ 新装机同样 404。
-      # 现在走共用的 `scripts/release-upload.sh`:先问空间(不够就在**碰线上任何东西之前**红)
-      # → 传 `.uploading` 临时名 → 逐个核字节数 → 换名(**清单最后**)→ 才清旧包。
-      # ⛔ 清单最后换是承重的一格:先换清单 = 指着还没就位的包。阴性对照(含反向刀)=
-      #    `node scripts/gate-sandbox-release-upload.mjs`。
-      - name: 上传到 VPS updates/(空间闸前置 + 临时名换名,不碰 apk/android.json)
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-        run: |
-          export ZJ_SSH_KEY="$HOME/.ssh/id_ed25519"
-          export ZJ_UPLOAD_HOST="zjci@$(printf '%s' "$VPS_HOST" | tr -d '\r\n')"
-          export ZJ_UPLOAD_DIR=/var/www/zhujian-app/updates
-          bash scripts/release-upload.sh upload latest.json \
-            '*-setup.exe' '*.app.tar.gz' '*.AppImage' '*.dmg' '*.deb'
-
-      - name: 核验线上清单
-        run: |
-          # --retry-all-errors:688 一次 DNS 解析失败(退出码 6)就把已上传完的整趟发版记红;本步只读,重试安全。
-          curl -s --fail --retry 3 --retry-all-errors -o got.json "https://zhujian.app/updates/latest.json"
-          node -e "const j=require('./got.json');console.log('线上 latest.json 版本',j.version,'| 平台',Object.keys(j.platforms).join(', '))"
-          test "$(node -p "require('./got.json').version")" = "$(node -p "require('./package.json').version")"
-          # 校验文件:线上那份必须与本地这趟生成的逐字节相同(清单对了而它没换 = 官网贴出去的是上一版的值)。
-          curl -s --fail --retry 3 --retry-all-errors -o got-sums.txt "https://zhujian.app/updates/SHA256SUMS-desktop.txt"
-          cmp got-sums.txt upload/SHA256SUMS-desktop.txt
 
       # 官网给人下的那几个 + 校验值;更新器专用的 .app.tar.gz 与 latest.json 不挂。
       - name: 交给下一格挂到 GitHub 发布页
@@ -218,8 +184,7 @@ jobs:
             upload/*.deb
             upload/SHA256SUMS-desktop.txt
 
-  # #117:同一批安装包也挂到 GitHub 发布页(那一页此前一个文件都没有)。单独一格:拿着 VPS 钥匙的那格不给写权限、
-  # 要写权限的这格不碰钥匙;它红了只重跑这一格,线上早已发完。标题与正文由脚本照 tag 注解搬。
+  # #117:同一批安装包也挂到 GitHub 发布页(那一页此前一个文件都没有)。单独一格:只有它有写权限;它红了只重跑这一格。标题与正文由脚本照 tag 注解搬。
   github-release:
     name: 安装包挂到 GitHub 发布页
     needs: publish

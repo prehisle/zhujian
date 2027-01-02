@@ -7,7 +7,7 @@ Zhujian is a tool for notes and tasks. Jot a thought down; when it becomes somet
 ![Zhujian's task board: To do / In progress / To confirm / Done](site/shots/en/desktop-board.webp)
 
 - **Download**: Windows and Android are the supported builds, at [zhujian.app](https://zhujian.app); the HarmonyOS build is on [Huawei AppGallery](https://appgallery.huawei.com/app/detail?id=C6917614407069105862); macOS and Linux are early builds.
-- **Free to use · Open source (MIT)** · No sign-up.
+- **Free for up to two devices · Open source (MIT)** · No sign-up.
 - **No AI features, and no dependency on large language models**: from noting something down to getting it done, every step is yours.
 
 > There is no AI in the product; the product was written by me and an AI.
@@ -92,7 +92,7 @@ The handful of things worth understanding before you rely on them — where the 
 
 Said plainly, so you do not find out after installing:
 
-- No ads, no splash screen, no push notifications, no memberships and no in-app purchases.
+- No ads, no splash screen, no push notifications. No feature is kept for paying users: paying only lets you connect more devices and sync more each month.
 - It does not look at your location, contacts, messages or call log, and it does not read your photo library: picking an image on the phone goes through the system picker, and only the ones you tap are taken.
 - No third-party analytics, no user profiling, no personalised recommendations.
 - Moving in from another app: on the desktop, paste text or choose an exported spreadsheet file, see the list before anything is added, and undo it if it went wrong ([how to, in Chinese](docs/user-guide.md#从别的软件搬过来)). You can also export a whole space to Markdown.
@@ -102,7 +102,7 @@ Said plainly, so you do not find out after installing:
 
 ### Price
 
-Free to use, multi-device sync included, no in-app purchases.
+Every feature is free, and so is sync between two devices. To connect more, it's $5.25 a year for up to 8 devices, and it never renews by itself ([pricing](https://zhujian.app/en/pricing.html)). Running your own sync server costs nothing.
 
 ### About your data
 
@@ -159,7 +159,7 @@ e2e/ · site/                      real GUI e2e (WebdriverIO) · the zhujian.app
 
 - **Logic**: `cd core && cargo test` (all backend tests live in the shared `zhujian-core` crate, including folded proofs that every migration loses nothing, a convergence property test for the sync engine, and end-to-end tests of two libraries against a real sync server). Separate crates: `cd src-tauri && cargo test` / `cd sync-proto && cargo test` / `cd server && cargo test` / `cd android/src-tauri && cargo test`.
 - **Real GUI e2e**: `npm run test:e2e` — WebdriverIO → tauri-driver → msedgedriver → a real WebView2, with real clicks, real IPC and real SQLite.
-  - **fast (day-to-day)**: in another terminal run `npm run dev` (**vite only — not `tauri dev`**, which grabs the `Ctrl+Alt+N` global hotkey and makes the e2e app panic), then `YS_E2E_FAST=1 npm run test:e2e`.
+  - **fast (day-to-day)**: in another terminal run `npm run dev` (**vite only — not `tauri dev`**, which grabs the global hotkeys and makes the e2e app panic), then `YS_E2E_FAST=1 npm run test:e2e`.
   - **release (final check)**: `npm run tauri build -- --no-bundle`, then `npm run test:e2e` (the default; self-contained, no vite needed). Stop the dev server first here too.
   - Isolation: e2e uses a temporary database at `%TEMP%\ys-nb-e2e.sqlite3` (emptied each run) and **never touches your real notebook**.
   - Dependencies: `tauri-driver` (`cargo install tauri-driver`) and `e2e/drivers/msedgedriver.exe` (**not in the repository**; download the Edge WebDriver matching your local WebView2 runtime and put it at that path).

@@ -1300,7 +1300,7 @@ function projectTimeline(at: number | null = null): void {
       const cards =
         board && rows.length === 0 ? (emptyHtml ?? `<p class="tl-empty">${t("main.boardEmpty")}</p>`) : rows.map((it, k) => slot(board ? k : nth++, it, hideTopic, false)).join("");
       // data-col:长按拖认落点在哪一列(carddrag.ts)。
-      return `<section class="tl-group" data-col="${esc(s.stage)}"><h3 class="tl-sec">${esc(s.label)}${count}</h3>${cards}</section>`;
+      return `<section class="tl-group" data-col="${esc(s.stage)}"><h3 class="tl-sec"><span>${esc(s.label)}</span>${count}</h3>${cards}</section>`;
     };
     const sections = taskSections(view);
     // 空看板(mbopt M12):横放的看板上照样画出各列 + 「空」,空态那几句放进第一列(同桌面画列;此前一句话盖掉全部列,
@@ -1740,7 +1740,6 @@ function renderBoardSwitch(view: BoardView | null): boolean {
   if (held > 0) rows.push(row(HOLDING, t("boards.holdingPill"), held));
   list.replaceChildren(...rows);
   const name = view === HOLDING ? t("boards.holdingPill") : boardName(view);
-  btn.dataset.label = name; // 横放收起顶栏后屏顶那枚细条写当前看板名(chromehide.ts syncPeek,mbopt M11)
   btn.querySelector(".flabel")!.textContent = name;
   btn.setAttribute("aria-label", t("boards.switch", { board: name }));
   btn.hidden = false;

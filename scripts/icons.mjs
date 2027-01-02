@@ -27,6 +27,7 @@ const framed = (edge) => { const side = 24 / (1 - 2 * edge); const m = side * ed
 svg("seal.svg", framed(1 / 16), seal);
 svg("store.svg", framed(1 / 32), seal);
 svg("full.svg", "0 0 24 24", `<rect width="24" height="24" fill="${SEAL}"/>${ink}`);
+svg("tile.svg", "-8 -7 40 40", `<rect x="-8" y="-7" width="40" height="40" fill="${SEAL}"/>${ink}`);
 svg("zi.svg", "-6 -6 36 36", ink);
 svg("side.svg", "0 0 604 604", `<rect width="604" height="604" fill="${PAPER}"/><g transform="translate(239 135) scale(5.25)">${seal}</g>`);
 writeFileSync(join(work, "all.json"), JSON.stringify({ default: "seal.svg", bg_color: SEAL, android_fg: "zi.svg", android_fg_scale: 100 }));
@@ -96,7 +97,10 @@ for (const at of ["AppScope", "entry/src/main"]) {
   copyFileSync(join(desk, "icon.png"), to(`ohos/src-tauri/gen/ohos/${at}/resources/base/media/start_icon.png`));
 }
 sidebar(join(draw("side.svg", "side", 604), "604x604.png"), to("src-tauri/icons/installer-sidebar.bmp"), 328);
-const flat = draw("full.svg", "flat", 216, 512), store = draw("store.svg", "store", 300, 1080);
+const flat = draw("full.svg", "flat", 142, 216, 512), store = draw("store.svg", "store", 300, 1080);
+// 开始屏幕的磁贴(Windows 10):不给这两张,系统就拿小图标摆在格子正中,四周空一圈。中格底下要写名字,字摆得小一点、靠上一点。
+opaque(join(flat, "142x142.png"), to("src-tauri/icons/tile/small.png"));
+opaque(join(draw("tile.svg", "tile", 300), "300x300.png"), to("src-tauri/icons/tile/medium.png"));
 opaque(join(flat, "512x512.png"), to("fastlane/metadata/android/en-US/images/icon.png"));
 if (existsSync(to("store-assets"))) { // 公开的那棵树里没有这个目录
   opaque(big, to("store-assets/harmonyos/icon-1024-opaque.png"));

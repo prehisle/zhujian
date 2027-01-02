@@ -111,6 +111,7 @@
   display: inline;
   padding: 0 5px;
   margin: 0 1px;
+  border: 0;
   font-family: var(--font-sans);
   font-size: 0.86em;
   color: var(--ink);
